@@ -1,3 +1,4 @@
+import {judicialReviewRuleApplies,isObsoleteJudicialReviewPending} from './judicialReviewChecklist';
 import {stageReviewPendings} from './postApprovalRequirements';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {bilateralReviewRuleApplies} from './bilateralReviewChecklist';
@@ -42,7 +43,7 @@ export function getReviewRequirements(
   return [
     ...documents.filter(doc=>doc.id!=='doc-13'&&reviewDocumentApplies(task,doc.id)).map(toDocumentRequirement),
     ...(conference.rules||[])
-      .filter(rule=>bilateralReviewRuleApplies(rule,task.category,conference.documents||[])&&rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguainaReviewProcess(task))&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
+      .filter(rule=>judicialReviewRuleApplies(rule,task.category)&&bilateralReviewRuleApplies(rule,task.category,conference.documents||[])&&rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguainaReviewProcess(task))&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
       .map(rule=>({
         id:pendingId('rule',rule.id),
         description:'Revisão — Conferência: '+rule.title,
@@ -132,7 +133,7 @@ export function synchronizeReviewPendings(
     ...existing.filter(item=>!item.id.startsWith('review-pending:')),
     ...mapped,
     ...existing.filter(item=>item.id.startsWith('review-pending:')&&!idSet.has(item.id))
-      .map(item=>(item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('doc',ADMIN_AR_DOCUMENT_ID)||item.id===pendingId('doc',ADMIN_COST_FORM_DOCUMENT_ID))&&item.status==='concluida'
+      .map(item=>(isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('doc',ADMIN_AR_DOCUMENT_ID)||item.id===pendingId('doc',ADMIN_COST_FORM_DOCUMENT_ID))&&item.status==='concluida'
         ?item:{...item,status:'cancelada' as const,completedAt:undefined}),
   ];
 }
@@ -173,7 +174,7 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
-  if(p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||([ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>p.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id)))){
+  if(isObsoleteJudicialReviewPending(p.id,task.category)||p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||([ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>p.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id)))){
    if(p.status==='concluida'||p.status==='cancelada')return p;
    changed=true;
    return {...p,status:'cancelada' as const,completedAt:undefined};
@@ -216,7 +217,7 @@ export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):Pendin
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
  const items=(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
-  (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
+  (isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
    [ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>item.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id))||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
    (item.id===pendingId('doc',IMPROVEMENT_APPRAISAL_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_APPRAISAL_DOCUMENT_ID))||
