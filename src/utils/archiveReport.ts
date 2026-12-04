@@ -15,15 +15,17 @@ import type {AccountProfile} from '../services/accessPolicy';
 
 export type ArchiveReportScope = 'filtered'|'selected';
 export type ArchiveReportSigner={name:string;jobTitle?:string};
+export type ArchiveReportSelection={senderId?:string;receiverId?:string};
 export type ArchiveReportSignatures={sender?:ArchiveReportSigner;receiver?:ArchiveReportSigner;warning?:string};
 /** Designações atuais para emissão; não constituem prova de entrega ou recebimento. */
-export function resolveArchiveReportSignatures(tasks:ProcessTask[],rules:ProcessAssigneeRules|undefined,users:Pick<AccountProfile,'id'|'name'|'jobTitle'|'active'>[],issuer:ArchiveReportSigner):ArchiveReportSignatures{
- if(!rules)return {sender:issuer,warning:'Configuração de responsáveis indisponível; recebedor não preenchido.'};
+export function resolveArchiveReportSignatures(tasks:ProcessTask[],rules:ProcessAssigneeRules|undefined,users:Pick<AccountProfile,'id'|'name'|'jobTitle'|'active'>[],issuer:ArchiveReportSigner,selection:ArchiveReportSelection={}):ArchiveReportSignatures{
+ if(!rules&&!selection.senderId&&!selection.receiverId)return {sender:issuer,warning:'Configuração de responsáveis indisponível; recebedor não preenchido.'};
  const categories=[...new Set(tasks.map(task=>task.category))];
  const warnings:string[]=[];
  const resolve=(role:'entrega'|'arquivo')=>{
-  const ids=categories.map(category=>rules.byFunction?.[category]?.[role]||'');
-  if(!ids.some(Boolean))return role==='entrega'?issuer:undefined;
+  const selected=role==='entrega'?selection.senderId:selection.receiverId;
+  const ids=selected?[selected]:categories.map(category=>rules?.byFunction?.[category]?.[role]||'');
+  if(!ids.some(Boolean)){if(role==='arquivo')warnings.push('Recebedor não designado. Selecione uma pessoa cadastrada para o relatório ou configure a função Arquivo / Recebimento no Identity Manager.');return role==='entrega'?issuer:undefined;}
   const id=ids[0];
   const user=id&&ids.every(value=>value===id)?users.find(item=>item.id===id&&item.active===true):undefined;
   if(!user){warnings.push(role==='entrega'?'Entregadores distintos ou indisponíveis; assinatura de entrega em branco.':'Recebedores distintos ou indisponíveis; assinatura de recebimento em branco.');return undefined;}
