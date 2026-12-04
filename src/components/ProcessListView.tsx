@@ -90,6 +90,8 @@ interface ProcessListViewProps {
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalDecision?:(items:ProcessTask[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalForwarding?:(ids:string[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
+  initialSelectedIds?:string[];
+  onForwardingConfirmed?:(ids:string[])=>void;
   tasks: ProcessTask[];
   stages: Stage[];
   users: User[];
@@ -128,6 +130,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   onBulkStageAdvance,
   onBulkApprovalForwarding,
   onBulkApprovalDecision,
+  initialSelectedIds,
+  onForwardingConfirmed,
   onRestoreNamesAll,
   onCorrectCompanyWork,
   stages,
@@ -179,7 +183,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [namePreviewOpen,setNamePreviewOpen]=useState(false);
-  const [selectedIds,setSelectedIds]=useState<string[]>([]);
+  const [selectedIds,setSelectedIds]=useState<string[]>(()=>initialSelectedIds||[]);
   const [bulkStageId,setBulkStageId]=useState('');
   const [bulkReason,setBulkReason]=useState('');
   const [bulkBusy,setBulkBusy]=useState(false);
@@ -418,6 +422,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(approvalSummaryEligible):tasks;
   const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):enableApprovalSummary?filteredTasks.filter(approvalSummaryEligible):filteredTasks;
   const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(approvalSummaryEligible):visibleSelection;
+  const bulkApprovalSelected=onBulkApprovalDecision?visibleSelection.filter(task=>hasApprovalForwardingDateTime(task)&&Date.parse(task.approvalForwardedAt!)<=now.getTime()&&!task.approvalEffectiveRegistration):summarySelected;
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
     ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
   const openApprovalWhatsApp=()=>{
@@ -520,22 +525,24 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>}
       </section>}
       {(onBulkApprovalDecision||(enableApprovalSummary&&onBulkApprovalForwarding))&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-2" aria-label={onBulkApprovalDecision?"Aprovar processos em lote":"Registrar envio para aprovação em lote"}>
-        <h2 className="text-base font-bold text-white">{onBulkApprovalDecision?'Aprovar processos em lote':'Data e hora de envio para aprovação em lote'}</h2>
-        <p className="text-xs text-slate-200">Selecione os processos na tabela ou no Kanban. A mesma data e hora será aplicada aos {summarySelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
+        <h2 className="text-base font-bold text-white">{onBulkApprovalDecision?'2. Data e hora da aprovação efetiva em lote':'1. Data e hora de encaminhamento para aprovação em lote'}</h2>
+        <p className="text-xs text-slate-200">{onBulkApprovalDecision?'Encaminhamento já registrado. Informe agora a data e hora em que a aprovação ocorreu.':'Registre primeiro o encaminhamento. A aprovação será liberada após a confirmação do envio.'} Selecione os processos na tabela ou no Kanban. A mesma data e hora será aplicada aos {bulkApprovalSelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs font-semibold text-white">{onBulkApprovalDecision?'Data e hora efetivas da aprovação':'Data e hora do envio'}<input type="datetime-local" aria-label={onBulkApprovalDecision?"Data e hora efetivas da aprovação em lote":"Data e hora do envio para aprovação em lote"} value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
-          <button type="button" disabled={bulkApprovalBusy||!summarySelected.length||!bulkApprovalDate} onClick={async()=>{
-            if(!window.confirm((onBulkApprovalDecision?'Aprovar ':'Registrar envio para aprovação de ')+summarySelected.length+' processo(s) com a data e hora informadas?'))return;
+          <label className="text-xs font-semibold text-white">{onBulkApprovalDecision?'Data e hora efetivas da aprovação':'Data e hora do encaminhamento'}<input type="datetime-local" aria-label={onBulkApprovalDecision?"Data e hora efetivas da aprovação em lote":"Data e hora do envio para aprovação em lote"} value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
+          <button type="button" disabled={bulkApprovalBusy||!bulkApprovalSelected.length||!bulkApprovalDate} onClick={async()=>{
+            if(!window.confirm((onBulkApprovalDecision?'Aprovar ':'Registrar envio para aprovação de ')+bulkApprovalSelected.length+' processo(s) com a data e hora informadas?'))return;
             setBulkApprovalBusy(true);setBulkApprovalResult('');
             try{
-              const result=onBulkApprovalDecision?await onBulkApprovalDecision(summarySelected,bulkApprovalDate):
-                await onBulkApprovalForwarding!(summarySelected.map(t=>t.id),bulkApprovalDate);
+              const result=onBulkApprovalDecision?await onBulkApprovalDecision(bulkApprovalSelected,bulkApprovalDate):
+                await onBulkApprovalForwarding!(bulkApprovalSelected.map(t=>t.id),bulkApprovalDate);
               const success=result.filter(x=>x.ok),failed=result.filter(x=>!x.ok);
               setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));
+              setBulkApprovalDate('');
               setBulkApprovalResult(success.length+' registro(s) confirmado(s). '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));
+              if(!onBulkApprovalDecision&&success.length&&!failed.length)onForwardingConfirmed?.(success.map(x=>x.id));
             }catch(error){setBulkApprovalResult(error instanceof Error?error.message:String(error));}
             finally{setBulkApprovalBusy(false);}
-          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':onBulkApprovalDecision?'Aprovar selecionados':'Salvar data e hora dos selecionados'}</button>
+          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':onBulkApprovalDecision?'Aprovar selecionados':'Salvar encaminhamento'}</button>
         </div>
         {bulkApprovalResult&&<p role="status" className="text-xs text-white">{bulkApprovalResult}</p>}
       </section>}

@@ -326,6 +326,7 @@ export function App() {
   const [correctionTab,setCorrectionTab]=useSessionDraftState<CorrectionTab>(currentUser.id,'app-navigation','correctionTab','waiting');
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
+  const [approvalBatchSelection,setApprovalBatchSelection]=useState<string[]>([]);
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
@@ -2139,13 +2140,15 @@ export function App() {
             return <>
               <nav aria-label="Subguias de Aprovação" className="mb-5 flex flex-wrap gap-2">
                 {APPROVAL_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={approvalTab===tab.id?'page':undefined}
-                  onClick={()=>setApprovalNavigationTab(tab.id)}
+                  onClick={()=>{setApprovalBatchSelection([]);setApprovalNavigationTab(tab.id);}}
                   className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(approvalTab===tab.id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>
                   {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{buckets[tab.id].length}</span>
                 </button>)}
               </nav>
-              <p className="mb-3 text-xs text-slate-400">Pendentes: sem envio registrado. Enviados: envio registrado, sem aprovação. Aprovados: aprovação registrada ou etapa explicitamente aprovada, inclusive etapas posteriores ativas. Encerrados e arquivados ficam fora deste controle.</p>
+              <p className="mb-3 text-xs text-slate-400">1. Pendentes de envio: registre a data e hora do encaminhamento. 2. Enviados: informe a data e hora da aprovação efetiva. Aprovados: aprovação registrada ou etapa explicitamente aprovada, inclusive etapas posteriores ativas. Encerrados e arquivados ficam fora deste controle.</p>
             <ProcessListView key={approvalTab}
+              initialSelectedIds={approvalTab==='sent'?approvalBatchSelection:undefined}
+              onForwardingConfirmed={ids=>{setApprovalBatchSelection(ids);setApprovalNavigationTab('sent');}}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={buckets[approvalTab]}

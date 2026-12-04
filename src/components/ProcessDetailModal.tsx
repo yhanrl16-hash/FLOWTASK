@@ -841,6 +841,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const saveEffectiveApproval=async(remove=false)=>{
     if(!canDecideApproval||!onSaveEffectiveApprovalTime||effectiveApprovalBusy)return;
+    if(!remove&&missingApprovalForwardingDateTime(task,stages)){setEffectiveApprovalMessage('Salve primeiro a data e hora do encaminhamento para aprovação.');return;}
     const iso=remove?undefined:approvalLocalDateTimeToIso(effectiveApprovalInput.trim())||undefined;
     const error=remove?'':!iso?'Informe data e hora válidas da aprovação.':validateEffectiveApprovalTime(task,iso,new Date());
     if(error){setEffectiveApprovalMessage(error);return;}
@@ -2362,7 +2363,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                  {approvalForwardingError&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700">{approvalForwardingError}</p>}
                 </section>}
 
-                <section data-testid="approval-effective-date-time" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+                {missingForwardingDate?<p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">A data e hora da aprovação serão liberadas depois de salvar o encaminhamento.</p>:<section data-testid="approval-effective-date-time" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
                   <h4 className="text-sm font-bold text-slate-950">Data e hora da aprovação efetiva</h4>
                   <p className="text-xs text-slate-700">Ao salvar a data e hora de um processo aguardando aprovação, o FLOWTASK registra a decisão e avança para a próxima etapa.</p>
                   {effectiveApproval&&<p className="text-xs font-semibold text-emerald-900">Registrado: {formatDateTime(effectiveApproval.at)} · {effectiveApproval.source}</p>}
@@ -2374,7 +2375,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     {canDecideApproval&&task.approvalEffectiveRegistration&&<button type="button" disabled={effectiveApprovalBusy} onClick={()=>void saveEffectiveApproval(true)} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800">Remover registro manual</button>}
                   </div>
                   {effectiveApprovalMessage&&<p role="status" className="text-xs font-semibold text-slate-900">{effectiveApprovalMessage}</p>}
-                </section>
+                </section>}
 
                 {approvalDecision==='aprovado' && (
                   <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">

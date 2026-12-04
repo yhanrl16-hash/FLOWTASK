@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {validateEffectiveApprovalTime} from '../src/utils/approvalEffectiveTime';
+const list=readFileSync('src/components/ProcessListView.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+assert.ok(list.includes('1. Data e hora de encaminhamento para aprovação em lote'));
+assert.ok(list.includes('2. Data e hora da aprovação efetiva em lote'));
+assert.ok(list.includes('if(!onBulkApprovalDecision&&success.length&&!failed.length)onForwardingConfirmed?.(success.map(x=>x.id))'));
+assert.ok(list.includes("setBulkApprovalDate('');"));
+assert.ok(app.includes("setApprovalBatchSelection(ids);setApprovalNavigationTab('sent')"));
+assert.ok(detail.includes('A data e hora da aprovação serão liberadas depois de salvar o encaminhamento.'));
+const task={approvalForwardedAt:'2026-12-04T14:00:00Z'};
+assert.ok(validateEffectiveApprovalTime(task,'2026-12-04T13:59:00Z',new Date('2026-12-04T16:00:00Z')));
+assert.equal(validateEffectiveApprovalTime(task,'2026-12-04T15:00:00Z',new Date('2026-12-04T16:00:00Z')),'');
+console.log('Sequência de encaminhamento e aprovação.');
