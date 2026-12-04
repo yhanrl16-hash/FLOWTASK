@@ -9,8 +9,8 @@ import {exportFinanceDispatchPdf} from '../utils/financeDispatchReport';
 import {formatRemittanceDelivery,validateRemittanceDateTime} from '../utils/processRemittance';
 import {SearchableSelect} from './SearchableSelect';
 const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-type Props={tasks:ProcessTask[];stages:Stage[];directory:AssigneeDirectoryEntry[];signatures:(tasks:ProcessTask[],selection:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>;onForward?:ForwardProcesses;onOpen:(task:ProcessTask)=>void};
-export function FinanceDispatchView({tasks,stages,directory,signatures,onForward,onOpen}:Props){
+type Props={tasks:ProcessTask[];stages:Stage[];directory:AssigneeDirectoryEntry[];signatures:(tasks:ProcessTask[],selection:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>;onForward?:ForwardProcesses;onOpen:(task:ProcessTask)=>void;stacked?:boolean};
+export function FinanceDispatchView({tasks,stages,directory,signatures,onForward,onOpen,stacked=false}:Props){
  const [tab,setTab]=useState<'pending'|'sent'>('pending'),[search,setSearch]=useState(''),[selected,setSelected]=useState<string[]>([]),[focus,setFocus]=useState(''),[senderId,setSender]=useState(''),[receiverId,setReceiver]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const buckets=financeDispatchBuckets(tasks,stages);
  const rows=buckets[tab].filter(t=>[t.clientName,t.processNumber,t.enterprise,t.quadra,t.lote].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
@@ -40,7 +40,7 @@ export function FinanceDispatchView({tasks,stages,directory,signatures,onForward
    <div className="rounded-xl border border-slate-400/30 p-3"><span className="block text-xs">Valor total pendente</span><strong className="text-lg">{money(buckets.pending.reduce((sum,t)=>sum+Math.round(financeDispatchAmount(t)*100),0)/100)}</strong></div>
   </div>
   <input aria-label="Pesquisar processos financeiros" placeholder="Pesquisar cliente, processo, obra, quadra ou lote..." value={search} onChange={e=>{setSearch(e.target.value);setSelected([]);}} className="w-full rounded-lg border border-slate-400/30 bg-transparent p-2 text-sm"/>
-  <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  <div className={stacked?"grid min-w-0 grid-cols-1 gap-3":"grid min-w-0 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}>
    <div className="rounded-xl border border-slate-400/30 overflow-hidden">
     <div className="flex items-center gap-2 border-b border-slate-400/30 p-3"><input type="checkbox" aria-label="Selecionar todos os processos visíveis" checked={rows.length>0&&rows.every(t=>selected.includes(t.id))} onChange={e=>setSelected(e.target.checked?rows.map(t=>t.id):[])}/><strong className="text-sm">{rows.length} processos</strong><span className="ml-auto text-xs">{chosen.length} selecionados</span></div>
     {rows.map(t=><div key={t.id} className={'flex items-center gap-3 border-b border-slate-400/20 p-3 '+(current?.id===t.id?'bg-emerald-500/10':'')}><input type="checkbox" aria-label={'Selecionar '+t.processNumber} checked={selected.includes(t.id)} onChange={e=>setSelected(old=>e.target.checked?[...old,t.id]:old.filter(id=>id!==t.id))}/><button type="button" onClick={()=>setFocus(t.id)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm">{t.clientName}</strong><span className="block text-xs">Processo {t.processNumber||'não cadastrado'} · {t.enterprise} · QD {t.quadra} LT {t.lote}</span></button><span className="whitespace-nowrap text-sm font-semibold">{money(financeDispatchAmount(t))}</span></div>)}
