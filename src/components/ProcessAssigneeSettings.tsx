@@ -15,13 +15,14 @@ export function ProcessAssigneeSettings({actor,users}:{
  const [rules,setRules]=useState<ProcessAssigneeRules>({});
  const [category,setCategory]=useState<ProcessCategory>('Distrato Unilateral');
  const [loading,setLoading]=useState(true);
+ const [ready,setReady]=useState(false);
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const active=users.filter(user=>user.active===true);
  useEffect(()=>watchProcessAssigneeRules(next=>{
-  setRules(next);setLoading(false);setError('');
- },problem=>{setError(problem.message);setLoading(false);}),[]);
+  setRules(next);setLoading(false);setReady(true);setError('');
+ },problem=>{setError(problem.message);setLoading(false);setReady(false);}),[]);
  const canConfigure=actor.role==='Administrador'&&actor.active===true;
  const setDefault=(value:string)=>{
   setRules(previous=>({...previous,[category]:value}));setError('');setNotice('');
@@ -37,6 +38,7 @@ export function ProcessAssigneeSettings({actor,users}:{
   setError('');setNotice('');
  };
  const save=async()=>{
+  if(!ready||!canConfigure)return;
   const validation=validateProcessAssigneeRules(rules,active);
   if(validation){setError(validation);return;}
   setSaving(true);setError('');setNotice('');
@@ -69,7 +71,7 @@ export function ProcessAssigneeSettings({actor,users}:{
    <label className="block text-xs font-semibold text-slate-700">
     Responsável padrão — {category}
     <select aria-label={'Responsável padrão por '+category} value={rules[category]||''}
-     disabled={loading||saving||!canConfigure} onChange={event=>setDefault(event.target.value)}
+     disabled={loading||saving||!ready||!canConfigure} onChange={event=>setDefault(event.target.value)}
      className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900">
      <option value="">Sem responsável padrão</option>
      {active.map(user=><option key={user.id} value={user.id}>{user.name} — {user.department}</option>)}
@@ -82,7 +84,7 @@ export function ProcessAssigneeSettings({actor,users}:{
       return <label key={role.id} className="block text-xs font-semibold text-slate-700">
        {role.label}
        <select aria-label={`Responsável pela função ${role.label} em ${category}`}
-        value={current} disabled={loading||saving||!canConfigure}
+        value={current} disabled={loading||saving||!ready||!canConfigure}
         onChange={event=>setFunction(role.id,event.target.value)}
         className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900">
         {options(current,role.id)}
@@ -91,7 +93,7 @@ export function ProcessAssigneeSettings({actor,users}:{
     })}
    </div>
   </div>
-  {canConfigure&&<button type="button" onClick={save} disabled={loading||saving||Boolean(error&&error.includes('Falha ao'))}
+  {canConfigure&&<button type="button" onClick={save} disabled={loading||saving||!ready}
    className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
    {saving?'Salvando...':'Salvar responsáveis por função'}
   </button>}
