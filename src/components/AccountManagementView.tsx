@@ -25,15 +25,18 @@ import {InviteUserForm} from './accounts/InviteUserForm';
 import {UsernameAccountSection} from './accounts/UsernameAccountSection';
 import {createUsernameAccount,resetUsernamePassword} from '../services/accountAccess';
 import type {UsernameCredentials} from '../services/accountAccess';
-export function AccountManagementView({stages=[]}:{stages?:import('../types').Stage[]}={}){
+export function AccountManagementView({stages=[],sharedParticipants,sharedParticipantError=''}:{stages?:import('../types').Stage[];sharedParticipants?:WorkflowParticipant[];sharedParticipantError?:string}={}){
  const {profile,users,departments}=useAccess();
  const [tab,setTab]=useState<'overview'|'users'|'departments'|'jobs'|'profiles'|'audit'|'simulation'|'sessions'|'governance'|'profilePlans'|'stageResponsibilities'|IdentityPolicyKind>('overview');
  const [userMode,setUserMode]=useState<'directory'|'requests'>('directory');
  const [createMode,setCreateMode]=useState<'none'|'invite'|'username'|'participant'>('none');
- const [participants,setParticipants]=useState<WorkflowParticipant[]>([]);
+ const [localParticipants,setParticipants]=useState<WorkflowParticipant[]>([]);
+ const participants=sharedParticipants??localParticipants;
  const [participantEditing,setParticipantEditing]=useState<WorkflowParticipant|null>(null);
- const [participantError,setParticipantError]=useState('');
- useEffect(()=>{if(profile.role!=='Administrador'||!profile.active)return;return watchWorkflowParticipants(items=>{setParticipants(items);setParticipantError('');},e=>setParticipantError(e.message));},[profile.role,profile.active]);
+ const [localParticipantError,setParticipantError]=useState('');
+ const participantError=sharedParticipants!==undefined?sharedParticipantError:localParticipantError;
+ const hasSharedDirectory=sharedParticipants!==undefined;
+ useEffect(()=>{if(hasSharedDirectory||profile.role!=='Administrador'||!profile.active)return;return watchWorkflowParticipants(items=>{setParticipants(items);setParticipantError('');},e=>setParticipantError(e.message),true);},[hasSharedDirectory,profile.role,profile.active]);
  const jobTitles=useJobTitles(profile.role==='Administrador');
  const [invites,setInvites]=useState<AccessInvitation[]>([]);
  const [requests,setRequests]=useState<AccessRequest[]>([]);
