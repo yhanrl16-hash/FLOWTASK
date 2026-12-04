@@ -136,7 +136,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const retentionBase=distratoRetentionBase(bilateralFields,totals.totalPaidAmount);
   const contractualAmount=contractualRetentionAmount(bilateralFields,totals.calculatedRetentionAmount);
   const equivalentPct=retentionEquivalentPercent(retentionBase,contractualAmount);
-  const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
+  const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed'||e.basis==='subtotal')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
   const switchRetentionMode=(mode:'percentage'|'fixed')=>{
     if(mode===retentionMode)return;
     if(mode==='fixed'){setFixedRetention(contractualAmount);}
@@ -276,7 +276,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            {fixedMode?'Retenção contratual por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre ${contractBase?'o valor do contrato':'o total pago'}`}
+            {fixedMode?'Retenção contratual por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):retentionEntries.some(e=>e.basis==='subtotal')?'Retenção equivalente total — descontos por base original ou subtotal':`Retenção de ${retentionTotalPct}% aplicada sobre ${contractBase?'o valor do contrato':'o total pago'}`}
           </p>
         </div>
 
