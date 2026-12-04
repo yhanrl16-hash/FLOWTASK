@@ -258,7 +258,7 @@ export function App() {
   },[currentUser.id,flowScheduleRetry]);
   const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
     const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,assigneeDirectory):null;
-    return target?[[category,{name:target.name,department:target.department}]]:[];
+    return target?[[category,{id:target.id,name:target.name,department:target.department}]]:[];
   }));
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
@@ -1334,6 +1334,7 @@ export function App() {
     const targetUser = !participantId&&accountId?users.find(u=>u.id===accountId&&u.active===true):undefined;
     const targetParticipant = participantId ? transferParticipants.find(p=>p.id===participantId && p.active && !p.linkedUserId) : undefined;
     if(!targetUser&&!targetParticipant){window.alert('O responsável escolhido não está mais ativo ou disponível.');return;}
+    newAssigneeName=targetParticipant?.name||targetUser!.name;
 
     const updatedTask: ProcessTask = {
       ...task,
