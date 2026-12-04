@@ -30,10 +30,13 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   const targetUserObj = selectedUser.startsWith('account:') ? users.find(u=>u.id===selectedUser.slice(8) && u.active!==false) : undefined;
   const targetParticipant = selectedUser.startsWith('participant:') ? participants.find(p=>p.id===selectedUser.slice(12) && p.active && !p.linkedUserId) : undefined;
   const target = targetUserObj || targetParticipant;
+  const samePerson=(id:string,name:string)=>task.currentAssigneeId?task.currentAssigneeId===id:task.currentAssignee===name;
+  const targetId=targetParticipant?'participant:'+targetParticipant.id:targetUserObj?.id||'';
+  const isCurrent=Boolean(target&&samePerson(targetId,target.name));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!target || target.name === task.currentAssignee) { setError('Selecione outro responsável ativo para receber o processo.'); return; }
+    if (!target || isCurrent) { setError('Selecione outro responsável ativo para receber o processo.'); return; }
     if (!reason.trim()) {
       setError('A justificativa da transferência é obrigatória para fins de auditoria.');
       return;
@@ -86,12 +89,12 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               <option value="" disabled>Selecione um responsável</option>
               <optgroup label="Usuários com login">
               {users.filter(u => u.active !== false).map((u) => (
-                <option key={u.id} value={"account:"+u.id} disabled={u.name === task.currentAssignee}>
-                  {u.name} — {u.jobTitle||'Cargo não informado'} — {u.department} ({u.role}) {u.name === task.currentAssignee ? '(Atual)' : ''}
+                <option key={u.id} value={"account:"+u.id} disabled={samePerson(u.id,u.name)}>
+                  {u.name} — {u.jobTitle||'Cargo não informado'} — {u.department} ({u.role}) {samePerson(u.id,u.name) ? '(Atual)' : ''}
                 </option>
               ))}
               </optgroup>
-              <optgroup label="Participantes sem login">{participants.filter(p=>p.active && !p.linkedUserId).map(p=><option key={p.id} value={'participant:'+p.id} disabled={p.name===task.currentAssignee}>{p.name} — {p.jobTitle||'Cargo não informado'} — {p.department} (Sem login)</option>)}</optgroup>
+              <optgroup label="Participantes sem login">{participants.filter(p=>p.active && !p.linkedUserId).map(p=><option key={p.id} value={'participant:'+p.id} disabled={samePerson('participant:'+p.id,p.name)}>{p.name} — {p.jobTitle||'Cargo não informado'} — {p.department} (Sem login)</option>)}</optgroup>
             </SearchableSelect>
             {targetParticipant&&<p className="mt-1 text-xs text-amber-700">Este participante será registrado como responsável operacional, sem acesso ao FLOWTASK, notificações de conta ou permissões de aprovação.</p>}
             {target && (
@@ -135,7 +138,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={!target || target.name === task.currentAssignee}
+              disabled={!target || isCurrent}
               className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
             >
               Confirmar Transferência
