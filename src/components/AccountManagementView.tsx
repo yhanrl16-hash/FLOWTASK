@@ -22,7 +22,7 @@ import {InviteUserForm} from './accounts/InviteUserForm';
 import {UsernameAccountSection} from './accounts/UsernameAccountSection';
 import {createUsernameAccount,resetUsernamePassword} from '../services/accountAccess';
 import type {UsernameCredentials} from '../services/accountAccess';
-export function AccountManagementView(){
+export function AccountManagementView({stages=[]}:{stages?:import('../types').Stage[]}={}){
  const {profile,users,departments}=useAccess();
  const [tab,setTab]=useState<'overview'|'users'|'departments'|'jobs'|'profiles'|'audit'|'simulation'|'sessions'|'governance'|'profilePlans'|'stageResponsibilities'|IdentityPolicyKind>('overview');
  const [userMode,setUserMode]=useState<'directory'|'requests'|'participants'>('directory');
@@ -85,7 +85,7 @@ export function AccountManagementView(){
  <nav aria-label="Identity Manager" className="flex flex-wrap gap-1 border-b pb-2">{([{id:'overview',label:'Visão geral'},{id:'users',label:'Usuários'},{id:'departments',label:'Departamentos'},{id:'jobs',label:'Cargos'},{id:'stageResponsibilities',label:'Responsáveis por etapa'},{id:'profiles',label:'Matriz de permissões'},{id:'simulation',label:'Simulador'},{id:'sessions',label:'Sessões de presença'},{id:'audit',label:'Auditoria cadastral'},{id:'governance',label:'Governança'}] as const).map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>setTab(item.id)} className={'rounded-lg px-3 py-2 text-sm font-semibold '+(tab===item.id?'bg-blue-700 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>)}</nav>
  <nav aria-label="Planejamento de políticas IAM" className="flex flex-wrap gap-1 border-b pb-2"><span className="self-center text-xs font-bold text-amber-800">Planejamento documental:</span>{IDENTITY_POLICY_KINDS.map(item=>{const id=item.id==='profiles'?'profilePlans':item.id;return <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(tab===id?'bg-blue-700 text-white':'border text-slate-600')}>{item.label}</button>})}</nav>
  {tab==='overview'&&<IdentityOverview/>}
- {tab==='stageResponsibilities'&&<ProcessAssigneeSettings actor={profile} users={users}/>}
+ {tab==='stageResponsibilities'&&<ProcessAssigneeSettings actor={profile} users={users} stages={stages}/>}
  {tab==='simulation'&&<IdentitySimulator users={users} departments={departments}/>}
  {tab==='sessions'&&<IdentitySessions/>}
  <div hidden={!planningVisible}><IdentityPlanning actor={profile} kind={policyKind}/></div>
