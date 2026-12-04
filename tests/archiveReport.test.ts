@@ -108,13 +108,18 @@ assert.equal(pendingRows.length,1);
 assert.equal(pendingRows[0].archiveStatus,'Pendente de envio');
 assert.equal(pendingRows[0].archiveDate,'');
 const guide=createArchiveReportPdf([pending,archived],stages,'selected',new Date('2026-12-03T12:00:00Z'),{name:'Operador',jobTitle:'Assistente'},true).output();
-assert.ok(guide.includes('GUIA DE ENCAMINHAMENTO AO ARQUIVO'));
+assert.ok(guide.includes('RELATÓRIO DE PROCESSOS PENDENTES DE ENVIO AO ARQUIVO'));
 assert.ok(guide.includes('PESSOA PENDENTE'));
 assert.ok(!guide.includes('PESSOA ARQUIVADA'));
 assert.ok(guide.includes('DATA DE RECEBIMENTO:'));
 assert.equal(pending.remittances.length,0);
-assert.ok(archivePanel.includes('Gerar guia de encaminhamento (PDF)'));
-assert.ok(archivePanel.includes('Guia dos selecionados'));
+assert.ok(archivePanel.includes('Gerar relatório de pendentes (PDF)'));
+assert.ok(archivePanel.includes('Relatório dos selecionados'));
+const pendingControls=archivePanel.indexOf('aria-label="Relatório de processos pendentes de envio"');
+const pendingOutsideHub=archivePanel.indexOf('</>}\n          {archiveOnlyRemittance&&<section');
+assert.ok(pendingOutsideHub>=0&&pendingControls>pendingOutsideHub,'Controles de pendentes fora do menu condicional Process Hub');
+assert.ok(pendingControls<archivePanel.indexOf('aria-label="Modo de visualização dos processos"'));
+assert.ok(archivePanel.includes("generatePendingArchiveGuide('filtered')")&&archivePanel.includes("generatePendingArchiveGuide('selected')"));
 assert.ok(archivePanel.includes('exportPendingArchiveGuidePdf(candidates,stages,scope'));
 
 // Os responsáveis vêm da matriz do Identity Manager, não de nomes digitados.

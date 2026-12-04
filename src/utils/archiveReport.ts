@@ -117,7 +117,7 @@ export function createArchiveReportPdf(
  const width=doc.internal.pageSize.getWidth();
  const height=doc.internal.pageSize.getHeight();
  const timestamp=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
- const title=pendingGuide?'GUIA DE ENCAMINHAMENTO AO ARQUIVO':'RELATÓRIO DE PROCESSOS ENCAMINHADOS PARA O ARQUIVO';
+ const title=pendingGuide?'RELATÓRIO DE PROCESSOS PENDENTES DE ENVIO AO ARQUIVO':'RELATÓRIO DE PROCESSOS ENCAMINHADOS PARA O ARQUIVO';
  const y=drawReportHeader(doc,title,[
   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
   pendingGuide?'Processos: '+rows.length+' | Pendentes de envio | Entrega não confirmada':'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
@@ -192,7 +192,7 @@ export function createArchiveReportPdf(
   doc.setFont('helvetica','normal');
   doc.setFontSize(7);
   doc.setTextColor(100,116,139);
-  doc.text(pendingGuide?'Guia emitida antes da entrega - recebimento sujeito à confirmação':'Relatório de consulta - não representa protocolo de arquivamento',14,height-8);
+  doc.text(pendingGuide?'Relatório emitido antes da entrega - recebimento sujeito à confirmação':'Relatório de consulta - não representa protocolo de arquivamento',14,height-8);
   doc.text('Página '+page+' de '+totalPages,width-14,height-8,{align:'right'});
  }
  return doc;
@@ -209,5 +209,5 @@ export function exportArchiveReportPdf(tasks:ProcessTask[],stages:Stage[],scope:
 export function exportPendingArchiveGuidePdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner,receiver?:ArchiveReportSigner){
  const issuedAt=new Date();
  const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer,true,receiver);
- downloadPdf(doc,'Guia_Encaminhamento_Arquivo_'+(scope==='selected'?'Selecionados_':'')+currentRemittanceDay(issuedAt)+'.pdf');
+ downloadPdf(doc,'Relatorio_Pendentes_Arquivo_'+(scope==='selected'?'Selecionados_':'')+currentRemittanceDay(issuedAt)+'.pdf');
 }
