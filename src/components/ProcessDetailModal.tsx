@@ -169,6 +169,7 @@ interface ProcessDetailModalProps {
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
   onSavePaymentEntriesConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
+  onSaveSaleModality?: (task:ProcessTask,value:NonNullable<ProcessTask['saleModality']>)=>Promise<boolean>;
   diagnosticSyncState?:ProcessDiagnosticContext['syncState'];
   onRecordAnalysisStart?:(task:ProcessTask,startedAt:string)=>Promise<void>;
   onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
@@ -201,6 +202,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onUpdateTask,
   onSavePaymentEntriesConfirmed,
   onSaveAdminTaskConfirmed,
+  onSaveSaleModality,
   onSaveApprovalForwardingConfirmed,
   onSaveEffectiveApprovalTime,
   onRecordAnalysisStart,
@@ -1478,7 +1480,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <button type="button" disabled={index===summaryOrder.length-1} onClick={()=>move(1)} title="Mover grupo para baixo" aria-label="Mover grupo para baixo" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5"/></button>
                 </div>;
                 if(group==='client')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Dados do cliente e informações específicas</h3>{controls}</div>
-                  <ProcessClientTab task={task} showCustomFields={false}/></section>;
+                  <ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality={canEditAdmin?onSaveSaleModality:undefined}/></section>;
                 if(group==='custom')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Informações específicas do tipo de processo</h3>{controls}</div>
                   {task.customFields&&Object.keys(task.customFields).length>0
                     ?<ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields/>
