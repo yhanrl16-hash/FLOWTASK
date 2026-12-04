@@ -20,6 +20,21 @@ export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id
   tx.set(ref,value);
  });
 }
+/** Atualiza somente o cargo, sem sobrescrever responsabilidades ou criar uma conta. */
+export async function updateWorkflowParticipantJobTitle(id:string,jobTitle:string,actor:AccountProfile){
+ if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores podem vincular cargos.');
+ const title=jobTitle.trim();
+ if(title.length>120)throw Error('Cargo inválido.');
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(participants,id),snapshot=await tx.get(ref);
+  if(!snapshot.exists())throw Error('Participante não encontrado.');
+  const current=snapshot.data() as WorkflowParticipant;
+  if(!current.active)throw Error('Selecione um participante ativo.');
+  const updated={...current,jobTitle:title,updatedAt:new Date().toISOString()};
+  validateWorkflowParticipant(updated);
+  tx.update(ref,{jobTitle:updated.jobTitle,updatedAt:updated.updatedAt});
+ });
+}
 export async function assignWorkflowParticipants(processId:string,ids:Partial<Record<WorkflowFunction,string>>,actor:AccountProfile){
  if(!canEditProcess(actor))throw Error('Sem permissão para editar responsáveis do processo.');
  return runTransaction(accessDb,async tx=>{
