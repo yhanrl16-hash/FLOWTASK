@@ -7,7 +7,7 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
 import {contextualSettingsForView} from '../utils/contextualSettings';
 
-export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onNavigateHome,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
+export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onNavigateHome,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings,onOpenArchiveSettings}:{ 
  view:NavView;
  dashboardTab?:'overview'|'reports'|'intelligence'|'automation';
  processTab?:'list'|'queue';
@@ -21,6 +21,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
  onOpenSettings?:(section:ParameterSection)=>void;
  onOpenDashboardSettings?:()=>void;
  onOpenCalendarSettings?:()=>void;
+ onOpenArchiveSettings?:()=>void;
 }){
  const heading=resolveNavigationHeading(view,{dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection});
  const [open,setOpen]=useState(false);
@@ -57,7 +58,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
     </div>
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
      {view!=='dashboard'&&<WindowGlobe/>}
-    {((onOpenSettings&&sections.length>0)||calendarSettings)&&
+    {((onOpenSettings&&sections.length>0)||calendarSettings||(view==='archive'&&onOpenArchiveSettings))&&
      <div ref={menuRef} className="relative shrink-0">
       <button type="button" aria-label={`Configurações da aba ${heading.title}`} title="Configurações desta aba"
        aria-haspopup="menu" aria-expanded={open} aria-controls="ft-contextual-settings-menu"
@@ -75,6 +76,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
          <span className="block text-sm font-semibold text-cyan-100">Organização da Dashboard</span>
          <span className="mt-1 block text-xs leading-relaxed text-slate-300">Exibir ou ocultar os ícones de movimentação das janelas.</span>
         </button>}
+       {view==='archive'&&onOpenArchiveSettings&&<button type="button" role="menuitem" onClick={()=>{setOpen(false);onOpenArchiveSettings();}} className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"><span className="block text-sm font-semibold text-cyan-100">Organização da Central de Arquivo</span><span className="mt-1 block text-xs leading-relaxed text-slate-300">Empilhar funcionalidades sem alterar a visualização dos processos.</span></button>}
        {calendarSettings&&<button type="button" role="menuitem" onClick={()=>{setOpen(false);onOpenCalendarSettings?.();}} className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-800"><span className="block text-sm font-semibold text-cyan-100">Google Calendar e expediente SLA</span><span className="mt-1 block text-xs text-slate-300">Conexão, sincronização, dias e horários de trabalho.</span></button>}
        {onOpenSettings&&sections.map(section=><button key={section.id} type="button" role="menuitem"
         onClick={()=>{setOpen(false);onOpenSettings(section.id);}}
