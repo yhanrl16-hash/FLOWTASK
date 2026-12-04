@@ -1,3 +1,4 @@
+import {mergeJudicialDocuments,judicialReviewRuleApplies} from '../utils/judicialReviewChecklist';
 import {paymentAllocationsFromEntries,isSplitPaymentAllocation} from '../utils/adminPaymentSynchronization';
 import './reviewDocumentGrid.css';
 import {mergeBilateralDocuments,bilateralDocumentGroup,bilateralReviewRuleApplies,BILATERAL_FILE_ORDER} from '../utils/bilateralReviewChecklist';
@@ -403,6 +404,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [clientIncludedInSpc,setClientIncludedInSpc]=useSessionDraftState<'sim'|'nao'|''>(userId,draftScope,'clientIncludedInSpc',initial.conferenceData?.clientIncludedInSpc??'');
   const [commissionSaleNumber,setCommissionSaleNumber]=useSessionDraftState<string>(userId,draftScope,'commissionSaleNumber',initial.conferenceData?.commissionSaleNumber||'');
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
+    if(task.category==='Acordo Jurídico'&&mode==='review')return mergeJudicialDocuments(initial.conferenceData?.documents||[]);
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
       if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
@@ -420,6 +422,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // preservado em dados históricos, nem tocar no formulário administrativo.
   React.useEffect(()=>{
     if(mode!=='review')return;
+    if(task.category==='Acordo Jurídico'){
+      setConferenceDocs(previous=>{const next=mergeJudicialDocuments(previous);return JSON.stringify(next)===JSON.stringify(previous)?previous:next;});
+      return;
+    }
     if(task.category==='Distrato Bilateral'){
       setConferenceDocs(previous=>{const next=mergeBilateralDocuments(previous);return JSON.stringify(next)===JSON.stringify(previous)?previous:next;});
       return;
@@ -443,9 +449,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const isAraguaina=isAraguainaReviewProcess(task);
   const conferenceRules = activeReviewRules(allConferenceRules)
+    .filter(rule=>judicialReviewRuleApplies(rule,task.category))
     .filter(rule=>bilateralReviewRuleApplies(rule,task.category,conferenceDocs))
     .filter(rule=>rule.id!==EXTRAJUDICIAL_PROPERTY_RULE.id||conferenceDocs.some(doc=>doc.id==='doc-10'))
-    .filter(rule=>rule.id!==IPTU_PROPERTY_RULE.id||conferenceDocs.some(doc=>doc.id==='doc-11'))
+    .filter(rule=>rule.id!==IPTU_PROPERTY_RULE.id||conferenceDocs.some(doc=>doc.id==='doc-11'||doc.id==='judicial-debt-extract'))
     .filter(rule=>rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguaina)
     .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
     // Processos antigos têm o texto da SPE salvo. Corrigir a visualização e o
@@ -671,7 +678,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const generateConferenceSummaryText = () => {
     const lines = [
-      task.category==='Distrato Bilateral'?'=== RESUMO DE CONFERÊNCIA DE RESCISÃO BILATERAL ===':'=== RESUMO DE CONFERÊNCIA DE CANCELAMENTO ADMINISTRATIVO ===',
+      task.category==='Acordo Jurídico'?'=== RESUMO DE CONFERÊNCIA DE ACORDO JUDICIAL ===':task.category==='Distrato Bilateral'?'=== RESUMO DE CONFERÊNCIA DE RESCISÃO BILATERAL ===':'=== RESUMO DE CONFERÊNCIA DE CANCELAMENTO ADMINISTRATIVO ===',
       `Processo: ${task.processNumber} | Cliente: ${task.clientName || 'N/A'}`,
       `Imóvel: ${task.enterprise || 'Loteamento'} - Quadra ${task.quadra || '-'} Lote ${task.lote || '-'}`,
       `Data da Conferência: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`,
@@ -735,7 +742,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       resolvedPendingIds,
       reopenedPendingIds,
       documents: mergeAdminReviewDocuments(conferenceDocs,task).map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
-      rules: [...conferenceRules,...allConferenceRules.filter(rule=>!conferenceRules.some(active=>active.id===rule.id)&&(task.category==='Distrato Bilateral'||(!isAraguaina&&rule.id===ARAGUAINA_NOTICE_RULE_ID)))],
+      rules: [...conferenceRules,...allConferenceRules.filter(rule=>!conferenceRules.some(active=>active.id===rule.id)&&(task.category==='Acordo Jurídico'||task.category==='Distrato Bilateral'||(!isAraguaina&&rule.id===ARAGUAINA_NOTICE_RULE_ID)))],
       clientBlocks,
       hasClientBlockChecked,
       consultationResult,
