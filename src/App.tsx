@@ -1951,7 +1951,7 @@ export function App() {
               </>}
               {effectiveSettingsTab === 'advanced' && <AdvancedSettingsView tasks={tasks}
                 isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>}
-              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
+              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView stages={stages} />}
               {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
               {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
