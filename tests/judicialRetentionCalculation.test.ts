@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {calculateJudicialScenario,judicialPaidCents,selectedJudicialScenario,type JudicialCalculation} from '../src/utils/judicialRetentionCalculation';
+import {calculateJudicialScenario,judicialPaidCents,selectedJudicialScenario,buildJudicialDistratoData,judicialCalculationFromTask,judicialDistratoDraft,type JudicialCalculation} from '../src/utils/judicialRetentionCalculation';
 import {calculateInstallmentsSchedule} from '../src/utils/processCalculations';
 const data:JudicialCalculation={
  paid:{principal:14185.54,interest:0,correction:2707.26,addition:58.09,discount:240.56,cession:0},
@@ -31,3 +31,14 @@ assert.throws(()=>calculateJudicialScenario({},data.original));
 assert.throws(()=>calculateJudicialScenario(data.paid,{rows:[]}));
 assert.equal(calculateJudicialScenario({principal:100},{rows:[{id:'x',description:'Retenção',mode:'fixed',basis:'free',amount:110}]}).balanceCents,-1000);
 console.log('Acordo jurídico: bases independentes, arredondamento, aditivo e parcelas conferidos.');
+
+const savedDistrato=buildJudicialDistratoData(data);
+assert.equal(savedDistrato.totalPaidAmount,16710.33);
+assert.equal(savedDistrato.calculatedRetentionAmount,8943.29);
+assert.equal(savedDistrato.totalToReceive,7767.04);
+assert.equal(selectedJudicialScenario(savedDistrato.judicialCalculation)?.refundCents,894329);
+const legacy={category:'Acordo Jurídico',agreementData:{judicialCalculation:{...data,selected:'original'}}} as Parameters<typeof judicialCalculationFromTask>[0];
+assert.equal(judicialCalculationFromTask(legacy)?.selected,'original');
+assert.equal(judicialCalculationFromTask({...legacy,distratoData:savedDistrato})?.selected,'addendum');
+assert.equal(judicialDistratoDraft({...legacy,distratoData:savedDistrato}).paid.principal,14185.54);
+assert.equal(judicialCalculationFromTask({...legacy,category:'Distrato Unilateral'}),undefined);
