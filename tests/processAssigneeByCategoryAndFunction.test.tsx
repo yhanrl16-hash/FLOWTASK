@@ -98,7 +98,7 @@ console.log('Responsáveis por função: configuração por categoria, atribuiç
 
 const identityManager=readFileSync('src/components/AccountManagementView.tsx','utf8');
 assert.ok(identityManager.includes("id:'stageResponsibilities',label:'Responsáveis por etapa'"));
-assert.ok(identityManager.includes('<ProcessAssigneeSettings actor={profile} users={users}/>'));
+assert.ok(identityManager.includes('<ProcessAssigneeSettings actor={profile} users={users} stages={stages}/>'));
 
 const participant={id:'p1',name:'Recebedor externo',department:'Arquivo',jobTitle:'Arquivista',active:true,linkedUserId:'',functions:[],createdAt:'2026-12-04',createdBy:'admin',updatedAt:'2026-12-04'};
 const directory=buildAssigneeDirectory(users,[participant]);
@@ -107,3 +107,8 @@ assert.equal(validateProcessAssigneeRules(participantRules,directory),null);
 assert.equal(selectConfiguredAssignee('Distrato Unilateral',participantRules,directory,stage('Arquivo'))?.name,participant.name);
 assert.equal(selectConfiguredAssignee('Distrato Unilateral',participantRules,buildAssigneeDirectory(users,[{...participant,active:false}]),stage('Arquivo')),null);
 assert.ok(markup.includes('Participantes cadastrados'));
+
+const specific:ProcessAssigneeRules={...rules,byStage:{'Distrato Unilateral':{'custom-stage':users[0].id}}};
+assert.equal(validateProcessAssigneeRules(specific,users),null);
+assert.equal(selectConfiguredAssignee('Distrato Unilateral',specific,users,{...stage('Etapa personalizada'),id:'custom-stage'})?.id,users[0].id);
+assert.ok(markup.includes('Responsáveis por etapa do fluxo'));
