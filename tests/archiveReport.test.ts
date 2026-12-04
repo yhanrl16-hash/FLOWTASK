@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildAssigneeDirectory,participantAssigneeId} from '../src/utils/processAssigneeRouting';
-import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier,archiveReportLoteamento,resolveArchiveReportSignatures} from '../src/utils/archiveReport';
+import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier,archiveReportLoteamento,archiveReportFontSize,resolveArchiveReportSignatures} from '../src/utils/archiveReport';
 import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
 import type {ProcessTask,Stage} from '../src/types';
 
@@ -67,8 +67,8 @@ const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2
 const data=doc.output();
 assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
-assert.ok(data.includes('(12345)')&&data.includes('(67890)'),'ID cadastral em coluna independente');
-for(const header of ['ID','VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO'])assert.ok(data.includes(header),'Cabeçalho: '+header);
+assert.ok(!data.includes('(12345)')&&!data.includes('(67890)'),'ID cadastral omitido do PDF');
+for(const header of ['VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO'])assert.ok(data.includes(header),'Cabeçalho: '+header);
 assert.ok(!data.includes('ID: 12345'),'Não concatenar ID ao titular');
 assert.ok(data.includes('(004321)'),'Número da venda em coluna independente, preservando zeros');
 assert.ok(data.includes('Não informado'),'Ausência de venda sinalizada sem inventar número');
@@ -153,3 +153,8 @@ const externalSignatures=resolveArchiveReportSignatures([archived],{byFunction:{
 assert.equal(externalSignatures.receiver?.name,'RECEBEDOR SEM LOGIN');
 assert.equal(externalSignatures.receiver?.jobTitle,'ARQUIVISTA EXTERNO');
 assert.ok(createArchiveReportPdf([archived],stages,'filtered',new Date('2026-12-04T18:00:00Z'),externalSignatures.sender,false,externalSignatures.receiver).output().includes('ARQUIVISTA EXTERNO'));
+
+assert.equal(archiveReportFontSize(20,30,8),8);
+assert.equal(archiveReportFontSize(40,35,8),7);
+assert.equal(archiveReportFontSize(100,30,8),6);
+assert.ok(!guide.includes('(67890)'),'Guia de pendentes também omite o ID');
