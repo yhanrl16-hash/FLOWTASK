@@ -14,7 +14,7 @@ export function WorkflowParticipantsSection({actor,accounts,jobTitles,initialPar
  const reset=()=>{setEditing(null);setName('');setDepartment('');setJobTitle('');setJobTitleChanged(false);setFunctions([]);setLinked('');};
  const action=async(fn:()=>Promise<void>,success:string)=>{setBusy(true);setError('');setMessage('');try{await fn();setMessage(success);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  return <section aria-label="Participantes sem login" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
-  <div className="flex justify-between gap-2"><h2 className="text-lg font-bold text-blue-950">{editing?'Editar cadastro operacional':'Cadastrar pessoa sem login'}</h2>{onClose&&<button type="button" onClick={onClose} className="rounded border px-3 py-1 text-xs">Fechar</button>}</div>
+  <div className="flex justify-between gap-2"><h2 className="text-lg font-bold text-blue-950">{editing?'Editar cadastro operacional':'Cadastrar pessoa sem login'}</h2>{onClose&&<button type="button" disabled={busy} onClick={onClose} className="rounded border px-3 py-1 text-xs">Fechar</button>}</div>
   <p className="text-sm text-slate-600">Cadastre as responsabilidades operacionais de cada participante. Não é necessário e-mail ou senha. Depois, você pode vincular uma conta real. Função operacional não concede acesso nem registra uma aprovação.</p>
   {jobTitles.error&&<p role="alert" className="text-sm text-red-700">Não foi possível carregar o catálogo de cargos: {jobTitles.error}</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{message&&<p role="status" className="text-sm text-emerald-800">{message}</p>}
