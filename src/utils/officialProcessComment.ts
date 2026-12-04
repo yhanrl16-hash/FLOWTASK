@@ -328,11 +328,13 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
  const gross=amount(a.agreementAmount)?a.agreementAmount:undefined;
  const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
  const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
+ const otherDiscounts=positive(a.agreementDiscountTotal)?a.agreementDiscountTotal:0;
  const net=amount(a.netAmountToReceive)?a.netAmountToReceive:
-  amount(gross)?Math.max(0,Math.round((gross-(withheld||0)-(a.lawyerFeesIncludedInAgreement?(legalFees||0):0))*100)/100):undefined;
+  amount(gross)?Math.max(0,Math.round((gross-otherDiscounts-(withheld||0)-(a.lawyerFeesIncludedInAgreement?(legalFees||0):0))*100)/100):undefined;
  const grossText=amount(gross)?(a.lawyerFeesIncludedInAgreement&&legalFees?`O VALOR TOTAL DO ACORDO É DE ${money(gross)}.`:`O CLIENTE POSSUI ${money(gross)} A SEREM RESTITUIDOS.`):'VALOR DO ACORDO NÃO INFORMADO.';
  const retention=withheld?`DESSE MONTANTE, FOI RETIDO O VALOR DE ${money(withheld)}${a.iptuPeriod?`, REFERENTE AO IPTU DE ${upper(a.iptuPeriod)}`:''}, JA QUITADO PELA EMPRESA.`:'DESSE MONTANTE, NÃO HOUVE RETENÇÃO DE IPTU.';
  lines.push(grossText+' '+retention);
+ if(otherDiscounts>0)lines.push(`DESCONTOS ADICIONAIS DO ACORDO: ${money(otherDiscounts)}.`);
  if(a.lawyerFeesIncludedInAgreement&&legalFees)lines.push(`DO MONTANTE DO ACORDO, ${money(legalFees)} DESTINAM-SE A HONORÁRIOS ADVOCATÍCIOS.`);
  const applicant=validRows(a.applicantInstallments);
  const count=applicant.length||a.installmentsCount||0;
