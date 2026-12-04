@@ -18,6 +18,7 @@ const html=judicialCommentHtml(text);
 assert.match(html,/<strong style="color:#c00000;font-weight:700">R\$ 8\.500,00<\/strong>/);
 assert.match(html,/<strong style="font-weight:700">12\/01\/2027<\/strong>/);
 assert.ok(!html.includes('<br><br>'));
+assert.equal(JUDICIAL_COMMENT_LINE_HEIGHT,2.1);
 assert.ok(html.includes('line-height:'+JUDICIAL_COMMENT_LINE_HEIGHT+';'));
 assert.equal(compactJudicialCommentLines('A\r\n \r\nB\n\nC'),'A\nB\nC');
 assert.equal(compactJudicialCommentLines('A\nB'),'A\nB');

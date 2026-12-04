@@ -1,5 +1,5 @@
 /** Espaçamento visual por altura de linha, sem inserir parágrafos vazios. */
-export const JUDICIAL_COMMENT_LINE_HEIGHT=1.85;
+export const JUDICIAL_COMMENT_LINE_HEIGHT=2.1;
 export const compactJudicialCommentLines=(text:string):string=>text.replace(/\r\n|\r/g,'\n').replace(/\n(?:[ \t]*\n)+/g,'\n');
 export type JudicialEmphasis='normal'|'important'|'critical';
 export type JudicialCommentPart={text:string;level:JudicialEmphasis};

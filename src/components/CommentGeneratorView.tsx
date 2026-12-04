@@ -249,11 +249,11 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
        <textarea aria-label="Texto manual do comentário selecionado"
         value={effectiveText('comment',output)} onChange={event=>updateManual('comment',event.target.value)}
         rows={12} maxLength={30000} placeholder="Digite o comentário com valores, datas, parcelas e observações próprias, sem modificar o processo."
-        className="block min-h-40 w-full rounded-xl border border-indigo-300 bg-white p-4 font-mono text-sm leading-6 text-slate-950"/>:
-       <pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{selected?<ClickableFinancialText text={output} task={selected} onNavigate={onNavigateToProcess?tab=>onNavigateToProcess(selected,tab):undefined}/>: 'Selecione um processo para gerar o texto.'}</pre>}
+        className={`block min-h-40 w-full rounded-xl border border-indigo-300 bg-white p-4 font-mono text-sm leading-6 text-slate-950 ${model==='official'?'ft-official-comment-spacing':''}`}/>:
+       <pre className={`min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300 ${model==='official'?'ft-official-comment-spacing':''}`}>{selected?<ClickableFinancialText text={output} task={selected} onNavigate={onNavigateToProcess?tab=>onNavigateToProcess(selected,tab):undefined}/>: 'Selecione um processo para gerar o texto.'}</pre>}
       {manualMode('comment')&&selected&&<p className="text-xs font-semibold text-amber-800">Modo manual: o texto digitado prevalece na cópia e no salvamento. Não modifica valores, parcelas nem dados no processo. Confira as informações antes de utilizar.</p>}
      </section>
-     {compare&&selected&&<div className="ft-comment-compare"><div><h3 className="text-xs font-bold">Versão automática</h3><pre>{output}</pre></div><div><h3 className="text-xs font-bold">Versão atual</h3><pre>{effectiveOutput}</pre></div></div>}
+     {compare&&selected&&<div className="ft-comment-compare"><div><h3 className="text-xs font-bold">Versão automática</h3><pre className={model==='official'?'ft-official-comment-spacing':undefined}>{output}</pre></div><div><h3 className="text-xs font-bold">Versão atual</h3><pre className={model==='official'?'ft-official-comment-spacing':undefined}>{effectiveOutput}</pre></div></div>}
      {showHistory&&<section aria-label="Históricos contábeis do distrato" className="space-y-2">
       <h3 className="text-sm font-bold">Históricos contábeis — A pagar (36) e Pago (24)</h3>
       <p className="text-xs text-slate-500">Tokens [pgto_NumNF] e [pgto_NomeFornecedor] são referências do sistema contábil, não campos adicionais de cadastro neste gerador.</p>
