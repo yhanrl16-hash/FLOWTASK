@@ -36,7 +36,7 @@ const property=(task:ProcessTask)=>{
 /** Cabeçalho cadastral separado do corpo editável. Mantém o identificador
  * tributário curto dentro do bloco de IPTU, que não é o título da tarefa. */
 export function officialCommentIdentity(task:ProcessTask):string{
- return task.category==='Distrato Bilateral'?taskNameWithSale(task):property(task)||taskNameWithSale(task);
+ return task.category==='Acordo Jurídico'?judicialTaskIdentity(task):task.category==='Distrato Bilateral'?taskNameWithSale(task):property(task)||taskNameWithSale(task);
 }
 const legacyJudicialIdentity=(task:ProcessTask)=>{
  const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
@@ -183,9 +183,6 @@ function iptuPayment(task:ProcessTask){
  }
  return 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.';
 }
-const reason=(task:ProcessTask)=>
- upper(withoutPendingReviewBlock(task.agreementData?.terminationReason||task.adminCancellationData?.terminationReason||''));
-const addReason=(task:ProcessTask)=>reason(task)?`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${reason(task).replace(/\.+$/,'')}.`:'';
 export function judicialTerminationReason(task:ProcessTask):string{
  const value=task.agreementData?.terminationReason?.trim()||task.adminCancellationData?.terminationReason?.trim()||Object.entries(task.customFields||{}).find(([key])=>key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()==='MOTIVO DO DISTRATO')?.[1]||'';
  return upper(withoutPendingReviewBlock(value.replace(/(?:&#x20;|&#32;|&nbsp;)/gi,' '))).replace(/^MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE:\s*/i,'').replace(/\.+$/,'').trim();
