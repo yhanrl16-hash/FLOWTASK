@@ -233,6 +233,8 @@ export interface SettlementAgreementData {
   // Acordo Jurídico (Cancelamento sob Acordo Judicial)
   agreementAmount: number; // Valor do Acordo
   financialAddendumAmount?: number;
+  /** Demonstrativos independentes, com seleção explícita do valor do acordo. */
+  judicialCalculation?: import('../utils/judicialRetentionCalculation').JudicialCalculation;
   lawyerFeesIncludedInAgreement?: boolean;
   manualApplicantSchedule?: boolean;
   manualLawyerSchedule?: boolean;
