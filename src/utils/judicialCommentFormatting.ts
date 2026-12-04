@@ -13,6 +13,7 @@ const important=[
  /\b\d{2}\/\d{2}\/\d{4}\b/g,
  /N[ÃA]O HAVER[ÁA] PAGAMENTO DE HONOR[ÁA]RIOS ADVOCAT[ÍI]CIOS|\bHAVER[ÁA] PAGAMENTO DE HONOR[ÁA]RIOS ADVOCAT[ÍI]CIOS|DESTINAM-SE A HONOR[ÁA]RIOS ADVOCAT[ÍI]CIOS/gi,
  /MOTIVO DO CANCELAMENTO(?: RELATADO PELO CLIENTE)?:[^\n]*/gi,
+ /^ID(?: DO CLIENTE)?\s*:[^\r\n]*/gim,
  /\b(?:QD|QUADRA|LT|LOTE)\s+\d+[A-Z0-9-]*/gi,
  /\bN[ÃA]O INFORMAD[OA]\b|\bDIVERG[ÊE]NCIA\b|\bATEN[ÇC][ÃA]O\b/gi,
 ];
