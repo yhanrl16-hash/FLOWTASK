@@ -274,7 +274,7 @@ service cloud.firestore {
    return changed.hasOnly([
      'currentStageId','currentStageStartedAt','currentStageDeadlineAt','slaPause',
      'isOverdueEver','timers','history','auditLogs','comments',
-     'paymentDate','paymentProcessNumber','currentAssignee','previousAssignee',
+     'paymentDate','paymentProcessNumber','currentAssignee','currentAssigneeId','previousAssignee',
      'assignedAt','department'
     ])
     && changed.hasAll(['currentStageId','currentStageStartedAt','currentStageDeadlineAt','timers','history','auditLogs','comments'])
@@ -294,10 +294,10 @@ service cloud.firestore {
   // but cannot change financial, customer, or unrelated process fields.
   function transferOnlyChange(){
    return request.resource.data.task.diff(resource.data.task).affectedKeys()
-    .hasOnly(['previousAssignee','currentAssignee','department','assignedAt','history','auditLogs']) &&
+    .hasOnly(['previousAssignee','currentAssignee','currentAssigneeId','department','assignedAt','history','auditLogs']) &&
     request.resource.data.task.currentAssignee is string &&
     request.resource.data.task.currentAssignee.size()>0 &&
-    request.resource.data.task.currentAssignee!=resource.data.task.currentAssignee &&
+    (request.resource.data.task.currentAssignee!=resource.data.task.currentAssignee || request.resource.data.task.get('currentAssigneeId','')!=resource.data.task.get('currentAssigneeId','')) &&
     request.resource.data.task.history is list &&
     request.resource.data.task.auditLogs is list &&
     request.resource.data.task.history.size()==resource.data.task.history.size()+1 &&
