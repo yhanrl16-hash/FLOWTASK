@@ -1,4 +1,4 @@
-import {collection,doc,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction} from 'firebase/firestore';
+import {collection,doc,documentId,getDocFromServer,getDocsFromServer,onSnapshot,query,where,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import {canEditProcess,type AccountProfile} from './accessPolicy';
 import {validateWorkflowParticipant,selectWorkflowParticipants,withWorkflowParticipants,workflowAccountReference,type WorkflowParticipant,type WorkflowFunction} from '../utils/workflowParticipants';
@@ -49,13 +49,18 @@ export async function updateWorkflowParticipantJobTitle(id:string,jobTitle:strin
 }
 export async function assignWorkflowParticipants(processId:string,ids:Partial<Record<WorkflowFunction,string>>,actor:AccountProfile){
  if(!canEditProcess(actor))throw Error('Sem permissão para editar responsáveis do processo.');
+ // The official active directory is readable across departments via a constrained list query.
+ // Do not widen individual account read permissions to support operational assignments.
+ const accountIds=[...new Set(Object.values(ids).filter((id):id is string=>typeof id==='string'&&id.startsWith('account:')).map(id=>id.slice(8)))];
+ if(accountIds.some(id=>!id||id.includes('/'))||accountIds.length>10)throw Error('Identificadores de contas inválidos.');
+ const accountDirectory=accountIds.length?(await getDocsFromServer(query(collection(accessDb,'flowtaskAccounts'),where('active','==',true),where(documentId(),'in',accountIds)))).docs.map(r=>workflowAccountReference({...r.data() as AccountProfile,id:r.id})):[];
  return runTransaction(accessDb,async tx=>{
   const ref=doc(accessDb,'flowtaskProcesses',processId),snapshot=await tx.get(ref);
   if(!snapshot.exists())throw Error('O processo foi excluído em outra sessão.');
   const chosen=[...new Set(Object.values(ids).filter(Boolean))];
   const records=await Promise.all(chosen.map(async id=>{
    if(!id)return undefined;
-   if(id.startsWith('account:')){const uid=id.slice(8);if(!uid||uid.includes('/'))throw Error('Identificador de conta inválido.');const r=await tx.get(doc(accessDb,'flowtaskAccounts',uid));return r.exists()?workflowAccountReference({...r.data() as AccountProfile,id:uid}):undefined;}
+   if(id.startsWith('account:'))return accountDirectory.find(account=>account.id===id);
    const r=await tx.get(doc(participants,id));return r.exists()?{...r.data() as WorkflowParticipant,id}:undefined;
   }));
   const directory=records.filter((r):r is WorkflowParticipant=>r!==undefined);
