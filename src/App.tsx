@@ -1229,7 +1229,7 @@ export function App() {
     const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},assigneeDirectory,nowIso,newStage);
     const assignee=assigned.currentAssignee;
     const assigneeDept=assigned.department;
-    const assigneeChanged=assigned.currentAssignee!==task.currentAssignee;
+    const assigneeChanged=assigned.currentAssignee!==task.currentAssignee||assigned.currentAssigneeId!==task.currentAssigneeId;
 
     const updatedTask: ProcessTask = {
       ...task,
@@ -1238,6 +1238,7 @@ export function App() {
       currentStageStartedAt: nowIso,
       currentStageDeadlineAt: newDeadlineIso,
       currentAssignee: assignee,
+      currentAssigneeId:assigned.currentAssigneeId,
       previousAssignee: assigneeChanged?task.currentAssignee:task.previousAssignee,
       assignedAt:assigneeChanged?nowIso:task.assignedAt,
       department: assigneeDept,
@@ -1324,21 +1325,22 @@ export function App() {
     return true;
   };
 
-  const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string) => {
+  const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string,accountId?:string) => {
     if (!taskForTransfer) return;
     if (!authorizeProcessAction(currentUser, 'transfer')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
 
     const task = taskForTransfer;
     const nowIso = new Date().toISOString();
-    const targetUser = users.find((u) => u.name === newAssigneeName && u.active !== false);
-    const targetParticipant = participantId ? transferParticipants.find(p=>p.id===participantId && p.active && !p.linkedUserId && p.name===newAssigneeName) : undefined;
+    const targetUser = !participantId&&accountId?users.find(u=>u.id===accountId&&u.active===true):undefined;
+    const targetParticipant = participantId ? transferParticipants.find(p=>p.id===participantId && p.active && !p.linkedUserId) : undefined;
     if(!targetUser&&!targetParticipant){window.alert('O responsável escolhido não está mais ativo ou disponível.');return;}
 
     const updatedTask: ProcessTask = {
       ...task,
       previousAssignee: task.currentAssignee,
-      currentAssignee: newAssigneeName,
-      department: targetParticipant?.department || targetUser?.department || task.department,
+      currentAssignee: targetParticipant?.name||targetUser!.name,
+      currentAssigneeId:targetParticipant?'participant:'+targetParticipant.id:targetUser!.id,
+      department: targetParticipant?.department ?? targetUser?.department ?? task.department,
       assignedAt: nowIso,
       history: [
         {
