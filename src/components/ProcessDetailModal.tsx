@@ -27,6 +27,7 @@ import {savedPaymentContext} from '../utils/stageRecordedContext';
 import {useAutomaticTaskName} from './ProcessIdentityEditor';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessIdentityMarquee} from './ProcessIdentityMarquee';
+import {ProcessHeaderResizeHandle,clampIdentityWidth} from './ProcessHeaderResizeHandle';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
 import {PROCESS_FOLDER_PATH_PENDING_ID,missingProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {
@@ -289,6 +290,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const fusionRef=React.useRef<HTMLDivElement>(null);
   const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
   const [fusionScrolled,setFusionScrolled]=useState(false);
+  const [headerIdentityWidth,setHeaderIdentityWidth]=useSessionDraftState<number|null>(currentUser.id,'process-header-layout','identityWidth',null);
+  const adjustedIdentityWidth=typeof headerIdentityWidth==='number'?clampIdentityWidth(headerIdentityWidth):null;
   React.useEffect(()=>{
     const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!fusionRef.current?.contains(event.target))setFusionPopup(null);};
     const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setFusionPopup(null);};
@@ -1181,7 +1184,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       <div className="ft-process-layout ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col">
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <div className="ft-process-fixed-header ft-fusion-header">
-          <div className={`ft-process-topbar${fusionImmersive&&fusionScrolled?' ft-fusion-topbar-hidden':''}`}>
+          <div className={`ft-process-topbar${fusionImmersive&&fusionScrolled?' ft-fusion-topbar-hidden':''}`} style={adjustedIdentityWidth===null?undefined:{'--ft-identity-preferred-width':adjustedIdentityWidth+'%'} as React.CSSProperties}>
       <aside aria-label="Identificação da tarefa"
         className="ft-floating-process-identity  flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg focus-within:ring-2 focus-within:ring-sky-400">
         <div className="ft-process-identity-lines min-w-0 flex-1"><ProcessIdentityMarquee identity={taskIdentity}/><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span className="ft-fusion-category">{task.category}</span><span aria-hidden="true"> · </span><span title="Responsável pelo processo">{task.currentAssignee || 'Responsável não informado'}</span></div></div>
@@ -1191,6 +1194,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </button>
         <span role="status" className="sr-only">{identityCopyStatus}</span>
       </aside>
+        <ProcessHeaderResizeHandle width={adjustedIdentityWidth} onChange={setHeaderIdentityWidth}/>
         {/* O painel vive fora das condições de aba: o MESMO controle
             de 48 horas está visível em toda a consulta do processo. */}
         <section className="ft-process-global-sla min-w-0"
