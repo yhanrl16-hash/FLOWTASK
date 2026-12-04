@@ -21,8 +21,11 @@ const judicialRuleIds=new Set(['conf-7','conf-8','conf-1','conf-2','conf-recebim
 export function judicialReviewRuleApplies(rule:AdminConferenceRuleItem,category:ProcessTask['category']){
  return category!=='Acordo Jurídico'||judicialRuleIds.has(rule.id);
 }
+/** A revisão jurídica não exige consulta nem conferência de bloqueios. */
+export const reviewClientBlocksApply=(category:ProcessTask['category'])=>category!=='Acordo Jurídico';
 export function isObsoleteJudicialReviewPending(id:string,category:ProcessTask['category']){
- if(category!=='Acordo Jurídico')return false;
+ if(reviewClientBlocksApply(category))return false;
+ if(id.startsWith('review-pending:block:')||id==='review-pending:consultation:client-blocks')return true;
  if(id.startsWith('review-pending:doc:'))return !ids.has(id.slice('review-pending:doc:'.length));
  if(id.startsWith('review-pending:rule:'))return !judicialRuleIds.has(id.slice('review-pending:rule:'.length));
  return false;

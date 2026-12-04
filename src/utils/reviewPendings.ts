@@ -1,4 +1,4 @@
-import {judicialReviewRuleApplies,isObsoleteJudicialReviewPending} from './judicialReviewChecklist';
+import {judicialReviewRuleApplies,isObsoleteJudicialReviewPending,reviewClientBlocksApply} from './judicialReviewChecklist';
 import {stageReviewPendings} from './postApprovalRequirements';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {bilateralReviewRuleApplies} from './bilateralReviewChecklist';
@@ -51,7 +51,7 @@ export function getReviewRequirements(
         waived:Boolean(rule.notApplicable),
         notes:rule.notes,
       })),
-    {id:pendingId('consultation','client-blocks'),
+    ...(reviewClientBlocksApply(task.category)?[{id:pendingId('consultation','client-blocks'),
       description:'Revisão — Realizar a consulta cadastral de bloqueios do cliente',
       done:isDone(pendingId('consultation','client-blocks'),Boolean(conference.hasClientBlockChecked)),
       waived:false},
@@ -63,7 +63,7 @@ export function getReviewRequirements(
       done:isDone(pendingId('block',block.code),isReviewBlockChecked(block)),
       waived:Boolean(block.notApplicable),
       notes:block.notes,
-    })),
+    }))]:[]),
     // CAPYS encerra a conferência também na sequência de Pendências.
     // Preservar doc-13 mantém todos os IDs e as conclusões anteriores.
     ...documents.filter(doc=>doc.id==='doc-13').map(toDocumentRequirement),
