@@ -171,5 +171,9 @@ assert.ok(createArchiveReportPdf([archived],stages,'filtered',new Date(),latestS
 const liveIdentitySource=readFileSync('src/services/archiveReportIdentity.ts','utf8');
 assert.ok(liveIdentitySource.includes('getDocFromServer'));
 assert.ok(liveIdentitySource.includes('readProcessAssigneeRulesFromServer()'));
-assert.ok(liveIdentitySource.includes("'flowtaskParticipants',id"));
+assert.ok(liveIdentitySource.includes('participantIds.map(readWorkflowParticipantFromServer)'));
+assert.ok(readFileSync('src/services/workflowParticipants.ts','utf8').includes('getDocFromServer(doc(participants,id))'));
+const pendingExternalSignatures=resolveArchiveReportSignatures([pending],{byFunction:{[pending.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}},externalDirectory,issuer);
+const pendingExternalPdf=createArchiveReportPdf([pending],stages,'selected',new Date(),pendingExternalSignatures.sender,true,pendingExternalSignatures.receiver).output();
+assert.ok(pendingExternalPdf.includes('RECEBEDOR SEM LOGIN')&&pendingExternalPdf.includes('ARQUIVISTA EXTERNO'));
 assert.ok(archivePanel.includes('await reportSignatures(candidates)'));

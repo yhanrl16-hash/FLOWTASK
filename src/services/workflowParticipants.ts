@@ -1,9 +1,14 @@
-import {collection,doc,onSnapshot,runTransaction} from 'firebase/firestore';
+import {collection,doc,getDocFromServer,onSnapshot,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import {canEditProcess,type AccountProfile} from './accessPolicy';
 import {validateWorkflowParticipant,selectWorkflowParticipants,withWorkflowParticipants,type WorkflowParticipant,type WorkflowFunction} from '../utils/workflowParticipants';
 import type {ProcessTask} from '../types';
 const participants=collection(accessDb,'flowtaskParticipants');
+/** Mesmo cadastro oficial utilizado no Identity Manager e nas assinaturas. */
+export async function readWorkflowParticipantFromServer(id:string):Promise<WorkflowParticipant|undefined>{
+ const snapshot=await getDocFromServer(doc(participants,id));
+ return snapshot.exists()?{...(snapshot.data() as WorkflowParticipant),id}:undefined;
+}
 export const watchWorkflowParticipants=(next:(items:WorkflowParticipant[])=>void,error:(error:Error)=>void)=>onSnapshot(participants,snapshot=>next(snapshot.docs.map(d=>d.data() as WorkflowParticipant)),error);
 export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id'|'name'|'department'|'jobTitle'|'functions'|'active'|'linkedUserId'>,actor:AccountProfile){
  if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores podem cadastrar ou vincular participantes.');

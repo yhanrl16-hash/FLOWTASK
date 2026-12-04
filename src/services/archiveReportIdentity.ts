@@ -4,6 +4,7 @@ import {readProcessAssigneeRulesFromServer} from './processAssigneeSettings';
 import {buildAssigneeDirectory} from '../utils/processAssigneeRouting';
 import {resolveArchiveReportSignatures,type ArchiveReportSignatures} from '../utils/archiveReport';
 import type {WorkflowParticipant} from '../utils/workflowParticipants';
+import {readWorkflowParticipantFromServer} from './workflowParticipants';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessTask} from '../types';
 
@@ -20,9 +21,9 @@ export async function readArchiveReportSignatures(tasks:ProcessTask[],issuerId:s
  if(!issuer.active)throw Error('Cadastro do emissor inativo.');
  const [accountSnapshot,participantSnapshots]=await Promise.all([
   accountIds.length?getDocsFromServer(query(collection(accessDb,'flowtaskAccounts'),where('active','==',true),where(documentId(),'in',accountIds))):Promise.resolve(null),
-  Promise.all(participantIds.map(id=>getDocFromServer(doc(accessDb,'flowtaskParticipants',id)))),
+  Promise.all(participantIds.map(readWorkflowParticipantFromServer)),
  ]);
  const accounts=[issuer,...(accountSnapshot?.docs.map(snapshot=>snapshot.data() as AccountProfile)||[])];
- const participants=participantSnapshots.flatMap(snapshot=>snapshot.exists()?[snapshot.data() as WorkflowParticipant]:[]);
+ const participants=participantSnapshots.filter((participant):participant is WorkflowParticipant=>participant!==undefined);
  return resolveArchiveReportSignatures(tasks,rules,buildAssigneeDirectory(accounts,participants),{name:issuer.name,jobTitle:issuer.jobTitle});
 }
