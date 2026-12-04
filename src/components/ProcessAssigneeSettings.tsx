@@ -46,9 +46,9 @@ export function ProcessAssigneeSettings({actor,users}:{
   }catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível salvar.');}
   finally{setSaving(false);}
  };
- const options=(current:string)=><>
-  <option value="">Usar responsável padrão da categoria</option>
-  {active.map(user=><option key={user.id} value={user.id}>{user.name} — {user.department}</option>)}
+ const options=(current:string,role:ProcessAssigneeFunction)=><>
+  <option value="">{role==='entrega'?'Usar usuário emissor do relatório':role==='arquivo'?'Não definir recebedor no relatório':'Usar responsável padrão da categoria'}</option>
+  {active.map(user=><option key={user.id} value={user.id}>{user.name} — {user.jobTitle||'Cargo não informado'} — {user.department}</option>)}
   {current&&!active.some(user=>user.id===current)&&<option value={current} disabled>Responsável indisponível (reconfigure)</option>}
  </>;
  return <section className="space-y-4 rounded-xl border border-indigo-200 bg-white p-4" aria-label="Responsáveis por função e categoria de distrato">
@@ -56,6 +56,7 @@ export function ProcessAssigneeSettings({actor,users}:{
    <h4 className="text-sm font-bold text-indigo-950">Responsáveis por função</h4>
    <p className="text-xs font-semibold text-indigo-800">Configuração definida por categoria de distrato.</p>
    <p className="text-xs text-slate-600">Selecione a categoria e indique quem será responsável por cada função do fluxo. Ao criar ou movimentar um processo, o FLOWTASK utiliza a função correspondente à etapa de destino. Funções não configuradas utilizam o responsável padrão da categoria; se nenhum estiver definido, o responsável atual permanece. Os processos existentes não são reatribuídos retroativamente.</p>
+   <p className="text-xs text-slate-600">A guia e o relatório do Arquivo usam o nome e o cargo cadastrados para Entrega ao Arquivo e Arquivo / Recebimento. Sem entregador específico, o emissor é indicado; sem recebedor específico, a assinatura fica em branco. A indicação não confirma entrega nem recebimento.</p>
   </div>
   <div role="tablist" aria-label="Categoria de distrato para configuração de responsáveis" className="flex flex-wrap gap-2">
    {PROCESS_ASSIGNEE_CATEGORIES.map(item=><button type="button" key={item} role="tab"
@@ -84,7 +85,7 @@ export function ProcessAssigneeSettings({actor,users}:{
         value={current} disabled={loading||saving||!canConfigure}
         onChange={event=>setFunction(role.id,event.target.value)}
         className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900">
-        {options(current)}
+        {options(current,role.id)}
        </select>
       </label>;
     })}
