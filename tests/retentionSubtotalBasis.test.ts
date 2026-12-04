@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {retentionBreakdownAmounts,validateMixedRetention,retentionEquivalentPercent,type RetentionEntry} from '../src/utils/retentionBreakdown';
+import {calculateDistratoTotals,calculateRetentionForTarget} from '../src/utils/processCalculations';
+import {calculateJudicialScenario} from '../src/utils/judicialRetentionCalculation';
+const fixed:RetentionEntry={id:'fixed',label:'Entrada',percentage:0,mode:'fixed',fixedAmount:1176.24};
+const fixedResult=retentionBreakdownAmounts(16710.33,50,[fixed]);
+assert.equal(fixedResult.rows[0].basisCents,835516);
+assert.equal(fixedResult.rows[0].amountCents,117624);
+assert.equal(fixedResult.totalCents,953141);
+assert.equal(retentionEquivalentPercent(fixedResult.rows[0].basisCents/100,1176.24),1176.24/8355.16*100);
+const extra:RetentionEntry={id:'extra',label:'Desconto adicional',percentage:50,mode:'percentage',basis:'subtotal'};
+assert.equal(retentionBreakdownAmounts(1000,50,[extra]).totalCents,75000);
+assert.equal(validateMixedRetention(1000,50,[extra]),undefined);
+assert.equal(calculateDistratoTotals({paidPrincipalAmount:1000,retentionPercentage:50,retentionEntries:[extra]}).totalToReceive,250);
+assert.equal(calculateRetentionForTarget({paidPrincipalAmount:1000,retentionEntries:[extra]},250)?.balance,250);
+assert.equal(calculateDistratoTotals({paidPrincipalAmount:1000,retentionPercentage:50,retentionEntries:[{...extra,basis:undefined}]}).totalToReceive,0);
+assert.equal(calculateJudicialScenario({principal:16710.33},{rows:[{id:'1',description:'Entrada',mode:'fixed',basis:'free',amount:1176.24},{id:'2',description:'Parcelas restantes',mode:'percent',basis:'subtotal',percent:50}]}).refundCents,776704);
+console.log('Retenções sobre subtotal, valor fixo e compatibilidade legada.');
