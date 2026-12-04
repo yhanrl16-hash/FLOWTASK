@@ -142,10 +142,9 @@ export function createArchiveReportPdf(
    body:group.rows.flatMap(row=>{
     const extra=[...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])];
     const main=[String(row.number),row.clientId||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
-    // Os detalhes continuam vinculados à mesma linha, abaixo do titular.
-    // Não inserir uma coluna extra de caminho que prejudicaria o A4 em retrato.
-    if(extra.length)main[2]+='\n'+extra.join('\n');
-    return [main];
+    // Caminho e entrega ficam em uma linha complementar de largura total.
+    // O número do item mantém a referência mesmo se o detalhe quebrar de página.
+    return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join('\n'),colSpan:6,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
    }),
    theme:'grid',
    headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:8},
