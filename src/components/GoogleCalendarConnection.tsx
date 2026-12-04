@@ -1,3 +1,4 @@
+import {useTechnicalFailure} from './TechnicalLogsPanel';
 import {workerCall} from '../services/calendarConnection';
 import {ContextualSettingsDrawer} from './ContextualSettingsDrawer';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
