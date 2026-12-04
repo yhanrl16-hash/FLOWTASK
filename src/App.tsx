@@ -1644,6 +1644,23 @@ export function App() {
       return JSON.stringify(committed.paymentEntries||[])===JSON.stringify(updatedTask.paymentEntries||[]);
     }catch(error){console.error('Falha no salvamento de pagamentos',error);return false;}
   };
+  const handleSaveSaleModality=async(expected:ProcessTask,value:NonNullable<ProcessTask['saleModality']>):Promise<boolean>=>{
+    if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(expected.id))return false;
+    if(value!=='intermediacao'&&value!=='spe')return false;
+    const raw=remoteBaseline.current.get(expected.id);
+    if(!raw)return false;
+    const baseline=JSON.parse(raw) as ProcessTask;
+    if(baseline.saleModality!==expected.saleModality)throw Error('A modalidade mudou em outra sessão. Confira o processo antes de salvar.');
+    if(baseline.saleModality===value)return true;
+    const label=(v:ProcessTask['saleModality'])=>v==='intermediacao'?'Intermediação (Comissão)':v==='spe'?'Venda SPE':'Não informado';
+    const candidate={...baseline,saleModality:value,auditLogs:[{id:'audit-sale-modality-'+crypto.randomUUID(),taskId:baseline.id,processNumber:baseline.processNumber,timestamp:new Date().toISOString(),user:currentUser.name,action:'Modalidade da venda alterada',previousValue:label(baseline.saleModality),newValue:label(value)},...(baseline.auditLogs||[])]};
+    const committed=await saveSharedProcess(candidate,true,currentUser.name,baseline,{stages});
+    if(!committed||committed.saleModality!==value)return false;
+    remoteBaseline.current.set(committed.id,JSON.stringify(committed));
+    setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
+    setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
+    return true;
+  };
   const handleUpdateAdminTaskConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
     if(!sharedReady){
       window.alert('A conexão com os processos compartilhados ainda não está pronta. O rascunho administrativo foi preservado.');
@@ -2337,6 +2354,7 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+          onSaveSaleModality={handleSaveSaleModality}
           onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>{
             const confirmed=remoteBaseline.current.get(task.id);
             if(!confirmed||pendingProcessWrites.current.has(task.id))return Promise.reject(Error('Aguarde a confirmação da revisão antes de encaminhar.'));
