@@ -328,7 +328,7 @@ service cloud.firestore {
      && d.id==participantId && d.name is string && d.name.size()>0 && d.name.size()<=120
      && d.department is string && d.department.size()<=120 && d.active is bool
      && (!('jobTitle' in d) || (d.jobTitle is string && d.jobTitle.size()<=120))
-     && d.functions is list && d.functions.size()<=4 && d.functions.hasOnly(['montagem','conferencia','aprovacao','financeiro'])
+     && d.functions is list && d.functions.size()<=10 && d.functions.hasOnly(['montagem','conferencia','aprovacao','financeiro','correcao','assinatura','pagamento','entrega','arquivo','auditoria'])
      && d.linkedUserId is string
      && (d.linkedUserId=='' || (exists(/databases/$(database)/documents/flowtaskAccounts/$(d.linkedUserId)) && get(/databases/$(database)/documents/flowtaskAccounts/$(d.linkedUserId)).data.active==true))
      && d.createdAt is string && d.createdBy is string && d.updatedAt is string;
