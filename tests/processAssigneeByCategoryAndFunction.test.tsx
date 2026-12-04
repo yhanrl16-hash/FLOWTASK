@@ -29,10 +29,13 @@ const rules:ProcessAssigneeRules={
  },
 };
 assert.deepEqual(PROCESS_ASSIGNEE_CATEGORIES,['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico']);
-assert.equal(PROCESS_ASSIGNEE_FUNCTIONS.length,5);
+assert.deepEqual(PROCESS_ASSIGNEE_FUNCTIONS.map(role=>role.id),['montagem','conferencia','correcao','aprovacao','assinatura','pagamento','entrega','arquivo']);
 assert.equal(validateProcessAssigneeRules(rules,users),null);
 const stage=(name:string,flags:Partial<Stage>={})=>({name,...flags});
 assert.equal(processAssigneeFunctionForStage(stage('Em Conferência')),'conferencia');
+assert.equal(processAssigneeFunctionForStage(stage('Montagem do processo')),'montagem');
+assert.equal(processAssigneeFunctionForStage(stage('Aguardando Arquivo')),'arquivo');
+assert.equal(selectConfiguredAssignee('Distrato Unilateral',{byFunction:{'Distrato Unilateral':{arquivo:'uid-pagamento'}}},users,stage('Aguardando Arquivo'))?.id,'uid-pagamento');
 assert.equal(processAssigneeFunctionForStage(stage('Revisão do processo')),'conferencia');
 assert.equal(processAssigneeFunctionForStage(stage('Aguardando Correção')),'correcao');
 assert.equal(processAssigneeFunctionForStage(stage('Em Aprovação')),'aprovacao');
@@ -92,3 +95,7 @@ assert.ok(app.includes('stages.find(stage=>stage.id===updatedTask.currentStageId
 assert.ok(rulesSource.includes('validProcessCategoryFunctionAssignees'),'Regras Firestore exigem categorias válidas');
 assert.ok(rulesSource.includes('validProcessFunctionAssignees'),'Regras Firestore limitam funções permitidas');
 console.log('Responsáveis por função: configuração por categoria, atribuição por etapa, fallbacks e regras Firestore: OK.');
+
+const identityManager=readFileSync('src/components/AccountManagementView.tsx','utf8');
+assert.ok(identityManager.includes("id:'stageResponsibilities',label:'Responsáveis por etapa'"));
+assert.ok(identityManager.includes('<ProcessAssigneeSettings actor={profile} users={users}/>'));
