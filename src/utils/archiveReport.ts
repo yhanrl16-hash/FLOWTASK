@@ -1,5 +1,5 @@
 import {processArchiveMediumLabel} from './documentMedium';
-import {taskNameLoteamento} from './processIdentity';
+import {taskNameLoteamento,taskSaleNumber} from './processIdentity';
 import {registeredProcessFolder} from './approvalProcessSummary';
 import {getUnifiedArchiveProcesses} from './processNavigationCounts';
 import {getArchiveNavigationBuckets} from './archiveNavigation';
@@ -35,6 +35,7 @@ export function resolveArchiveReportSignatures(tasks:ProcessTask[],rules:Process
 export type ArchiveReportRow={
   number:number;
   clientId:string;
+  saleNumber:string;
   clientName:string;
   loteamento:string;
   category:string;
@@ -87,6 +88,7 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[],pendingGuid
   return {
    number:index+1,
    clientId:upper(task.clientId),
+   saleNumber:taskSaleNumber(task),
    clientName:upper(task.clientName),
    loteamento:archiveReportLoteamento(task),
    category:task.category||'',
@@ -130,7 +132,7 @@ export function createArchiveReportPdf(
  doc.setFontSize(8);
  doc.setTextColor(30,41,59);
  doc.text(summary,14,y+1);
- // Seções independentes: o título e as seis colunas se repetem em
+ // Seções independentes: o título e as sete colunas se repetem em
  // cada página. A numeração é contínua entre os formatos.
  let nextY=y+7;
  if(dates.length===1&&dates[0]){doc.text('Entrega efetiva: '+dates[0],14,nextY);nextY+=5;}
@@ -138,19 +140,19 @@ export function createArchiveReportPdf(
   if(nextY+24>height-66){doc.addPage();nextY=16;}
   autoTable(doc,{
    startY:nextY,
-   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:6,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','ID','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
+   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:7,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','ID','VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
    body:group.rows.flatMap(row=>{
     const extra=[...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])];
-    const main=[String(row.number),row.clientId||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
+    const main=[String(row.number),row.clientId||'Não informado',row.saleNumber||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
     // Caminho e entrega ficam em uma linha complementar de largura total.
     // O número do item mantém a referência mesmo se o detalhe quebrar de página.
-    return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join('\n'),colSpan:6,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
+    return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join('\n'),colSpan:7,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
    }),
    theme:'grid',
    headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:8},
    alternateRowStyles:{fillColor:[245,248,253]},
    styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
-   columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:16,halign:'center'},2:{cellWidth:57},3:{cellWidth:24,halign:'center'},4:{cellWidth:45},5:{cellWidth:32}},
+   columnStyles:{0:{cellWidth:7,halign:'center'},1:{cellWidth:15,halign:'center'},2:{cellWidth:18,halign:'center'},3:{cellWidth:46},4:{cellWidth:24,halign:'center'},5:{cellWidth:42},6:{cellWidth:30}},
    margin:{left:14,right:14,top:16,bottom:66},
    showHead:'everyPage',rowPageBreak:'avoid',
   });
