@@ -154,7 +154,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote','');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe','');
 
-  const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.name);
+  const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.id);
   const categoryAssignee=assignedByCategory[category];
   const personState=usePersonDirectory();
   const personDirectory=personState?.directory??users.map(u=>({...u,active:true}));
