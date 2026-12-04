@@ -13,7 +13,8 @@ export function distinctNavigationCount(lists:readonly (readonly Pick<ProcessTas
 export function navigationProcessLists(tasks:ProcessTask[],stages:Stage[],assignee:string,now:Date,clockReady:boolean):Record<string,ProcessTask[]>{
  const approval=getApprovalNavigationBuckets(tasks,stages,now);
  const archive=getArchiveNavigationBuckets(tasks,stages);
- const lists:Record<string,ProcessTask[]>={all_tasks:tasks,conference:tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)),my_tasks:getMyPendingTasks(tasks,assignee,stages),correction:correctionProcesses(tasks,stages),approvals:[...approval.pending,...approval.sent,...approval.approved],payments:getProcessesInNavigationGroup(tasks,stages,'payments'),completed:getProcessesInNavigationGroup(tasks,stages,'completed'),archive:[...archive.pending,...archive.sent]};
+ const sentIds=new Set(archive.sent.map(task=>task.id));
+ const lists:Record<string,ProcessTask[]>={all_tasks:tasks.filter(task=>!sentIds.has(task.id)),conference:tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)),my_tasks:getMyPendingTasks(tasks,assignee,stages),correction:correctionProcesses(tasks,stages),approvals:[...approval.pending,...approval.sent,...approval.approved],payments:getProcessesInNavigationGroup(tasks,stages,'payments'),completed:getProcessesInNavigationGroup(tasks,stages,'completed'),archive:[...archive.pending,...archive.sent]};
  if(clockReady)lists.overdue=getOverdueProcesses(tasks,stages,now);
  const stageMap=new Map(stages.map(s=>[s.id,s]));
  for(const stage of stages)for(const category of stage.sidebarGroups?.length?stage.sidebarGroups:stage.sidebarGroup?[stage.sidebarGroup]:[]){if(category)lists['category:'+encodeURIComponent(category)]??=[];}

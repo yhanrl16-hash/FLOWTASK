@@ -1,3 +1,4 @@
+import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
 import {processSearchScore} from '../utils/processSearch';
 import {matchesDashboardSla,matchesDashboardStage} from '../utils/dashboardMetrics';
 import {standardTaskName,taskNameWithSale,taskNameLoteamento,taskNameUsesLegacyCompany} from '../utils/processIdentity';
@@ -294,9 +295,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     }
   }, [defaultFilter]);
 
-  const enterprises = Array.from(new Set(tasks.map((t) => t.enterprise))).filter(Boolean);
-  const departments = Array.from(new Set(tasks.map((t) => t.department))).filter(Boolean);
-  const spes = Array.from(new Set(tasks.map((t) => t.companySpe))).filter(Boolean);
+  const operationalTasks=React.useMemo(()=>{
+    if(!processHub)return tasks;
+    const sentIds=new Set(getArchiveNavigationBuckets(tasks,stages).sent.map(task=>task.id));
+    return tasks.filter(task=>!sentIds.has(task.id));
+  },[processHub,tasks,stages]);
+  const enterprises = Array.from(new Set(operationalTasks.map((t) => t.enterprise))).filter(Boolean);
+  const departments = Array.from(new Set(operationalTasks.map((t) => t.department))).filter(Boolean);
+  const spes = Array.from(new Set(operationalTasks.map((t) => t.companySpe))).filter(Boolean);
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -344,7 +350,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);measure();
     return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
   },[processHub,hubSideOpen,stages.length]);
-  const hubActive=tasks.filter(t=>!isTaskClosed(t.currentStageId,stages));
+  const hubActive=operationalTasks.filter(t=>!isTaskClosed(t.currentStageId,stages));
   const hubMatches=(task:ProcessTask,scope:string)=>{
     if(scope==='all')return true;
     if(scope==='mine')return task.currentAssignee===hubUserName;
@@ -356,7 +362,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     return task.currentStageId===scope;
   };
   const hubViews=[['all','Todos os processos'],['mine','Meus processos'],['active','Em andamento'],['conference','Em conferência'],['urgent','Urgentes'],['risk','SLA em risco'],['overdue','Atrasados']];
-  const filteredTasks = orderProcesses(tasks.filter((task) => {
+  const filteredTasks = orderProcesses(operationalTasks.filter((task) => {
     if(processHub&&!hubMatches(task,hubScope))return false;
     if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
     if(searchQuery.trim()&&!processSearchScore(task,searchQuery))return false;
@@ -455,7 +461,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
     <div className={processHub?"ft-process-hub space-y-2 pb-12":"space-y-4 pb-12"}>
-      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:tasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
+      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
       {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -622,7 +628,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             {title}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Exibindo {filteredTasks.length} de {tasks.length} processo(s) cadastrado(s)
+            Exibindo {filteredTasks.length} de {operationalTasks.length} processo(s) cadastrado(s)
           </p>
         </div>
 
@@ -894,7 +900,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             {(enableOverdueOrder ? [...OVERDUE_ORDER_OPTIONS, ...PROCESS_ORDER_OPTIONS] : PROCESS_ORDER_OPTIONS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </SearchableSelect>
         </label>
-        {processHub?<select aria-label="Categoria" className="ft-hub-category-select rounded-lg border p-2 text-xs" value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}><option value="">Categorias ({tasks.length})</option>{['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=><option key={category} value={category}>{category} ({tasks.filter(t=>t.category===category).length})</option>)}</select>:<>        {/* Category Filter Pills */}
+        {processHub?<select aria-label="Categoria" className="ft-hub-category-select rounded-lg border p-2 text-xs" value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}><option value="">Categorias ({operationalTasks.length})</option>{['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=><option key={category} value={category}>{category} ({operationalTasks.filter(t=>t.category===category).length})</option>)}</select>:<>        {/* Category Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
             Categoria:
@@ -1128,7 +1134,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>}
 </>}
       <div ref={hubWorkspaceRef} className={processHub?'ft-hub-workspace':'contents'} style={processHub&&hubHeight?{'--ft-hub-height':hubHeight+'px'} as React.CSSProperties:undefined}>
-      {processHub&&<aside ref={hubSideRef} className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{tasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{tasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
+      {processHub&&<aside ref={hubSideRef} className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{operationalTasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{operationalTasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
       <div className={processHub?'ft-hub-results':'contents'}>
       {processHub&&(viewMode==='matrix'||viewMode==='timeline') ? (
         <div className={viewMode==='matrix'?'ft-hub-matrix':'ft-hub-timeline'}>
@@ -1149,7 +1155,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                 {filteredTasks.length === 0 ? (
                   <tr>
                     <td colSpan={canSelect?13:12} className="py-12 px-4 text-center">
-                      {tasks.length === 0 ? (
+                      {operationalTasks.length === 0 ? (
                         <div className="max-w-md mx-auto space-y-3">
                           <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
                             <FileSpreadsheet className="w-6 h-6" />
