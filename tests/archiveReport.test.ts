@@ -177,3 +177,10 @@ const pendingExternalSignatures=resolveArchiveReportSignatures([pending],{byFunc
 const pendingExternalPdf=createArchiveReportPdf([pending],stages,'selected',new Date(),pendingExternalSignatures.sender,true,pendingExternalSignatures.receiver).output();
 assert.ok(pendingExternalPdf.includes('RECEBEDOR SEM LOGIN')&&pendingExternalPdf.includes('ARQUIVISTA EXTERNO'));
 assert.ok(archivePanel.includes('await reportSignatures(candidates)'));
+
+const archivePdfSource=readFileSync('src/utils/archiveReport.ts','utf8');
+assert.ok(archivePdfSource.includes('const step=3.4'));
+assert.ok(archivePdfSource.includes('drawLines(column.names,column.x,nameY)'));
+assert.ok(archivePdfSource.includes('drawLines(column.jobs,column.x,jobY)'));
+assert.ok(archivePdfSource.includes('drawLines(column.dates,column.x,dateY)'));
+assert.ok(archivePanel.includes('signatureDescription(signatures)'),'Exibe os cargos efetivamente consultados no servidor ao emitir');
