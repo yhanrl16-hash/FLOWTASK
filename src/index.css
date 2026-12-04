@@ -4252,7 +4252,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 
 /* Identity Manager: native modal top layer keeps the editor visible even inside
    transformed or scrollable settings panels; scrolling belongs to the editor. */
-.flowtask-app dialog.ft-identity-viewport-dialog {
+dialog.ft-identity-viewport-dialog {
  position:fixed !important;
  inset:0 0 0 auto !important;
  margin:0 !important;
@@ -4268,13 +4268,13 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  color:var(--ft-card-text,#172033);
  box-shadow:-12px 0 40px #0006;
 }
-.flowtask-app dialog.ft-identity-viewport-dialog[data-wide="true"] {
+dialog.ft-identity-viewport-dialog[data-wide="true"] {
  width:min(100vw,760px) !important;
 }
-.flowtask-app dialog.ft-identity-viewport-dialog::backdrop {
+dialog.ft-identity-viewport-dialog::backdrop {
  background:rgba(2,6,23,.55);
 }
-.flowtask-app .ft-identity-viewport-content {
+.ft-identity-viewport-content {
  box-sizing:border-box;
  height:100%;
  min-height:0;
