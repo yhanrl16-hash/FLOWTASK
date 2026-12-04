@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {prepareTaskPaste,TASK_PASTE_HEADERS} from '../src/utils/taskPaste';
-import {readAdministrativeCsv,inspectAdministrativeCsv,defaultCsvColumnMapping,csvHeaderKey} from '../src/utils/administrativeCsv';
+import {readAdministrativeCsv,inspectAdministrativeCsv,defaultCsvColumnMapping,csvHeaderKey,JUDICIAL_TASK_PASTE_HEADERS,isJudicialAgreementCsv,associatedCsvTask} from '../src/utils/administrativeCsv';
 import {detectCsvStageColumn} from '../src/utils/csvStageMapping';
 const headers=TASK_PASTE_HEADERS.split('\t');
 assert.equal(headers.length,35);
@@ -29,3 +29,28 @@ assert.throws(()=>prepareTaskPaste('A\tA','1\t2'));
 assert.equal(prepareTaskPaste('A;B','1;2').count,1);
 assert.equal(prepareTaskPaste('A\tB\tC','1\t\t3').missing.length,0);
 console.log('Cadastro por colagem: cabeçalhos, alias, células vazias e etapa preservados.');
+
+// Modelo jurídico: 30 colunas exatas, sem recálculo administrativo ou aprovação fictícia.
+const legalHeaders=JUDICIAL_TASK_PASTE_HEADERS.split('\t');
+assert.equal(legalHeaders.length,30);
+assert.equal(legalHeaders[0],'Cód. obra');
+assert.equal(legalHeaders[29],'Status do processo');
+assert.ok(isJudicialAgreementCsv(legalHeaders));
+assert.ok(!isJudicialAgreementCsv(headers));
+const legalValues=['L6','LOTEAMENTO TESTE','0002','QD 01 LT 03','000124','CLIENTE TESTE','00000000000','10.000,00','5.000,00','500,00','300,00','2025','50%','1.000,00','5','10/12/2026','Judicial','SEM CONSTRUÇÃO','Acordo','Operador teste','18/11/2026 17:50','','','','','','','','','Em Conferência'];
+const legalPrepared=prepareTaskPaste(JUDICIAL_TASK_PASTE_HEADERS,legalValues.join('\t'));
+assert.ok(legalPrepared.source);
+const legalPreview=inspectAdministrativeCsv(legalPrepared.source!, 'auto', {headerLine:1,mapping:defaultCsvColumnMapping(legalHeaders)});
+const legalRow=legalPreview.rows[0];
+assert.equal(legalRow.category,'Acordo Jurídico');
+assert.equal(legalRow.errors.length,0);
+assert.equal(legalRow.raw.length,30);
+assert.equal(legalRow.values[csvHeaderKey('Valor Restituído')],'5.000,00');
+assert.equal(detectCsvStageColumn(legalPreview.headers,legalPreview.rows.map(r=>r.raw)),29);
+const legalTask=associatedCsvTask(legalRow,legalHeaders,{id:'stage-test',name:'Em Conferência'} as Parameters<typeof associatedCsvTask>[2],{id:'test',name:'Operador teste'},'sourceValues');
+assert.equal(legalTask.category,'Acordo Jurídico');
+assert.equal(legalTask.customFields?.['Valor desconto - IPTU'],'300,00');
+assert.equal(legalTask.adminCancellationData,undefined);
+assert.equal(legalTask.agreementData,undefined);
+assert.equal(legalTask.approvals.length,0);
+assert.throws(()=>associatedCsvTask(legalRow,legalHeaders,{id:'stage-test',name:'Em Conferência'} as Parameters<typeof associatedCsvTask>[2],{id:'test',name:'Operador teste'},'beforeCharges'));
