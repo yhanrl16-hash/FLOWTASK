@@ -74,6 +74,8 @@ export interface CommentItem {
   editedById?: string;
   attachments?: AttachmentItem[];
   mentions?: string[];
+  /** IDs do diretório; nomes permanecem como referência histórica. */
+  mentionIds?: string[];
   isResolved: boolean;
   resolvedAt?: string;
   resolvedBy?: string;
@@ -87,6 +89,7 @@ export interface PendingItem {
   id: string;
   description: string;
   assignee: string;
+  assigneeId?: string;
   createdAt: string;
   deadline: string;
   status: PendingStatus;
@@ -591,6 +594,8 @@ export interface ProcessTask {
   /** Classificação comercial confirmada pelo operador, independente da empresa cadastrada. */
   saleModality?: 'intermediacao' | 'spe';
   currentAssignee: string; // Responsável atual
+  /** Identificador oficial (conta ou participant:ID), ausente em registros legados. */
+  currentAssigneeId?: string;
   previousAssignee?: string;
   assignedAt: string;
   department: string;
