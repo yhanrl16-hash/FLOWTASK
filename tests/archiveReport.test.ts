@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier,resolveArchiveReportSignatures} from '../src/utils/archiveReport';
+import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier,archiveReportLoteamento,resolveArchiveReportSignatures} from '../src/utils/archiveReport';
 import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
 import type {ProcessTask,Stage} from '../src/types';
 
@@ -30,11 +30,18 @@ assert.equal(rows[0].taskId,'PROC-2026-0061');assert.ok(!('assignee' in rows[0])
 assert.equal(rows[0].archiveStatus,'Arquivado');
 assert.equal(rows[0].archiveDate,'05/11/2026, 06:00:00');
 assert.equal(rows[0].unit,'A5 - QD 10 LT 05');
-assert.equal(rows[0].identifier,'ID: 12345 - PESSOA ARQUIVADA - QD 10 LT 05 - JARDIM AZUL (A5)');
+assert.equal(rows[0].clientId,'12345');
+assert.equal(rows[0].clientName,'PESSOA ARQUIVADA');
+assert.equal(rows[0].identifier,'QD 10 LT 05');
+assert.equal(rows[0].loteamento,'JARDIM AZUL (A5)');
 assert.equal(rows[0].folderPath,'');
-assert.equal(rows[1].identifier,'ID: 67890 - PESSOA ENCAMINHADA - QD 3 LT 12 - SETOR SUL (B1E02)');
+assert.equal(rows[1].clientId,'67890');
+assert.equal(rows[1].identifier,'QD 3 LT 12');
+assert.equal(rows[1].loteamento,'SETOR SUL (B1E02)');
 assert.equal(rows[1].folderPath,'Z:/teste.pdf');
-assert.equal(archiveReportIdentifier({...archived,enterprise:'Jardim Azul'}),'ID: 12345 - PESSOA ARQUIVADA - QD 10 LT 05 - JARDIM AZUL');
+assert.equal(archiveReportLoteamento({...archived,enterprise:'Jardim Azul'}),'JARDIM AZUL');
+assert.equal(archiveReportLoteamento({...archived,loteamento:'CAMPO BELLO (ICONE) (ICONE)',enterprise:'ICONE'}),'CAMPO BELLO (ICONE)');
+assert.equal(archiveReportIdentifier({...archived,quadra:'01',lote:'61'}),'QD 01 LT 61');
 assert.equal(rows[1].archiveStatus,'Encaminhado ao Arquivo');
 assert.equal(rows[1].stage,'Processo Aprovado');
 assert.equal(rows[1].archiveDate,'06/11/2026, 06:00:00');
@@ -57,8 +64,9 @@ const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2
 const data=doc.output();
 assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
-assert.ok(data.includes('ID: 12345')&&data.includes('ID: 67890'),'Identificador cadastral no relatório');
-assert.ok(data.includes('IDENTIFICADOR')&&data.includes('TIPO DE PROCESSO'));
+assert.ok(data.includes('(12345)')&&data.includes('(67890)'),'ID cadastral em coluna independente');
+for(const header of ['ID','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO'])assert.ok(data.includes(header),'Cabeçalho: '+header);
+assert.ok(!data.includes('ID: 12345'),'Não concatenar ID ao titular');
 assert.ok(data.includes('PROCESSOS DIGITAIS')&&data.includes('CAMINHO: Z:/teste.pdf'));
 assert.ok(!data.includes('PROC-2026-0061'),'Não exibir ID interno como coluna');
 assert.ok(doc.internal.pageSize.getWidth()<doc.internal.pageSize.getHeight(),'Retrato A4');

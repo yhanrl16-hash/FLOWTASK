@@ -34,7 +34,9 @@ export function resolveArchiveReportSignatures(tasks:ProcessTask[],rules:Process
 }
 export type ArchiveReportRow={
   number:number;
+  clientId:string;
   clientName:string;
+  loteamento:string;
   category:string;
   unit:string;
   stage:string;
@@ -47,11 +49,19 @@ export type ArchiveReportRow={
 };
 
 const upper=(value:unknown)=>String(value??'').trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
-/** O identificador é cadastral, não o número interno PROC-... nem o CPF. */
+/** Identificador do imóvel: quadra e lote, preservando zeros à esquerda. */
 export function archiveReportIdentifier(task:ProcessTask):string{
- const project=taskNameLoteamento(task),work=upper(task.enterprise);
- const location=project?(work&&work!==project?project+' ('+work+')':project):work;
- return [task.clientId?'ID: '+upper(task.clientId):'ID NÃO INFORMADO',upper(task.clientName)||'TITULAR NÃO INFORMADO',[task.quadra&&'QD '+upper(task.quadra),task.lote&&'LT '+upper(task.lote)].filter(Boolean).join(' '),location].filter(Boolean).join(' - ');
+ return [upper(task.quadra)&&'QD '+upper(task.quadra),upper(task.lote)&&'LT '+upper(task.lote)].filter(Boolean).join(' ');
+}
+/** O código da obra aparece uma única vez, sem repetir sufixos já cadastrados. */
+export function archiveReportLoteamento(task:ProcessTask):string{
+ const project=upper(taskNameLoteamento(task)),work=upper(task.enterprise);
+ if(!project)return work;
+ if(!work||project===work)return project;
+ const suffix=' ('+work+')';
+ let base=project;
+ while(base.endsWith(suffix))base=base.slice(0,-suffix.length).trimEnd();
+ return base===work?work:base+suffix;
 }
 /** Somente o caminho efetivamente cadastrado, preservando caracteres e caixa. */
 function archiveReportFolder(task:ProcessTask):string{
@@ -76,7 +86,9 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[],pendingGuid
   const delivery=confirmedArchiveDelivery(task);
   return {
    number:index+1,
-   clientName:task.clientName||'',
+   clientId:upper(task.clientId),
+   clientName:upper(task.clientName),
+   loteamento:archiveReportLoteamento(task),
    category:task.category||'',
    unit:[task.enterprise,[task.quadra&&'QD '+task.quadra,task.lote&&'LT '+task.lote].filter(Boolean).join(' ')].filter(Boolean).join(' - '),
    stage:stageById.get(task.currentStageId)||'',
@@ -118,7 +130,7 @@ export function createArchiveReportPdf(
  doc.setFontSize(8);
  doc.setTextColor(30,41,59);
  doc.text(summary,14,y+1);
- // Seções independentes: o título e as três colunas se repetem em
+ // Seções independentes: o título e as seis colunas se repetem em
  // cada página. A numeração é contínua entre os formatos.
  let nextY=y+7;
  if(dates.length===1&&dates[0]){doc.text('Entrega efetiva: '+dates[0],14,nextY);nextY+=5;}
@@ -126,17 +138,19 @@ export function createArchiveReportPdf(
   if(nextY+24>height-66){doc.addPage();nextY=16;}
   autoTable(doc,{
    startY:nextY,
-   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:3,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','IDENTIFICADOR','TIPO DE PROCESSO']],
-   body:group.rows.map(row=>[
-    String(row.number),
-    [row.identifier,...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])].join('\n'),
-    row.category||'Não informado',
-   ]),
+   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:6,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','ID','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
+   body:group.rows.flatMap(row=>{
+    const extra=[...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])];
+    const main=[String(row.number),row.clientId||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
+    // Caminho e entrega ficam em uma linha complementar de largura total.
+    // O número do item mantém a referência mesmo se o detalhe quebrar de página.
+    return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join('\n'),colSpan:6,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
+   }),
    theme:'grid',
    headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:8},
    alternateRowStyles:{fillColor:[245,248,253]},
    styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
-   columnStyles:{0:{cellWidth:9,halign:'center'},1:{cellWidth:132},2:{cellWidth:41}},
+   columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:16,halign:'center'},2:{cellWidth:57},3:{cellWidth:24,halign:'center'},4:{cellWidth:45},5:{cellWidth:32}},
    margin:{left:14,right:14,top:16,bottom:66},
    showHead:'everyPage',rowPageBreak:'avoid',
   });
