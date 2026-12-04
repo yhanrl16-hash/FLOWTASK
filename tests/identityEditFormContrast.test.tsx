@@ -18,3 +18,13 @@ assert.ok(scoped.includes('.ft-account-edit-notice'));
 assert.ok(scoped.includes('.ft-select-search-panel'));
 assert.ok(scoped.includes('button[type="submit"]:disabled'));
 console.log('Editor de contas: estilos claros isolados e elementos semânticos presentes.');
+
+const identitySource=readFileSync('src/components/AccountManagementView.tsx','utf8');
+const dialogSource=readFileSync('src/components/accounts/IdentityViewportDialog.tsx','utf8');
+assert.ok(identitySource.includes('<IdentityViewportDialog label="Editar usuário"'));
+assert.ok(identitySource.includes('label={participantEditing?'));
+assert.ok(dialogSource.includes('dialog.showModal()'));
+assert.ok(dialogSource.includes('preventScroll:true'));
+assert.ok(css.includes('height:100dvh !important;'));
+assert.ok(css.includes('.ft-identity-viewport-content'));
+assert.ok(css.includes('overscroll-behavior:contain'));
