@@ -161,6 +161,14 @@ assert.ok(!guide.includes('(67890)'),'Guia de pendentes também omite o ID');
 
 const withoutTitle=resolveArchiveReportSignatures([archived],{byFunction:{[archived.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}},buildAssigneeDirectory([],[{...externalParticipant,jobTitle:''}]),issuer);
 assert.match(withoutTitle.warning||'',/Cargo não cadastrado/);
+assert.throws(()=>createArchiveReportPdf([archived],stages,'filtered',new Date(),withoutTitle.sender,false,withoutTitle.receiver),/Cargo profissional.*Identity Manager/);
+const pendingRules={byFunction:{[pending.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}};
+const pendingSignatures=resolveArchiveReportSignatures([pending],pendingRules,externalDirectory,issuer);
+const pendingSigned=createArchiveReportPdf([pending],stages,'selected',new Date(),pendingSignatures.sender,true,pendingSignatures.receiver).output();
+assert.ok(pendingSigned.includes('RECEBEDOR SEM LOGIN')&&pendingSigned.includes('ARQUIVISTA EXTERNO'));
+assert.ok(!pendingSigned.includes('CARGO: _________________________'));
+const pendingMissingTitle=resolveArchiveReportSignatures([pending],pendingRules,buildAssigneeDirectory([],[{...externalParticipant,jobTitle:' '}]),issuer);
+assert.throws(()=>createArchiveReportPdf([pending],stages,'selected',new Date(),pendingMissingTitle.sender,true,pendingMissingTitle.receiver),/Cargo profissional.*Identity Manager/);
 const updatedParticipant={...externalParticipant,jobTitle:'ARQUIVISTA ATUALIZADO'};
 const latestSignatures=resolveArchiveReportSignatures([archived],{byFunction:{[archived.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}},buildAssigneeDirectory([],[updatedParticipant]),issuer);
 assert.ok(createArchiveReportPdf([archived],stages,'filtered',new Date(),latestSignatures.sender,false,latestSignatures.receiver).output().includes('ARQUIVISTA ATUALIZADO'));
