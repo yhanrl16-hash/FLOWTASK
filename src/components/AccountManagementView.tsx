@@ -20,6 +20,7 @@ import {AccountRemovalDialog} from './accounts/AccountRemovalDialog';
 import type {RemovalTarget} from './accounts/AccountRemovalDialog';
 import {AccessRequestsSection} from './accounts/AccessRequestsSection';
 import {EditAccountForm} from './accounts/EditAccountForm';
+import {IdentityViewportDialog} from './accounts/IdentityViewportDialog';
 import {InviteUserForm} from './accounts/InviteUserForm';
 import {UsernameAccountSection} from './accounts/UsernameAccountSection';
 import {createUsernameAccount,resetUsernamePassword} from '../services/accountAccess';
@@ -50,7 +51,7 @@ export function AccountManagementView({stages=[]}:{stages?:import('../types').St
  const [editing,setEditing]=useState<AccountProfile|null>(null);
  const [editReason,setEditReason]=useState('');
  const [editProtocol,setEditProtocol]=useState<'0'|'1'>('0');
- const startEdit=(user:AccountProfile)=>{setError('');setEditReason('');setEditProtocol('0');setEditing({...user});};
+ const startEdit=(user:AccountProfile)=>{setCreateMode('none');setParticipantEditing(null);setError('');setEditReason('');setEditProtocol('0');setEditing({...user});};
  const restoreAccount=(event:AccountAccessEvent)=>{
   const user=users.find(u=>u.id===event.uid);if(!user){setError('Conta não encontrada; restauração não disponível.');return;}
   if(!window.confirm('Preparar reversão da conta? Revise as autorizações antes de salvar.'))return;
@@ -137,10 +138,10 @@ export function AccountManagementView({stages=[]}:{stages?:import('../types').St
   onCreate={input=>{setUsernameCredentials(null);void action(async()=>{setUsernameCredentials(await createUsernameAccount(input));},'Usuário provisionado. Entregue a senha temporária por canal seguro.');}}
   onDismiss={()=>setUsernameCredentials(null)}
  />}
- {createMode==='participant'&&<WorkflowParticipantsSection key={participantEditing?.id||'new'} actor={profile} accounts={users} jobTitles={jobTitles} initialParticipant={participantEditing} formOnly onClose={()=>{setCreateMode('none');setParticipantEditing(null);}}/>}
+ {createMode==='participant'&&<IdentityViewportDialog key={participantEditing?.id||'new'} label={participantEditing?'Editar cadastro operacional':'Cadastrar pessoa sem login'} wide><WorkflowParticipantsSection actor={profile} accounts={users} jobTitles={jobTitles} initialParticipant={participantEditing} formOnly onClose={()=>{setCreateMode('none');setParticipantEditing(null);}}/></IdentityViewportDialog>}
  {participantError&&<p role="alert" className="text-sm text-rose-700">Não foi possível carregar todos os participantes: {participantError}</p>}
  <AccountUsersTable users={users} participants={participants} currentUid={profile.id} busy={busy}
-   onEditParticipant={person=>{setParticipantEditing(person);setCreateMode('participant');}}
+   onEditParticipant={person=>{setEditing(null);setParticipantEditing(person);setCreateMode('participant');}}
    onToggleParticipant={person=>action(()=>saveWorkflowParticipant({...person,jobTitle:undefined,active:!person.active},profile),'Situação atualizada; vínculos e referências preservados.')}
    onEdit={startEdit}
    onResetUsername={user=>{
@@ -167,7 +168,7 @@ export function AccountManagementView({stages=[]}:{stages?:import('../types').St
    onRemove={()=>action(async()=>{await removeManagedAccess(removing);setRemoving(null);setConfirmation('');},'Registro removido. Contas e solicitações também têm sua identidade Firebase excluída pelo serviço administrativo.')}
    onCancel={()=>{setRemoving(null);setConfirmation('');}}
  />}
- {editing&&<div className="fixed inset-0 z-50 flex justify-end bg-black/30"><aside role="dialog" aria-modal="true" aria-label="Editar usuário" className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl">{error&&<p role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
+ {editing&&<IdentityViewportDialog label="Editar usuário" onDismiss={()=>{if(!busy)setEditing(null);}}>{error&&<p role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
   reason={editReason} onReasonChange={setEditReason} protocol={editProtocol}
   onSave={()=>{if(!editReason.trim()){setError('Informe a justificativa da alteração.');return;}
    const current=users.find(u=>u.id===editing.id);if(!current||current.updatedAt!==editing.updatedAt){setError('O cadastro mudou. Feche e reabra a edição.');return;}
@@ -182,6 +183,6 @@ export function AccountManagementView({stages=[]}:{stages?:import('../types').St
    setEditing(null);
   },'Acesso atualizado.');}}
   onCancel={()=>setEditing(null)}
- /></aside></div>}
+ /></IdentityViewportDialog>}
  </div>;
 }
