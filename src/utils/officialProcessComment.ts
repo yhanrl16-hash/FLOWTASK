@@ -36,7 +36,7 @@ const property=(task:ProcessTask)=>{
 /** Cabeçalho cadastral separado do corpo editável. Mantém o identificador
  * tributário curto dentro do bloco de IPTU, que não é o título da tarefa. */
 export function officialCommentIdentity(task:ProcessTask):string{
- return task.category==='Distrato Bilateral'?taskNameWithSale(task):property(task)||taskNameWithSale(task);
+ return task.category==='Acordo Jurídico'?judicialTaskIdentity(task):task.category==='Distrato Bilateral'?taskNameWithSale(task):property(task)||taskNameWithSale(task);
 }
 const legacyJudicialIdentity=(task:ProcessTask)=>{
  const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
@@ -46,6 +46,12 @@ const legacyJudicialIdentity=(task:ProcessTask)=>{
   upper(task.companySpe||task.enterprise||task.loteamento)].filter(Boolean).join(' - ');
  return identification;
 };
+export function judicialTaskIdentity(task:ProcessTask):string{
+ const name=taskNameWithSale(task);
+ const identity=/^ID\s*:/i.test(name)?name:legacyJudicialIdentity(task)||name;
+ const company=upper(task.companySpe);
+ return company&&!upper(identity).includes(company)?identity+' – '+company:identity;
+}
 const identityKey=(value:string)=>value.trim().replace(/\s+/g,' ').replace(/\.$/,'').toLocaleUpperCase('pt-BR');
 /** Remove somente linhas que correspondem à identificação completa conhecida.
  * Não modifica texto financeiro, referências fiscais ou comentários publicados. */
@@ -65,10 +71,14 @@ export function bilateralTerminationReason(task:ProcessTask):string{
 }
 const bilateralReasonLine=(task:ProcessTask)=>reasonHeading+' '+(bilateralTerminationReason(task)||'NAO INFORMADO — PREENCHER NO SISTEMA.');
 export function officialCommentBody(task:ProcessTask,text:string):string{
- const candidates=[property(task),legacyJudicialIdentity(task),taskNameWithSale(task)].filter(Boolean);
+ const candidates=[property(task),legacyJudicialIdentity(task),taskNameWithSale(task),judicialTaskIdentity(task)].filter(Boolean);
  // Não remover nomes genéricos de tarefas ou linhas de prosa sem identificação.
  const known=new Set(candidates.filter(line=>/^(?:ID(?: DO CLIENTE)?\s*:)/i.test(line)).map(identityKey));
  const body=withoutPendingReviewBlock(text).split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
+ if(task.category==='Acordo Jurídico'&&body){
+  const withoutFooter=body.split(/\r?\n/).filter(line=>!/^MOTIVO DO CANCELAMENTO (?:RELATADO PELO CLIENTE:|N[ÃA]O INFORMADO)/i.test(line.trim())).join('\n').trimEnd();
+  return [withoutFooter,judicialReasonLine(task),judicialTaskIdentity(task)].filter(Boolean).join('\n\n');
+ }
  return task.category==='Distrato Bilateral'&&body?body.split(/\r?\n/).filter(line=>!/^MOTIVO DO CANCELAMENTO (?:RELATADO PELO CLIENTE:|N[ÃA]O INFORMADO)/i.test(line.trim())).join('\n').trimEnd()+'\n\n'+bilateralReasonLine(task)+'\n\n'+taskNameWithSale(task):body;
 }
 
@@ -173,9 +183,11 @@ function iptuPayment(task:ProcessTask){
  }
  return 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.';
 }
-const reason=(task:ProcessTask)=>
- upper(withoutPendingReviewBlock(task.agreementData?.terminationReason||task.adminCancellationData?.terminationReason||''));
-const addReason=(task:ProcessTask)=>reason(task)?`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${reason(task).replace(/\.+$/,'')}.`:'';
+export function judicialTerminationReason(task:ProcessTask):string{
+ const value=task.agreementData?.terminationReason?.trim()||task.adminCancellationData?.terminationReason?.trim()||Object.entries(task.customFields||{}).find(([key])=>key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()==='MOTIVO DO DISTRATO')?.[1]||'';
+ return upper(withoutPendingReviewBlock(value.replace(/(?:&#x20;|&#32;|&nbsp;)/gi,' '))).replace(/^MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE:\s*/i,'').replace(/\.+$/,'').trim();
+}
+const judicialReasonLine=(task:ProcessTask)=>judicialTerminationReason(task)?reasonHeading+' '+judicialTerminationReason(task)+'.':'MOTIVO DO CANCELAMENTO NÃO INFORMADO.';
 const validRows=(rows:InstallmentSimulation[]|undefined)=>rows?.filter(r=>positive(r.amount)&&r.number>0)||[];
 function rowsText(rows:InstallmentSimulation[],count:number,regular:number|undefined,due:string|undefined){
  if(rows.length){
@@ -324,7 +336,7 @@ function judicialRowsText(rows:InstallmentSimulation[],count:number,regular:numb
 export function generateOfficialJudicialComment(task:ProcessTask):string {
  const a=task.agreementData;
  const lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.'];
- if(!a)return lines.join('\n\n');
+ if(!a)return [...lines,judicialReasonLine(task),judicialTaskIdentity(task)].join('\n\n');
  const gross=amount(a.agreementAmount)?a.agreementAmount:undefined;
  const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
  const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
@@ -354,7 +366,8 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
 
  lines.push(construction(task)||'SITUAÇÃO DA CONSTRUÇÃO NÃO INFORMADA.');
  lines.push(iptuPayment(task)||'PAGAMENTO DE IPTU NÃO INFORMADO.');
- lines.push(addReason(task)||'MOTIVO DO CANCELAMENTO NÃO INFORMADO.');
+ lines.push(judicialReasonLine(task));
+ lines.push(judicialTaskIdentity(task));
  return lines.join('\n\n');
 }
 export function generateOfficialBilateralComment(task:ProcessTask):string {
@@ -392,5 +405,6 @@ export function generateOfficialProcessComment(task:ProcessTask):string {
   const rows:InstallmentSimulation[]=g.simulation.rows.map(r=>({number:r.number,amount:r.amountCents/100,dueDate:g.dueDates?.[r.number]||(r.number===1?g.firstDueDate:'')}));
   return upper(g.recipient)+' — '+upper(g.purpose)+': '+money(g.simulation.totalAmount)+'.\n'+judicialRowsText(rows,rows.length,undefined,undefined,true);
  });
- return original+'\n\nCRONOGRAMA DE MANUTENÇÃO CONFIRMADO (DISCRIMINAÇÃO DO PLANEJAMENTO; NÃO SOMAR NOVAMENTE AO ACORDO):\n\n'+details.join('\n\n');
+ const combined=original+'\n\nCRONOGRAMA DE MANUTENÇÃO CONFIRMADO (DISCRIMINAÇÃO DO PLANEJAMENTO; NÃO SOMAR NOVAMENTE AO ACORDO):\n\n'+details.join('\n\n');
+ return task.category==='Acordo Jurídico'?officialCommentBody(task,combined):combined;
 }
