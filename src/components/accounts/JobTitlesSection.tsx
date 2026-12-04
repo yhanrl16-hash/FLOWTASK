@@ -2,8 +2,8 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {collection,doc,onSnapshot,runTransaction} from 'firebase/firestore';
 import {accessDb,updateAccountJobTitle} from '../../services/accountAccess';
 import type {AccountProfile} from '../../services/accessPolicy';
-import {watchWorkflowParticipants,updateWorkflowParticipantJobTitle,readWorkflowParticipantFromServer} from '../../services/workflowParticipants';
-import type {WorkflowParticipant} from '../../utils/workflowParticipants';
+import {updateWorkflowParticipantJobTitle,readWorkflowParticipantFromServer} from '../../services/workflowParticipants';
+import {usePersonDirectory} from '../PersonDirectoryContext';
 import {participantAssigneeId} from '../../utils/processAssigneeRouting';
 import {SearchableSelect} from '../SearchableSelect';
 export type JobTitle={id:string;name:string;active:boolean};
@@ -26,10 +26,10 @@ export function useJobTitles(enabled:boolean){
 }
 export function JobTitlesSection({users,data,actor}:{users:AccountProfile[];data:ReturnType<typeof useJobTitles>;actor:AccountProfile}){
  const [name,setName]=useState(''),[uid,setUid]=useState(''),[jobId,setJobId]=useState(''),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[failure,setFailure]=useState('');
- const [participants,setParticipants]=useState<WorkflowParticipant[]>([]);
- const [participantsReady,setParticipantsReady]=useState(false);
- const [participantError,setParticipantError]=useState('');
- useEffect(()=>watchWorkflowParticipants(items=>{setParticipants(items);setParticipantsReady(true);setParticipantError('');},e=>{setParticipantsReady(false);setParticipantError(e.message);}),[]);
+ const shared=usePersonDirectory();
+ const participants=shared?.participants??[];
+ const participantsReady=shared?.ready??false;
+ const participantError=shared?.error??'';
  const titles=useMemo(()=>mergeJobTitleCatalog(data.titles,[...users,...participants]),[users,participants,data.titles]);
  const selectedParticipant=participants.find(p=>participantAssigneeId(p.id)===uid);
  const selectedUser=users.find(u=>u.id===uid);
