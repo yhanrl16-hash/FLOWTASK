@@ -28,6 +28,7 @@ import {usernameFromAuthEmail} from '../utils/usernameCredentials';
 import {claimAccount,watchProfile,watchDepartments,watchDirectory,loginGoogle,exitAccount,completeUsernamePasswordChange} from '../services/accountAccess';
 import {canAccess} from '../services/accessPolicy';
 import {isFirestoreQuotaError,verifyBootstrapIdentity} from '../services/accessBootstrap';
+import {QuotaContingencyWorkspace} from './QuotaContingencyWorkspace';
 import type {AccountProfile,Department} from '../services/accessPolicy';
 const Context=createContext<{profile:AccountProfile;users:AccountProfile[];departments:Department[]}|null>(null);
 export const useAccess=()=>{const context=useContext(Context);if(!context)throw Error('Sessão autenticada necessária.');return context;};
@@ -106,9 +107,9 @@ export function AccessGate({children}:{children:React.ReactNode}){
   return()=>window.clearTimeout(timer);
  },[profile?.id,policyCheck.uid,policyCheck.status,policyRetry]);
  useEffect(()=>{
-  if(!profile?.active || policyCheck.uid!==profile.id || policyCheck.status!=='accepted')return;
+  if(quotaError||!profile?.active || policyCheck.uid!==profile.id || policyCheck.status!=='accepted')return;
   return watchDirectory(profile.role==='Administrador',profile.department,setUsers,e=>setError(e.message),true);
- },[profile?.id,profile?.active,profile?.role,profile?.department,profile?.processPermissions,policyCheck.uid,policyCheck.status]);
+ },[profile?.id,profile?.active,profile?.role,profile?.department,profile?.processPermissions,policyCheck.uid,policyCheck.status,quotaError]);
  const handlePolicyAcceptance=async()=>{
   const uid=profile?.id;
   if(!uid || uid!==auth.currentUser?.uid){setPolicyActionError('O perfil carregado não corresponde à sessão atual do Firebase. Clique em Verificar novamente para recarregar sua identidade; se persistir, saia e entre com a conta autorizada.');return;}
@@ -135,6 +136,9 @@ export function AccessGate({children}:{children:React.ReactNode}){
    await exitAccount();
    setMessage('Senha atualizada. Use sua conta Google para entrar.');
   }} onLogout={exitAccount}/>;
+ // A bootstrap record confirms identity only: never mount the protected App or AccessContext.
+ if(quotaError&&auth.currentUser?.emailVerified&&bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='verified')
+  return <QuotaContingencyWorkspace key={auth.currentUser.uid} busy={busy} onRetry={()=>setVersion(v=>v+1)} onLogout={()=>void action(exitAccount)}/>;
  if(quotaError&&auth.currentUser?.emailVerified)return <main role="status" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center p-6 text-white">
   <section className="w-full max-w-lg space-y-4 rounded-2xl border border-amber-300/40 bg-slate-950/90 p-6 shadow-xl">
    <p className="text-xs font-semibold text-amber-200">FLOWTASK · CONTINGÊNCIA</p>
@@ -142,7 +146,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
    <p className="text-sm">Autenticação Firebase realizada. A autorização operacional ainda não pôde ser confirmada.</p>
    <p className="text-sm text-slate-200">{bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='verified'?'Referência de identidade confirmada no Realtime Database.':bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='loading'?'Consultando referência de identidade no Realtime Database…':'Referência de identidade de contingência indisponível.'}</p>
    <p className="text-xs text-slate-300">A referência não substitui o perfil ativo, o departamento, as permissões ou o aceite das políticas. Nenhum processo ou dado administrativo é liberado sem as verificações oficiais.</p>
-   <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>{setVersion(v=>v+1);setPolicyRetry(v=>v+1);}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold">Verificar acesso novamente</button><button type="button" disabled={busy} onClick={()=>void action(exitAccount)} className="rounded-lg border border-slate-500 px-4 py-2 text-sm">Sair da conta</button></div>
+   <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>setVersion(v=>v+1)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold">Verificar acesso novamente</button><button type="button" disabled={busy} onClick={()=>void action(exitAccount)} className="rounded-lg border border-slate-500 px-4 py-2 text-sm">Sair da conta</button></div>
   </section>
  </main>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){

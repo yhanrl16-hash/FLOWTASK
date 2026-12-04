@@ -352,7 +352,9 @@ export function App() {
   const [dispatchDestination,setDispatchDestination]=useState<'archive'|'finance'>('archive');
   const [archivePreviewId,setArchivePreviewId]=useState('');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
-  useEffect(()=>{if(currentView==='archive')void refreshParticipantDirectory();},[currentView,archiveTab]);
+  // O listener global de participantes já fornece snapshots confirmados do servidor.
+  // Não reler a coleção inteira a cada troca de subguia do Arquivo; a atualização
+  // manual e a releitura dos responsáveis na emissão do PDF continuam disponíveis.
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
   const [processTab,setProcessTab]=useSessionDraftState<'list'|'queue'>(currentUser.id,'app-navigation','processTab','list');
