@@ -76,7 +76,7 @@ assert.ok(data.includes('PROCESSOS DIGITAIS')&&data.includes('CAMINHO: Z:/teste.
 assert.ok(!data.includes('PROC-2026-0061'),'Não exibir ID interno como coluna');
 assert.ok(doc.internal.pageSize.getWidth()<doc.internal.pageSize.getHeight(),'Retrato A4');
 assert.ok(data.includes('YHAN R. LOPES'));assert.ok(data.includes('ASSISTENTE ADMINISTRATIVO III'));assert.ok(data.includes('DATA DE RECEBIMENTO:')&&data.includes('conforme data/hora'));assert.ok(!data.includes('Operador A')&&!data.includes('Operador B'));
-assert.ok(!/FLOWTASK|DistratoFlow/i.test(data));
+assert.ok(data.includes('FIX URBANISMO')&&data.includes('Flowtask'));
 assert.ok(!data.includes('/Subtype /Image'),'Relatório do Arquivo não contém imagem de logomarca');
 assert.equal(archiveReportRows([{...routed,remittances:[],currentStageId:'stage-archive'}],stages).length,0);
 assert.throws(()=>createArchiveReportPdf([],stages),/Não há processos/);
@@ -115,9 +115,9 @@ assert.equal(pendingRows[0].archiveDate,'');
 const guide=createArchiveReportPdf([pending,archived],stages,'selected',new Date('2026-12-03T12:00:00Z'),{name:'Operador',jobTitle:'Assistente'},true).output();
 assert.ok(guide.includes('RELATÓRIO DE PROCESSOS PENDENTES DE ENVIO AO ARQUIVO'));
 for(const removed of ['Emissão:','Abrangência:','Pendentes de envio |','Entrega não confirmada','Nomes indicados para assinatura']){
- assert.ok(!guide.includes(removed),'Cabeçalho de pendentes deve conter somente o título: '+removed);
+ assert.ok(!guide.includes(removed),'Cabeçalho de pendentes não deve conter metadados antigos: '+removed);
 }
-assert.ok(data.includes('Abrangência:'),'Cabeçalho do relatório de enviados permanece inalterado');
+assert.ok(data.includes('Abrangência:'),'Relatório de enviados mantém abrangência');
 assert.ok(guide.includes('PESSOA PENDENTE'));
 assert.equal(pendingRows[0].saleNumber,'005678');
 assert.ok(guide.includes('(005678)')&&guide.includes('VENDA'));
