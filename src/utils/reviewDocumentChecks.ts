@@ -52,6 +52,8 @@ export function activeReviewRules(rules:readonly AdminConferenceRuleItem[]):Admi
  * Todos os documentos continuam tendo sua confirmação documental própria.
  */
 export const REVIEW_RULE_IDS_BY_DOCUMENT:Readonly<Record<string,readonly string[]>>={
+  'judicial-payment-extract':['conf-1','conf-2',RECENT_SALE_RECEIPTS_RULE.id],
+  'judicial-debt-extract':[IPTU_PROPERTY_RULE.id],
   'doc-2':['conf-7','conf-8'], // Tela de distrato: gravação e rubricas
   'doc-3':['conf-1','conf-9'], // Extrato da comissão: cruzamento de venda e SPC
   'doc-4':['conf-2',RECENT_SALE_RECEIPTS_RULE.id],        // Extrato SPE: lançamentos, cliente e contrato
