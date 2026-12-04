@@ -280,6 +280,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving||csvImporting)return;
+    if(personState?.ready===false){setFormError('Aguarde a confirmação do diretório de responsáveis.');return;}
+    if(!categoryAssignee&&!chosenPerson){setFormError('Selecione um responsável ativo no diretório.');return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
       customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
