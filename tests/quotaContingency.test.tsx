@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {QuotaContingencyWorkspace} from '../src/components/QuotaContingencyWorkspace';
+import {contingencyCalculation} from '../src/utils/contingencyCalculation';
+
+assert.deepEqual(contingencyCalculation('100.00','0','3'),{balance:10000,total:10000,installment:3333,last:3334,count:3});
+assert.deepEqual(contingencyCalculation('10','15','2'),{balance:-500,total:0,installment:0,last:0,count:2});
+for(const [base,deductions,parts] of [['-1','0','1'],['1.123','0','1'],['1','0','0'],['1','0','241'],['1','0','1.5']])assert.equal(contingencyCalculation(base,deductions,parts),null);
+const markup=renderToStaticMarkup(<QuotaContingencyWorkspace onRetry={()=>{}} onLogout={()=>{}}/>);
+assert.match(markup,/Identidade confirmada/);
+assert.match(markup,/Processos, relatórios oficiais e arquivos/);
+assert.match(markup,/Indisponíveis/);
+const workspace=readFileSync('src/components/QuotaContingencyWorkspace.tsx','utf8');
+assert.doesNotMatch(workspace,/from ['"].*(?:firebase|accountAccess|accessPolicy|sharedProcesses|useAccess)/);
+assert.doesNotMatch(workspace,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
+const gate=readFileSync('src/components/AccessGate.tsx','utf8');
+assert.match(gate,/if\(quotaError&&auth\.currentUser\?\.emailVerified&&bootstrap\.uid===auth\.currentUser\.uid&&bootstrap\.status==='verified'\)\s*return <QuotaContingencyWorkspace/);
+assert.ok(gate.indexOf('return <QuotaContingencyWorkspace')<gate.indexOf('<Context.Provider value='));
+assert.match(gate,/if\(quotaError\|\|!profile\?\.active/);
+console.log('Contingência restrita: identidade não equivale a permissão; cálculos manuais sem persistência.');
