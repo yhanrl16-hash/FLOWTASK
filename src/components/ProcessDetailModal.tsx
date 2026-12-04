@@ -41,6 +41,8 @@ import {
  visibleApprovalForwardingPending,
 } from '../utils/approvalForwardingPending';
 import {SearchableSelect} from './SearchableSelect';
+import {usePersonDirectory} from './PersonDirectoryContext';
+import {directoryPersonLabel,resolveDirectoryPerson} from '../utils/processAssigneeRouting';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -216,6 +218,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onDeleteTask,
 }) => {
   const newFeatures = useNewFeatures();
+  const personState=usePersonDirectory();
+  const personDirectory=personState?.directory??[];
+  const currentResponsible=resolveDirectoryPerson(personDirectory,task.currentAssigneeId||task.currentAssignee);
   const draftScope=`process-detail:${task.id}`;
   const hasMaintenanceTab = task.category !== 'Distrato Unilateral';
   const [storedTab, setActiveTab] = useSessionDraftState<
@@ -477,7 +482,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if (!commentText.trim()) return;
 
     const mentionsList: string[] = [];
-    if (commentMention) mentionsList.push(commentMention);
+    const mentioned=commentMention?resolveDirectoryPerson(personDirectory,commentMention):undefined;
+    if(commentMention&&!mentioned){window.alert('Selecione uma pessoa ativa no diretório.');return;}
+    if(mentioned)mentionsList.push(mentioned.name);
 
     const newComment: CommentItem = {
       id: `comm-${Date.now()}`,
@@ -488,6 +495,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       createdAt: new Date().toISOString(),
       isResolved: false,
       mentions: mentionsList.length > 0 ? mentionsList : undefined,
+      ...(mentioned?{mentionIds:[mentioned.id]}:{}),
     };
 
     let updatedPendings = [...task.pendings];
@@ -495,7 +503,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       updatedPendings.push({
         id: `pend-${Date.now()}`,
         description: `[Gerado por comentário] ${commentText.trim()}`,
-        assignee: commentMention || task.currentAssignee,
+        assignee: mentioned?.name || currentResponsible?.name || task.currentAssignee,
+        ...((mentioned?.id||currentResponsible?.id)?{assigneeId:mentioned?.id||currentResponsible?.id}:{}),
         createdAt: new Date().toISOString(),
         deadline: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
         status: 'pendente',
@@ -641,11 +650,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const handleCreatePending = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPendingDesc.trim()) return;
+    const responsible=resolveDirectoryPerson(personDirectory,newPendingAssignee);
+    if(!responsible){window.alert('Selecione um responsável ativo no diretório.');return;}
 
     const newPending: PendingItem = {
       id: `pend-${Date.now()}`,
       description: newPendingDesc.trim(),
-      assignee: newPendingAssignee,
+      assignee: responsible.name,
+      assigneeId: responsible.id,
       createdAt: new Date().toISOString(),
       deadline: new Date(newPendingDeadline).toISOString(),
       status: 'pendente',
@@ -1328,7 +1340,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             <div className="ft-fusion-popover-title"><strong>{fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
             {fusionPopup==='identity'&&<ProcessIdentityEditor task={task}/>}
             {fusionPopup==='info'&&<><dl className="ft-fusion-info">
-              <dt>Responsável</dt><dd>{task.currentAssignee||'Não informado'}</dd><dt>Departamento</dt><dd>{task.department||'Não informado'}</dd>
+              <dt>Responsável</dt><dd>{currentResponsible?.name||task.currentAssignee||'Não informado'}</dd><dt>Cargo</dt><dd>{currentResponsible?.jobTitle||'Não informado'}</dd><dt>Departamento</dt><dd>{currentResponsible?.department||task.department||'Não informado'}</dd>
               <dt>Prazo do processo</dt><dd>{task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informado'}</dd><dt>Status do SLA</dt><dd><span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>{sla.statusLabel}</span></dd><dt>Prazo do SLA (48h por etapa)</dt><dd>{postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}</dd>
               <dt>{sla.isOverdue&&isSlaActive&&!task.slaPause?.pausedAt?'Tempo de atraso':'Tempo restante do SLA'}</dt><dd>{!isSlaActive?'Não aplicável nesta etapa':task.slaPause?.pausedAt?'SLA pausado':<span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
                     sla.isOverdue ? 'bg-rose-600 text-white' :
@@ -1756,16 +1768,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     <div className="flex items-center gap-1 text-xs">
                       <AtSign className="w-3.5 h-3.5 text-slate-400" />
                       <SearchableSelect data-collab-field="comments.new.mention"
-                        value={commentMention}
+                        value={resolveDirectoryPerson(personDirectory,commentMention)?.id||commentMention}
+                        disabled={!personState?.ready}
                         onChange={(e) => setCommentMention(e.target.value)}
                         className="py-1 px-2 text-[11px] bg-slate-100 border border-slate-200 rounded-md text-slate-700"
                       >
                         <option value="">Mencionar usuário (@)</option>
-                        {users.map((u) => (
-                          <option key={u.id} value={u.name}>
-                            @{u.name}
-                          </option>
-                        ))}
+                        {personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>@{directoryPersonLabel(p)}</option>)}
                       </SearchableSelect>
                     </div>
 
@@ -1986,15 +1995,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           Responsável
                         </label>
                         <SearchableSelect data-collab-field="pending.new.assignee"
-                          value={newPendingAssignee}
+                          value={resolveDirectoryPerson(personDirectory,newPendingAssignee)?.id||newPendingAssignee}
+                          disabled={!personState?.ready}
                           onChange={(e) => setNewPendingAssignee(e.target.value)}
                           className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
                         >
-                          {users.map((u) => (
-                            <option key={u.id} value={u.name}>
-                              {u.name} ({u.department})
-                            </option>
-                          ))}
+                          <option value="">Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}
                         </SearchableSelect>
                       </div>
 
@@ -2061,7 +2067,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span><strong>Responsável:</strong> {p.assignee}</span>
+                          <span><strong>Responsável:</strong> {resolveDirectoryPerson(personDirectory,p.assigneeId||p.assignee)?.name||p.assignee}</span>
                           <span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>
                         </div>
                       </div>
