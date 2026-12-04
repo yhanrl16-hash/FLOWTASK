@@ -27,6 +27,7 @@ export function resolveArchiveReportSignatures(tasks:ProcessTask[],rules:Process
   const id=ids[0];
   const user=id&&ids.every(value=>value===id)?users.find(item=>item.id===id&&item.active===true):undefined;
   if(!user){warnings.push(role==='entrega'?'Entregadores distintos ou indisponíveis; assinatura de entrega em branco.':'Recebedores distintos ou indisponíveis; assinatura de recebimento em branco.');return undefined;}
+  if(!user.jobTitle?.trim())warnings.push('Cargo não cadastrado para '+user.name+' no Identity Manager.');
   return {name:user.name,jobTitle:user.jobTitle};
  };
  const sender=resolve('entrega'),receiver=resolve('arquivo');
