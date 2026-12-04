@@ -1,3 +1,4 @@
+import {officialCommentDestination} from '../utils/judicialReviewChecklist';
 import {formatRemittanceDelivery,validRecordedDelivery} from '../utils/processRemittance';
 import {stageReviewMode,paymentSchedulingRequirements,PAYMENT_SCHEDULING_PENDING_PREFIX} from '../utils/postApprovalRequirements';
 import {createPhysicalDocument,documentMediumLabel,processArchiveMediumLabel} from '../utils/documentMedium';
@@ -691,7 +692,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       if(!evidence?.trim())return;
       confirmationNote='Conferência financeira '+requirement.fingerprint+' | '+evidence.trim();
     }
-    if(status==='concluida'&&pendingId===CAPYS_ID){const recipient=window.prompt('Confirme o comentário efetivamente inserido no CAPYS e informe o nome do destinatário responsável:');if(!recipient?.trim())return;confirmationNote='Destinatário CAPYS: '+recipient.trim();}
+    if(status==='concluida'&&pendingId===CAPYS_ID){const destination=officialCommentDestination(task.category);const recipient=window.prompt(`Confirme o comentário efetivamente inserido no ${destination} e informe o nome do destinatário responsável:`);if(!recipient?.trim())return;confirmationNote=`Destinatário ${destination}: `+recipient.trim();}
     if(status==='concluida'&&isStatus52(pending)&&!window.confirm('Confirma a inclusão efetiva do Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL?'))return;
     const conference=task.adminCancellationData?.conferenceData;
     let nextConference=conference;
