@@ -3139,7 +3139,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 /* Comentário jurídico: hierarquia documental, independente da paleta global. */
 .flowtask-app .ft-judicial-comment-preview,
 .ft-judicial-comment-preview {
- line-height: 1.85 !important;
+ line-height: 2.1 !important;
  background: #ffffff !important;
  color: #171717 !important;
  -webkit-text-fill-color: currentColor !important;
@@ -4173,3 +4173,8 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 @media(max-width:850px){
  .flowtask-app .ft-process-header-resize-handle{display:none;}
 }
+
+/* Espaçamento visual dos comentários oficiais, sem acrescentar quebras ao texto. */
+.flowtask-app .ft-official-comment-spacing,
+.ft-official-comment-spacing {line-height: 2.1 !important;}
+.flowtask-app .ft-official-comment-spacing button {line-height: inherit !important;}
