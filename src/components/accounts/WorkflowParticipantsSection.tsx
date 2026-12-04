@@ -1,14 +1,16 @@
 import {SearchableSelect} from '../SearchableSelect';
-import React,{useEffect,useState} from 'react';
+import React,{useState} from 'react';
 import type {AccountProfile} from '../../services/accessPolicy';
 import {participantJobTitleOptions,jobTitleKey,type useJobTitles} from './JobTitlesSection';
-import {watchWorkflowParticipants,saveWorkflowParticipant,readWorkflowParticipantFromServer} from '../../services/workflowParticipants';
+import {saveWorkflowParticipant,readWorkflowParticipantFromServer} from '../../services/workflowParticipants';
+import {usePersonDirectory} from '../PersonDirectoryContext';
 import {PARTICIPANT_EXAMPLES,WORKFLOW_FUNCTIONS,type WorkflowParticipant,type WorkflowFunction} from '../../utils/workflowParticipants';
 type Props={actor:AccountProfile;accounts:AccountProfile[];jobTitles:ReturnType<typeof useJobTitles>;initialParticipant?:WorkflowParticipant|null;formOnly?:boolean;onClose?:()=>void};
 export function WorkflowParticipantsSection({actor,accounts,jobTitles,initialParticipant,formOnly=false,onClose}:Props){
- const [items,setItems]=useState<WorkflowParticipant[]>([]),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false);
+ const shared=usePersonDirectory();
+ const items=shared?.participants??[],ready=shared?.ready??false;
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [editing,setEditing]=useState<WorkflowParticipant|null>(initialParticipant||null),[name,setName]=useState(initialParticipant?.name||''),[department,setDepartment]=useState(initialParticipant?.department||''),[jobTitle,setJobTitle]=useState(initialParticipant?.jobTitle||''),[functions,setFunctions]=useState<WorkflowFunction[]>(initialParticipant?.functions||[]),[linked,setLinked]=useState(initialParticipant?.linkedUserId||'');
- useEffect(()=>watchWorkflowParticipants(next=>{setItems(next);setReady(true);setError('');},e=>{setError('Não foi possível carregar participantes. Confira a publicação das regras Firestore e as permissões: '+e.message);setReady(false);}),[]);
  const [jobTitleChanged,setJobTitleChanged]=useState(false);
  const titleOptions=participantJobTitleOptions(jobTitles.titles,[...accounts,...items],jobTitle);
  const reset=()=>{setEditing(null);setName('');setDepartment('');setJobTitle('');setJobTitleChanged(false);setFunctions([]);setLinked('');};
@@ -17,6 +19,7 @@ export function WorkflowParticipantsSection({actor,accounts,jobTitles,initialPar
   <div className="flex justify-between gap-2"><h2 className="text-lg font-bold text-blue-950">{editing?'Editar cadastro operacional':'Cadastrar pessoa sem login'}</h2>{onClose&&<button type="button" disabled={busy} onClick={onClose} className="rounded border px-3 py-1 text-xs">Fechar</button>}</div>
   <p className="text-sm text-slate-600">Cadastre as responsabilidades operacionais de cada participante. Não é necessário e-mail ou senha. Depois, você pode vincular uma conta real. Função operacional não concede acesso nem registra uma aprovação.</p>
   {jobTitles.error&&<p role="alert" className="text-sm text-red-700">Não foi possível carregar o catálogo de cargos: {jobTitles.error}</p>}
+  {shared?.error&&<p role="alert" className="text-sm text-red-700">Não foi possível confirmar participantes: {shared.error}</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{message&&<p role="status" className="text-sm text-emerald-800">{message}</p>}
   <form onSubmit={e=>{e.preventDefault();action(async()=>{const id=editing?.id||crypto.randomUUID();await saveWorkflowParticipant({id,name,department,...(jobTitleChanged?{jobTitle}:{}),functions,linkedUserId:linked,active:editing?.active??true},actor);const saved=await readWorkflowParticipantFromServer(id);if(!saved||(jobTitleChanged&&(saved.jobTitle||'')!==jobTitle.trim()))throw Error('Não foi possível confirmar o cargo no cadastro oficial. Verifique a sincronização e as regras do Firestore.');reset();onClose?.();},'Participante salvo.');}} className="grid gap-3 sm:grid-cols-2">
    <label className="text-xs font-semibold">Nome do participante<input aria-label="Nome do participante sem login" required maxLength={120} value={name} onChange={e=>setName(e.target.value)} className="mt-1 block w-full rounded border p-2"/></label>
