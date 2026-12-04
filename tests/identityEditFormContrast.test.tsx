@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {EditAccountForm} from '../src/components/accounts/EditAccountForm';
+import {INITIAL_ADMIN_EMAIL,type AccountProfile} from '../src/services/accessPolicy';
+
+const profile={id:'test',email:INITIAL_ADMIN_EMAIL,name:'Administrador',role:'Administrador',active:true,department:'Gestão Geral',departmentId:'geral',jobTitle:'Assistente Administrativo III'} as AccountProfile;
+const html=renderToStaticMarkup(<EditAccountForm editing={profile} departments={[{id:'geral',name:'Gestão Geral',active:true}]} busy={false} onChange={()=>{}} onSave={()=>{}} onCancel={()=>{}} reason="" onReasonChange={()=>{}}/>);
+for(const marker of ['ft-account-edit-form','ft-account-edit-notice','ft-account-edit-hint','ft-account-edit-cancel','ft-select-search-button','Assistente Administrativo III','Gestão Geral']) assert.ok(html.includes(marker),marker);
+const css=readFileSync('src/index.css','utf8');
+const scoped=css.slice(css.lastIndexOf('/* Identity Manager: a superfície clara'));
+assert.ok(scoped.includes('form.ft-account-edit-form'));
+assert.match(scoped,/background:#f8fafc !important;/);
+assert.match(scoped,/-webkit-text-fill-color:#172033 !important;/);
+assert.match(scoped,/color-scheme:light !important;/);
+assert.ok(scoped.includes('.ft-account-edit-notice'));
+assert.ok(scoped.includes('.ft-select-search-panel'));
+assert.ok(scoped.includes('button[type="submit"]:disabled'));
+console.log('Editor de contas: estilos claros isolados e elementos semânticos presentes.');
