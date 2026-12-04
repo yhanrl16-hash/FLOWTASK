@@ -13,7 +13,7 @@ export function classifyTechnicalFailure(value:unknown):string{
  const source=value&&typeof value==='object'?value as {code?:unknown;name?:unknown;message?:unknown}:undefined;
  const hint=[source?.code,source?.name,source?.message,typeof value==='string'?value:''].filter(v=>typeof v==='string').join(' ').toLowerCase();
  if(/permission.denied|insufficient permissions|permiss[aã]o|unauthorized|forbidden/.test(hint))return 'PERMISSION_DENIED';
- if(/unauthenticated|auth\\/|oauth|token|authentication/.test(hint))return 'AUTHENTICATION';
+ if(/unauthenticated|auth\/|oauth|token|authentication/.test(hint))return 'AUTHENTICATION';
  if(/quota|resource.exhausted|storage.full|quotaexceeded/.test(hint))return 'QUOTA_EXCEEDED';
  if(/timeout|deadline.exceeded|timed out/.test(hint))return 'TIMEOUT';
  if(/network|unavailable|offline|failed to fetch|conex[aã]o/.test(hint))return 'NETWORK_OR_UNAVAILABLE';
