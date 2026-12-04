@@ -25,8 +25,13 @@ assert.deepEqual(selectWorkflowParticipants({aprovacao:'reference-janayna'},[],s
 const html=renderToStaticMarkup(<WorkflowParticipantAssignmentFields task={task} directory={directory} ids={{aprovacao:'reference-janayna'}} disabled={false} onChange={()=>{}} onSave={()=>{}}/>);
 assert.match(html,/Montagem do processo/);assert.match(html,/Conferência/);assert.match(html,/Aprovação/);assert.match(html,/Responsável financeiro/);assert.match(html,/Janayna/);assert.match(html,/sem login/);
 const actor={id:'admin',name:'Administrador',role:'Administrador',active:true} as AccountProfile;
-const section=renderToStaticMarkup(<WorkflowParticipantsSection actor={actor} accounts={[]}/>);
+const section=renderToStaticMarkup(<WorkflowParticipantsSection actor={actor} accounts={[]} jobTitles={{titles:[],ready:true,error:''}}/>);
 assert.match(section,/Não é necessário e-mail ou senha/);assert.match(section,/Cadastrar exemplos: Janayna, Yhan e Wilson/);assert.match(section,/Sem login vinculado/);assert.doesNotMatch(section,/type="password"/);
 const rules=readFileSync('firestore.rules','utf8');const block=rules.slice(rules.indexOf('match /flowtaskParticipants/'),rules.indexOf('match /flowtaskSettings/spreadsheets'));
 assert.match(block,/allow read: if active\(\)/);assert.match(block,/allow create: if admin\(\)/);assert.match(block,/allow update: if admin\(\)/);assert.match(block,/allow delete: if false/);assert.match(block,/flowtaskAccounts/);assert.match(block,/keys\(\)\.hasOnly/);assert.ok(!block.includes("'role'"),'Participante não carrega perfil de acesso');
-console.log('Participantes: exemplos fornecidos, quatro funções, vínculo sem login/permissão, referências históricas, interface e regras restritas OK.');
+console.log('Participantes: exemplos fornecidos, responsabilidades ampliadas, vínculo sem login/permissão, referências históricas, interface e regras restritas OK.');
+
+const expanded:WorkflowParticipant={...directory[0],functions:['montagem','conferencia','aprovacao','financeiro','correcao','assinatura','pagamento','entrega','arquivo','auditoria']};
+validateWorkflowParticipant(expanded);
+assert.equal(selectWorkflowParticipants({arquivo:expanded.id},[expanded]).arquivo?.name,expanded.name);
+assert.match(section,/Recebimento e arquivamento/);
