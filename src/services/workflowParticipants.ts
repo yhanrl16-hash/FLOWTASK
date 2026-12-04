@@ -1,7 +1,7 @@
 import {collection,doc,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import {canEditProcess,type AccountProfile} from './accessPolicy';
-import {validateWorkflowParticipant,selectWorkflowParticipants,withWorkflowParticipants,type WorkflowParticipant,type WorkflowFunction} from '../utils/workflowParticipants';
+import {validateWorkflowParticipant,selectWorkflowParticipants,withWorkflowParticipants,workflowAccountReference,type WorkflowParticipant,type WorkflowFunction} from '../utils/workflowParticipants';
 import type {ProcessTask} from '../types';
 const participants=collection(accessDb,'flowtaskParticipants');
 /** Mesmo cadastro oficial utilizado no Identity Manager e nas assinaturas. */
@@ -53,8 +53,12 @@ export async function assignWorkflowParticipants(processId:string,ids:Partial<Re
   const ref=doc(accessDb,'flowtaskProcesses',processId),snapshot=await tx.get(ref);
   if(!snapshot.exists())throw Error('O processo foi excluído em outra sessão.');
   const chosen=[...new Set(Object.values(ids).filter(Boolean))];
-  const records=await Promise.all(chosen.map(id=>tx.get(doc(participants,id!))));
-  const directory=records.flatMap(r=>r.exists()?[r.data() as WorkflowParticipant]:[]);
+  const records=await Promise.all(chosen.map(async id=>{
+   if(!id)return undefined;
+   if(id.startsWith('account:')){const uid=id.slice(8);if(!uid||uid.includes('/'))throw Error('Identificador de conta inválido.');const r=await tx.get(doc(accessDb,'flowtaskAccounts',uid));return r.exists()?workflowAccountReference({...r.data() as AccountProfile,id:uid}):undefined;}
+   const r=await tx.get(doc(participants,id));return r.exists()?{...r.data() as WorkflowParticipant,id}:undefined;
+  }));
+  const directory=records.filter((r):r is WorkflowParticipant=>r!==undefined);
   const selection=selectWorkflowParticipants(ids,directory,(snapshot.data().task as ProcessTask).workflowParticipants);
   const updated=withWorkflowParticipants(snapshot.data().task as ProcessTask,selection,actor,new Date().toISOString());
   tx.update(ref,{task:JSON.parse(JSON.stringify(updated)),updatedAt:new Date().toISOString()});
