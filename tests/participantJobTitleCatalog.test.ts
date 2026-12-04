@@ -17,3 +17,8 @@ assert.ok(section.includes('disabled={!t.active}'));
 assert.ok(section.includes('jobTitle,functions,linkedUserId:linked'));
 assert.ok(readFileSync('src/components/AccountManagementView.tsx','utf8').includes('accounts={users} jobTitles={jobTitles}'));
 console.log('Cargos de participantes: catálogo compartilhado, cargos ativos e preservação de vínculos antigos.');
+
+const jobs=readFileSync('src/components/accounts/JobTitlesSection.tsx','utf8');
+assert.ok(jobs.includes('label="Participantes sem login"'));
+assert.ok(jobs.includes('updateWorkflowParticipantJobTitle(selectedParticipant.id'));
+assert.ok(jobs.includes('[...users,...participants]'));
