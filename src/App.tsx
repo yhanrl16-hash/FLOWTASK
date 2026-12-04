@@ -3,6 +3,8 @@ import {matchesDashboardStage} from './utils/dashboardMetrics';
 import {validateRemittanceDay} from './utils/processRemittance';
 import type {ArchiveDispatchExpectation} from './utils/archiveDispatchReversal';
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
+import {FinanceDispatchView} from './components/FinanceDispatchView';
+import {financeDispatchBuckets} from './utils/financeDispatch';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,archiveNavigationBucket,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
@@ -347,6 +349,8 @@ export function App() {
   const [approvalBatchSelection,setApprovalBatchSelection]=useState<string[]>([]);
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
+  const [dispatchDestination,setDispatchDestination]=useState<'archive'|'finance'>('archive');
+  const [archivePreviewId,setArchivePreviewId]=useState('');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
   useEffect(()=>{if(currentView==='archive')void refreshParticipantDirectory();},[currentView,archiveTab]);
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
@@ -2289,7 +2293,15 @@ export function App() {
           {currentView === 'archive' && (!sharedReady||!sharedStagesReady) && <p role="status" className="text-sm text-slate-300">Aguardando confirmação dos processos e etapas.</p>}
           {currentView === 'archive' && sharedReady && sharedStagesReady && (()=>{
             const archiveBuckets=getArchiveNavigationBuckets(tasks,stages);
+            const financeBuckets=financeDispatchBuckets(tasks,stages);
+            const preview=archiveBuckets[archiveTab].find(t=>t.id===archivePreviewId)||archiveBuckets[archiveTab][0];
             return <>
+              <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></header>
+              <nav aria-label="Destinos dos encaminhamentos" className="mb-4 grid grid-cols-2 gap-3">
+                <button type="button" aria-pressed={dispatchDestination==='archive'} onClick={()=>setDispatchDestination('archive')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='archive'?'border-emerald-500':'border-slate-400/30')}><strong>Arquivo</strong><span className="block text-xs">{archiveBuckets.pending.length} pendente(s) de envio</span></button>
+                <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
+              </nav>
+              {dispatchDestination==='finance'?<FinanceDispatchView tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onOpen={task=>setSelectedTask(task)}/>:<>
               <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
                 {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
                   onClick={()=>setArchiveNavigationTab(tab.id)}
@@ -2298,6 +2310,8 @@ export function App() {
                 </button>)}
               </nav>
               <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
+              <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className="min-w-0">
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}
@@ -2316,13 +2330,20 @@ export function App() {
                 stages={stages}
                 users={users}
                 now={now}
-                onOpenTask={task=>setSelectedTask(task)}
+                onOpenTask={task=>setArchivePreviewId(task.id)}
                 onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);else window.alert('Sem permissão para alterar etapas.');}}
                 onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
                 onOpenEdit={task=>setTaskForEdit(task)}
                 onDeleteTask={handleDeleteTask}
                 title={'Arquivo — '+ARCHIVE_NAVIGATION_TABS.find(tab=>tab.id===archiveTab)!.label}
               />
+              </div>
+              <aside className="space-y-3 rounded-xl border border-slate-400/30 p-4">
+                <h2 className="font-semibold">Detalhes do arquivamento</h2>
+                {preview?<><strong>{preview.clientName}</strong><p className="text-sm">{preview.enterprise} · QD {preview.quadra} LT {preview.lote}</p><p className="text-sm">{preview.category}</p><p className="text-xs">Arquivo: {archiveTab==='pending'?'Pendente de envio':preview.isArchived?'Arquivado':'Encaminhado'}</p><p className="text-xs">Financeiro: {financeBuckets.sent.some(t=>t.id===preview.id)?'Encaminhado':financeBuckets.pending.some(t=>t.id===preview.id)?'Pendente de envio':'Não aplicável'}</p>{(preview.remittances||[]).map(r=><p key={r.id} className="break-all border-t border-slate-400/30 pt-2 text-xs">{r.destination} · {r.sentBy} · {r.effectiveSentAt||r.sentAt}</p>)}<button type="button" className="rounded border border-slate-400/40 px-3 py-2 text-xs" onClick={()=>setSelectedTask(preview)}>Abrir processo</button></>:<p className="text-sm">Nenhum processo nesta etapa.</p>}
+              </aside>
+              </div>
+              </>}
             </>;
           })()}
 

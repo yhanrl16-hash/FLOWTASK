@@ -1,3 +1,4 @@
+import {assertFinanceDispatch} from '../utils/financeDispatch';
 import {validateStageWithAdministrativeException,recordAdministrativeException} from '../utils/adminStageOverride';
 import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/processAssigneeRouting';
 import {isTaskCanceled} from '../utils/sla';
@@ -276,6 +277,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
   const updated=snapshots.map(snap=>{
    if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
    const task=snap.data().task as ProcessTask;
+   if(destination==='Depto Financeiro'||destination==='Arquivo & Financeiro')assertFinanceDispatch(task,stages,batchId);
    if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)){
     if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||''))throw Error('Processo cancelado não pode ser encaminhado ao Arquivo.');
     assertArchiveRequirements(task);
