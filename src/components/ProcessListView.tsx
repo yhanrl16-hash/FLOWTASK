@@ -44,7 +44,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 import {administrativeChargeSummary} from '../utils/administrativeCharges';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
-import {exportArchiveReportPdf,exportPendingArchiveGuidePdf,type ArchiveReportScope,type ArchiveReportSigner} from '../utils/archiveReport';
+import {exportArchiveReportPdf,exportPendingArchiveGuidePdf,type ArchiveReportScope,type ArchiveReportSigner,type ArchiveReportSignatures} from '../utils/archiveReport';
 import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 
 const APPROVAL_WHATSAPP_KEY = 'flowtask_approval_whatsapp_number_v1';
@@ -111,6 +111,7 @@ interface ProcessListViewProps {
   /** Permite gerar relatório consolidado, exclusivamente na aba Arquivo. */
   enableArchiveReport?: boolean;
   archiveReportSigner?:ArchiveReportSigner;
+  archiveReportSignatures?:(tasks:ProcessTask[])=>ArchiveReportSignatures;
   enableOverdueOrder?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
@@ -150,6 +151,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   defaultFilter,
   enableArchiveReport=false,
   archiveReportSigner,
+  archiveReportSignatures,
   enableOverdueOrder=false,
   enableApprovalSummary=false,
   enableArchiveSummary=false,
@@ -444,20 +446,23 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     setApprovalSummaryText(generateTextSummary(approvalSummaryScope==='all'?summaryAll:summarySelected));
   },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
 
+  const reportSignatures=(candidates:ProcessTask[]):ArchiveReportSignatures=>archiveReportSignatures?.(candidates)??{sender:archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined};
   const generatePendingArchiveGuide=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para a guia.');return;}
     try{
-      exportPendingArchiveGuidePdf(candidates,stages,scope,archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined);
-      setArchiveReportStatus('Guia de encaminhamento gerada. Os processos permanecem pendentes até a confirmação da entrega.');
+      const signatures=reportSignatures(candidates);
+      exportPendingArchiveGuidePdf(candidates,stages,scope,signatures.sender,signatures.receiver);
+      setArchiveReportStatus('Guia de encaminhamento gerada. Os processos permanecem pendentes até a confirmação da entrega.'+(signatures.warning?' '+signatures.warning:''));
     }catch(error){setArchiveReportStatus(error instanceof Error?error.message:'Não foi possível gerar a guia.');}
   };
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
     try {
-      exportArchiveReportPdf(candidates,stages,scope,archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined);
-      setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).');
+      const signatures=reportSignatures(candidates);
+      exportArchiveReportPdf(candidates,stages,scope,signatures.sender,signatures.receiver);
+      setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).'+(signatures.warning?' '+signatures.warning:''));
     } catch(error){
       setArchiveReportStatus('Não foi possível gerar o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
     }
@@ -653,12 +658,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </button>}
 
           {archiveOnlyRemittance&&<section className="flex flex-wrap items-center gap-2" aria-label="Guia de encaminhamento ao Arquivo">
-            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            {archiveReportSignatures?<span className="text-xs">Assinaturas: responsáveis cadastrados no Identity Manager.</span>:archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
             <button type="button" disabled={!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar guia de encaminhamento (PDF)</button>
             <button type="button" disabled={!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Guia dos selecionados ({visibleSelection.length})</button>
           </section>}
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
-            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            {archiveReportSignatures?<span className="text-xs">Assinaturas: responsáveis cadastrados no Identity Manager.</span>:archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
             <button type="button" disabled={filteredTasks.length===0}
               onClick={()=>generateArchiveReport('filtered')}
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
@@ -685,7 +690,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </button>}
 
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
-            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            {archiveReportSignatures?<span className="text-xs">Assinaturas: responsáveis cadastrados no Identity Manager.</span>:archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
             <button type="button" disabled={filteredTasks.length===0}
               onClick={()=>generateArchiveReport('filtered')}
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"

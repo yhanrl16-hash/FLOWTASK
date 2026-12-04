@@ -455,12 +455,15 @@ service cloud.firestore {
   }
   function validProcessFunctionAssignees(m) {
    return m is map
-    && m.keys().hasOnly(['conferencia','correcao','aprovacao','assinatura','pagamento'])
+    && m.keys().hasOnly(['montagem','conferencia','correcao','aprovacao','assinatura','pagamento','entrega','arquivo'])
     && (!('conferencia' in m) || (m.conferencia is string && m.conferencia.size()<=128))
     && (!('correcao' in m) || (m.correcao is string && m.correcao.size()<=128))
     && (!('aprovacao' in m) || (m.aprovacao is string && m.aprovacao.size()<=128))
     && (!('assinatura' in m) || (m.assinatura is string && m.assinatura.size()<=128))
-    && (!('pagamento' in m) || (m.pagamento is string && m.pagamento.size()<=128));
+    && (!('pagamento' in m) || (m.pagamento is string && m.pagamento.size()<=128))
+    && (!('montagem' in m) || (m.montagem is string && m.montagem.size()<=128))
+    && (!('entrega' in m) || (m.entrega is string && m.entrega.size()<=128))
+    && (!('arquivo' in m) || (m.arquivo is string && m.arquivo.size()<=128));
   }
   function validProcessCategoryFunctionAssignees(m) {
    return m is map

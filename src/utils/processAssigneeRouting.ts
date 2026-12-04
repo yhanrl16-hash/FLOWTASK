@@ -6,11 +6,14 @@ export const PROCESS_ASSIGNEE_CATEGORIES: ProcessCategory[] = [
 ];
 /** Cada função segue a etapa de destino do fluxo, sem depender do nome da pessoa. */
 export const PROCESS_ASSIGNEE_FUNCTIONS=[
+  {id:'montagem',label:'Montagem / Cadastro'},
   {id:'conferencia',label:'Conferência / Revisão'},
   {id:'correcao',label:'Correção'},
   {id:'aprovacao',label:'Aprovação'},
   {id:'assinatura',label:'Assinatura'},
   {id:'pagamento',label:'Pagamento'},
+  {id:'entrega',label:'Entrega ao Arquivo (assinatura do relatório)'},
+  {id:'arquivo',label:'Arquivo / Recebimento'},
 ] as const;
 export type ProcessAssigneeFunction=typeof PROCESS_ASSIGNEE_FUNCTIONS[number]['id'];
 export type ProcessAssigneeRules = Partial<Record<ProcessCategory,string>> & {
@@ -23,11 +26,13 @@ export function processAssigneeFunctionForStage(stage:Pick<Stage,'name'|'isAppro
  if(stage.isPaymentStage)return 'pagamento';
  if(stage.isApprovalStage)return 'aprovacao';
  const name=(stage.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/arquiv/.test(name))return 'arquivo';
  if(/pagament|quitac|liquidac/.test(name))return 'pagamento';
  if(/aprov|autoriza/.test(name))return 'aprovacao';
  if(/assinatura|assinar/.test(name))return 'assinatura';
  if(/correc|corrig|ajuste/.test(name))return 'correcao';
  if(/confer|revis|analis/.test(name))return 'conferencia';
+ if(/montagem|cadastro|recepcao|recebimento/.test(name))return 'montagem';
  return null;
 }
 

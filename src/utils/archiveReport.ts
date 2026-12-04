@@ -10,9 +10,28 @@ import autoTable from 'jspdf-autotable';
 import type {ProcessTask,Stage} from '../types';
 import {drawReportHeader} from './reportBranding';
 import {downloadPdf} from './exportDownload';
+import type {ProcessAssigneeRules} from './processAssigneeRouting';
+import type {AccountProfile} from '../services/accessPolicy';
 
 export type ArchiveReportScope = 'filtered'|'selected';
 export type ArchiveReportSigner={name:string;jobTitle?:string};
+export type ArchiveReportSignatures={sender?:ArchiveReportSigner;receiver?:ArchiveReportSigner;warning?:string};
+/** Designações atuais para emissão; não constituem prova de entrega ou recebimento. */
+export function resolveArchiveReportSignatures(tasks:ProcessTask[],rules:ProcessAssigneeRules|undefined,users:Pick<AccountProfile,'id'|'name'|'jobTitle'|'active'>[],issuer:ArchiveReportSigner):ArchiveReportSignatures{
+ if(!rules)return {sender:issuer,warning:'Configuração de responsáveis indisponível; recebedor não preenchido.'};
+ const categories=[...new Set(tasks.map(task=>task.category))];
+ const warnings:string[]=[];
+ const resolve=(role:'entrega'|'arquivo')=>{
+  const ids=categories.map(category=>rules.byFunction?.[category]?.[role]||'');
+  if(!ids.some(Boolean))return role==='entrega'?issuer:undefined;
+  const id=ids[0];
+  const user=id&&ids.every(value=>value===id)?users.find(item=>item.id===id&&item.active===true):undefined;
+  if(!user){warnings.push(role==='entrega'?'Entregadores distintos ou indisponíveis; assinatura de entrega em branco.':'Recebedores distintos ou indisponíveis; assinatura de recebimento em branco.');return undefined;}
+  return {name:user.name,jobTitle:user.jobTitle};
+ };
+ const sender=resolve('entrega'),receiver=resolve('arquivo');
+ return {sender,receiver,warning:warnings.join(' ')||undefined};
+}
 export type ArchiveReportRow={
   number:number;
   clientName:string;
@@ -73,7 +92,7 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[],pendingGuid
 
 /** Retorna o PDF para permitir verificação sem executar um download durante os testes. */
 export function createArchiveReportPdf(
- tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',issuedAt=new Date(),signer?:ArchiveReportSigner,pendingGuide=false,
+ tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',issuedAt=new Date(),signer?:ArchiveReportSigner,pendingGuide=false,receiver?:ArchiveReportSigner,
 ):jsPDF{
  tasks=pendingGuide?getArchiveNavigationBuckets(tasks,stages).pending:getUnifiedArchiveProcesses(tasks,stages);
  if(tasks.length===0)throw Error('Não há processos para incluir no relatório do Arquivo.');
@@ -90,6 +109,7 @@ export function createArchiveReportPdf(
  const y=drawReportHeader(doc,title,[
   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
   pendingGuide?'Processos: '+rows.length+' | Pendentes de envio | Entrega não confirmada':'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
+  'Nomes indicados para assinatura; não comprovam entrega ou recebimento.',
  ],false,false);
  const summary=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=>
   category+': '+tasks.filter(task=>task.category===category).length,
@@ -144,10 +164,14 @@ export function createArchiveReportPdf(
    doc.setFontSize(7);
    doc.text(doc.splitTextToSize(pendingGuide?'DATA DE EMISSÃO: '+timestamp:'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),left+blockWidth/2,lineY+8+(nameLines.length+jobLines.length)*3.4,{align:'center'});
    doc.setFontSize(8);
-   doc.text('NOME: __________________________',right,lineY+5);
-   doc.text('CARGO: _________________________',right,lineY+10);
+   const receiverNameLines=doc.splitTextToSize(receiver?.name.trim().toLocaleUpperCase('pt-BR')||'NOME: __________________________',blockWidth) as string[];
+   const receiverJobLines=doc.splitTextToSize(receiver?.jobTitle?.trim().toLocaleUpperCase('pt-BR')||'CARGO: _________________________',blockWidth) as string[];
+   doc.setFont('helvetica','bold');
+   doc.text(receiverNameLines,right+blockWidth/2,lineY+5,{align:'center'});
+   doc.setFont('helvetica','normal');
+   doc.text(receiverJobLines,right+blockWidth/2,lineY+5+receiverNameLines.length*3.4,{align:'center'});
    doc.setFontSize(7);
-   doc.text(doc.splitTextToSize(pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+16,{align:'center'});
+   doc.text(doc.splitTextToSize(pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+8+(receiverNameLines.length+receiverJobLines.length)*3.4,{align:'center'});
   }
   doc.setDrawColor(203,213,225);
   doc.line(14,height-13,width-14,height-13);
@@ -160,16 +184,16 @@ export function createArchiveReportPdf(
  return doc;
 }
 
-export function exportArchiveReportPdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner){
+export function exportArchiveReportPdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner,receiver?:ArchiveReportSigner){
  const issuedAt=new Date();
- const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer);
+ const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer,false,receiver);
  const suffix=currentRemittanceDay(issuedAt);
  downloadPdf(doc,'Relatorio_Arquivo_'+(scope==='selected'?'Selecionados_':'')+suffix+'.pdf');
 }
 
 /** Emissão anterior à entrega; não altera remessas, etapas nem dados financeiros. */
-export function exportPendingArchiveGuidePdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner){
+export function exportPendingArchiveGuidePdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner,receiver?:ArchiveReportSigner){
  const issuedAt=new Date();
- const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer,true);
+ const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer,true,receiver);
  downloadPdf(doc,'Guia_Encaminhamento_Arquivo_'+(scope==='selected'?'Selecionados_':'')+currentRemittanceDay(issuedAt)+'.pdf');
 }
