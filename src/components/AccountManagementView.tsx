@@ -94,7 +94,7 @@ export function AccountManagementView(){
  {error&&<p role="alert" className="rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{message&&<p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
  {tab==='users'&&<section className="space-y-3">
  <nav aria-label="Tipos de cadastro" className="flex flex-wrap gap-2">{([{id:'directory',label:'Contas'},{id:'requests',label:'Solicitações e convites'},{id:'participants',label:'Participantes sem login'}] as const).map(item=><button key={item.id} type="button" aria-pressed={userMode===item.id} onClick={()=>setUserMode(item.id)} className={'rounded border px-3 py-1.5 text-xs font-semibold '+(userMode===item.id?'border-blue-600 text-blue-700':'text-slate-600')}>{item.label}{item.id==='requests'&&requests.some(r=>r.status==='pending')?' ('+requests.filter(r=>r.status==='pending').length+')':''}</button>)}</nav>
- {userMode==='participants'&&<WorkflowParticipantsSection actor={profile} accounts={users}/>}
+ {userMode==='participants'&&<WorkflowParticipantsSection actor={profile} accounts={users} jobTitles={jobTitles}/>}
  {userMode==='requests'&&<><AccessRequestsSection requests={requests} departments={departments} roles={requestRoles}
   jobTitles={requestJobTitles} onJobTitleChange={(uid,value)=>setRequestJobTitles(old=>({...old,[uid]:value}))} departmentIds={requestDepartments} currentUid={profile.id} busy={busy}
   permissions={requestPermissions} onPermissionsChange={(uid,permissions)=>setRequestPermissions(old=>({...old,[uid]:permissions}))}
