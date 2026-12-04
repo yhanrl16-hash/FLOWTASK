@@ -8,7 +8,7 @@ import {formatRemittanceDelivery,currentRemittanceDay} from './processRemittance
 import {jsPDF} from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type {ProcessTask,Stage} from '../types';
-import {drawReportHeader} from './reportBranding';
+import {drawInstitutionalHeading,institutionalTableStyles,drawInstitutionalFooter} from './institutionalReport';
 import {downloadPdf} from './exportDownload';
 import type {ProcessAssigneeRules} from './processAssigneeRouting';
 import type {AccountProfile} from '../services/accessPolicy';
@@ -130,25 +130,12 @@ export function createArchiveReportPdf(
  const height=doc.internal.pageSize.getHeight();
  const timestamp=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
  const title=pendingGuide?'RELATÓRIO DE PROCESSOS PENDENTES DE ENVIO AO ARQUIVO':'RELATÓRIO DE PROCESSOS ENCAMINHADOS PARA O ARQUIVO';
- let y:number;
- if(pendingGuide){
-  // Cabeçalho exclusivo da guia de pendentes: somente o título, sem metadados.
-  doc.setFont('helvetica','bold');
-  doc.setFontSize(11);
-  const titleLines=doc.splitTextToSize(title,width-28) as string[];
-  const headerHeight=10+titleLines.length*5;
-  doc.setFillColor(15,23,42);
-  doc.rect(0,0,width,headerHeight,'F');
-  doc.setTextColor(255,255,255);
-  doc.text(titleLines,width/2,9,{align:'center',lineHeightFactor:1.2});
-  y=headerHeight+5;
- }else{
-  y=drawReportHeader(doc,title,[
-   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
-   'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
-   'Nomes indicados para assinatura; não comprovam entrega ou recebimento.',
-  ],false,false);
- }
+ const batches=[...new Set(tasks.flatMap(task=>(task.remittances||[]).filter(r=>r.destination==='Arquivo Geral'||r.destination==='Arquivo & Financeiro').map(r=>r.batchId)).filter(Boolean))];
+ const y=drawInstitutionalHeading(doc,title,{origin:'Distratos',destination:'Departamento de Arquivo',issuedAt,protocol:pendingGuide?undefined:batches.length===1?batches[0]:batches.length?'Consultar remessas individuais':undefined},pendingGuide?[]:[
+  'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
+  'Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
+  'Nomes indicados para assinatura; não comprovam entrega ou recebimento.',
+ ]);
  const summary=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=>
   category+': '+tasks.filter(task=>task.category===category).length,
  ).join('   |   ');
@@ -172,10 +159,7 @@ export function createArchiveReportPdf(
     // O número do item mantém a referência mesmo se o detalhe quebrar de página.
     return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join(' | '),colSpan:6,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
    }),
-   theme:'grid',
-   headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:7.5},
-   alternateRowStyles:{fillColor:[245,248,253]},
-   styles:{fontSize:8,cellPadding:1,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
+   ...institutionalTableStyles(),
    columnStyles:{0:{cellWidth:7,halign:'center'},1:{cellWidth:18,halign:'center'},2:{cellWidth:63},3:{cellWidth:25,halign:'center'},4:{cellWidth:43},5:{cellWidth:26}},
    didParseCell:({cell,column})=>{
     const cellWidth=archiveColumnWidths.slice(column.index,column.index+cell.colSpan).reduce((sum,value)=>sum+value,0);
@@ -193,6 +177,9 @@ export function createArchiveReportPdf(
   });
   nextY=(doc as jsPDF & {lastAutoTable:{finalY:number}}).lastAutoTable.finalY+7;
  }
+ if(nextY>height-66){doc.addPage();nextY=24;}
+ doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(15,23,42);
+ doc.text('Total de processos: '+rows.length,14,nextY);
  const totalPages=doc.getNumberOfPages();
  for(let page=1;page<=totalPages;page++){
   doc.setPage(page);
@@ -203,7 +190,7 @@ export function createArchiveReportPdf(
    doc.setDrawColor(71,85,105);doc.setLineWidth(0.25);
    for(const x of [left,right])doc.line(x,lineY,x+blockWidth,lineY);
    doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(8);
-   doc.text('RESPONSÁVEL PELA ENTREGA',left+blockWidth/2,lineY-8,{align:'center'});
+   doc.text('RESPONSÁVEL PELA ENTREGA',left+blockWidth/2,lineY+6,{align:'center'});
    doc.text('RESPONSÁVEL PELO RECEBIMENTO',right+blockWidth/2,lineY-8,{align:'center'});
    const signatureColumns=[
     {x:left+blockWidth/2,person:signer,date:pendingGuide?'DATA DE EMISSÃO: '+timestamp:'DATA DE RECEBIMENTO: '+deliveryDate},
@@ -220,7 +207,7 @@ export function createArchiveReportPdf(
     return {x,names,jobs,dates};
    });
    // Uma grade de linhas comum mantém nome, cargo e data alinhados nas duas assinaturas.
-   const nameY=lineY+5;
+   const nameY=lineY+11;
    const jobY=nameY+Math.max(...columns.map(c=>c.names.length))*step;
    const dateY=jobY+Math.max(...columns.map(c=>c.jobs.length))*step;
    const drawLines=(lines:string[],x:number,y:number)=>lines.forEach((line,i)=>doc.text(line,x,y+i*step,{align:'center'}));
@@ -230,14 +217,8 @@ export function createArchiveReportPdf(
     doc.setFontSize(7);drawLines(column.dates,column.x,dateY);
    }
   }
-  doc.setDrawColor(203,213,225);
-  doc.line(14,height-13,width-14,height-13);
-  doc.setFont('helvetica','normal');
-  doc.setFontSize(7);
-  doc.setTextColor(100,116,139);
-  doc.text(pendingGuide?'Relatório emitido antes da entrega - recebimento sujeito à confirmação':'Relatório de consulta - não representa protocolo de arquivamento',14,height-8);
-  doc.text('Página '+page+' de '+totalPages,width-14,height-8,{align:'right'});
  }
+ drawInstitutionalFooter(doc,pendingGuide?'Recebimento sujeito à confirmação':'Consulta de arquivamento');
  return doc;
 }
 
