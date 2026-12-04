@@ -324,7 +324,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [showAddPendingModal, setShowAddPendingModal] = useSessionDraftState(currentUser.id,draftScope,'showAddPendingModal',false);
   const [newPendingDesc, setNewPendingDesc] = useSessionDraftState(currentUser.id,draftScope,'newPendingDesc','');
-  const [newPendingAssignee, setNewPendingAssignee] = useSessionDraftState(currentUser.id,draftScope,'newPendingAssignee',currentUser.name);
+  const [newPendingAssignee, setNewPendingAssignee] = useSessionDraftState(currentUser.id,draftScope,'newPendingAssignee',currentUser.id);
   const [newPendingDeadline, setNewPendingDeadline] = useSessionDraftState(currentUser.id,draftScope,'newPendingDeadline',
     new Date(Date.now() + 24 * 3600 * 1000).toISOString().split('T')[0]
   );
