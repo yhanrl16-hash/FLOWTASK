@@ -545,6 +545,8 @@ export interface ProcessTask {
   /** Proveniência do CSV: valores externos não substituem auditoria/decisões internas. */
   csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'|'sourceValues'; categoryOverride?:'Distrato Unilateral'|'Distrato Bilateral'; columnMapping?:Record<string,string>; headers:string[]; row:string[]; line?:number; missingFields?:string[]; issues?:string[]; preamble?:{row:string[]}[]; otherOccurrences?:{line:number;row:string[]}[]};
   remittances?: ProcessRemittance[];
+  /** Retorno explícito à fila do Arquivo, válido apenas na etapa atual. */
+  archiveReturnPendingStageId?: string;
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;
   /** Data prevista/registrada do pagamento do saldo, não altera cálculos financeiros. */
