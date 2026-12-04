@@ -12,6 +12,8 @@ import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/ca
 import {buildFinalHandoffComment} from '../utils/finalHandoffComment';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
+import {reverseArchiveDispatch,archiveDispatchExpectation,type ArchiveDispatchExpectation} from '../utils/archiveDispatchReversal';
+import {archiveNavigationBucket} from '../utils/archiveNavigation';
 import {appendProcessRemittance,validateRemittance,validateRemittanceDay,validateRemittanceDateTime,currentRemittanceDay} from '../utils/processRemittance';
 import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
@@ -124,13 +126,14 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // sem descartar os inseridos por outras sessões enquanto o editor estava aberto.
    const seenAudits=new Set<string>();
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
-    .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
+    .filter(row=>{if(row.action==='Demanda encaminhada'&&deletedCommentIds.includes('stage-auto-remittance-'+row.id))return false;if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
    const mergedTask={...reconciled,...workflowEntries,...preserveCompletion,
     ...(stageChanged&&reconciled.adminCancellationData?{adminCancellationData:{...reconciled.adminCancellationData,conferenceData:current.adminCancellationData?.conferenceData}}:{}),
     ...(pendingEntries!==undefined?{pendings:pendingEntries}:{}),
     taskName:savedTaskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
-    ...(serverRemittances.length?{remittances:serverRemittances}:{}),
+    ...(current.remittances!==undefined||payload.task.remittances!==undefined?{remittances:serverRemittances}:{}),
+    archiveReturnPendingStageId:current.archiveReturnPendingStageId,
     ...commentUpdates,auditLogs} as ProcessTask;
    // A movimentação só revalida pendências já salvas; não reabre o checklist.
    // Depois da conciliação por campo, validar novamente a distribuição.
@@ -290,6 +293,24 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    )};
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
+  return updated;
+ });
+}
+
+/** Estorno explícito da remessa: mantém os demais dados e rejeita uma nova entrega concorrente. */
+export async function reverseSharedArchiveDispatches(expected:ArchiveDispatchExpectation[],actor:AccountProfile,stages:Stage[]):Promise<ProcessTask[]>{
+ if(!canEditProcess(actor))throw Error('Sem permissão para retornar processos a pendente de envio.');
+ if(!expected.length||expected.length>50||new Set(expected.map(row=>row.id)).size!==expected.length)throw Error('Selecione de 1 a 50 processos distintos.');
+ const at=new Date().toISOString();
+ return runTransaction(accessDb,async tx=>{
+  const snapshots=await Promise.all(expected.map(row=>tx.get(doc(processes,row.id))));
+  const updated=snapshots.map((snap,index)=>{
+   if(!snap.exists()||!snap.data().task)throw Error('Processo não encontrado. Atualize a lista.');
+   const task=snap.data().task as ProcessTask;
+   if(archiveNavigationBucket(task,stages)!=='sent'||JSON.stringify(archiveDispatchExpectation(task))!==JSON.stringify(expected[index]))throw Error('O envio mudou em outra sessão. Atualize a lista antes de retornar.');
+   return reverseArchiveDispatch(task,actor,at);
+  });
+  for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:at});
   return updated;
  });
 }
