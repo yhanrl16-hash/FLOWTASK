@@ -178,6 +178,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Valor Total do Acordo:', formatBRL(a.agreementAmount),
         'Valor Retido de IPTU:', hasPostedAmount(a.iptuWithheldAmount)?formatBRL(a.iptuWithheldAmount):'',
       ],
+      ...(task.agreementData?.agreementDiscountTotal?[['Descontos adicionais:',formatBRL(task.agreementData.agreementDiscountTotal),'Subtotal após descontos:',formatBRL(Math.max(0,a.agreementAmount-task.agreementData.agreementDiscountTotal))]]:[]),
       [
         'Período do IPTU Retido:', a.iptuPeriod || 'Não informado',
         'VALOR LÍQUIDO A RECEBER:', formatBRL(a.netAmountToReceive),
