@@ -1,3 +1,4 @@
+import {officialCommentDestination} from './judicialReviewChecklist';
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
 import {processPaymentSources,paymentSourceRegistration} from './processPaymentSources';
 import {hasRegisteredPaymentData} from './paymentEntries';
@@ -14,13 +15,14 @@ export const STATUS52_ID='post-approval:collection-status-52';
 export const CAPYS_ID='post-approval:capys-responsible-comment';
 export const STATUS52_LABEL='Incluir Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL';
 export const CAPYS_LABEL='Confirmar comentário no CAPYS direcionado à pessoa responsável';
+export const finalCommentDestinationLabel=(task:Pick<ProcessTask,'category'>)=>`Confirmar comentário no ${officialCommentDestination(task.category)} direcionado à pessoa responsável`;
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 export const isStatus52=(p:PendingItem)=>p.id===STATUS52_ID||(/\b52\b/.test(p.description||'')&&norm(p.description||'').includes('SPE CANCELADA UNILATERAL'));
 const done=(p:PendingItem)=>p.status==='concluida'&&Boolean(p.completedAt&&Number.isFinite(Date.parse(p.completedAt)));
 export const status52Done=(t:ProcessTask)=>(t.pendings||[]).some(p=>isStatus52(p)&&done(p));
-export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&Boolean(p.notes?.startsWith('Destinatário CAPYS: ')&&p.notes.slice('Destinatário CAPYS: '.length).trim()));
+export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&[...new Set([`Destinatário ${officialCommentDestination(t.category)}: `,'Destinatário CAPYS: '])].some(prefix=>Boolean(p.notes?.startsWith(prefix)&&p.notes.slice(prefix.length).trim())));
 export function missingArchiveRequirements(task:ProcessTask){
- return [...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',missingProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
+ return [...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?finalCommentDestinationLabel(task):'',missingProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
 }
 export function assertArchiveRequirements(task:ProcessTask){
  const missing=missingArchiveRequirements(task);
@@ -43,7 +45,8 @@ export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTa
   next={...next,pendings:[...(next.pendings||[]).filter(p=>p.id!==entry.id),entry]};
  };
  add(STATUS52_ID,STATUS52_LABEL,isStatus52,status52Done(next));
- add(CAPYS_ID,CAPYS_LABEL,p=>p.id===CAPYS_ID,capysDone(next));
+ add(CAPYS_ID,finalCommentDestinationLabel(next),p=>p.id===CAPYS_ID,capysDone(next));
+ if(next.category==='Acordo Jurídico'&&(next.pendings||[]).some(p=>p.id===CAPYS_ID&&!done(p)&&p.description!==finalCommentDestinationLabel(next)))next={...next,pendings:next.pendings.map(p=>p.id===CAPYS_ID&&!done(p)?{...p,description:finalCommentDestinationLabel(next)}:p)};
  // Materialize the existing canonical path pending even when already fulfilled.
  if(requiresProcessFolderPath(next)&&!(next.pendings||[]).some(p=>p.id===PROCESS_FOLDER_PATH_PENDING_ID)){
   next={...next,pendings:[...(next.pendings||[]),{id:PROCESS_FOLDER_PATH_PENDING_ID,description:'Informar o caminho da pasta / diretório do processo',assignee:next.currentAssignee||'A definir',createdAt:at,deadline:'',status:'pendente',stageId:next.currentStageId}]};

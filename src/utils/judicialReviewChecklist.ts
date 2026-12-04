@@ -6,8 +6,10 @@ export const JUDICIAL_REVIEW_DOCUMENTS:readonly AdminConferenceDocumentItem[]=[
  {id:'judicial-payment-extract',name:'Extrato de Pagamento (SPE e Comissão)',checked:false},
  {id:'judicial-withheld-iptu',name:'Extrato de Débitos (IPTU Retido)',checked:false},
  {id:'judicial-debt-extract',name:'Extrato de Débitos ou CND',checked:false},
- {id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false},
+ {id:'doc-13',name:'Comentário do CRM (igual ao Comentário Oficial do Processo).',checked:false},
 ];
+/** Destino do comentário oficial, sem alterar o ID persistido da conferência. */
+export const officialCommentDestination=(category:ProcessTask['category'])=>category==='Acordo Jurídico'?'CRM':'CAPYS';
 const ids=new Set(JUDICIAL_REVIEW_DOCUMENTS.map(d=>d.id));
 export function judicialDocumentApplies(id:string){return ids.has(id);}
 export function judicialVisibleDocuments(docs:readonly AdminConferenceDocumentItem[]):AdminConferenceDocumentItem[]{
