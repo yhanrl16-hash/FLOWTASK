@@ -1,4 +1,5 @@
 import {classifyMunicipalRevenue, MUNICIPAL_REVENUE_COLUMNS} from './iptuRevenueMatrix';
+import {compactJudicialCommentLines} from './judicialCommentFormatting';
 import {taskNameWithSale} from './processIdentity';
 import {confirmedMaintenanceGroups} from './confirmedMaintenanceGroups';
 import {activeImportedFinancials} from './importedFinancials';
@@ -77,7 +78,7 @@ export function officialCommentBody(task:ProcessTask,text:string):string{
  const body=withoutPendingReviewBlock(text).split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
  if(task.category==='Acordo Jurídico'&&body){
   const withoutFooter=body.split(/\r?\n/).filter(line=>!/^MOTIVO DO CANCELAMENTO (?:RELATADO PELO CLIENTE:|N[ÃA]O INFORMADO)/i.test(line.trim())).join('\n').trimEnd();
-  return [withoutFooter,judicialReasonLine(task),judicialTaskIdentity(task)].filter(Boolean).join('\n\n');
+  return compactJudicialCommentLines([withoutFooter,judicialReasonLine(task),judicialTaskIdentity(task)].filter(Boolean).join('\n'));
  }
  return task.category==='Distrato Bilateral'&&body?body.split(/\r?\n/).filter(line=>!/^MOTIVO DO CANCELAMENTO (?:RELATADO PELO CLIENTE:|N[ÃA]O INFORMADO)/i.test(line.trim())).join('\n').trimEnd()+'\n\n'+bilateralReasonLine(task)+'\n\n'+taskNameWithSale(task):body;
 }
@@ -336,7 +337,7 @@ function judicialRowsText(rows:InstallmentSimulation[],count:number,regular:numb
 export function generateOfficialJudicialComment(task:ProcessTask):string {
  const a=task.agreementData;
  const lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.'];
- if(!a)return [...lines,judicialReasonLine(task),judicialTaskIdentity(task)].join('\n\n');
+ if(!a)return compactJudicialCommentLines([...lines,judicialReasonLine(task),judicialTaskIdentity(task)].join('\n'));
  const gross=amount(a.agreementAmount)?a.agreementAmount:undefined;
  const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
  const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
@@ -368,7 +369,7 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
  lines.push(iptuPayment(task)||'PAGAMENTO DE IPTU NÃO INFORMADO.');
  lines.push(judicialReasonLine(task));
  lines.push(judicialTaskIdentity(task));
- return lines.join('\n\n');
+ return compactJudicialCommentLines(lines.join('\n'));
 }
 export function generateOfficialBilateralComment(task:ProcessTask):string {
  const refund=refundable(task),lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO.'];
