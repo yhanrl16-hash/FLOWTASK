@@ -14,6 +14,8 @@ import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
 import type {ForwardProcesses} from './BatchRemittancePanel';
 import {selectedVisibleProcesses} from '../utils/processRemittance';
+import {activeProcessRemittance} from '../utils/myPendingTasks';
+import {archiveDispatchExpectation,type ArchiveDispatchExpectation} from '../utils/archiveDispatchReversal';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
@@ -111,6 +113,7 @@ interface ProcessListViewProps {
   /** Permite gerar relatório consolidado, exclusivamente na aba Arquivo. */
   enableArchiveReport?: boolean;
   archiveReportSigner?:ArchiveReportSigner;
+  onReverseArchiveDispatch?:(expected:ArchiveDispatchExpectation[])=>Promise<void>;
   archiveReportSignatures?:(tasks:ProcessTask[])=>ArchiveReportSignatures;
   enableOverdueOrder?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
@@ -151,6 +154,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   defaultFilter,
   enableArchiveReport=false,
   archiveReportSigner,
+  onReverseArchiveDispatch,
   archiveReportSignatures,
   enableOverdueOrder=false,
   enableApprovalSummary=false,
@@ -194,6 +198,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkApprovalBusy,setBulkApprovalBusy]=useState(false);
   const [bulkApprovalResult,setBulkApprovalResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
+  const [archiveReverseBusy,setArchiveReverseBusy]=useState(false);
   const [archiveSignatureName,setArchiveSignatureName]=useState<string|undefined>(undefined);
   const [approvalWhatsAppSettingsOpen,setApprovalWhatsAppSettingsOpen]=useState(false);
   const [approvalWhatsAppNumber,setApprovalWhatsAppNumber]=useState(loadApprovalWhatsAppNumber);
@@ -903,6 +908,16 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </section>}
         </div>
       </section>}
+      {onReverseArchiveDispatch&&<section aria-label="Retornar processos ao envio pendente" className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+        <button type="button" disabled={archiveReverseBusy||!visibleSelection.length||visibleSelection.length>50} className="rounded-lg border border-amber-500 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{
+          if(!window.confirm('Retornar '+visibleSelection.length+' processo(s) para Pendentes de envio? O registro de entrega ao Arquivo e o comentário automático serão removidos. Esta ação não desfaz pagamentos.'))return;
+          setArchiveReverseBusy(true);setArchiveReportStatus('');
+          try{await onReverseArchiveDispatch(visibleSelection.map(archiveDispatchExpectation));setSelectedIds([]);}
+          catch(error){setArchiveReportStatus(error instanceof Error?error.message:String(error));}
+          finally{setArchiveReverseBusy(false);}
+        }}>{archiveReverseBusy?'Retornando…':'Retornar para Pendentes de envio ('+visibleSelection.length+')'}</button>
+        <p className="text-xs text-slate-500">Selecione até 50 processos. O envio ao Arquivo será cancelado, sem alterar os pagamentos.</p>
+      </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {(enableArchiveReport||archiveOnlyRemittance)&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
       <div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
@@ -1239,7 +1254,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                               className="font-mono font-black text-indigo-600 hover:text-indigo-900 hover:underline cursor-pointer block"
                             >
                               {task.processNumber}
-                            </button>{task.remittances?.[0]&&<span className="block text-[10px] text-purple-800">Enviado: {task.remittances[0].destination}</span>}
+                            </button>{activeProcessRemittance(task)&&<span className="block text-[10px] text-purple-800">Enviado: {activeProcessRemittance(task)?.destination}</span>}
                             <button
                               type="button"
                               onClick={(e) => {

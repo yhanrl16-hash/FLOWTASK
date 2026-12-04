@@ -1,6 +1,7 @@
 import {effectiveInspectionPendings} from './utils/reviewPendings';
 import {matchesDashboardStage} from './utils/dashboardMetrics';
 import {validateRemittanceDay} from './utils/processRemittance';
+import type {ArchiveDispatchExpectation} from './utils/archiveDispatchReversal';
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,archiveNavigationBucket,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
@@ -49,7 +50,7 @@ import {
 import { NewFeaturesProvider } from './components/NewBadge';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
-import {regularizeSharedPostApproval,recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {regularizeSharedPostApproval,recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,reverseSharedArchiveDispatches,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -1516,6 +1517,17 @@ export function App() {
     return updated;
   };
 
+  const handleReverseArchiveDispatch=async(expected:ArchiveDispatchExpectation[])=>{
+    if(!sharedReady||sharedError||!sharedStagesReady)throw Error('Aguarde a confirmação da base compartilhada.');
+    if(expected.some(row=>pendingProcessWrites.current.has(row.id)))throw Error('Aguarde a confirmação das alterações dos processos antes de retornar.');
+    const updated=await reverseSharedArchiveDispatches(expected,currentUser,stages);
+    for(const row of updated)remoteBaseline.current.set(row.id,JSON.stringify(row));
+    setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
+    setSelectedTask(previous=>previous?updated.find(row=>row.id===previous.id)||previous:previous);
+    setArchiveNavigationTab('pending');
+    triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
+  };
+
   const handleUpdateTask = (updatedTask: ProcessTask):boolean => {
     if (processNumberExists(tasks, updatedTask.processNumber, updatedTask.id)) {
       window.alert('Não é permitido repetir o número de um processo existente.');
@@ -2243,6 +2255,7 @@ export function App() {
                 archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
                 archiveReportSignatures={candidates=>resolveArchiveReportSignatures(candidates,assigneeRulesReady?assigneeRules:undefined,users,{name:currentUser.name,jobTitle:currentUser.jobTitle})}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
+                onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
                 tasks={archiveBuckets[archiveTab]}
                 stages={stages}

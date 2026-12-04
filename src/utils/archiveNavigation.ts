@@ -15,6 +15,7 @@ export function archiveNavigationBucket(task:ProcessTask,stages:Stage[]):Archive
  const stage=stages.find(s=>s.id===task.currentStageId);
  if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||''))return null;
  if(isProcessInNavigationGroup(task,stages,'archive'))return 'sent';
+ if(task.archiveReturnPendingStageId===task.currentStageId)return 'pending';
  // Uma tarefa na etapa Arquivo nunca deve desaparecer das duas subguias.
  // Sem evidência de envio, ou enquanto a regularização estiver pendente,
  // permanece visível em Pendentes, sem dispensar a validação de remessa.
