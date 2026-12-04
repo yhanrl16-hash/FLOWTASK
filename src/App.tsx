@@ -116,6 +116,7 @@ import {ConfigurationParametersView,type ParameterSection} from './components/Co
 import { AboutAppView } from './components/AboutAppView';
 import { exitAccount } from './services/accountAccess';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
+import {SettingsBackupPanel} from './components/SettingsBackupPanel';
 import { BlankReportTemplateSettings } from './components/BlankReportTemplateSettings';
 import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
@@ -1909,6 +1910,7 @@ export function App() {
                 isAdmin={currentUser.role==='Administrador'}
               />}
               <div id="flowtask-parameter-panel" role="region" aria-label="Editor de parâmetros selecionado" className="space-y-4">
+              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <SettingsBackupPanel actor={currentUser}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
                 <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
