@@ -1,4 +1,6 @@
 import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
+import {auth} from '../services/googleAuth';
+import {recordTechnicalFailure,recordTechnicalEvent} from '../utils/technicalLogs';
 import {processSearchScore} from '../utils/processSearch';
 import {matchesDashboardSla,matchesDashboardStage} from '../utils/dashboardMetrics';
 import {standardTaskName,taskNameWithSale,taskNameLoteamento,taskNameUsesLegacyCompany} from '../utils/processIdentity';
@@ -474,9 +476,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     try{
       setArchiveReportBusy(true);setArchiveReportStatus('Consultando os responsáveis no servidor…');
       const signatures=await reportSignatures(candidates);
+      if(signatures.warning||!signatures.receiver?.jobTitle?.trim())recordTechnicalEvent(auth.currentUser?.uid||'','archive/pending','signature-directory','warning','VALIDATION');
       exportPendingArchiveGuidePdf(candidates,stages,scope,signatures.sender,signatures.receiver);
       setArchiveReportStatus('Relatório de pendentes gerado. Os processos permanecem pendentes até a confirmação da entrega.'+signatureDescription(signatures)+(signatures.warning?' '+signatures.warning:''));
-    }catch(error){setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório: '+(error instanceof Error?error.message:String(error)));}finally{setArchiveReportBusy(false);}
+    }catch(error){recordTechnicalFailure(auth.currentUser?.uid||'','archive/pending','pdf-export',error);setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório: '+(error instanceof Error?error.message:String(error)));}finally{setArchiveReportBusy(false);}
   };
   const generateArchiveReport=async(scope:ArchiveReportScope)=>{
     if(archiveReportBusy)return;
@@ -485,9 +488,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     try {
       setArchiveReportBusy(true);setArchiveReportStatus('Consultando os responsáveis no servidor…');
       const signatures=await reportSignatures(candidates);
+      if(signatures.warning||!signatures.receiver?.jobTitle?.trim())recordTechnicalEvent(auth.currentUser?.uid||'','archive/sent','signature-directory','warning','VALIDATION');
       exportArchiveReportPdf(candidates,stages,scope,signatures.sender,signatures.receiver);
       setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).'+signatureDescription(signatures)+(signatures.warning?' '+signatures.warning:''));
     } catch(error){
+      recordTechnicalFailure(auth.currentUser?.uid||'','archive/sent','pdf-export',error);
       setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
     }finally{setArchiveReportBusy(false);}
   };

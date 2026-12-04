@@ -1,4 +1,5 @@
 import React from 'react';
+import {signalRenderFailure} from './TechnicalLogsPanel';
 
 /** Falhas de renderização não podem deixar a interface inteiramente em branco.
  * Não altera autenticação, Firestore, cache nem dados do usuário. */
@@ -9,6 +10,7 @@ export class AppErrorBoundary extends React.Component<
  state:{error:Error|null}={error:null};
  static getDerivedStateFromError(error:Error){return {error};}
  componentDidCatch(error:Error,info:React.ErrorInfo){
+  signalRenderFailure(error);
   console.error('FLOWTASK: falha ao renderizar a interface',error,info.componentStack);
  }
  render(){

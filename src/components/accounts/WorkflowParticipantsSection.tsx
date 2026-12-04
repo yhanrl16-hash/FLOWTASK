@@ -1,4 +1,5 @@
 import {SearchableSelect} from '../SearchableSelect';
+import {recordTechnicalFailure} from '../../utils/technicalLogs';
 import React,{useEffect,useState} from 'react';
 import type {AccountProfile} from '../../services/accessPolicy';
 import {participantJobTitleOptions,jobTitleKey,type useJobTitles} from './JobTitlesSection';
@@ -12,7 +13,7 @@ export function WorkflowParticipantsSection({actor,accounts,jobTitles,initialPar
  const [jobTitleChanged,setJobTitleChanged]=useState(false);
  const titleOptions=participantJobTitleOptions(jobTitles.titles,[...accounts,...items],jobTitle);
  const reset=()=>{setEditing(null);setName('');setDepartment('');setJobTitle('');setJobTitleChanged(false);setFunctions([]);setLinked('');};
- const action=async(fn:()=>Promise<void>,success:string)=>{setBusy(true);setError('');setMessage('');try{await fn();setMessage(success);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ const action=async(fn:()=>Promise<void>,success:string)=>{setBusy(true);setError('');setMessage('');try{await fn();setMessage(success);}catch(e){recordTechnicalFailure(actor.id,'settings/accounts/participants','participant-save',e);setError((e as Error).message);}finally{setBusy(false);}};
  return <section aria-label="Participantes sem login" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   <div className="flex justify-between gap-2"><h2 className="text-lg font-bold text-blue-950">{editing?'Editar cadastro operacional':'Cadastrar pessoa sem login'}</h2>{onClose&&<button type="button" disabled={busy} onClick={onClose} className="rounded border px-3 py-1 text-xs">Fechar</button>}</div>
   <p className="text-sm text-slate-600">Cadastre as responsabilidades operacionais de cada participante. Não é necessário e-mail ou senha. Depois, você pode vincular uma conta real. Função operacional não concede acesso nem registra uma aprovação.</p>
