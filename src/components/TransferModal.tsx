@@ -12,7 +12,7 @@ interface TransferModalProps {
   participants: WorkflowParticipant[];
   currentUser: AccountProfile;
   onClose: () => void;
-  onConfirmTransfer: (newAssigneeName: string, reason: string, participantId?: string) => void;
+  onConfirmTransfer: (newAssigneeName: string, reason: string, participantId?: string,accountId?:string) => void;
 }
 
 export const TransferModal: React.FC<TransferModalProps> = ({
@@ -39,7 +39,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       return;
     }
 
-    onConfirmTransfer(target.name, reason.trim(), targetParticipant?.id);
+    onConfirmTransfer(target.name, reason.trim(), targetParticipant?.id,targetUserObj?.id);
     onClose();
   };
 
@@ -87,11 +87,11 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               <optgroup label="Usuários com login">
               {users.filter(u => u.active !== false).map((u) => (
                 <option key={u.id} value={"account:"+u.id} disabled={u.name === task.currentAssignee}>
-                  {u.name} — {u.department} ({u.role}) {u.name === task.currentAssignee ? '(Atual)' : ''}
+                  {u.name} — {u.jobTitle||'Cargo não informado'} — {u.department} ({u.role}) {u.name === task.currentAssignee ? '(Atual)' : ''}
                 </option>
               ))}
               </optgroup>
-              <optgroup label="Participantes sem login">{participants.filter(p=>p.active && !p.linkedUserId).map(p=><option key={p.id} value={'participant:'+p.id} disabled={p.name===task.currentAssignee}>{p.name} — {p.department} (Sem login)</option>)}</optgroup>
+              <optgroup label="Participantes sem login">{participants.filter(p=>p.active && !p.linkedUserId).map(p=><option key={p.id} value={'participant:'+p.id} disabled={p.name===task.currentAssignee}>{p.name} — {p.jobTitle||'Cargo não informado'} — {p.department} (Sem login)</option>)}</optgroup>
             </SearchableSelect>
             {targetParticipant&&<p className="mt-1 text-xs text-amber-700">Este participante será registrado como responsável operacional, sem acesso ao FLOWTASK, notificações de conta ou permissões de aprovação.</p>}
             {target && (
