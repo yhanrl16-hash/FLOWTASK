@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {AdminConferenceData,ProcessTask} from '../src/types';
-import {judicialVisibleDocuments,mergeJudicialDocuments,isObsoleteJudicialReviewPending} from '../src/utils/judicialReviewChecklist';
+import {judicialVisibleDocuments,mergeJudicialDocuments,isObsoleteJudicialReviewPending,officialCommentDestination} from '../src/utils/judicialReviewChecklist';
 import {getReviewRequirements,synchronizeReviewPendings} from '../src/utils/reviewPendings';
 const saved=[{id:'doc-2',name:'Tela antiga',checked:true},{id:'doc-14',name:'Foto da vistoria',checked:true},{id:'doc-7',name:'Notificação',checked:false}];
 const docs=mergeJudicialDocuments(saved);
@@ -29,3 +29,10 @@ for(const category of ['Distrato Unilateral','Distrato Bilateral'] as const){
  assert.ok(adminRequirements.some(r=>r.id==='review-pending:block:11'&&!r.done));
  assert.ok(adminRequirements.some(r=>r.id==='review-pending:consultation:client-blocks'&&!r.done));
 }
+
+assert.equal(officialCommentDestination('Acordo Jurídico'),'CRM');
+assert.equal(officialCommentDestination('Distrato Unilateral'),'CAPYS');
+assert.equal(officialCommentDestination('Distrato Bilateral'),'CAPYS');
+assert.ok(visible[6].name.includes('CRM'));
+assert.ok(judicialVisibleDocuments([{id:'doc-13',name:'Comentário do CAPYS',checked:true}]).at(-1)?.checked);
+assert.ok(getReviewRequirements(judicialTask,blockConference).find(r=>r.id==='review-pending:doc:doc-13')?.description.includes('CRM'));
