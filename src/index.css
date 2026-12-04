@@ -4076,7 +4076,9 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-comment-categories button[aria-pressed=true]{background:#3730a3!important;color:#fff!important;}
 .flowtask-app .ft-comment-model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:5px;max-height:none;overflow:visible;}
 .flowtask-app .ft-comment-model-grid .ft-comment-model-row{margin:0;min-width:0;}
-.flowtask-app .ft-payment-desk{display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:10px;align-items:stretch;}
+.flowtask-app .ft-payment-desk{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;}
+.flowtask-app .ft-payment-parameter-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;align-items:stretch;}
+.flowtask-app .ft-payment-parameter-groups > section{min-width:0;}
 .flowtask-app .ft-payment-desk > section{min-width:0;display:flex;flex-direction:column;gap:6px;}
 .flowtask-app .ft-payment-desk-heading{display:flex;align-items:center;gap:6px;min-height:34px;font-size:12px;font-weight:800;}
 .flowtask-app .ft-payment-pane-content{min-height:0;min-width:0;max-height:none;overflow:visible;padding:2px;}
@@ -4085,11 +4087,11 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-payment-field-grid > div{min-width:0;}
 .flowtask-app .ft-payment-field-grid > :is([data-payment-field=fornecedor],[data-payment-field=descricaoTaxa],[data-payment-field=ano],[data-payment-field=descricaoInsumo],[data-payment-field=loteamento],[data-payment-field=venda],[data-payment-field=numeroDocumento]){grid-column:1/-1;}
 .flowtask-app .ft-payment-field-grid :is(input,select){min-width:0;font-size:12px;}
-.flowtask-app .ft-payment-results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;align-content:stretch;flex:1 1 0;contain:size;min-height:calc(var(--ft-payment-result-rows,3) * 132px + (var(--ft-payment-result-rows,3) - 1) * 8px);}
+.flowtask-app .ft-payment-results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(150px,auto);gap:8px;align-content:start;}
 .flowtask-app .ft-payment-result-card{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;}
 .flowtask-app .ft-payment-result-card > :not(.ft-payment-result-preview){flex-shrink:0;}
 .flowtask-app .ft-payment-result-card[data-preview-kind="iptu"]:last-child{grid-column:1/-1;}
-.flowtask-app .ft-payment-result-card .ft-payment-result-preview{flex:1 1 0;min-height:0;max-height:none;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;font-size:11px;line-height:1.45;margin:0;}
+.flowtask-app .ft-payment-result-card .ft-payment-result-preview{flex:1 1 auto;min-height:56px;max-height:none;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;font-size:11px;line-height:1.45;margin:0;}
 .flowtask-app section.ft-payment-result-card[data-preview-kind] :is(h4.ft-payment-comment-heading,.ft-payment-comment-caption){color:var(--ft-payment-ink)!important;-webkit-text-fill-color:var(--ft-payment-ink)!important;}
 .flowtask-app .ft-payment-workbench-actions{background:var(--ft-surface,#18253a);border-color:var(--ft-border-color,#64748b);}
 .flowtask-app .ft-payment-result-dialog{width:min(760px,92vw);max-height:85dvh;overflow:auto;background:var(--ft-surface,#18253a);color:var(--ft-text,#f1f5f9);}
@@ -4097,10 +4099,6 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-payment-result-dialog pre{overflow-wrap:anywhere;}
 @media(max-width:800px){
  .flowtask-app .ft-comment-workspace:not([data-special=true]){grid-template-columns:minmax(0,1fr);}
- .flowtask-app .ft-payment-desk{grid-template-columns:minmax(0,1fr);}
- .flowtask-app .ft-payment-pane-content{max-height:none;overflow:visible;}
- .flowtask-app .ft-payment-results-grid{contain:none;flex:auto;min-height:0;grid-auto-rows:minmax(150px,auto);}
- .flowtask-app .ft-payment-result-card .ft-payment-result-preview{flex:1 1 auto;min-height:56px;}
  .flowtask-app .ft-comment-workspace > :is(.ft-comment-source,.ft-comment-editor){max-height:none;}
 }
 @media(max-width:420px){.flowtask-app .ft-payment-results-grid{grid-template-columns:minmax(0,1fr);}}
@@ -4144,7 +4142,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  .flowtask-app .ft-process-identity-marquee[data-overflow=true] .ft-process-identity-marquee-text {animation:none;transform:none;}
 }
 
-/* Mesa de geração: a altura natural da parametrização define a área de resultados.
+/* Mesa de geração: parametrização horizontal acima dos resultados, com alturas naturais.
    Somente a página externa rola quando não houver espaço físico na tela. */
 .flowtask-app .ft-payment-desk > .ft-payment-results{min-height:0;}
 .flowtask-app .ft-payment-desk-heading{flex-shrink:0;}
