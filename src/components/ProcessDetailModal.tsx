@@ -41,6 +41,7 @@ import {
  visibleApprovalForwardingPending,
 } from '../utils/approvalForwardingPending';
 import {SearchableSelect} from './SearchableSelect';
+import {useProcessTechnicalScope} from './TechnicalLogsPanel';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -245,6 +246,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const activeTab = storedTab === 'maintenance' && !hasMaintenanceTab ? 'admin' : storedTab;
   const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
     activeTab==='comentario-padrao'?'comentarios':activeTab;
+  useProcessTechnicalScope(visibleTab);
   // A navegação deve responder imediatamente e reposicionar o conteúdo,
   // mesmo após o usuário ter rolado até o fim de outra janela.
   const processTabsRef=React.useRef<HTMLDivElement>(null);
