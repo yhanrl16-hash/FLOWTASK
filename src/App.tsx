@@ -225,14 +225,15 @@ export function App() {
   const users=access.users;
   const assigneeDirectory=buildAssigneeDirectory(users,transferParticipants);
   const [assigneeRules,setAssigneeRules]=useState<ProcessAssigneeRules>({});
-  const [assigneeRulesReady,setAssigneeRulesReady]=useState(false);
+  const [assigneeRulesLoaded,setAssigneeRulesReady]=useState(false);
+  const assigneeRulesReady=assigneeRulesLoaded&&participantDirectoryReady;
   const [assigneeRulesError,setAssigneeRulesError]=useState('');
   useEffect(()=>watchProcessAssigneeRules(
     rules=>{setAssigneeRules(rules);setAssigneeRulesReady(true);setAssigneeRulesError('');},
     error=>{setAssigneeRulesReady(false);setAssigneeRulesError(error.message);}
   ),[]);
-  const assigneeRulesPending=isAssigneeConfigPending(assigneeRulesReady,assigneeRulesError);
-  const assigneeRulesUnavailable=isAssigneeConfigUnavailable(assigneeRulesReady,assigneeRulesError);
+  const assigneeRulesPending=isAssigneeConfigPending(assigneeRulesReady,assigneeRulesError||participantDirectoryError);
+  const assigneeRulesUnavailable=isAssigneeConfigUnavailable(assigneeRulesReady,assigneeRulesError||participantDirectoryError);
   const assigneeRoutingNote=assigneeRulesUnavailable?'Configuração de responsáveis indisponível; responsável atual preservado.':'';
   const currentUser=access.profile;
   const [saturdayAccessRevision,setSaturdayAccessRevision]=useState(0);
@@ -1327,6 +1328,7 @@ export function App() {
 
   const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string,accountId?:string) => {
     if (!taskForTransfer) return;
+    if(!participantDirectoryReady){window.alert('Aguarde a confirmação do diretório de responsáveis.');return;}
     if (!authorizeProcessAction(currentUser, 'transfer')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
 
     const task = taskForTransfer;
