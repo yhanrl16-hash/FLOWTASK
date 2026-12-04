@@ -114,6 +114,10 @@ assert.equal(pendingRows[0].archiveStatus,'Pendente de envio');
 assert.equal(pendingRows[0].archiveDate,'');
 const guide=createArchiveReportPdf([pending,archived],stages,'selected',new Date('2026-12-03T12:00:00Z'),{name:'Operador',jobTitle:'Assistente'},true).output();
 assert.ok(guide.includes('RELATÓRIO DE PROCESSOS PENDENTES DE ENVIO AO ARQUIVO'));
+for(const removed of ['Emissão:','Abrangência:','Pendentes de envio |','Entrega não confirmada','Nomes indicados para assinatura']){
+ assert.ok(!guide.includes(removed),'Cabeçalho de pendentes deve conter somente o título: '+removed);
+}
+assert.ok(data.includes('Abrangência:'),'Cabeçalho do relatório de enviados permanece inalterado');
 assert.ok(guide.includes('PESSOA PENDENTE'));
 assert.equal(pendingRows[0].saleNumber,'005678');
 assert.ok(guide.includes('(005678)')&&guide.includes('VENDA'));
