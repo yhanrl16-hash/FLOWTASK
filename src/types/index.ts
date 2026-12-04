@@ -578,6 +578,8 @@ export interface ProcessTask {
   sublote?: string; // Sublote / Etapa complementar (ex: 'A5', 'L6')
   
   companySpe: string; // SPE/Empresa responsável
+  /** Classificação comercial confirmada pelo operador, independente da empresa cadastrada. */
+  saleModality?: 'intermediacao' | 'spe';
   currentAssignee: string; // Responsável atual
   previousAssignee?: string;
   assignedAt: string;
