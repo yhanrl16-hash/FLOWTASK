@@ -5,6 +5,8 @@ import {prepareTaskPaste,TASK_PASTE_HEADERS} from '../utils/taskPaste';
 import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates,suggestCsvHeaderLine,isJudicialAgreementCsv,JUDICIAL_TASK_PASTE_HEADERS} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
+import {usePersonDirectory} from './PersonDirectoryContext';
+import {directoryPersonLabel,resolveDirectoryPerson} from '../utils/processAssigneeRouting';
 import {standardTaskName} from '../utils/processIdentity';
 import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
@@ -51,7 +53,7 @@ import { type CadastroVenda, getCadastroSourceConfig } from '../services/cadastr
 interface NewProcessModalProps {
   stages: Stage[];
   users: UserType[];
-  assignedByCategory?:Partial<Record<ProcessCategory,{name:string;department:string}>>;
+  assignedByCategory?:Partial<Record<ProcessCategory,{id?:string;name:string;department:string}>>;
   currentUser: UserType;
   existingCount: number;
   existingTasks: ProcessTask[];
@@ -152,8 +154,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote','');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe','');
 
-  const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.name);
+  const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.id);
   const categoryAssignee=assignedByCategory[category];
+  const personState=usePersonDirectory();
+  const personDirectory=personState?.directory??users.map(u=>({...u,active:true}));
+  const chosenPerson=resolveDirectoryPerson(personDirectory,currentAssignee);
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',currentUser.department);
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',new Date().toISOString().slice(0, 16));
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',
@@ -249,12 +254,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     return()=>{window.clearTimeout(timer);zohoLookupSequence.current++;};
   },[saleNumber,lookupWork,category,accessToken,spreadsheetId]);
 
-  const handleAssigneeChange = (userName: string) => {
-    setCurrentAssignee(userName);
-    const selected = users.find((u) => u.name === userName);
-    if (selected) {
-      setDepartment(selected.department);
-    }
+  const handleAssigneeChange = (id: string) => {
+    const selected = resolveDirectoryPerson(personDirectory,id);
+    if(selected){setCurrentAssignee(selected.id);setDepartment(selected.department);}
   };
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
@@ -278,6 +280,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving||csvImporting)return;
+    if(personState?.ready===false){setFormError('Aguarde a confirmação do diretório de responsáveis.');return;}
+    if(!categoryAssignee&&!chosenPerson){setFormError('Selecione um responsável ativo no diretório.');return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
       customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
@@ -317,9 +321,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       quadra: quadra.trim(),
       lote: lote.trim(),
       companySpe: companySpe.trim(),
-      currentAssignee:categoryAssignee?.name||currentAssignee,
+      currentAssignee:categoryAssignee?.name||chosenPerson?.name||currentUser.name,
+      currentAssigneeId:categoryAssignee?.id||chosenPerson?.id||currentUser.id,
       assignedAt: nowIso,
-      department:categoryAssignee?.department||department,
+      department:categoryAssignee?.department??chosenPerson?.department??currentUser.department,
       priority: 'normal', // Recalculada ao salvar.
       openedAt:
         openedAt && !isNaN(new Date(openedAt).getTime())
@@ -487,7 +492,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <div className="ft-matrix-grid"><section className="ft-matrix-module rounded-lg border p-2"><h3>01 · Titular</h3><label className="ft-matrix-field"><span>ID do cliente</span><input type="text" value={clientId} onChange={e=>setClientId(e.target.value)} list={catalogListId("clientId")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nome completo</span><input type="text" value={clientName} onChange={e=>setClientName(e.target.value)} list={catalogListId("clientName")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CPF/CNPJ (opcional)</span><CpfCnpjInput aria-label="CPF ou CNPJ do titular" value={clientDoc} onValueChange={setClientDoc} list={catalogListId("clientDoc")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data da venda</span><input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)}  className="rounded border p-1 text-xs"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>02 · Imóvel</h3><CompanyWorkFields company={companySpe} work={enterprise} loteamento={loteamento}
                   onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
-                  onSelect={row=>{++zohoLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /><label className="ft-matrix-field"><span>Quadra</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Lote</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={currentStageId} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{[...stages].sort((a,b)=>a.order-b.order).map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.name||currentAssignee} disabled={Boolean(categoryAssignee)} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs">{users.map(u=><option key={u.id} value={u.name}>{u.name} ({u.role})</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div>
+                  onSelect={row=>{++zohoLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /><label className="ft-matrix-field"><span>Quadra</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Lote</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={currentStageId} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{[...stages].sort((a,b)=>a.order-b.order).map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.id||chosenPerson?.id||''} disabled={Boolean(categoryAssignee)||personState?.ready===false} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs"><option value="" disabled>Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div>
             <div className="ft-matrix-status border rounded-lg p-2 flex items-center gap-4 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Não confirmada'}</span><span>Duplicidades: {duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span><label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label></div>
             {duplicateCandidates.length>0&&<section role="alert" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 space-y-2">
             <div className="flex items-center gap-2 font-black text-sm"><AlertTriangle className="h-5 w-5" aria-hidden="true"/> Processo já cadastrado — novo cadastro bloqueado</div>

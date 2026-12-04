@@ -1,8 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import type {AccountProfile} from '../services/accessPolicy';
 import type {ProcessCategory,Stage} from '../types';
-import {watchWorkflowParticipants} from '../services/workflowParticipants';
-import type {WorkflowParticipant} from '../utils/workflowParticipants';
+import {usePersonDirectory} from './PersonDirectoryContext';
 import {saveProcessAssigneeRules,watchProcessAssigneeRules} from '../services/processAssigneeSettings';
 import {
  PROCESS_ASSIGNEE_CATEGORIES,PROCESS_ASSIGNEE_FUNCTIONS,validateProcessAssigneeRules,buildAssigneeDirectory,participantAssigneeId,
@@ -22,11 +21,11 @@ export function ProcessAssigneeSettings({actor,users,stages=[]}:{
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
- const [participants,setParticipants]=useState<WorkflowParticipant[]>([]);
- const [participantsReady,setParticipantsReady]=useState(false);
- const [participantError,setParticipantError]=useState('');
- useEffect(()=>watchWorkflowParticipants(items=>{setParticipants(items);setParticipantsReady(true);setParticipantError('');},error=>{setParticipantsReady(false);setParticipantError('Não foi possível carregar participantes: '+error.message);}),[]);
- const directory=buildAssigneeDirectory(users,participants);
+ const shared=usePersonDirectory();
+ const participants=shared?.participants??[];
+ const participantsReady=shared?.ready??false;
+ const participantError=shared?.error??'';
+ const directory=shared?.directory??buildAssigneeDirectory(users,participants);
  const active=directory.filter(user=>user.active===true);
  const directoryOptions=<><optgroup label="Usuários com login">{users.filter(user=>user.active).map(user=><option key={user.id} value={user.id}>{user.name} — {user.jobTitle||'Cargo não informado'} — {user.department}</option>)}</optgroup><optgroup label="Participantes cadastrados">{participants.filter(p=>p.active&&active.some(entry=>entry.id===participantAssigneeId(p.id))).map(p=><option key={participantAssigneeId(p.id)} value={participantAssigneeId(p.id)}>{p.name} — {p.jobTitle||'Cargo não informado'} — {p.department||'Departamento não informado'} {p.linkedUserId?'(participante vinculado)':'(sem login)'}</option>)}</optgroup></>;
  useEffect(()=>watchProcessAssigneeRules(next=>{

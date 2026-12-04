@@ -23,7 +23,7 @@ const service=readFileSync('src/services/processAssigneeSettings.ts','utf8');
 assert.ok(app.includes('if(assigneeRulesPending)'), 'Enquanto carrega, aguarda a configuração');
 assert.ok(!app.includes("if(!assigneeRulesReady){window.alert("), 'Erro de leitura não bloqueia permanentemente');
 assert.ok(!app.includes("if(!assigneeRulesReady)throw Error"), 'Erro de leitura não bloqueia o avanço em lote');
-assert.ok(app.includes("applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},users,nowIso,newStage)"), 'Falha de leitura preserva responsável mesmo com roteamento por função');
+assert.ok(app.includes("applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},assigneeDirectory,nowIso,newStage)"), 'Falha de leitura preserva responsável mesmo com roteamento por função');
 assert.ok(app.includes("authorizeProcessAction(currentUser, 'approve')"), 'Permissão de etapa permanece obrigatória');
 assert.ok(app.includes("recordProcessAudit(task,'Mudança de Etapa'"), 'O registro de auditoria continua');
 assert.ok(app.includes('assigneeRoutingNote'), 'Falha de configuração deixa observação no histórico');

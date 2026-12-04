@@ -49,6 +49,7 @@ import {
 
 import { NewFeaturesProvider } from './components/NewBadge';
 import {TechnicalLogCapture,TechnicalLogsPanel,useTechnicalFailure} from './components/TechnicalLogsPanel';
+import {PersonDirectoryProvider} from './components/PersonDirectoryContext';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
 import {regularizeSharedPostApproval,recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,reverseSharedArchiveDispatches,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
@@ -225,14 +226,15 @@ export function App() {
   const users=access.users;
   const assigneeDirectory=buildAssigneeDirectory(users,transferParticipants);
   const [assigneeRules,setAssigneeRules]=useState<ProcessAssigneeRules>({});
-  const [assigneeRulesReady,setAssigneeRulesReady]=useState(false);
+  const [assigneeRulesLoaded,setAssigneeRulesReady]=useState(false);
+  const assigneeRulesReady=assigneeRulesLoaded&&participantDirectoryReady;
   const [assigneeRulesError,setAssigneeRulesError]=useState('');
   useEffect(()=>watchProcessAssigneeRules(
     rules=>{setAssigneeRules(rules);setAssigneeRulesReady(true);setAssigneeRulesError('');},
     error=>{setAssigneeRulesReady(false);setAssigneeRulesError(error.message);}
   ),[]);
-  const assigneeRulesPending=isAssigneeConfigPending(assigneeRulesReady,assigneeRulesError);
-  const assigneeRulesUnavailable=isAssigneeConfigUnavailable(assigneeRulesReady,assigneeRulesError);
+  const assigneeRulesPending=isAssigneeConfigPending(assigneeRulesReady,assigneeRulesError||participantDirectoryError);
+  const assigneeRulesUnavailable=isAssigneeConfigUnavailable(assigneeRulesReady,assigneeRulesError||participantDirectoryError);
   const assigneeRoutingNote=assigneeRulesUnavailable?'Configuração de responsáveis indisponível; responsável atual preservado.':'';
   const currentUser=access.profile;
   const [saturdayAccessRevision,setSaturdayAccessRevision]=useState(0);
@@ -258,7 +260,7 @@ export function App() {
   },[currentUser.id,flowScheduleRetry]);
   const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
     const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,assigneeDirectory):null;
-    return target?[[category,{name:target.name,department:target.department}]]:[];
+    return target?[[category,{id:target.id,name:target.name,department:target.department}]]:[];
   }));
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
@@ -1229,7 +1231,7 @@ export function App() {
     const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},assigneeDirectory,nowIso,newStage);
     const assignee=assigned.currentAssignee;
     const assigneeDept=assigned.department;
-    const assigneeChanged=assigned.currentAssignee!==task.currentAssignee;
+    const assigneeChanged=assigned.currentAssignee!==task.currentAssignee||assigned.currentAssigneeId!==task.currentAssigneeId;
 
     const updatedTask: ProcessTask = {
       ...task,
@@ -1238,6 +1240,7 @@ export function App() {
       currentStageStartedAt: nowIso,
       currentStageDeadlineAt: newDeadlineIso,
       currentAssignee: assignee,
+      currentAssigneeId:assigned.currentAssigneeId,
       previousAssignee: assigneeChanged?task.currentAssignee:task.previousAssignee,
       assignedAt:assigneeChanged?nowIso:task.assignedAt,
       department: assigneeDept,
@@ -1324,21 +1327,24 @@ export function App() {
     return true;
   };
 
-  const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string) => {
+  const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string,accountId?:string) => {
     if (!taskForTransfer) return;
+    if(!participantDirectoryReady){window.alert('Aguarde a confirmação do diretório de responsáveis.');return;}
     if (!authorizeProcessAction(currentUser, 'transfer')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
 
     const task = taskForTransfer;
     const nowIso = new Date().toISOString();
-    const targetUser = users.find((u) => u.name === newAssigneeName && u.active !== false);
-    const targetParticipant = participantId ? transferParticipants.find(p=>p.id===participantId && p.active && !p.linkedUserId && p.name===newAssigneeName) : undefined;
+    const targetUser = !participantId&&accountId?users.find(u=>u.id===accountId&&u.active===true):undefined;
+    const targetParticipant = participantId ? transferParticipants.find(p=>p.id===participantId && p.active && !p.linkedUserId) : undefined;
     if(!targetUser&&!targetParticipant){window.alert('O responsável escolhido não está mais ativo ou disponível.');return;}
+    newAssigneeName=targetParticipant?.name||targetUser!.name;
 
     const updatedTask: ProcessTask = {
       ...task,
       previousAssignee: task.currentAssignee,
-      currentAssignee: newAssigneeName,
-      department: targetParticipant?.department || targetUser?.department || task.department,
+      currentAssignee: targetParticipant?.name||targetUser!.name,
+      currentAssigneeId:targetParticipant?'participant:'+targetParticipant.id:targetUser!.id,
+      department: targetParticipant?.department ?? targetUser?.department ?? task.department,
       assignedAt: nowIso,
       history: [
         {
@@ -2009,6 +2015,7 @@ export function App() {
   );
 
   return (
+    <PersonDirectoryProvider value={{participants:transferParticipants,directory:assigneeDirectory,ready:participantDirectoryReady,error:participantDirectoryError,refresh:refreshParticipantDirectory}}>
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
     <TechnicalLogCapture uid={currentUser.id} scope={technicalViewScope} processOpen={Boolean(selectedTask)}/>
     <div data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} data-nav-sidebar={navigation.sidebar} data-navigation-shell="dock-only" data-nav-topbar={navigation.topbar} data-nav-breadcrumb={navigation.breadcrumb} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
@@ -2579,6 +2586,7 @@ export function App() {
       
     </div>
     </NewFeaturesProvider>
+    </PersonDirectoryProvider>
   );
 }
 

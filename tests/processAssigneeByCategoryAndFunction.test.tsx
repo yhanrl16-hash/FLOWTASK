@@ -6,7 +6,7 @@ import {ProcessAssigneeSettings} from '../src/components/ProcessAssigneeSettings
 import {
  PROCESS_ASSIGNEE_CATEGORIES,PROCESS_ASSIGNEE_FUNCTIONS,
  processAssigneeFunctionForStage,selectConfiguredAssignee,applyProcessAssigneeRule,validateProcessAssigneeRules,buildAssigneeDirectory,participantAssigneeId,
- type ProcessAssigneeRules,
+ resolveDirectoryPerson,directoryPersonLabel,type ProcessAssigneeRules,
 } from '../src/utils/processAssigneeRouting';
 import type {AccountProfile} from '../src/services/accessPolicy';
 import type {ProcessTask,Stage} from '../src/types';
@@ -112,3 +112,12 @@ const specific:ProcessAssigneeRules={...rules,byStage:{'Distrato Unilateral':{'c
 assert.equal(validateProcessAssigneeRules(specific,users),null);
 assert.equal(selectConfiguredAssignee('Distrato Unilateral',specific,users,{...stage('Etapa personalizada'),id:'custom-stage'})?.id,users[0].id);
 assert.ok(markup.includes('Responsáveis por etapa do fluxo'));
+
+assert.equal(routed.currentAssigneeId,'uid-revisao');
+const sameNames=[{id:'a',name:'Mesmo Nome',department:'Arquivo',active:true,jobTitle:'Arquivista'},{id:'b',name:'Mesmo Nome',department:'Financeiro',active:true,jobTitle:'Analista'}];
+assert.equal(resolveDirectoryPerson(sameNames,'Mesmo Nome'),undefined);
+assert.equal(resolveDirectoryPerson(sameNames,'a')?.jobTitle,'Arquivista');
+assert.match(directoryPersonLabel(sameNames[1]),/Analista/);
+assert.equal(applyProcessAssigneeRule(task,participantRules,directory,'2026-12-04',stage('Arquivo')).currentAssigneeId,participantAssigneeId(participant.id));
+assert.ok(app.includes('<PersonDirectoryProvider'));
+for(const path of ['src/components/ProcessAssigneeSettings.tsx','src/components/WorkflowParticipantAssignments.tsx','src/components/ProcessDetailModal.tsx','src/components/NewProcessModal.tsx','src/components/EditProcessModal.tsx','src/components/accounts/JobTitlesSection.tsx','src/components/accounts/WorkflowParticipantsSection.tsx'])assert.ok(readFileSync(path,'utf8').includes('usePersonDirectory'),path);

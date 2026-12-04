@@ -2,6 +2,8 @@ import {WindowGlobe} from './holograms/WindowGlobe';
 import {changeProcessIdentity} from '../services/processIdentity';
 import type {AccountProfile} from '../services/accessPolicy';
 import {SearchableSelect} from './SearchableSelect';
+import {usePersonDirectory} from './PersonDirectoryContext';
+import {directoryPersonLabel,resolveDirectoryPerson} from '../utils/processAssigneeRouting';
 import {standardTaskName} from '../utils/processIdentity';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
@@ -101,7 +103,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote',task.lote);
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe',task.companySpe);
 
-  const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',task.currentAssignee);
+  const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',task.currentAssigneeId||task.currentAssignee);
+  const personState=usePersonDirectory();
+  const personDirectory=personState?.directory??users.map(u=>({...u,active:true}));
+  const chosenPerson=resolveDirectoryPerson(personDirectory,currentAssignee);
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',task.department);
   const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',task.currentStageId);
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',safeIsoSlice(task.openedAt));
@@ -114,12 +119,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [calculationDate,setCalculationDate]=useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',task.processCalculationDate||task.adminCancellationData?.calculationDate||safeIsoSlice(task.openedAt).slice(0,10));
   const [error,setError]=useState('');
 
-  const handleAssigneeChange = (userName: string) => {
-    setCurrentAssignee(userName);
-    const selected = users.find((u) => u.name === userName);
-    if (selected) {
-      setDepartment(selected.department);
-    }
+  const handleAssigneeChange = (id: string) => {
+    const selected = resolveDirectoryPerson(personDirectory,id);
+    if(selected){setCurrentAssignee(selected.id);setDepartment(selected.department);}
   };
 
 
@@ -127,6 +129,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     e.preventDefault();
     if(identityBusy)return;
     setError('');
+    if(currentAssignee!==(task.currentAssigneeId||task.currentAssignee)&&currentAssignee!==task.currentAssignee&&!chosenPerson){setError('Selecione um responsável ativo no diretório.');return;}
     if (!taskName.trim() || !processNumber.trim()) {
       setError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
       return;
@@ -256,8 +259,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       quadra: quadra.trim(),
       lote: lote.trim(),
       companySpe: companySpe.trim(),
-      currentAssignee,
-      department,
+      currentAssignee:chosenPerson?.name||task.currentAssignee,
+      currentAssigneeId:chosenPerson?.id||task.currentAssigneeId,
+      department:chosenPerson?.department??department,
       priority: task.priority, // Valor transitório recalculado ao salvar.
       openedAt: openedAt ? new Date(openedAt).toISOString() : task.openedAt,
       processCalculationDate: calculationDate || task.processCalculationDate || safeIsoSlice(task.openedAt),
@@ -473,15 +477,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     Responsável Atual
                   </label>
                   <SearchableSelect data-collab-field="currentAssignee"
-                    value={currentAssignee}
+                    value={chosenPerson?.id||currentAssignee}
+                    disabled={personState?.ready===false}
                     onChange={(e) => handleAssigneeChange(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"
                   >
-                    {users.map((u) => (
-                      <option key={u.id} value={u.name}>
-                        {u.name}
-                      </option>
-                    ))}
+                    {!chosenPerson&&<option value={currentAssignee}>{task.currentAssignee} (referência anterior)</option>}{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}
                   </SearchableSelect>
                 </div>
               </div>
