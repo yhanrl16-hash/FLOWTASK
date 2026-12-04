@@ -203,24 +203,30 @@ export function createArchiveReportPdf(
    doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(8);
    doc.text('RESPONSÁVEL PELA ENTREGA',left+blockWidth/2,lineY-8,{align:'center'});
    doc.text('RESPONSÁVEL PELO RECEBIMENTO',right+blockWidth/2,lineY-8,{align:'center'});
-   const name=signer?.name.trim().toLocaleUpperCase('pt-BR')||'NOME: __________________________';
-   const job=signer?.jobTitle?.trim().toLocaleUpperCase('pt-BR')||'CARGO: _________________________';
-   const nameLines=doc.splitTextToSize(name,blockWidth) as string[];
-   const jobLines=doc.splitTextToSize(job,blockWidth) as string[];
-   doc.text(nameLines,left+blockWidth/2,lineY+5,{align:'center'});
-   doc.setFont('helvetica','normal');
-   doc.text(jobLines,left+blockWidth/2,lineY+5+nameLines.length*3.4,{align:'center'});
-   doc.setFontSize(7);
-   doc.text(doc.splitTextToSize(pendingGuide?'DATA DE EMISSÃO: '+timestamp:'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),left+blockWidth/2,lineY+8+(nameLines.length+jobLines.length)*3.4,{align:'center'});
-   doc.setFontSize(8);
-   const receiverNameLines=doc.splitTextToSize(receiver?.name.trim().toLocaleUpperCase('pt-BR')||'NOME: __________________________',blockWidth) as string[];
-   const receiverJobLines=doc.splitTextToSize(receiver?.jobTitle?.trim().toLocaleUpperCase('pt-BR')||'CARGO: _________________________',blockWidth) as string[];
-   doc.setFont('helvetica','bold');
-   doc.text(receiverNameLines,right+blockWidth/2,lineY+5,{align:'center'});
-   doc.setFont('helvetica','normal');
-   doc.text(receiverJobLines,right+blockWidth/2,lineY+5+receiverNameLines.length*3.4,{align:'center'});
-   doc.setFontSize(7);
-   doc.text(doc.splitTextToSize(pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+8+(receiverNameLines.length+receiverJobLines.length)*3.4,{align:'center'});
+   const signatureColumns=[
+    {x:left+blockWidth/2,person:signer,date:pendingGuide?'DATA DE EMISSÃO: '+timestamp:'DATA DE RECEBIMENTO: '+deliveryDate},
+    {x:right+blockWidth/2,person:receiver,date:pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate},
+   ];
+   const step=3.4;
+   const columns=signatureColumns.map(({x,person,date})=>{
+    doc.setFont('helvetica','bold');doc.setFontSize(8);
+    const names=doc.splitTextToSize(person?.name.trim().toLocaleUpperCase('pt-BR')||'NOME: __________________________',blockWidth) as string[];
+    doc.setFont('helvetica','normal');doc.setFontSize(8);
+    const jobs=doc.splitTextToSize(person?.jobTitle?.trim().toLocaleUpperCase('pt-BR')||'CARGO: _________________________',blockWidth) as string[];
+    doc.setFontSize(7);
+    const dates=doc.splitTextToSize(date,blockWidth) as string[];
+    return {x,names,jobs,dates};
+   });
+   // Uma grade de linhas comum mantém nome, cargo e data alinhados nas duas assinaturas.
+   const nameY=lineY+5;
+   const jobY=nameY+Math.max(...columns.map(c=>c.names.length))*step;
+   const dateY=jobY+Math.max(...columns.map(c=>c.jobs.length))*step;
+   const drawLines=(lines:string[],x:number,y:number)=>lines.forEach((line,i)=>doc.text(line,x,y+i*step,{align:'center'}));
+   for(const column of columns){
+    doc.setFont('helvetica','bold');doc.setFontSize(8);drawLines(column.names,column.x,nameY);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);drawLines(column.jobs,column.x,jobY);
+    doc.setFontSize(7);drawLines(column.dates,column.x,dateY);
+   }
   }
   doc.setDrawColor(203,213,225);
   doc.line(14,height-13,width-14,height-13);
