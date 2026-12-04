@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
@@ -6,9 +6,9 @@ import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/pro
 import {spcReviewStatusLabel} from '../utils/spcReviewStatus';
 import {auditProcessCompanyWork} from '../utils/companyWorkAudit';
 
-type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
+type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean;onSaveSaleModality?:(task:ProcessTask,value:NonNullable<ProcessTask['saleModality']>)=>Promise<boolean>};
 type Cell={title:string;value:string;readOnly?:boolean};
-export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true}:Props){
+export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true,onSaveSaleModality}:Props){
  const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
  const companyAudit=auditProcessCompanyWork(task);
  const quadra=task.quadra?.trim()||imported.quadra||'';
@@ -52,6 +52,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
     <strong className="mt-1 block break-words text-sm font-semibold text-slate-900">{item.value}</strong>
    </div>)}
   </div>
+  <SaleModalityField key={task.id} task={task} onSave={onSaveSaleModality}/>
   {companyAudit.status!=='conforme'&&<div role="status" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
     <strong>Auditoria do vínculo Obra/SPE: {companyAudit.status==='divergente'?'DIVERGÊNCIA':'CONFERÊNCIA NECESSÁRIA'}</strong>
     <p className="mt-1">Há {companyAudit.issues.length} item(ns) a verificar. Confira as fontes e os valores esperados em Todos os Processos → Auditoria de empresas e obras. Nenhuma atribuição automática será realizada.</p>
@@ -60,5 +61,28 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {showCustomFields&&task.customFields&&Object.keys(task.customFields).length>0&&
    <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/>
   }
+ </section>;
+}
+
+
+function SaleModalityField({task,onSave}:{task:ProcessTask;onSave?:Props['onSaveSaleModality']}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const saved=task.saleModality==='intermediacao'||task.saleModality==='spe'?task.saleModality:'';
+ const change=async(value:string)=>{
+  if(!onSave||busy||(value!=='intermediacao'&&value!=='spe')||value===saved)return;
+  setBusy(true);setError('');
+  try{if(!await onSave(task,value))throw Error('A classificação não foi confirmada. Confira a conexão e tente novamente.');}
+  catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ };
+ return <section className="rounded-lg border border-slate-200 p-3 space-y-2" aria-label="Modalidade da venda">
+  <label htmlFor={'sale-modality-'+task.id} className="block text-xs font-bold">A venda é referente a qual modalidade?</label>
+  <select id={'sale-modality-'+task.id} className="w-full max-w-md rounded-lg border p-2 text-sm" value={saved} disabled={!onSave||busy} onChange={e=>void change(e.target.value)}>
+   <option value="" disabled>Não informado — selecione a modalidade</option>
+   <option value="intermediacao">Intermediação (Comissão)</option>
+   <option value="spe">Venda SPE</option>
+  </select>
+  <p className="text-xs text-slate-500">Classificação individual da venda, sem alterar a empresa, os valores ou os cálculos do processo.</p>
+  {busy&&<p role="status" className="text-xs">Confirmando na base compartilhada…</p>}
+  {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}
  </section>;
 }
