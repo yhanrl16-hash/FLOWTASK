@@ -1,4 +1,4 @@
-import {mergeJudicialDocuments,judicialReviewRuleApplies,reviewClientBlocksApply} from '../utils/judicialReviewChecklist';
+import {mergeJudicialDocuments,judicialReviewRuleApplies,reviewClientBlocksApply,officialCommentDestination} from '../utils/judicialReviewChecklist';
 import {paymentAllocationsFromEntries,isSplitPaymentAllocation} from '../utils/adminPaymentSynchronization';
 import './reviewDocumentGrid.css';
 import {mergeBilateralDocuments,bilateralDocumentGroup,bilateralReviewRuleApplies,BILATERAL_FILE_ORDER} from '../utils/bilateralReviewChecklist';
@@ -548,6 +548,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const requiresClientBlocks=reviewClientBlocksApply(task.category);
   const capysStep=requiresClientBlocks?3:2;
+  const commentDestination=officialCommentDestination(task.category);
   // Contadores de Conferência
   const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||
     (d.id!==INSPECTION_PHOTO_DOCUMENT_ID&&(d.notApplicable||isResolvedInPendings('doc',d.id)))).length;
@@ -704,8 +705,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       blockForwardedToArea ? `  Bloqueio Encaminhado para: ${blockForwardedToArea} (Protocolo: ${blockProtocol || 'S/N'})` : `  Sem encaminhamento de bloqueio pendente`,
       blockForwardedNotes ? `  Observações: ${blockForwardedNotes}` : '']:[]),
       ``,
-      `${capysStep}. CAPYS — ETAPA FINAL (${capysCheckedCount}/1 Conforme):`,
-      capysConferenceDoc ? `  [${isDocumentConforme(capysConferenceDoc)?'OK':capysConferenceDoc.notApplicable?'N/A':isResolvedInPendings('doc',capysConferenceDoc.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${capysConferenceDoc.name}` : '  [PENDENTE] Comentário do CAPYS',
+      `${capysStep}. ${commentDestination} — ETAPA FINAL (${capysCheckedCount}/1 Conforme):`,
+      capysConferenceDoc ? `  [${isDocumentConforme(capysConferenceDoc)?'OK':capysConferenceDoc.notApplicable?'N/A':isResolvedInPendings('doc',capysConferenceDoc.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${capysConferenceDoc.name}` : `  [PENDENTE] Comentário do ${commentDestination}`,
       `============================================================`,
     ];
     return lines.filter(Boolean).join('\n');
@@ -852,7 +853,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               {mode==='review'?'Roteiro de Conferência Obrigatória do Processo':'Vistoria e Custas Administrativas'}
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              {mode==='review'?(requiresClientBlocks?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':'Conferência dos documentos, regras e CAPYS. O salvamento desta aba não altera lançamentos financeiros.'):'Controle do prazo de 30 dias da foto de vistoria, custas administrativas e cálculo proporcional de IPTU com taxa administrativa.'}
+              {mode==='review'?(requiresClientBlocks?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':`Conferência dos documentos, regras e ${commentDestination}. O salvamento desta aba não altera lançamentos financeiros.`):'Controle do prazo de 30 dias da foto de vistoria, custas administrativas e cálculo proporcional de IPTU com taxa administrativa.'}
             </p>
           </div>
 
@@ -1009,7 +1010,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  {requiresClientBlocks?<>Conferência em três etapas: <strong>1. Documentos com verificações individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. O antigo checklist do distrato foi descontinuado; a foto da vistoria deve ser conferida no sistema de origem, sem necessidade de anexo no FLOWTASK.</>:<>Conferência em duas etapas: <strong>1. Documentos com verificações individuais</strong> e <strong>2. CAPYS (conferência final)</strong>.</>}
+                  {requiresClientBlocks?<>Conferência em três etapas: <strong>1. Documentos com verificações individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. O antigo checklist do distrato foi descontinuado; a foto da vistoria deve ser conferida no sistema de origem, sem necessidade de anexo no FLOWTASK.</>:<>Conferência em duas etapas: <strong>1. Documentos com verificações individuais</strong> e <strong>2. {commentDestination} (conferência final)</strong>.</>}
                 </p>
               </div>
 
@@ -1070,7 +1071,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>}
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-bold text-slate-700">{capysStep}. CAPYS (final)</span>
+                  <span className="font-bold text-slate-700">{capysStep}. {commentDestination} (final)</span>
                   <span className="font-mono font-bold text-slate-900">{capysCheckedCount}/1</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-slate-200">
@@ -1094,7 +1095,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Confira cada documento e seus itens internos. Cada caixa pode ser dispensada individualmente, sem alterar outras verificações. O CAPYS permanece na etapa final.
+                    Confira cada documento e seus itens internos. Cada caixa pode ser dispensada individualmente, sem alterar outras verificações. O {commentDestination} permanece na etapa final.
                   </p>
                 </div>
               </div>
@@ -1562,18 +1563,18 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             )}
           </div>}
           {/* CAPYS é a última etapa, após os requisitos aplicáveis. */}
-          <section aria-label="Etapa final CAPYS" className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
+          <section aria-label={`Etapa final ${commentDestination}`} className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
             <h4 className={`ft-review-state-text text-sm font-extrabold ${
               capysConferenceDoc?.notApplicable?'ft-review-state-text--waived':
               capysConferenceDoc&&isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete':
               'ft-review-state-text--pending'
-            }`}>{capysStep}. CAPYS — Comentário Oficial e Conferência Final</h4>
+            }`}>{capysStep}. {commentDestination} — Comentário Oficial e Conferência Final</h4>
             <p className="text-xs text-slate-200">Revise o comentário oficial do processo antes de concluir esta última verificação.</p>
             <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
               currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
             {capysConferenceDoc && (
               <div className="flex flex-wrap items-start gap-3 rounded-lg border border-indigo-300/70 bg-slate-800 p-3 text-white">
-                <input type="checkbox" aria-label="Confirmar comentário do CAPYS"
+                <input type="checkbox" aria-label={`Confirmar comentário do ${commentDestination}`}
                   checked={isDocumentConforme(capysConferenceDoc)} disabled={!canEdit || capysConferenceDoc.notApplicable}
                   onChange={()=>handleToggleDoc(capysConferenceDoc.id)}
                   className="mt-0.5 h-4 w-4 accent-emerald-500"/>
@@ -1590,7 +1591,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </p>
                   {isResolvedInPendings('doc',capysConferenceDoc.id)&&canEdit&&
                     <button type="button" onClick={()=>reopenFromReview('doc',capysConferenceDoc.id)}
-                      className="text-xs font-semibold text-sky-200 underline">Reabrir pendência CAPYS</button>}
+                      className="text-xs font-semibold text-sky-200 underline">Reabrir pendência {commentDestination}</button>}
                 </div>
                 {canEdit&&<button type="button" onClick={()=>handleToggleDocNotApplicable(capysConferenceDoc.id)}
                   className="rounded border border-slate-400 px-2 py-1 text-xs text-white hover:bg-slate-700">
