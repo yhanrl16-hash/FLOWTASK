@@ -1,28 +1,29 @@
 import {CurrencyInput} from './CurrencyInput';
 import React,{useState} from 'react';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
-import {totalRetentionPercent,validateMixedRetention,fixedEntryAmount,retentionEquivalentPercent,retentionEntryPercent} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,validateMixedRetention,fixedEntryAmount,retentionEquivalentPercent,retentionEntryPercent,retentionSubtotal} from '../utils/retentionBreakdown';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
-type Props={primary:number;entries:RetentionEntry[];onEntries:(rows:RetentionEntry[])=>void;totalPaid:number;disabled?:boolean;calculatedTotal?:number;contractBase?:boolean;paidAmount?:number};
+type Props={primary:number;entries:RetentionEntry[];onEntries:(rows:RetentionEntry[])=>void;totalPaid:number;disabled?:boolean;calculatedTotal?:number;contractBase?:boolean;paidAmount?:number;subtotalBasis?:boolean};
 const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,disabled=false,calculatedTotal,contractBase=false,paidAmount}:Props){
+export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,disabled=false,calculatedTotal,contractBase=false,paidAmount,subtotalBasis=false}:Props){
  const [error,setError]=useState('');
  const total=totalRetentionPercent(primary,entries);
- const amount=calculatedTotal??(Math.round(totalPaid*total)/100+fixedEntryAmount(entries));
+ const percentageBase=subtotalBasis?retentionSubtotal(totalPaid,entries):totalPaid;
+ const amount=calculatedTotal??(Math.round(percentageBase*total+1e-8)/100+fixedEntryAmount(entries));
  const equivalent=entries.some(e=>e.mode==='fixed')?retentionEquivalentPercent(totalPaid,amount):total;
  const update=(index:number,entry:RetentionEntry)=>{
   if(disabled)return;
   const updated=entries.map((row,i)=>i===index?entry:row);
-  const issue=validateMixedRetention(totalPaid,primary,updated);
+  const issue=validateMixedRetention(totalPaid,primary,updated,subtotalBasis);
   if(issue){setError(issue);return;}
   setError('');onEntries(updated);
  };
  return <section className="space-y-2" aria-label="Retenções adicionais">
-  <p className="text-xs text-slate-600">Cada desconto pode ser percentual ou valor fixo. Percentuais incidem sobre {contractBase?'o valor do contrato':'o total pago original'}, nunca sobre o saldo já descontado. Use o coeficiente para multiplicar a alíquota (por exemplo, períodos de fruição).</p>
+  <p className="text-xs text-slate-600">Cada desconto pode ser percentual ou valor fixo. Percentuais incidem sobre {subtotalBasis?'o subtotal após os descontos fixos':contractBase?'o valor do contrato':'o total pago original'}. Use o coeficiente para multiplicar a alíquota (por exemplo, períodos de fruição).</p>
   {entries.map((entry,index)=>{
    const fixed=entry.mode==='fixed';
-   const rowAmount=fixed?(entry.fixedAmount??0):Math.round(totalPaid*retentionEntryPercent(entry))/100;
-   const rowPct=fixed?retentionEquivalentPercent(totalPaid,rowAmount):retentionEntryPercent(entry);
+   const rowAmount=fixed?(entry.fixedAmount??0):Math.round(percentageBase*retentionEntryPercent(entry)+1e-8)/100;
+   const rowPct=fixed?retentionEquivalentPercent(subtotalBasis?Math.max(0,Math.round((totalPaid-fixedEntryAmount(entries.slice(0,index)))*100)/100):totalPaid,rowAmount):retentionEntryPercent(entry);
    return <div key={entry.id} className="space-y-2 rounded border border-slate-200 bg-white p-3">
     <div className="flex flex-wrap items-center gap-2"><strong className="text-xs">Desconto {index+2}</strong>
     <input aria-label={`Descrição da retenção ${index+2}`} data-collab-field={`distrato.retentionEntries.${entry.id}.label`} value={entry.label} disabled={disabled} onChange={e=>update(index,{...entry,label:e.target.value})} placeholder="Motivo da retenção" className="min-w-0 flex-1 rounded border px-2 py-1 text-xs"/>

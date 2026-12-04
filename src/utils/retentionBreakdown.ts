@@ -53,12 +53,12 @@ export function effectiveRetentionPercent(data:{retentionMode?:'percentage'|'fix
 }
 /** Ao trocar a modalidade, preservar o total quando os percentuais adicionais
  * cabem no equivalente. Não apagar as retenções detalhadas. */
-export function primaryForEquivalentRetention(totalPaid:number,retained:number,entries:readonly RetentionEntry[]|undefined):number|null{
+export function primaryForEquivalentRetention(totalPaid:number,retained:number,entries:readonly RetentionEntry[]|undefined,subtotal=false):number|null{
  const fixed=fixedEntryAmount(entries);
- const equivalent=retentionEquivalentPercent(totalPaid,retained-fixed);
+ const equivalent=retentionEquivalentPercent(subtotal?Math.max(0,totalPaid-fixed):totalPaid,retained-fixed);
  const extra=totalRetentionPercent(0,entries);
  if(!Number.isFinite(extra))return null;
- if(totalPaid===0&&retained===0&&extra===0&&fixed===0)return 0;
+ if((totalPaid===0&&retained===0&&extra===0&&fixed===0)||(subtotal&&totalPaid===fixed&&retained===fixed&&extra===0))return 0;
  if(equivalent===null||equivalent<extra)return null;
  const primary=equivalent-extra;
  return Number.isFinite(totalRetentionPercent(primary,entries))?primary:null;
@@ -69,14 +69,14 @@ export const fixedEntryAmount=(entries:readonly RetentionEntry[]|undefined):numb
  if(rows.some(e=>typeof e.fixedAmount!=='number'||!Number.isFinite(e.fixedAmount)||e.fixedAmount<0))return NaN;
  return rows.reduce((sum,e)=>sum+Math.round(e.fixedAmount!*100),0)/100;
 };
-export function validateMixedRetention(totalPaid:number,primary:number,entries:readonly RetentionEntry[]|undefined):string|undefined{
+export function validateMixedRetention(totalPaid:number,primary:number,entries:readonly RetentionEntry[]|undefined,subtotal=false):string|undefined{
  const issue=validateRetentionBreakdown(primary,entries);
  if(issue)return issue;
  const fixed=fixedEntryAmount(entries);
  if(!Number.isFinite(fixed)||fixed<0)return 'Informe valores fixos válidos e não negativos.';
  if(!Number.isFinite(totalPaid)||totalPaid<0)return 'Base da retenção inválida.';
  const pct=totalRetentionPercent(primary,entries);
- if(Math.round(totalPaid*pct)+Math.round(fixed*100)>Math.round(totalPaid*100))return 'A soma dos descontos não pode ultrapassar o total pago.';
+ if(fixed>totalPaid||Math.round((subtotal?Math.max(0,totalPaid-fixed):totalPaid)*pct+1e-8)+Math.round(fixed*100)>Math.round(totalPaid*100))return 'A soma dos descontos não pode ultrapassar o total pago.';
 }
 
 type BilateralRetentionData={bilateralRetention?:{contractAmount:number;fruitionAmount:number;base?:'contract'|'paid'}};
@@ -95,3 +95,6 @@ export function validateBilateralRetention(data:BilateralRetentionData):string|u
  if(data.bilateralRetention.base!=='paid'&&(!Number.isFinite(contractAmount)||contractAmount<=0))return 'Informe o valor do contrato para calcular a retenção bilateral.';
  if(!Number.isFinite(fruitionAmount)||fruitionAmount<0)return 'Informe um valor de fruição válido e não negativo.';
 }
+
+/** Subtotal em centavos após as retenções fixas. */
+export const retentionSubtotal=(base:number,entries:readonly RetentionEntry[]|undefined)=>Math.max(0,Math.round(base*100)-Math.round(fixedEntryAmount(entries)*100))/100;

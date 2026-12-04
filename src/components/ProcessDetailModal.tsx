@@ -121,7 +121,6 @@ import {
   processSlaDeadline,
 } from '../utils/sla';
 import { DistratoScreenTab } from './DistratoScreenTab';
-import { JudicialDistratoTab } from './JudicialDistratoTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
@@ -1515,7 +1514,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             const sync=distratoIptuSync(task,task.distratoData);
             return sync.difference>0?<div role="alert" className="rounded-lg border border-amber-500 p-3 text-sm font-semibold text-amber-600">Divergência de IPTU: calculado com taxa administrativa {formatBRL(sync.calculated!)} · informado no distrato {formatBRL(sync.amount)} · diferença {formatBRL(sync.difference)}. Confira os dois valores.</div>:null;
           })()}
-          {activeTab === 'distrato' && (task.category==='Acordo Jurídico'?<JudicialDistratoTab key={`judicial-distrato:${task.id}:${adminDraftSourceVersion(undefined,task.distratoData,task.agreementData)}`} task={task} onUpdateDistrato={handleUpdateDistrato} canEdit={canEditAdmin}/>:<DistratoScreenTab
+          {activeTab === 'distrato' && (
+            <DistratoScreenTab
               key={`distrato:${task.id}:${adminDraftSourceVersion(undefined,task.distratoData)}`}
               task={task}
               onUpdateDistrato={handleUpdateDistrato}
@@ -1528,7 +1528,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               key={`acordo:${task.id}:${adminDraftSourceVersion(undefined,undefined,task.agreementData)}`}
               task={task}
               onUpdateAgreement={handleUpdateAgreement}
-              onOpenDistrato={()=>setActiveTab('distrato')}
               onInsertCommentIntoTask={handleInsertStandardComment}
               commentEditorUser={canEditAdmin?currentUser:undefined}
               onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}

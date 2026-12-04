@@ -1,5 +1,5 @@
 import {validPaymentDay} from './paymentEntries';
-import {totalRetentionPercent,fixedEntryAmount,distratoRetentionBase,distratoFruition} from './retentionBreakdown';
+import {totalRetentionPercent,fixedEntryAmount,distratoRetentionBase,distratoFruition,retentionSubtotal} from './retentionBreakdown';
 import { evaluateOfficialFormula } from '../services/officialFormulaSettings';
 import {
   InstallmentSimulation,
@@ -156,7 +156,8 @@ export function calculateDistratoTotals(
   const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
   const retentionBase=distratoRetentionBase(data,totalPaid);
   const fixedEntries=fixedEntryAmount(data.retentionEntries);
-  const percentageValue=data.retentionMode==='fixed'?0:(evaluateOfficialFormula('retention', { totalPaid:retentionBase, retentionFraction: retentionPct / 100 }) ?? 0);
+  const percentageBase=data.retentionCalculationMode==='subtotal'?retentionSubtotal(retentionBase,data.retentionEntries):retentionBase;
+  const percentageValue=data.retentionMode==='fixed'?0:data.retentionCalculationMode==='subtotal'?Math.round(percentageBase*retentionPct+1e-8)/100:(evaluateOfficialFormula('retention', { totalPaid:retentionBase, retentionFraction: retentionPct / 100 }) ?? 0);
   const contractualRetention = data.retentionMode==='fixed'
     ? Math.round(Math.min(retentionBase,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100
     : fixedEntries===0?percentageValue:Math.round((percentageValue+fixedEntries)*100)/100;
@@ -191,7 +192,9 @@ export function calculateRetentionForTarget(
   const cents=(value:number)=>Math.round(value*100);
   const wanted=cents(target);
   const additional=totalRetentionPercent(0,data.retentionEntries);
-  const totalPercentage=(cents(totals.totalPaidAmount)-cents(totals.outstandingDebtAmount)-cents(fixedEntryAmount(data.retentionEntries))-cents(distratoFruition(data))-wanted)/cents(retentionBase)*100;
+  const percentageBase=data.retentionCalculationMode==='subtotal'?retentionSubtotal(retentionBase,data.retentionEntries):retentionBase;
+  if(percentageBase<=0)return null;
+  const totalPercentage=(cents(totals.totalPaidAmount)-cents(totals.outstandingDebtAmount)-cents(fixedEntryAmount(data.retentionEntries))-cents(distratoFruition(data))-wanted)/cents(percentageBase)*100;
   const percentage=Math.max(0,totalPercentage-additional);
   if(!Number.isFinite(totalRetentionPercent(percentage,data.retentionEntries)))return null;
   const result=calculateDistratoTotals({...data,retentionPercentage:percentage});
