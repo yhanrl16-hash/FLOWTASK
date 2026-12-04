@@ -745,7 +745,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       documents: mergeAdminReviewDocuments(conferenceDocs,task).map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
       rules: [...conferenceRules,...allConferenceRules.filter(rule=>!conferenceRules.some(active=>active.id===rule.id)&&(task.category==='Acordo Jurídico'||task.category==='Distrato Bilateral'||(!isAraguaina&&rule.id===ARAGUAINA_NOTICE_RULE_ID)))],
       // Preserve apenas dados de bloqueios já registrados; não invente consulta para acordo judicial.
-      ...(requiresClientBlocks?{clientBlocks,hasClientBlockChecked,consultationResult,blockForwardedToArea,blockProtocol,blockForwardedNotes}:Object.fromEntries(Object.entries(task.adminCancellationData?.conferenceData||{}).filter(([key])=>['clientBlocks','hasClientBlockChecked','consultationResult','blockForwardedToArea','blockProtocol','blockForwardedNotes'].includes(key)))),
+      clientBlocks:requiresClientBlocks?clientBlocks:task.adminCancellationData?.conferenceData?.clientBlocks??[],
+      hasClientBlockChecked:requiresClientBlocks?hasClientBlockChecked:task.adminCancellationData?.conferenceData?.hasClientBlockChecked??false,
+      consultationResult:requiresClientBlocks?consultationResult:task.adminCancellationData?.conferenceData?.consultationResult??'',
+      blockForwardedToArea:requiresClientBlocks?blockForwardedToArea:task.adminCancellationData?.conferenceData?.blockForwardedToArea,
+      blockProtocol:requiresClientBlocks?blockProtocol:task.adminCancellationData?.conferenceData?.blockProtocol,
+      blockForwardedNotes:requiresClientBlocks?blockForwardedNotes:task.adminCancellationData?.conferenceData?.blockForwardedNotes,
       conferidoPor: task.currentAssignee || 'Conferente',
       conferidoEm: new Date().toISOString(),
       statusGeral: isConferenceFullyCompleted
