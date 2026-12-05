@@ -1,0 +1,48 @@
+/* Layout exclusivo do cadastro; preserva componentes e handlers existentes. */
+.flowtask-app .ft-new-process-modal.ft-matrix-modal.ft-compact-registration {
+  width:min(900px, calc(100vw - 24px)); max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px); min-height:0;
+}
+.flowtask-app .ft-matrix-modal.ft-compact-registration .ft-new-process-header {padding:10px 14px;}
+.flowtask-app .ft-compact-registration .ft-compact-header-icon {
+  flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;
+  background:#047857;color:white;
+}
+.flowtask-app .ft-matrix-modal.ft-compact-registration .ft-matrix-scroll {padding:12px;overflow:auto;}
+.flowtask-app .ft-matrix-modal.ft-compact-registration .ft-matrix-content {min-width:0;}
+.flowtask-app .ft-compact-registration .ft-matrix-top.ft-compact-category {grid-template-columns:minmax(0,1fr);}
+.flowtask-app .ft-compact-registration .ft-category-option:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+.flowtask-app .ft-compact-registration .ft-matrix-grid.ft-compact-primary {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;
+}
+.flowtask-app .ft-compact-registration .ft-compact-primary .ft-matrix-module {padding:12px;gap:10px;}
+.flowtask-app .ft-compact-registration .ft-compact-primary h3 {
+  display:flex;align-items:center;gap:7px;color:inherit;font-size:14px;padding-bottom:8px;
+}
+.flowtask-app .ft-compact-registration .ft-compact-primary .ft-matrix-field {
+  display:flex;flex-direction:column;align-items:stretch;gap:4px;
+}
+.flowtask-app .ft-compact-registration :is(.ft-compact-client-fields,.ft-compact-property-fields,.ft-compact-lookup-fields,.ft-compact-extra-grid) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;
+}
+.flowtask-app .ft-compact-registration .ft-compact-client-fields > :first-child,
+.flowtask-app .ft-compact-registration .ft-compact-lookup-fields > button {grid-column:1/-1;}
+.flowtask-app .ft-compact-registration .ft-compact-property-fields {grid-template-columns:repeat(3,minmax(0,1fr));}
+.flowtask-app .ft-compact-registration .ft-compact-primary .ft-matrix-module :is(input,select) {min-height:34px;font-size:12px;}
+.flowtask-app .ft-compact-registration .ft-compact-primary [data-neon-stage="identity"] {padding:8px;min-width:0;}
+.flowtask-app .ft-compact-registration .ft-compact-lookup-fields > * {min-width:0;}
+.flowtask-app .ft-compact-registration .ft-compact-lookup-fields input {width:100%;}
+.flowtask-app .ft-compact-registration .ft-compact-details {padding:8px;min-width:0;}
+.flowtask-app .ft-compact-registration .ft-compact-details > summary {cursor:pointer;font-size:12px;font-weight:700;padding:4px;}
+.flowtask-app .ft-compact-registration .ft-compact-details[open] > summary {margin-bottom:8px;}
+.flowtask-app .ft-compact-registration .ft-compact-details .ft-matrix-paste {display:block;}
+.flowtask-app .ft-compact-registration .ft-compact-details .ft-matrix-paste > * + * {margin-top:6px;}
+.flowtask-app .ft-matrix-modal.ft-compact-registration .ft-express-footer {padding:10px 12px;}
+@media(max-width:700px){
+  .flowtask-app .ft-compact-registration .ft-matrix-grid.ft-compact-primary,
+  .flowtask-app .ft-compact-registration .ft-compact-extra-grid {grid-template-columns:minmax(0,1fr);}
+  .flowtask-app .ft-matrix-modal.ft-compact-registration .ft-matrix-scroll {padding:8px;}
+}
+@media(max-width:390px){
+  .flowtask-app .ft-compact-registration :is(.ft-compact-client-fields,.ft-compact-lookup-fields,.ft-compact-property-fields){grid-template-columns:minmax(0,1fr);}
+}
