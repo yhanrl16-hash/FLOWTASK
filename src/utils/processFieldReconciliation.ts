@@ -24,7 +24,7 @@ const equal=(left:unknown,right:unknown)=>JSON.stringify(comparable(left))===JSO
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
 const rootProtected=new Set([
  'id','taskName','processNumber','standardProcessNumber','workflowParticipants',
- 'remittances','archiveReturnPendingStageId','auditLogs','comments','deletedCommentIds','pendings',
+ 'remittances','archiveReturnPendingStageId','financeQueueRequest','auditLogs','comments','deletedCommentIds','pendings',
 ]);
 export class ProcessFieldConflictError extends Error {
  constructor(public readonly field:string){
