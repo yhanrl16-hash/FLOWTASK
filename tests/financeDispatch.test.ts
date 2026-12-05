@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
-import {financeDispatchAmount,financeDispatchBuckets,assertFinanceDispatch,financeDispatchEligible} from '../src/utils/financeDispatch';
+import {financeDispatchAmount,financeDispatchBuckets,assertFinanceDispatch,financeDispatchEligible,financeDispatchPaymentState} from '../src/utils/financeDispatch';
 import {createFinanceDispatchPdf} from '../src/utils/financeDispatchReport';
 const stages=[{id:'approved',name:'Processo Aprovado'},{id:'review',name:'Conferência'}] as Stage[];
 const base={id:'one',processNumber:'PROC-001',clientName:'Cliente teste',enterprise:'A4',quadra:'01',lote:'02',category:'Distrato Unilateral',currentStageId:'approved',approvalEffectiveRegistration:{approvedAt:'2026-12-04T12:00:00Z'},adminCancellationData:{refundBaseAmount:125.55}} as unknown as ProcessTask;
@@ -51,7 +51,24 @@ assert.equal(financeDispatchEligible({...manual,paymentEntries:manual.paymentEnt
 assert.equal(financeDispatchAmount({...manual,paymentEntries:[...manual.paymentEntries!,...manual.paymentEntries!]}),125.55);
 const pdf=createFinanceDispatchPdf([ready,zero,sent],stages,{issuedAt:new Date('2026-12-04T12:00:00Z')}).output();
 assert.ok(pdf.includes('FIX URBANISMO'));
-assert.ok(pdf.includes('PROC-001'));
+assert.ok(pdf.includes('PG-TESTE'),'Relatório utiliza o número do pagamento cadastrado');
+assert.ok(!pdf.includes('PROC-001'),'Não imprimir o identificador interno da tarefa na tabela');
+assert.ok(pdf.includes('DATA DA ENTREGA:')&&pdf.includes('DATA DE RECEBIMENTO:'));
+assert.ok(pdf.includes('HORA: ____:____'),'Protocolo pendente possui espaços para ambas as datas e horas');
 assert.ok(pdf.includes('Total de processos: 1'));
 assert.throws(()=>createFinanceDispatchPdf([zero],stages),/Não há processos/);
+
+assert.deepEqual(financeDispatchPaymentState(chargesOnly).paymentReferences,['PG-IPTU','PG-CUSTAS']);
+assert.deepEqual(financeDispatchPaymentState(incomplete).paymentReferences,['PG-TESTE']);
+const commonReference={...chargesOnly,paymentAllocations:{iptu:{paymentDate:'2027-02-03',paymentProcessNumber:'PG-UNICO'},costs:{paymentDate:'2027-02-04',paymentProcessNumber:'PG-UNICO'}}};
+assert.deepEqual(financeDispatchPaymentState(commonReference).paymentReferences,['PG-UNICO']);
+assert.equal(financeDispatchAmount(commonReference),500,'Uma referência comum não elimina valores de destinações diferentes');
+const delivered={...sent,remittances:[{...sent.remittances![0],effectiveSentAt:'2026-12-04T11:30:00Z'}]};
+const sentPdf=createFinanceDispatchPdf([delivered],stages,{sent:true,batchId:'batch1',issuedAt:new Date('2026-12-05T12:00:00Z'),sender:{name:'ENTREGADOR TESTE',jobTitle:'ANALISTA'},receiver:{name:'RECEBEDOR TESTE',jobTitle:'COORDENADOR'}}).output();
+assert.ok(sentPdf.includes('PG-TESTE')&&!sentPdf.includes('PROC-001'));
+assert.ok(sentPdf.includes('04/12/2026')&&sentPdf.includes('08:30'),'Horário real da entrega, em Brasília, não data de emissão');
+assert.ok(sentPdf.includes('DATA DE RECEBIMENTO:')&&sentPdf.includes('HORA: ____:____'),'Recebimento não confirmado independentemente fica em branco');
+const differentDates={...delivered,id:'another',remittances:[{...delivered.remittances[0],effectiveSentAt:'2026-12-04T11:45:00Z'}]};
+const multiplePdf=createFinanceDispatchPdf([delivered,differentDates],stages,{sent:true,issuedAt:new Date('2026-12-05T12:00:00Z')}).output();
+assert.ok(!multiplePdf.includes('08:30')&&!multiplePdf.includes('08:45'),'Não atribuir data única quando remessas têm horários distintos');
 console.log('Financeiro: elegibilidade, duplicidade e emissão institucional.');

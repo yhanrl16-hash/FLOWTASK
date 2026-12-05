@@ -22,15 +22,17 @@ const paymentKind=(sourceId:string|undefined,purpose:string|undefined)=>{
 /** Fila documental: um pagamento positivo, com referência e data no MESMO
  * registro, basta. Não exigir conciliação de todas as parcelas. Registros
  * detalhados prevalecem sobre seus espelhos administrativos, inclusive cancelados. */
-export function financeDispatchPaymentState(task:ProcessTask):{amountCents:number;complete:boolean}{
+export function financeDispatchPaymentState(task:ProcessTask):{amountCents:number;complete:boolean;paymentReferences:string[]}{
  const entries=task.paymentEntries||[];
  const seenIds=new Set<string>(),seenRecords=new Set<string>();
  let amountCents=0;
+ const references=new Map<string,string>();
+ const add=(amount:number,reference:string)=>{if(amount<=0)return;amountCents+=amount;const value=reference.trim();if(value&&!references.has(normalize(value)))references.set(normalize(value),value);};
  for(const row of entries){
   if(!hasRegisteredPaymentData(row)||seenIds.has(row.id))continue;
   const signature=JSON.stringify([row.sourceId||'',normalize(row.purpose),row.parcel?.trim(),normalize(row.processNumber),row.plannedDate||row.paidDate,row.amountCents]);
   if(seenRecords.has(signature))continue;
-  seenIds.add(row.id);seenRecords.add(signature);amountCents+=row.amountCents;
+  seenIds.add(row.id);seenRecords.add(signature);add(row.amountCents,row.processNumber);
  }
  // A existência de um vínculo detalhado, mesmo cancelado/incompleto,
  // impede reutilizar o espelho daquela obrigação como outro pagamento.
@@ -44,7 +46,7 @@ export function financeDispatchPaymentState(task:ProcessTask):{amountCents:numbe
  };
  for(const row of sources){
   if(!represented(row.id,row.purpose)&&row.amountCents>0&&isPaymentScheduleConfirmed({paymentDate:row.dueDate,paymentProcessNumber:row.processNumber}))
-   amountCents+=row.amountCents;
+   add(row.amountCents,row.processNumber);
  }
  // Compatibilidade com alocações salvas antes da introdução de paymentEntries.
  // Usar valor da origem oficial quando existir; nunca atribuir um valor por
@@ -60,9 +62,9 @@ export function financeDispatchPaymentState(task:ProcessTask):{amountCents:numbe
   const officialAmount=task.category==='Acordo Jurídico'?
    (key==='iptu'?task.agreementData?.iptuPaymentAmount:key==='provisioned'?task.agreementData?.netAmountToReceive:undefined):
    official?.allocationRows.find(item=>item.number===number)?.amount;
-  amountCents+=cents(officialAmount??row.amount);
+  add(cents(officialAmount??row.amount),row.paymentProcessNumber);
  }
- return {amountCents,complete:amountCents>0};
+ return {amountCents,complete:amountCents>0,paymentReferences:[...references.values()]};
 }
 export function financeDispatchAmount(task:ProcessTask):number{return financeDispatchPaymentState(task).amountCents/100;}
 export const financeRemittances=(task:ProcessTask)=>(task.remittances||[]).filter(row=>row.destination==='Depto Financeiro'||row.destination==='Arquivo & Financeiro');

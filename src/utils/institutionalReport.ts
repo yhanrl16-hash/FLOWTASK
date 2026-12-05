@@ -39,17 +39,31 @@ export function drawInstitutionalFooter(doc:jsPDF,details=''){
   doc.text('Flowtask • Página '+page+' de '+n,w-14,h-10,{align:'right'});
  }
 }
-export function drawInstitutionalSignatures(doc:jsPDF,sender?:{name:string;jobTitle?:string},receiver?:{name:string;jobTitle?:string}){
- const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),block=(w-38)/2,y=h-48;
- for(const [index,person] of [sender,receiver].entries()){
-  const x=index===0?14:w-14-block,center=x+block/2;
-  doc.setDrawColor(100,116,139);doc.setLineWidth(.2);doc.line(x,y,x+block,y);
+export function drawInstitutionalSignatures(doc:jsPDF,sender?:{name:string;jobTitle?:string},receiver?:{name:string;jobTitle?:string},dates?:{delivery?:string;receipt?:string}){
+ const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),block=(w-38)/2,y=h-53,step=3.4;
+ const columns=[sender,receiver].map((person,index)=>{
+  doc.setFont('helvetica','bold');doc.setFontSize(8);
+  const names=doc.splitTextToSize(person?.name?.trim().toLocaleUpperCase('pt-BR')||'NOME: ______________________',block) as string[];
+  doc.setFont('helvetica','normal');doc.setFontSize(8);
+  const jobs=doc.splitTextToSize(person?.jobTitle?.trim().toLocaleUpperCase('pt-BR')||'CARGO: ______________________',block) as string[];
+  const x=index===0?14:w-14-block;
+  const timestamp=index===0?dates?.delivery:dates?.receipt;
+  const label=index===0?'DATA DA ENTREGA: ':'DATA DE RECEBIMENTO: ';
+  doc.setFontSize(7);
+  const dateLines=doc.splitTextToSize(label+(timestamp||'____/____/______  HORA: ____:____'),block) as string[];
+  return {x,center:x+block/2,names,jobs,dateLines};
+ });
+ const titleY=y+6,nameY=y+11;
+ const jobY=nameY+Math.max(...columns.map(c=>c.names.length))*step;
+ const dateY=jobY+Math.max(...columns.map(c=>c.jobs.length))*step;
+ const draw=(lines:string[],x:number,top:number)=>lines.forEach((line,i)=>doc.text(line,x,top+i*step,{align:'center'}));
+ columns.forEach((column,index)=>{
+  doc.setDrawColor(100,116,139);doc.setLineWidth(.2);doc.line(column.x,y,column.x+block,y);
   doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(8);
-  doc.text(index===0?'Responsável pelo envio':'Responsável pelo recebimento',center,y+7,{align:'center'});
-  doc.setFont('helvetica','normal');
-  const names=doc.splitTextToSize(person?.name||'Nome: ______________________',block) as string[];
-  doc.text(names,center,y+12,{align:'center'});
-  doc.setTextColor(71,85,105);
-  doc.text(doc.splitTextToSize(person?.jobTitle||'Cargo: ______________________',block),center,y+12+names.length*4,{align:'center'});
- }
+  doc.text(index===0?'RESPONSÁVEL PELA ENTREGA':'RESPONSÁVEL PELO RECEBIMENTO',column.center,titleY,{align:'center'});
+  draw(column.names,column.center,nameY);
+  doc.setFont('helvetica','normal');doc.setTextColor(71,85,105);
+  draw(column.jobs,column.center,jobY);
+  doc.setFontSize(7);draw(column.dateLines,column.center,dateY);
+ });
 }
