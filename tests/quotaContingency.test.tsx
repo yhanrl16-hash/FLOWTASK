@@ -12,6 +12,8 @@ const markup=renderToStaticMarkup(<QuotaContingencyWorkspace onRetry={()=>{}} on
 assert.match(markup,/Identidade confirmada/);
 assert.match(markup,/Processos, relatórios oficiais e arquivos/);
 assert.match(markup,/Indisponíveis/);
+assert.match(markup,/Configurações locais/);
+assert.match(markup,/Design Studio e Navigation Studio/);
 const workspace=readFileSync('src/components/QuotaContingencyWorkspace.tsx','utf8');
 assert.doesNotMatch(workspace,/from ['"].*(?:firebase|accountAccess|accessPolicy|sharedProcesses|useAccess)/);
 assert.doesNotMatch(workspace,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
@@ -20,3 +22,11 @@ assert.match(gate,/if\(quotaError&&auth\.currentUser\?\.emailVerified&&bootstrap
 assert.ok(gate.indexOf('return <QuotaContingencyWorkspace')<gate.indexOf('<Context.Provider value='));
 assert.match(gate,/if\(quotaError\|\|!profile\?\.active/);
 console.log('Contingência restrita: identidade não equivale a permissão; cálculos manuais sem persistência.');
+
+const localEditor=readFileSync('src/components/ContingencyLocalSettings.tsx','utf8');
+assert.match(localEditor,/persistThemePreview\(localStorage,LAYOUT_COLORS_KEY/);
+assert.match(localEditor,/saveNavigation\(uid,navSaved,navPreview,protocol\)/);
+assert.match(localEditor,/getAuth\(\)\.currentUser/);
+assert.match(localEditor,/stages=\{\[\]\} isAdmin=\{false\}/);
+assert.doesNotMatch(localEditor,/from ['"].*(?:firebase\/firestore|firebase\/database|firebase\/functions|accountAccess|accessPolicy|sharedProcesses|sharedStages)/);
+assert.doesNotMatch(localEditor,/gestaofluxo_tasks|gestaofluxo_stages|<Context.Provider/);
