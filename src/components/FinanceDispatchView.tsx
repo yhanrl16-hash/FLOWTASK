@@ -4,13 +4,14 @@ import type {AssigneeDirectoryEntry} from '../utils/processAssigneeRouting';
 import {directoryPersonLabel} from '../utils/processAssigneeRouting';
 import type {ArchiveReportSelection,ArchiveReportSignatures} from '../utils/archiveReport';
 import type {ForwardProcesses} from './BatchRemittancePanel';
-import {financeDispatchAmount,financeDispatchBuckets,financeRemittances} from '../utils/financeDispatch';
+import {financeDispatchExpectation,type FinanceDispatchExpectation} from '../utils/financeDispatchActions';
+import {financeDispatchAmount,financeDispatchBuckets,financeRemittances,financeDispatchEligible} from '../utils/financeDispatch';
 import {exportFinanceDispatchPdf} from '../utils/financeDispatchReport';
 import {formatRemittanceDelivery,validateRemittanceDateTime} from '../utils/processRemittance';
 import {SearchableSelect} from './SearchableSelect';
 const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-type Props={tasks:ProcessTask[];stages:Stage[];directory:AssigneeDirectoryEntry[];signatures:(tasks:ProcessTask[],selection:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>;onForward?:ForwardProcesses;onOpen:(task:ProcessTask)=>void};
-export function FinanceDispatchView({tasks,stages,directory,signatures,onForward,onOpen}:Props){
+type Props={tasks:ProcessTask[];stages:Stage[];directory:AssigneeDirectoryEntry[];signatures:(tasks:ProcessTask[],selection:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>;onForward?:ForwardProcesses;onReturn?:(expected:FinanceDispatchExpectation[])=>Promise<void>;onOpen:(task:ProcessTask)=>void};
+export function FinanceDispatchView({tasks,stages,directory,signatures,onForward,onReturn,onOpen}:Props){
  const [tab,setTab]=useState<'pending'|'sent'>('pending'),[search,setSearch]=useState(''),[selected,setSelected]=useState<string[]>([]),[focus,setFocus]=useState(''),[senderId,setSender]=useState(''),[receiverId,setReceiver]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const buckets=financeDispatchBuckets(tasks,stages);
  const rows=buckets[tab].filter(t=>[t.clientName,t.processNumber,t.enterprise,t.quadra,t.lote].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
@@ -34,6 +35,12 @@ export function FinanceDispatchView({tasks,stages,directory,signatures,onForward
   setSelected([]);setTab('sent');setMessage('Entrega registrada para '+updated.length+' processo(s). Protocolo: '+batchId);
   try{exportFinanceDispatchPdf(updated,stages,{sent:true,batchId,sender:actual.sender,receiver:actual.receiver});}catch(e){setError('A entrega foi registrada; falha na emissão do PDF. Consulte os encaminhados para reemitir.');}
  });
+ const returnToPending=()=>run(async()=>{
+  if(!onReturn||!chosen.length||chosen.length>50)throw Error('Selecione de 1 a 50 processos.');
+  if(!window.confirm('Retornar '+chosen.length+' processo(s) para Pendentes de envio do Financeiro? A entrega ao Arquivo Geral e os pagamentos serão preservados.'))return;
+  await onReturn(chosen.map(financeDispatchExpectation));
+  setSelected([]);setFocus('');setTab('pending');setMessage('Processos retornados para Pendentes de envio.');
+ });
  return <section aria-label="Central de encaminhamentos ao Financeiro" className="space-y-4">
   <div className="grid gap-2 sm:grid-cols-3">
    {(['pending','sent'] as const).map(key=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setSelected([]);setFocus('');}} className={'rounded-xl border p-3 text-left '+(tab===key?'border-emerald-500':'border-slate-400/30')}><span className="block text-xs">{key==='pending'?'Pendentes de envio':'Encaminhados'}</span><strong className="text-2xl">{buckets[key].length}</strong></button>)}
@@ -54,8 +61,10 @@ export function FinanceDispatchView({tasks,stages,directory,signatures,onForward
   <div className="grid gap-3 rounded-xl border border-slate-400/30 p-3 sm:grid-cols-2">
    {([{label:'Responsável pelo envio',value:senderId,set:setSender},{label:'Responsável pelo recebimento',value:receiverId,set:setReceiver}]).map(f=><label key={f.label} className="text-xs font-semibold">{f.label}<SearchableSelect value={f.value} onChange={e=>f.set(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Selecione</option>{people.map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label>)}
    {tab==='pending'&&onForward&&<label className="text-xs">Data e hora efetivas da entrega<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)} className="mt-1 block w-full rounded border border-slate-400/30 bg-transparent p-2"/></label>}
-   <div className="flex flex-wrap items-end gap-2"><button type="button" disabled={busy||!rows.length} onClick={()=>void run(()=>report(chosen.length?chosen:rows))} className="rounded border border-slate-400/40 px-3 py-2 text-xs font-semibold disabled:opacity-50">Emitir relatório (PDF)</button>{tab==='pending'&&onForward&&<button type="button" disabled={busy||!chosen.length||chosen.length>50||!date} onClick={()=>void submit()} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Confirmar entrega e emitir protocolo</button>}</div>
+   <div className="flex flex-wrap items-end gap-2"><button type="button" disabled={busy||!rows.length} onClick={()=>void run(()=>report(chosen.length?chosen:rows))} className="rounded border border-slate-400/40 px-3 py-2 text-xs font-semibold disabled:opacity-50">Emitir relatório (PDF)</button>{tab==='pending'&&onForward&&<button type="button" disabled={busy||!chosen.length||chosen.length>50||!date||chosen.some(t=>!financeDispatchEligible(t,stages))} onClick={()=>void submit()} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Confirmar entrega e emitir protocolo</button>}</div>
   </div>
+  {tab==='sent'&&onReturn&&<div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-400/30 p-3"><button type="button" disabled={busy||!chosen.length||chosen.length>50} onClick={()=>void returnToPending()} className="rounded border border-amber-500 px-3 py-2 text-xs font-bold disabled:opacity-50">Retornar para Pendentes de envio ({chosen.length})</button><span className="text-xs">Somente o encaminhamento financeiro será cancelado.</span></div>}
+  {tab==='pending'&&chosen.some(t=>!financeDispatchEligible(t,stages))&&<p role="status" className="text-xs">Regularize os pagamentos sem número, data ou valor válido antes de confirmar uma nova entrega.</p>}
   {message&&<p role="status" className="text-sm">{message}</p>}{error&&<p role="alert" className="text-sm text-rose-500">{error}</p>}
  </section>;
 }
