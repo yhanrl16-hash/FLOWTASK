@@ -135,6 +135,17 @@ interface ProcessListViewProps {
   processSpreadsheetReady?: boolean;
 }
 
+/** Mantém os formulários montados ao recolher, preservando os dados digitados. */
+function ArchiveActionMenu({compact,title,count,children}:{compact:boolean;title:string;count:number;children:React.ReactNode}){
+ if(!compact)return <>{children}</>;
+ return <details className="ft-archive-action-menu min-w-0 rounded-xl border border-slate-400/40">
+  <summary className="cursor-pointer px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+   <span className="ml-1 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">{title}<span className="text-[11px] font-normal tabular-nums opacity-80">({count} selecionado(s))</span></span>
+  </summary>
+  <div className="min-w-0 px-2 pb-2">{children}</div>
+ </details>;
+}
+
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
@@ -650,8 +661,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>}
       </section>}
-      {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
+      <div className={archiveOnlyRemittance?"ft-archive-stacked-menus flex min-w-0 flex-col gap-2":"contents"}>
+      {onBulkStageAdvance&&<ArchiveActionMenu compact={archiveOnlyRemittance} title="Avançar etapa em lote" count={visibleSelection.length}><section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
+        {!archiveOnlyRemittance&&<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>}
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
           <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
@@ -659,8 +671,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
         {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
         <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
-      </section>}
-      {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+      </section></ArchiveActionMenu>}
+      {onForwardProcesses&&<><ArchiveActionMenu compact={archiveOnlyRemittance} title="Encaminhar processos para o Arquivo" count={visibleSelection.length}><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} compactHeading={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/></ArchiveActionMenu><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+      </div>
 </>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>

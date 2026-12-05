@@ -11,3 +11,15 @@ const pdf=read('src/utils/processPdfExport.ts');
 assert.ok(!/FLOWTASK|DistratoFlow|t\.processNumber|task\.processNumber/.test(pdf));
 assert.ok(pdf.includes('],true,false)')&&pdf.includes('],false,false)'));
 console.log('Movimentação em lote e relatórios sem marca/numeração interna: OK');
+
+const archiveList=read('src/components/ProcessListView.tsx');
+const remittancePanel=read('src/components/BatchRemittancePanel.tsx');
+assert.ok(archiveList.includes('archiveOnlyRemittance?"ft-archive-stacked-menus flex min-w-0 flex-col gap-2":"contents"'));
+assert.ok(archiveList.includes('compact={archiveOnlyRemittance} title="Avançar etapa em lote"'));
+assert.ok(archiveList.includes('compact={archiveOnlyRemittance} title="Encaminhar processos para o Arquivo"'));
+assert.ok(archiveList.includes('if(!compact)return <>{children}</>'));
+assert.ok(archiveList.includes('<details className="ft-archive-action-menu'));
+assert.ok(archiveList.includes('compactHeading={archiveOnlyRemittance}'));
+assert.ok(remittancePanel.includes('compactHeading=false'));
+assert.ok(remittancePanel.includes('!compactHeading&&<h2'));
+assert.ok(app.includes("archiveOnlyRemittance={archiveTab==='pending'}"));
