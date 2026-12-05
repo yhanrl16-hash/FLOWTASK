@@ -24,6 +24,54 @@ export function PaymentEntriesSummary({tasks,onOpen,stages=[],onBulkStageAdvance
  <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Obra','Titular','Quadra','Lote','Parcela','Finalidade','Processo de pagamento','Valor','Situação','Data efetiva'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{g.entries.map(e=><tr key={e.task.id+':'+e.id} className="border-t"><td className="p-2">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+e.task.processNumber} checked={selectedIds.includes(e.task.id)} onChange={()=>setSelectedIds(old=>old.includes(e.task.id)?old.filter(id=>id!==e.task.id):[...old,e.task.id])}/>} {e.task.enterprise}</td><td>{onOpen?<button type="button" className="underline" onClick={()=>onOpen(e.task)}>{e.task.clientName||'Não informado'}</button>:e.task.clientName}</td><td>{e.task.quadra}</td><td>{e.task.lote}</td><td>{e.parcel}</td><td>{e.purpose}{e.notes&&<p className="whitespace-pre-wrap break-words">Observações: {e.notes}</p>}</td><td>{e.processNumber}</td><td>{money(e.amountCents)}</td><td>{operationalPaymentStatus(e)}</td><td>{day(e.paidDate)}</td></tr>)}</tbody></table></div></details>)}
  </section>
 }
+type PaymentCommentOption={id:string;label:string;text:string};
+/** Consulta somente textos existentes no próprio processo, sem gerar ou alterar comentários. */
+export function paymentCommentOptions(task:ProcessTask):PaymentCommentOption[]{
+ const options:PaymentCommentOption[]=[];
+ const seen=new Set<string>();
+ const deleted=new Set(task.deletedCommentIds||[]);
+ const add=(id:string,label:string,text:string|undefined)=>{
+  if(!text?.trim()||seen.has(text.trim()))return;
+  seen.add(text.trim());options.push({id,label,text});
+ };
+ const comments=[...(task.comments||[])].filter(c=>!deleted.has(c.id)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ for(const comment of comments){
+  const generated=comment.content.match(/^\[COMENTÁRIO GERADO — ([^\]\r\n]+)\]\r?\n/);
+  const content=generated?comment.content.slice(generated[0].length):comment.content;
+  const name=generated?.[1]||'Comentário registrado';
+  add('history:'+comment.id,name+' · '+(comment.authorName||'Autor não informado')+' · '+day(comment.createdAt.slice(0,10)),content);
+ }
+ add('legacy:payment','Comentário de pagamento / tesouraria (salvo)',task.generatedPaymentComment);
+ for(const [model,text] of Object.entries(task.generatedFinancialComments||{}))add('financial:'+model,model+' (salvo)',text);
+ return options;
+}
+
+function PaymentCommentSelector({task}:{task:ProcessTask}){
+ const [selectedId,setSelectedId]=useState('');
+ const [notice,setNotice]=useState('');
+ const options=paymentCommentOptions(task);
+ const selected=options.find(item=>item.id===selectedId);
+ const copy=async()=>{
+  if(!selected)return;
+  try{await navigator.clipboard.writeText(selected.text);setNotice('Comentário copiado.');}
+  catch{setNotice('Não foi possível copiar automaticamente. Selecione o texto e use Ctrl+C.');}
+ };
+ return <section aria-label="Comentários do processo para pagamento" className="rounded-lg border border-slate-400/50 p-2 space-y-2">
+  <div className="flex flex-wrap items-center gap-2">
+   <label htmlFor={'payment-comment-'+task.id} className="text-xs font-semibold">Comentário</label>
+   <select id={'payment-comment-'+task.id} className="min-w-0 flex-1 rounded border border-slate-400 p-1.5 text-xs" value={selected?.id||''}
+    disabled={!options.length} onChange={event=>{setSelectedId(event.target.value);setNotice('');}}>
+    <option value="">{options.length?'Selecionar comentário do processo':'Nenhum comentário registrado'}</option>
+    {options.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+   </select>
+   <button type="button" disabled={!selected} onClick={()=>void copy()} className="rounded border border-slate-400 px-2 py-1.5 text-xs font-semibold disabled:opacity-40">Copiar comentário</button>
+  </div>
+  {selected&&<textarea aria-label="Texto do comentário selecionado" readOnly value={selected.text} rows={5}
+    className="block w-full resize-y select-text rounded border border-slate-400 bg-white p-2 text-xs leading-relaxed text-slate-900"
+    style={{userSelect:'text',WebkitUserSelect:'text'}}/>}
+  {notice&&<p role="status" className="text-xs">{notice}</p>}
+ </section>;
+}
 export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;actor:string;onSave?:(entries:ProcessPaymentEntry[])=>Promise<boolean>}){
  const records=task.paymentEntries||[];
  const sources=processPaymentSources(task);
@@ -92,6 +140,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div>
  </div>
  <p className="text-xs">Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
+ <PaymentCommentSelector key={task.id} task={task}/>
  {agreement&&<details className="text-xs"><summary className="cursor-pointer">Composição do acordo</summary><div className="flex flex-wrap gap-4 py-2">{[['Líquido do requerente',agreement.netAmountToReceive],['Aditivo financeiro',agreement.financialAddendumAmount],['Indenização',agreement.compensationAmount]].map(([label,value])=><div key={String(label)}>{label}: <strong>{typeof value==='number'?formatBRL(value):'Não informado'}</strong></div>)}<p className="w-full">Aditivo e indenização compõem o acordo; não são somados novamente ao cronograma.</p></div></details>}
  {!sources.length&&!records.length&&<p className="text-xs">Nenhuma parcela recuperada ou pagamento cadastrado neste painel.</p>}
  {!!(sources.length||records.length)&&<div className="overflow-x-auto"><table className="w-full text-xs">
