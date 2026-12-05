@@ -1,3 +1,4 @@
+import {isArchiveFinanceStageName} from './archiveStageCatalog';
 import {buildFinalHandoffComment,isFinalCommentStage} from './finalHandoffComment';
 import {stageRecordedContext} from './stageRecordedContext';
 import type {CommentItem,ProcessTask,Stage} from '../types';
@@ -22,7 +23,7 @@ const safe=(value:unknown):string=>typeof value==='string'?value.trim():'';
 /** Identifica envio ao Arquivo, sem confundir com qualquer mudança de etapa. */
 export function isArchiveDestination(stageName:string):boolean{
  const name=stageName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
- return /^(?:ARQUIVO(?: GERAL)?|ARQUIVO & FINANCEIRO|ENCAMINHAD[OA] (?:AO|PARA) ARQUIVO(?: GERAL)?|ENCAMINHAD[OA] (?:AO|PARA) ARQUIVO & FINANCEIRO)$/.test(name);
+ return isArchiveFinanceStageName(stageName)||/^(?:ARQUIVO(?: GERAL)?|ARQUIVO & FINANCEIRO|ENCAMINHAD[OA] (?:AO|PARA) ARQUIVO(?: GERAL)?|ENCAMINHAD[OA] (?:AO|PARA) ARQUIVO & FINANCEIRO)$/.test(name);
 }
 const positive=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)&&Math.round(value*100)>0;
 const validDate=(value:string|undefined):string=>{

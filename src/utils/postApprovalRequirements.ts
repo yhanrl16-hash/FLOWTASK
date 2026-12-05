@@ -1,3 +1,4 @@
+import {isArchiveFinanceStage} from './archiveStageCatalog';
 import {officialCommentDestination} from './judicialReviewChecklist';
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
 import {processPaymentSources,paymentSourceRegistration} from './processPaymentSources';
@@ -63,7 +64,7 @@ export function finalizedStage(stages:readonly Stage[]){
  stages.find(s=>s.isFinal&&!s.isCanceled&&!s.isApprovalStage&&!s.sidebarGroups?.includes('archive')&&s.sidebarGroup!=='archive');
 }
 /** A associação a uma guia é visual; não torna Finalizados uma remessa. */
-export const isArchiveStage=(stage:Stage|undefined)=>Boolean(stage&&/^(?:arquivo(?: geral)?|arquivado[s]?|encaminhad[oa]s? (?:ao|para o) arquivo(?: geral)?)$/i.test(stage.name.trim()));
+export const isArchiveStage=(stage:Stage|undefined)=>Boolean(isArchiveFinanceStage(stage)||stage&&/^(?:arquivo(?: geral)?|arquivado[s]?|encaminhad[oa]s? (?:ao|para o) arquivo(?: geral)?)$/i.test(stage.name.trim()));
 export const isPaymentCompletionStage=(stage:Stage|undefined)=>Boolean(stage&&/^(?:pagamento realizado|pagamento conclu[ií]do|pagamento confirmado|pagamento efetuado|pagamento liquidado)$/i.test(stage.name.trim()));
 export type StageReviewMode='pre'|'correction'|'approval'|'operational'|'payment'|'settlement'|'final'|'inactive';
 export function stageReviewMode(task:ProcessTask,stages:readonly Stage[]):StageReviewMode{
