@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const form=readFileSync('src/components/NewProcessModal.tsx','utf8');
+const css=readFileSync('src/components/newProcessCompact.css','utf8');
+const primary=form.slice(form.indexOf('ft-matrix-grid ft-compact-primary'),form.indexOf('<details className="ft-compact-details'));
+assert.match(primary,/Dados do cliente/);
+assert.match(primary,/Dados do imóvel/);
+for(const field of ['clientName','clientId','clientDoc','saleNumber','lookupWork','quadra','lote','cci','saleDate'])assert.ok(primary.includes('value={'+field+'}'),field+' preservado');
+assert.match(primary,/<CompanyWorkFields/);
+assert.match(primary,/onClick=\{\(\)=>void handleLookup\(\)\}/);
+assert.doesNotMatch(primary,/value=\{currentStageId\}|value=\{calculationDate\}/);
+assert.match(form,/<details className="ft-compact-details rounded-lg border"><summary>Opções complementares/);
+assert.match(form,/<details className="ft-compact-details rounded-lg border"><summary>Importar processos/);
+assert.match(form,/const duplicateCandidates=duplicateAssessments\.filter\(match=>match\.requiresBlock\)/);
+assert.match(css,/width:min\(900px/);
+assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/@media\(max-width:700px\)/);
+console.log('Cadastro compacto: dois blocos, consulta, opções complementares e responsividade presentes.');
