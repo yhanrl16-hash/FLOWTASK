@@ -92,6 +92,8 @@ interface ProcessListViewProps {
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   archiveOnlyRemittance?:boolean;
+  /** Resumo lateral da Central de Arquivo; somente a subguia pendente usa menus abaixo dele. */
+  archivePreview?:React.ReactNode;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalDecision?:(items:ProcessTask[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalForwarding?:(ids:string[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
@@ -136,11 +138,11 @@ interface ProcessListViewProps {
 }
 
 /** Mantém os formulários montados ao recolher, preservando os dados digitados. */
-function ArchiveActionMenu({compact,title,count,children}:{compact:boolean;title:string;count:number;children:React.ReactNode}){
+function ArchiveActionMenu({compact,title,count,children}:{compact:boolean;title:string;count?:number;children:React.ReactNode}){
  if(!compact)return <>{children}</>;
  return <details className="ft-archive-action-menu min-w-0 rounded-xl border border-slate-400/40">
   <summary className="cursor-pointer px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-   <span className="ml-1 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">{title}<span className="text-[11px] font-normal tabular-nums opacity-80">({count} selecionado(s))</span></span>
+   <span className="ml-1 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">{title}{count!==undefined&&<span className="text-[11px] font-normal tabular-nums opacity-80">({count} selecionado(s))</span>}</span>
   </summary>
   <div className="min-w-0 px-2 pb-2">{children}</div>
  </details>;
@@ -150,6 +152,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
   archiveOnlyRemittance=false,
+  archivePreview,
   onBulkStageAdvance,
   onBulkApprovalForwarding,
   onBulkApprovalDecision,
@@ -509,245 +512,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   };
   const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
-  return (
-    <div className={processHub?"ft-process-hub space-y-2 pb-12":"space-y-4 pb-12"}>
-      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
-      {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-white">{enableArchiveSummary?'Resumo dos Processos Encaminhados para o Arquivo':'Resumo dos Processos Aguardando Aprovação'}</h2>
-            <p className="text-xs text-slate-200">{summarySelected.length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.{enableArchiveSummary?' Somente remessas efetivas ao Arquivo ou arquivamentos registrados são incluídos; etapa, finalização ou cancelamento isolados não comprovam envio.':''}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {enableApprovalSummary&&<>
-              <button type="button" onClick={openApprovalWhatsApp}
-                disabled={approvalSummaryOpen?!approvalSummaryText.trim():!summaryAll.length}
-                className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Abrir resumo no WhatsApp</button>
-              <button type="button" aria-expanded={approvalWhatsAppSettingsOpen} aria-controls="ft-approval-whatsapp-settings"
-                onClick={()=>setApprovalWhatsAppSettingsOpen(value=>!value)}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">
-                <Settings2 className="h-4 w-4" aria-hidden="true"/> Configurações da aba
-              </button>
-            </>}
-            <button type="button" disabled={!summaryVisible.length} onClick={()=>setSelectedIds(old=>Array.from(new Set([...old,...summaryVisible.map(task=>task.id)])))}
-              className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Selecionar todos visíveis</button>
-            <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
-              className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
-            <button type="button" disabled={!summaryAll.length} onClick={()=>{
-              setApprovalSummaryScope('all');setApprovalSummaryText(generateTextSummary(summaryAll));
-              setApprovalSummaryOpen(true);setApprovalCopyStatus('');
-            }} className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Gerar resumo de todos</button>
-            <button type="button" disabled={!summarySelected.length} onClick={()=>{
-              setApprovalSummaryScope('selected');setApprovalSummaryText(generateTextSummary(summarySelected));
-              setApprovalSummaryOpen(true);setApprovalCopyStatus('');
-            }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
-          </div>
-        </div>
-        {enableApprovalSummary&&approvalWhatsAppSettingsOpen&&<div id="ft-approval-whatsapp-settings" className="space-y-2 rounded-lg border border-slate-400 p-3">
-          <label htmlFor="ft-approval-whatsapp-number" className="block text-xs font-bold">Número de destino no WhatsApp</label>
-          <div className="flex flex-wrap gap-2">
-            <input id="ft-approval-whatsapp-number" type="tel" autoComplete="off" value={approvalWhatsAppDraft}
-              placeholder="+55 DDD número" onChange={event=>setApprovalWhatsAppDraft(event.target.value)}
-              className="rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm text-slate-950"/>
-            <button type="button" onClick={saveApprovalWhatsAppNumber}
-              className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950">Salvar número</button>
-          </div>
-          {approvalWhatsAppStatus&&<p role="status" className="text-xs">{approvalWhatsAppStatus}</p>}
-        </div>}
-        {approvalSummaryOpen&&<div className="space-y-2">
-          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto dos processos ainda sem data e hora de encaminhamento — edite antes de copiar, se necessário. A edição não altera os processos.</label>
-          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual dos processos sem data e hora de encaminhamento para aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
-            rows={Math.min(22,Math.max(8,approvalSummaryText.split('\n').length+1))} className="w-full rounded-lg border border-cyan-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-950" spellCheck={false}/>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={!approvalSummaryText} onClick={async()=>{
-              try {await navigator.clipboard.writeText(approvalSummaryText);setApprovalCopyStatus('Resumo copiado.');}
-              catch {setApprovalCopyStatus('Não foi possível copiar automaticamente. Selecione o texto para copiar.');}
-            }} className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Copiar resumo completo</button>
-            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalSummaryScope(null);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
-          </div>
-          {approvalCopyStatus&&<p role="status" className="text-xs text-cyan-100">{approvalCopyStatus}</p>}
-          <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>
-        </div>}
-      </section>}
-      {(onBulkApprovalDecision||(enableApprovalSummary&&onBulkApprovalForwarding))&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-2" aria-label={onBulkApprovalDecision?"Aprovar processos em lote":"Registrar envio para aprovação em lote"}>
-        <h2 className="text-base font-bold text-white">{onBulkApprovalDecision?'2. Data e hora da aprovação efetiva em lote':'1. Data e hora de encaminhamento para aprovação em lote'}</h2>
-        <p className="text-xs text-slate-200">{onBulkApprovalDecision?'Encaminhamento já registrado. Informe agora a data e hora em que a aprovação ocorreu.':'Registre primeiro o encaminhamento. A aprovação será liberada após a confirmação do envio.'} Selecione os processos na tabela ou no Kanban. A mesma data e hora será aplicada aos {bulkApprovalSelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs font-semibold text-white">{onBulkApprovalDecision?'Data e hora efetivas da aprovação':'Data e hora do encaminhamento'}<input type="datetime-local" aria-label={onBulkApprovalDecision?"Data e hora efetivas da aprovação em lote":"Data e hora do envio para aprovação em lote"} value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
-          <button type="button" disabled={bulkApprovalBusy||!bulkApprovalSelected.length||!bulkApprovalDate} onClick={async()=>{
-            if(!window.confirm((onBulkApprovalDecision?'Aprovar ':'Registrar envio para aprovação de ')+bulkApprovalSelected.length+' processo(s) com a data e hora informadas?'))return;
-            setBulkApprovalBusy(true);setBulkApprovalResult('');
-            try{
-              const result=onBulkApprovalDecision?await onBulkApprovalDecision(bulkApprovalSelected,bulkApprovalDate):
-                await onBulkApprovalForwarding!(bulkApprovalSelected.map(t=>t.id),bulkApprovalDate);
-              const success=result.filter(x=>x.ok),failed=result.filter(x=>!x.ok);
-              setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));
-              setBulkApprovalDate('');
-              setBulkApprovalResult(success.length+' registro(s) confirmado(s). '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));
-              if(!onBulkApprovalDecision&&success.length&&!failed.length)onForwardingConfirmed?.(success.map(x=>x.id));
-            }catch(error){setBulkApprovalResult(error instanceof Error?error.message:String(error));}
-            finally{setBulkApprovalBusy(false);}
-          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':onBulkApprovalDecision?'Aprovar selecionados':'Salvar encaminhamento'}</button>
-        </div>
-        {bulkApprovalResult&&<p role="status" className="text-xs text-white">{bulkApprovalResult}</p>}
-      </section>}
-      {!processHub&&<>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
-      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
-           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
-          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
-           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
-           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
-          </button>
-        </div>
-        {duplicateReviewOpen&&<div className="space-y-2">
-          <p role="status" className="text-sm font-semibold text-slate-800">
-           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
-          </p>
-          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
-          <div className="max-h-96 space-y-2 overflow-auto">
-           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
-             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-             <div className="flex flex-wrap items-center justify-between gap-2">
-               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
-               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
-                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
-               </span>
-             </div>
-             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
-               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
-               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
-             </div>
-             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
-             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
-             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
-               aria-label="Prioridade de preservação dos processos">
-               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
-                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
-               </p>
-               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
-               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
-             </section>
-             {[pair.first,pair.second].map((task,position)=>{
-               const movement=position===0?pair.preservation.first:pair.preservation.second;
-               const preferred=pair.preservation.recommendedId===task.id;
-               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
-                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
-                 </div>
-                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
-                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
-                   onDeleteDuplicateTask&&<button type="button"
-                    aria-label={'Excluir duplicado '+task.processNumber}
-                    onClick={()=>{
-                     const retained=position===0?pair.second:pair.first;
-                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
-                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
-                    }}
-                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
-                    Excluir duplicado
-                   </button>}
-                 </div>
-                </div>
-                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
-                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
-               </div>;
-             })}
-           </article>)}
-          </div>
-        </div>}
-      </section>}
-      <div className={archiveOnlyRemittance?"ft-archive-stacked-menus flex min-w-0 flex-col gap-2":"contents"}>
-      {onBulkStageAdvance&&<ArchiveActionMenu compact={archiveOnlyRemittance} title="Avançar etapa em lote" count={visibleSelection.length}><section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
-        {!archiveOnlyRemittance&&<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>}
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
-          <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
-          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
-        </div>
-        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
-        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
-      </section></ArchiveActionMenu>}
-      {onForwardProcesses&&<><ArchiveActionMenu compact={archiveOnlyRemittance} title="Encaminhar processos para o Arquivo" count={visibleSelection.length}><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} compactHeading={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/></ArchiveActionMenu><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
-      </div>
-</>}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-        <div>
-          <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <Layers className="w-5 h-5 text-indigo-600" />
-            {title}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Exibindo {filteredTasks.length} de {operationalTasks.length} processo(s) cadastrado(s)
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
-            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
-            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
-          </button>}
-          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
-            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
-            onClick={()=>{setSettingsOpen(value=>!value);setHubActionsOpen(false);}}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
-            <Settings2 className="h-4 w-4"/>
-          </button>}
-
-          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
-            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={archiveReportBusy||filteredTasks.length===0}
-              onClick={()=>generateArchiveReport('filtered')}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-              title="Gerar PDF com todos os processos visíveis após os filtros">
-              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
-            </button>
-            <button type="button" disabled={archiveReportBusy||visibleSelection.length===0}
-              onClick={()=>generateArchiveReport('selected')}
-              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-              title="Gerar PDF somente com os processos selecionados">
-              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
-            </button>
-          </section>}
-</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
-            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
-            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
-          </button>}
-          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
-            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
-            onClick={()=>setSettingsOpen(value=>!value)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
-            <Settings2 className="h-4 w-4"/>
-          </button>}
-
-          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
-            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={archiveReportBusy||filteredTasks.length===0}
-              onClick={()=>generateArchiveReport('filtered')}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-              title="Gerar PDF com todos os processos visíveis após os filtros">
-              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
-            </button>
-            <button type="button" disabled={archiveReportBusy||visibleSelection.length===0}
-              onClick={()=>generateArchiveReport('selected')}
-              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-              title="Gerar PDF somente com os processos selecionados">
-              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
-            </button>
-          </section>}
-</>}
-          {archiveOnlyRemittance&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório de processos pendentes de envio">
-            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={archiveReportBusy||!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
-            <button type="button" disabled={archiveReportBusy||!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
-          </section>}
-          <div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
+  const archiveCompact=archiveOnlyRemittance&&archivePreview!==undefined;
+  const viewModeControls=(<div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
               type="button"
               aria-pressed={viewMode === 'table'}
@@ -771,193 +537,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               Kanban
             </button>
             {processHub&&([["matrix","Matriz"],["timeline","Cronologia"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={viewMode===id} className="ft-navigation-tab px-3 py-1.5 text-xs rounded-md" onClick={()=>setViewMode(id)}>{label}</button>)}
-          </div>
-        </div>
-      </div>
-
-      {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
-      {(enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label="Configurações da aba Todos os Processos">
-        {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
-          <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
-        <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
-          {processHub&&<><details className="ft-hub-settings-group"><summary>Operações em lote ({visibleSelection.length} selecionados)</summary>      {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
-          <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
-          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
-        </div>
-        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
-        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
-      </section>}
-      {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
-</details><details data-hub-audit className="ft-hub-settings-group"><summary>Auditoria cadastral e duplicidades</summary>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
-      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
-           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
-          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
-           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
-           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
-          </button>
-        </div>
-        {duplicateReviewOpen&&<div className="space-y-2">
-          <p role="status" className="text-sm font-semibold text-slate-800">
-           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
-          </p>
-          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
-          <div className="max-h-96 space-y-2 overflow-auto">
-           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
-             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-             <div className="flex flex-wrap items-center justify-between gap-2">
-               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
-               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
-                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
-               </span>
-             </div>
-             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
-               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
-               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
-             </div>
-             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
-             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
-             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
-               aria-label="Prioridade de preservação dos processos">
-               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
-                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
-               </p>
-               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
-               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
-             </section>
-             {[pair.first,pair.second].map((task,position)=>{
-               const movement=position===0?pair.preservation.first:pair.preservation.second;
-               const preferred=pair.preservation.recommendedId===task.id;
-               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
-                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
-                 </div>
-                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
-                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
-                   onDeleteDuplicateTask&&<button type="button"
-                    aria-label={'Excluir duplicado '+task.processNumber}
-                    onClick={()=>{
-                     const retained=position===0?pair.second:pair.first;
-                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
-                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
-                    }}
-                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
-                    Excluir duplicado
-                   </button>}
-                 </div>
-                </div>
-                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
-                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
-               </div>;
-             })}
-           </article>)}
-          </div>
-        </div>}
-      </section>}
-</details><details className="ft-hub-settings-group"><summary>Configuração das colunas</summary>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
-       <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
-       <button type="button" aria-expanded={showWidths} onClick={()=>setShowWidths(v=>!v)} className="rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-xs font-semibold text-white">Largura das colunas</button>
-       {showWidths&&<div className="grid w-full grid-cols-2 gap-3 rounded-xl border border-slate-600 bg-slate-800 p-3 sm:grid-cols-3 lg:grid-cols-4">
-         {TABLE_COLS.map(c=><label key={c.id} className="flex flex-col gap-1 text-xs text-white"><span className="truncate">{c.label}</span><input type="number" aria-label={`Largura em pixels: ${c.label}`} min={100} max={900} step={10} value={widths[c.id]} onChange={e=>resize(c.id,Number(e.target.value)||100)} className="w-full rounded border border-slate-500 bg-slate-900 px-2 py-1.5 text-white" /></label>)}
-         <button type="button" onClick={()=>setWidths(defaultTableWidths())} className="rounded border border-slate-400 bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Restaurar larguras</button>
-       </div>}
-      </div>}
-</details></>}
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1 text-xs font-bold">Ordenação da lista
-              <SearchableSelect aria-label="Ordenação das configurações de processos" value={processOrder}
-                onChange={e=>setProcessOrder(e.target.value as ProcessOrder)}
-                className="block min-w-52 rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-950">
-                {PROCESS_ORDER_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}
-              </SearchableSelect>
-            </label>
-            <button type="button" onClick={()=>{setWidths(defaultTableWidths());setShowWidths(false);}}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900">Restaurar larguras das colunas</button>
-            {enableDuplicateReview&&<button type="button" onClick={()=>{setDuplicateReviewOpen(true);if(processHub){const panel=document.querySelector<HTMLDetailsElement>('[data-hub-audit]');if(panel)panel.open=true;}}}
-              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>}
-          </div>
-          {enableProcessSpreadsheet&&<details className="rounded-lg border border-slate-300 p-3">
-            <summary className="cursor-pointer text-sm font-bold">Ordem dos cabeçalhos da exportação</summary>
-            <div className="mt-3 space-y-2">
-              <p className="text-xs">A ordem do CSV é salva neste navegador.</p>
-              <button type="button" onClick={()=>updateExportHeaderOrder(normalizeAdminExportHeaders())}
-                className="rounded border px-3 py-1.5 text-xs font-bold">Restaurar ordem padrão</button>
-              <ol className="max-h-72 space-y-1 overflow-y-auto">
-                {exportHeaderOrder.map((header,index)=><li key={header} className="flex items-center justify-between gap-3 rounded border p-2 text-xs">
-                  <span>{header}</span>
-                  <span className="flex shrink-0 gap-2">
-                    <button type="button" aria-label={`Subir ${header}`} disabled={index===0} onClick={()=>moveExportHeader(index,-1)}
-                      className="rounded border px-2 py-1 disabled:opacity-40">↑</button>
-                    <button type="button" aria-label={`Descer ${header}`} disabled={index===exportHeaderOrder.length-1} onClick={()=>moveExportHeader(index,1)}
-                      className="rounded border px-2 py-1 disabled:opacity-40">↓</button>
-                  </span>
-                </li>)}
-              </ol>
-            </div>
-          </details>}
-          {onRestoreNamesAll&&<section aria-label="Restauração de nomes das tarefas" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-            <h3 className="text-sm font-bold text-indigo-950">Corrigir nomes de tarefas em lote</h3>
-            <p className="text-xs text-indigo-950">A prévia usa o loteamento cadastrado para substituir a empresa no nome da tarefa. O número do processo é preservado.</p>
-            <button type="button" onClick={()=>setNamePreviewOpen(value=>!value)} disabled={identityBusy}
-              className="rounded-lg border border-indigo-400 bg-white px-3 py-2 text-xs font-bold text-indigo-950">
-              {namePreviewOpen?'Ocultar prévia':'Conferir nomes antes de restaurar'}
-            </button>
-            {namePreviewOpen&&<div className="space-y-2">
-              <label className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
-                <input type="checkbox" checked={restoreOnlyCompanyNames} disabled={identityBusy} onChange={event=>setRestoreOnlyCompanyNames(event.target.checked)}/>
-                Somente nomes com empresa ou código da obra e loteamento cadastrado
-              </label>
-              <p role="status" className="text-xs font-semibold text-indigo-950">
-                {restorePreview.length} de {tasks.length} processo(s) na prévia. A conferência considera todos, mesmo fora dos filtros.
-              </p>
-              {restorePreview.length>0&&<div className="max-h-48 space-y-2 overflow-y-auto">
-                {restorePreview.slice(0,12).map(({task,name})=><div key={task.id} className="rounded border border-indigo-200 bg-white p-2 text-xs text-slate-950">
-                  <strong>{task.processNumber}</strong>
-                  <p>Atual: {task.taskName||'Sem nome'}</p>
-                  <p className="font-semibold">Novo: {name}</p>
-                </div>)}
-                {restorePreview.length>12&&<p className="text-xs font-semibold text-indigo-950">Mais {restorePreview.length-12} processo(s) serão considerados.</p>}
-              </div>}
-              <button type="button" disabled={identityBusy||!restorePreview.length}
-                onClick={async()=>{
-                  if(!onRestoreNamesAll||!restorePreview.length)return;
-                  if(!window.confirm('Restaurar o padrão de nome em '+restorePreview.length+' processo(s)'+(restoreOnlyCompanyNames?'?':', incluindo nomes manuais?')+' A alteração do nome será registrada em auditoria.'))return;
-                  setIdentityBusy(true);setIdentityMessage('');
-                  try{
-                    const count=await onRestoreNamesAll(restorePreview.map(({task,name})=>({id:task.id,name:task.taskName,processNumber:task.processNumber,proposedName:name})));
-                    setIdentityMessage(count+' nome(s) restaurado(s), confirmados pelo Firestore.');
-                    setNamePreviewOpen(false);
-                  }catch(error){setIdentityMessage(error instanceof Error?error.message:String(error));}
-                  finally{setIdentityBusy(false);}
-                }}
-                className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-                {identityBusy?'Restaurando nomes…':'Confirmar restauração dos nomes'}
-              </button>
-            </div>}
-            {identityMessage&&<p role="status" className="rounded border border-indigo-300 bg-white p-2 text-xs font-semibold text-indigo-950">{identityMessage}</p>}
-          </section>}
-        </div>
-      </section>}
-      {onReverseArchiveDispatch&&<section aria-label="Retornar processos ao envio pendente" className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
-        <button type="button" disabled={archiveReverseBusy||!visibleSelection.length||visibleSelection.length>50} className="rounded-lg border border-amber-500 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{
-          if(!window.confirm('Retornar '+visibleSelection.length+' processo(s) para Pendentes de envio? O registro de entrega ao Arquivo e o comentário automático serão removidos. Esta ação não desfaz pagamentos.'))return;
-          setArchiveReverseBusy(true);setArchiveReportStatus('');
-          try{await onReverseArchiveDispatch(visibleSelection.map(archiveDispatchExpectation));setSelectedIds([]);}
-          catch(error){setArchiveReportStatus(error instanceof Error?error.message:String(error));}
-          finally{setArchiveReverseBusy(false);}
-        }}>{archiveReverseBusy?'Retornando…':'Retornar para Pendentes de envio ('+visibleSelection.length+')'}</button>
-        <p className="text-xs text-slate-500">Selecione até 50 processos. O envio ao Arquivo será cancelado, sem alterar os pagamentos.</p>
-      </section>}
-      {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
-      {(enableArchiveReport||archiveOnlyRemittance)&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
-      <div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
+          </div>);
+  const filterPanel=(<div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
         <div className={processHub?"ft-hub-filter-row":"contents"}><label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
           {!processHub&&"Ordenar por"}
           <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className="w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900">
@@ -1186,7 +767,436 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             </div>
           </div>
         )}
+      </div>);
+  const archiveActions=(<div className={archiveOnlyRemittance?"ft-archive-stacked-menus flex min-w-0 flex-col gap-2":"contents"}>{onBulkStageAdvance&&<ArchiveActionMenu compact={archiveOnlyRemittance} title="Avançar etapa em lote" count={visibleSelection.length}><section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
+        {!archiveOnlyRemittance&&<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
+          <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
+          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
+        </div>
+        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
+        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
+      </section></ArchiveActionMenu>}
+      {onForwardProcesses&&<><ArchiveActionMenu compact={archiveOnlyRemittance} title="Encaminhar processos para o Arquivo" count={visibleSelection.length}><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} compactHeading={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/></ArchiveActionMenu><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}</div>);
+  const archivePendingReport=(<ArchiveActionMenu compact={true} title="Protocolos, responsáveis e visualização" count={visibleSelection.length}><section className="flex flex-wrap items-center gap-2" aria-label="Relatório de processos pendentes de envio">
+            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={archiveReportBusy||!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
+            <button type="button" disabled={archiveReportBusy||!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
+          </section><div className="mt-2 flex flex-wrap items-center gap-2">{viewModeControls}</div></ArchiveActionMenu>);
+  return (
+    <div className={archiveCompact?"ft-archive-workspace grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]":"contents"}>
+    <div className={processHub?"ft-process-hub space-y-2 pb-12":"space-y-4 pb-12"}>
+      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
+      {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-white">{enableArchiveSummary?'Resumo dos Processos Encaminhados para o Arquivo':'Resumo dos Processos Aguardando Aprovação'}</h2>
+            <p className="text-xs text-slate-200">{summarySelected.length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.{enableArchiveSummary?' Somente remessas efetivas ao Arquivo ou arquivamentos registrados são incluídos; etapa, finalização ou cancelamento isolados não comprovam envio.':''}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {enableApprovalSummary&&<>
+              <button type="button" onClick={openApprovalWhatsApp}
+                disabled={approvalSummaryOpen?!approvalSummaryText.trim():!summaryAll.length}
+                className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Abrir resumo no WhatsApp</button>
+              <button type="button" aria-expanded={approvalWhatsAppSettingsOpen} aria-controls="ft-approval-whatsapp-settings"
+                onClick={()=>setApprovalWhatsAppSettingsOpen(value=>!value)}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">
+                <Settings2 className="h-4 w-4" aria-hidden="true"/> Configurações da aba
+              </button>
+            </>}
+            <button type="button" disabled={!summaryVisible.length} onClick={()=>setSelectedIds(old=>Array.from(new Set([...old,...summaryVisible.map(task=>task.id)])))}
+              className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Selecionar todos visíveis</button>
+            <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
+              className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
+            <button type="button" disabled={!summaryAll.length} onClick={()=>{
+              setApprovalSummaryScope('all');setApprovalSummaryText(generateTextSummary(summaryAll));
+              setApprovalSummaryOpen(true);setApprovalCopyStatus('');
+            }} className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Gerar resumo de todos</button>
+            <button type="button" disabled={!summarySelected.length} onClick={()=>{
+              setApprovalSummaryScope('selected');setApprovalSummaryText(generateTextSummary(summarySelected));
+              setApprovalSummaryOpen(true);setApprovalCopyStatus('');
+            }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
+          </div>
+        </div>
+        {enableApprovalSummary&&approvalWhatsAppSettingsOpen&&<div id="ft-approval-whatsapp-settings" className="space-y-2 rounded-lg border border-slate-400 p-3">
+          <label htmlFor="ft-approval-whatsapp-number" className="block text-xs font-bold">Número de destino no WhatsApp</label>
+          <div className="flex flex-wrap gap-2">
+            <input id="ft-approval-whatsapp-number" type="tel" autoComplete="off" value={approvalWhatsAppDraft}
+              placeholder="+55 DDD número" onChange={event=>setApprovalWhatsAppDraft(event.target.value)}
+              className="rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm text-slate-950"/>
+            <button type="button" onClick={saveApprovalWhatsAppNumber}
+              className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950">Salvar número</button>
+          </div>
+          {approvalWhatsAppStatus&&<p role="status" className="text-xs">{approvalWhatsAppStatus}</p>}
+        </div>}
+        {approvalSummaryOpen&&<div className="space-y-2">
+          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto dos processos ainda sem data e hora de encaminhamento — edite antes de copiar, se necessário. A edição não altera os processos.</label>
+          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual dos processos sem data e hora de encaminhamento para aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
+            rows={Math.min(22,Math.max(8,approvalSummaryText.split('\n').length+1))} className="w-full rounded-lg border border-cyan-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-950" spellCheck={false}/>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={!approvalSummaryText} onClick={async()=>{
+              try {await navigator.clipboard.writeText(approvalSummaryText);setApprovalCopyStatus('Resumo copiado.');}
+              catch {setApprovalCopyStatus('Não foi possível copiar automaticamente. Selecione o texto para copiar.');}
+            }} className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Copiar resumo completo</button>
+            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalSummaryScope(null);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
+          </div>
+          {approvalCopyStatus&&<p role="status" className="text-xs text-cyan-100">{approvalCopyStatus}</p>}
+          <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>
+        </div>}
+      </section>}
+      {(onBulkApprovalDecision||(enableApprovalSummary&&onBulkApprovalForwarding))&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-2" aria-label={onBulkApprovalDecision?"Aprovar processos em lote":"Registrar envio para aprovação em lote"}>
+        <h2 className="text-base font-bold text-white">{onBulkApprovalDecision?'2. Data e hora da aprovação efetiva em lote':'1. Data e hora de encaminhamento para aprovação em lote'}</h2>
+        <p className="text-xs text-slate-200">{onBulkApprovalDecision?'Encaminhamento já registrado. Informe agora a data e hora em que a aprovação ocorreu.':'Registre primeiro o encaminhamento. A aprovação será liberada após a confirmação do envio.'} Selecione os processos na tabela ou no Kanban. A mesma data e hora será aplicada aos {bulkApprovalSelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-white">{onBulkApprovalDecision?'Data e hora efetivas da aprovação':'Data e hora do encaminhamento'}<input type="datetime-local" aria-label={onBulkApprovalDecision?"Data e hora efetivas da aprovação em lote":"Data e hora do envio para aprovação em lote"} value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
+          <button type="button" disabled={bulkApprovalBusy||!bulkApprovalSelected.length||!bulkApprovalDate} onClick={async()=>{
+            if(!window.confirm((onBulkApprovalDecision?'Aprovar ':'Registrar envio para aprovação de ')+bulkApprovalSelected.length+' processo(s) com a data e hora informadas?'))return;
+            setBulkApprovalBusy(true);setBulkApprovalResult('');
+            try{
+              const result=onBulkApprovalDecision?await onBulkApprovalDecision(bulkApprovalSelected,bulkApprovalDate):
+                await onBulkApprovalForwarding!(bulkApprovalSelected.map(t=>t.id),bulkApprovalDate);
+              const success=result.filter(x=>x.ok),failed=result.filter(x=>!x.ok);
+              setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));
+              setBulkApprovalDate('');
+              setBulkApprovalResult(success.length+' registro(s) confirmado(s). '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));
+              if(!onBulkApprovalDecision&&success.length&&!failed.length)onForwardingConfirmed?.(success.map(x=>x.id));
+            }catch(error){setBulkApprovalResult(error instanceof Error?error.message:String(error));}
+            finally{setBulkApprovalBusy(false);}
+          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':onBulkApprovalDecision?'Aprovar selecionados':'Salvar encaminhamento'}</button>
+        </div>
+        {bulkApprovalResult&&<p role="status" className="text-xs text-white">{bulkApprovalResult}</p>}
+      </section>}
+      {!processHub&&<>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
+      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
+           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
+          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
+           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
+           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
+          </button>
+        </div>
+        {duplicateReviewOpen&&<div className="space-y-2">
+          <p role="status" className="text-sm font-semibold text-slate-800">
+           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
+          </p>
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
+          <div className="max-h-96 space-y-2 overflow-auto">
+           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
+             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+             <div className="flex flex-wrap items-center justify-between gap-2">
+               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
+               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
+                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
+               </span>
+             </div>
+             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
+               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
+               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
+             </div>
+             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
+             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
+             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
+               aria-label="Prioridade de preservação dos processos">
+               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
+                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
+               </p>
+               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
+               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
+             </section>
+             {[pair.first,pair.second].map((task,position)=>{
+               const movement=position===0?pair.preservation.first:pair.preservation.second;
+               const preferred=pair.preservation.recommendedId===task.id;
+               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
+                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
+                 </div>
+                 <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
+                   onDeleteDuplicateTask&&<button type="button"
+                    aria-label={'Excluir duplicado '+task.processNumber}
+                    onClick={()=>{
+                     const retained=position===0?pair.second:pair.first;
+                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
+                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
+                    }}
+                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
+                    Excluir duplicado
+                   </button>}
+                 </div>
+                </div>
+                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
+                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
+               </div>;
+             })}
+           </article>)}
+          </div>
+        </div>}
+      </section>}
+      {!archiveCompact&&archiveActions}
+</>}
+      <div className={archiveCompact?"min-w-0 rounded-xl border border-slate-200 bg-white p-3":"flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs"}>
+        <div>
+          <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <Layers className="w-5 h-5 text-indigo-600" />
+            {title}
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Exibindo {filteredTasks.length} de {operationalTasks.length} processo(s) cadastrado(s)
+          </p>
+        </div>
+
+        <div className={archiveCompact?"hidden":"flex flex-wrap items-center gap-2 self-end sm:self-auto"}>
+          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
+            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
+          </button>}
+          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
+            onClick={()=>{setSettingsOpen(value=>!value);setHubActionsOpen(false);}}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
+            <Settings2 className="h-4 w-4"/>
+          </button>}
+
+          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
+            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={archiveReportBusy||filteredTasks.length===0}
+              onClick={()=>generateArchiveReport('filtered')}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF com todos os processos visíveis após os filtros">
+              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
+            </button>
+            <button type="button" disabled={archiveReportBusy||visibleSelection.length===0}
+              onClick={()=>generateArchiveReport('selected')}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF somente com os processos selecionados">
+              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
+            </button>
+          </section>}
+</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
+            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
+          </button>}
+          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
+            onClick={()=>setSettingsOpen(value=>!value)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
+            <Settings2 className="h-4 w-4"/>
+          </button>}
+
+          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
+            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={archiveReportBusy||filteredTasks.length===0}
+              onClick={()=>generateArchiveReport('filtered')}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF com todos os processos visíveis após os filtros">
+              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
+            </button>
+            <button type="button" disabled={archiveReportBusy||visibleSelection.length===0}
+              onClick={()=>generateArchiveReport('selected')}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF somente com os processos selecionados">
+              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
+            </button>
+          </section>}
+</>}
+          {!archiveCompact&&<>{archiveOnlyRemittance&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório de processos pendentes de envio">
+            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={archiveReportBusy||!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
+            <button type="button" disabled={archiveReportBusy||!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
+          </section>}{viewModeControls}</>}
+        </div>
       </div>
+
+      {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
+      {(enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label="Configurações da aba Todos os Processos">
+        {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
+          <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
+        <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
+          {processHub&&<><details className="ft-hub-settings-group"><summary>Operações em lote ({visibleSelection.length} selecionados)</summary>      {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
+          <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
+          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
+        </div>
+        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
+        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
+      </section>}
+      {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+</details><details data-hub-audit className="ft-hub-settings-group"><summary>Auditoria cadastral e duplicidades</summary>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
+      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
+           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
+          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
+           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
+           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
+          </button>
+        </div>
+        {duplicateReviewOpen&&<div className="space-y-2">
+          <p role="status" className="text-sm font-semibold text-slate-800">
+           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
+          </p>
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
+          <div className="max-h-96 space-y-2 overflow-auto">
+           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
+             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+             <div className="flex flex-wrap items-center justify-between gap-2">
+               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
+               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
+                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
+               </span>
+             </div>
+             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
+               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
+               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
+             </div>
+             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
+             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
+             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
+               aria-label="Prioridade de preservação dos processos">
+               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
+                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
+               </p>
+               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
+               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
+             </section>
+             {[pair.first,pair.second].map((task,position)=>{
+               const movement=position===0?pair.preservation.first:pair.preservation.second;
+               const preferred=pair.preservation.recommendedId===task.id;
+               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
+                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
+                 </div>
+                 <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
+                   onDeleteDuplicateTask&&<button type="button"
+                    aria-label={'Excluir duplicado '+task.processNumber}
+                    onClick={()=>{
+                     const retained=position===0?pair.second:pair.first;
+                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
+                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
+                    }}
+                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
+                    Excluir duplicado
+                   </button>}
+                 </div>
+                </div>
+                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
+                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
+               </div>;
+             })}
+           </article>)}
+          </div>
+        </div>}
+      </section>}
+</details><details className="ft-hub-settings-group"><summary>Configuração das colunas</summary>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
+       <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
+       <button type="button" aria-expanded={showWidths} onClick={()=>setShowWidths(v=>!v)} className="rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-xs font-semibold text-white">Largura das colunas</button>
+       {showWidths&&<div className="grid w-full grid-cols-2 gap-3 rounded-xl border border-slate-600 bg-slate-800 p-3 sm:grid-cols-3 lg:grid-cols-4">
+         {TABLE_COLS.map(c=><label key={c.id} className="flex flex-col gap-1 text-xs text-white"><span className="truncate">{c.label}</span><input type="number" aria-label={`Largura em pixels: ${c.label}`} min={100} max={900} step={10} value={widths[c.id]} onChange={e=>resize(c.id,Number(e.target.value)||100)} className="w-full rounded border border-slate-500 bg-slate-900 px-2 py-1.5 text-white" /></label>)}
+         <button type="button" onClick={()=>setWidths(defaultTableWidths())} className="rounded border border-slate-400 bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Restaurar larguras</button>
+       </div>}
+      </div>}
+</details></>}
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1 text-xs font-bold">Ordenação da lista
+              <SearchableSelect aria-label="Ordenação das configurações de processos" value={processOrder}
+                onChange={e=>setProcessOrder(e.target.value as ProcessOrder)}
+                className="block min-w-52 rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-950">
+                {PROCESS_ORDER_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+              </SearchableSelect>
+            </label>
+            <button type="button" onClick={()=>{setWidths(defaultTableWidths());setShowWidths(false);}}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900">Restaurar larguras das colunas</button>
+            {enableDuplicateReview&&<button type="button" onClick={()=>{setDuplicateReviewOpen(true);if(processHub){const panel=document.querySelector<HTMLDetailsElement>('[data-hub-audit]');if(panel)panel.open=true;}}}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>}
+          </div>
+          {enableProcessSpreadsheet&&<details className="rounded-lg border border-slate-300 p-3">
+            <summary className="cursor-pointer text-sm font-bold">Ordem dos cabeçalhos da exportação</summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-xs">A ordem do CSV é salva neste navegador.</p>
+              <button type="button" onClick={()=>updateExportHeaderOrder(normalizeAdminExportHeaders())}
+                className="rounded border px-3 py-1.5 text-xs font-bold">Restaurar ordem padrão</button>
+              <ol className="max-h-72 space-y-1 overflow-y-auto">
+                {exportHeaderOrder.map((header,index)=><li key={header} className="flex items-center justify-between gap-3 rounded border p-2 text-xs">
+                  <span>{header}</span>
+                  <span className="flex shrink-0 gap-2">
+                    <button type="button" aria-label={`Subir ${header}`} disabled={index===0} onClick={()=>moveExportHeader(index,-1)}
+                      className="rounded border px-2 py-1 disabled:opacity-40">↑</button>
+                    <button type="button" aria-label={`Descer ${header}`} disabled={index===exportHeaderOrder.length-1} onClick={()=>moveExportHeader(index,1)}
+                      className="rounded border px-2 py-1 disabled:opacity-40">↓</button>
+                  </span>
+                </li>)}
+              </ol>
+            </div>
+          </details>}
+          {onRestoreNamesAll&&<section aria-label="Restauração de nomes das tarefas" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+            <h3 className="text-sm font-bold text-indigo-950">Corrigir nomes de tarefas em lote</h3>
+            <p className="text-xs text-indigo-950">A prévia usa o loteamento cadastrado para substituir a empresa no nome da tarefa. O número do processo é preservado.</p>
+            <button type="button" onClick={()=>setNamePreviewOpen(value=>!value)} disabled={identityBusy}
+              className="rounded-lg border border-indigo-400 bg-white px-3 py-2 text-xs font-bold text-indigo-950">
+              {namePreviewOpen?'Ocultar prévia':'Conferir nomes antes de restaurar'}
+            </button>
+            {namePreviewOpen&&<div className="space-y-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
+                <input type="checkbox" checked={restoreOnlyCompanyNames} disabled={identityBusy} onChange={event=>setRestoreOnlyCompanyNames(event.target.checked)}/>
+                Somente nomes com empresa ou código da obra e loteamento cadastrado
+              </label>
+              <p role="status" className="text-xs font-semibold text-indigo-950">
+                {restorePreview.length} de {tasks.length} processo(s) na prévia. A conferência considera todos, mesmo fora dos filtros.
+              </p>
+              {restorePreview.length>0&&<div className="max-h-48 space-y-2 overflow-y-auto">
+                {restorePreview.slice(0,12).map(({task,name})=><div key={task.id} className="rounded border border-indigo-200 bg-white p-2 text-xs text-slate-950">
+                  <strong>{task.processNumber}</strong>
+                  <p>Atual: {task.taskName||'Sem nome'}</p>
+                  <p className="font-semibold">Novo: {name}</p>
+                </div>)}
+                {restorePreview.length>12&&<p className="text-xs font-semibold text-indigo-950">Mais {restorePreview.length-12} processo(s) serão considerados.</p>}
+              </div>}
+              <button type="button" disabled={identityBusy||!restorePreview.length}
+                onClick={async()=>{
+                  if(!onRestoreNamesAll||!restorePreview.length)return;
+                  if(!window.confirm('Restaurar o padrão de nome em '+restorePreview.length+' processo(s)'+(restoreOnlyCompanyNames?'?':', incluindo nomes manuais?')+' A alteração do nome será registrada em auditoria.'))return;
+                  setIdentityBusy(true);setIdentityMessage('');
+                  try{
+                    const count=await onRestoreNamesAll(restorePreview.map(({task,name})=>({id:task.id,name:task.taskName,processNumber:task.processNumber,proposedName:name})));
+                    setIdentityMessage(count+' nome(s) restaurado(s), confirmados pelo Firestore.');
+                    setNamePreviewOpen(false);
+                  }catch(error){setIdentityMessage(error instanceof Error?error.message:String(error));}
+                  finally{setIdentityBusy(false);}
+                }}
+                className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {identityBusy?'Restaurando nomes…':'Confirmar restauração dos nomes'}
+              </button>
+            </div>}
+            {identityMessage&&<p role="status" className="rounded border border-indigo-300 bg-white p-2 text-xs font-semibold text-indigo-950">{identityMessage}</p>}
+          </section>}
+        </div>
+      </section>}
+      {onReverseArchiveDispatch&&<section aria-label="Retornar processos ao envio pendente" className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+        <button type="button" disabled={archiveReverseBusy||!visibleSelection.length||visibleSelection.length>50} className="rounded-lg border border-amber-500 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{
+          if(!window.confirm('Retornar '+visibleSelection.length+' processo(s) para Pendentes de envio? O registro de entrega ao Arquivo e o comentário automático serão removidos. Esta ação não desfaz pagamentos.'))return;
+          setArchiveReverseBusy(true);setArchiveReportStatus('');
+          try{await onReverseArchiveDispatch(visibleSelection.map(archiveDispatchExpectation));setSelectedIds([]);}
+          catch(error){setArchiveReportStatus(error instanceof Error?error.message:String(error));}
+          finally{setArchiveReverseBusy(false);}
+        }}>{archiveReverseBusy?'Retornando…':'Retornar para Pendentes de envio ('+visibleSelection.length+')'}</button>
+        <p className="text-xs text-slate-500">Selecione até 50 processos. O envio ao Arquivo será cancelado, sem alterar os pagamentos.</p>
+      </section>}
+      {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
+      {(enableArchiveReport||archiveOnlyRemittance)&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
+      {!archiveCompact&&filterPanel}
 
       {!processHub&&<>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
        <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
@@ -1678,6 +1688,15 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>
       )}
+    </div>
+    {archiveCompact&&<aside aria-label="Resumo do processo e menus do Arquivo" className="min-w-0 space-y-2">
+      {archivePreview}
+      <div className="ft-archive-stacked-menus flex min-w-0 flex-col gap-2">
+        {archiveActions}
+        {archivePendingReport}
+        <ArchiveActionMenu compact={true} title={hasActiveFilters?"Filtros e ordenação · ativos":"Filtros e ordenação"}>{filterPanel}</ArchiveActionMenu>
+      </div>
+    </aside>}
     </div>
   );
 };
