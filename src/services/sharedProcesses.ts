@@ -1,3 +1,4 @@
+import {captureConfirmedProcessDocuments,type ConfirmedProcessBackup} from '../utils/driveProcessBackup';
 import {assertFinanceDispatch} from '../utils/financeDispatch';
 import {validateStageWithAdministrativeException,recordAdministrativeException} from '../utils/adminStageOverride';
 import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/processAssigneeRouting';
@@ -31,16 +32,20 @@ import {calculateProcessSLA,SLA_MS,isTaskSlaExempt,isStageAfterApproval,isTaskCl
 
 const processes=collection(accessDb,'flowtaskProcesses');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
-export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(error:Error)=>void){
+export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(error:Error)=>void,onBackupSnapshot?:(source:ConfirmedProcessBackup|null)=>void){
  // Um snapshot apenas do cache pode estar incompleto/desatualizado após F5.
  // Não tratá-lo como confirmação da etapa ou de uma lista vazia.
  return onSnapshot(processes,{includeMetadataChanges:true},snapshot=>{
-  if(snapshot.metadata.fromCache)return;
+  if(snapshot.metadata.fromCache){onBackupSnapshot?.(null);return;}
+  if(onBackupSnapshot){
+   try{onBackupSnapshot(snapshot.metadata.hasPendingWrites?null:captureConfirmedProcessDocuments(snapshot.docs));}
+   catch{onBackupSnapshot(null);}
+  }
   next(snapshot.docs.flatMap(d=>{
    const data=d.data();
    return data.task && typeof data.task.id==='string'?[data.task as ProcessTask]:[];
   }));
- },fail);
+ },error=>{onBackupSnapshot?.(null);fail(error);});
 }
 export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
