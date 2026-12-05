@@ -122,6 +122,9 @@ import { AboutAppView } from './components/AboutAppView';
 import { exitAccount } from './services/accountAccess';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import {SettingsBackupPanel} from './components/SettingsBackupPanel';
+import {DriveProcessBackupPanel} from './components/DriveProcessBackupPanel';
+import {useDriveProcessBackup} from './hooks/useDriveProcessBackup';
+import type {ConfirmedProcessBackup} from './utils/driveProcessBackup';
 import { BlankReportTemplateSettings } from './components/BlankReportTemplateSettings';
 import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
@@ -434,6 +437,8 @@ export function App() {
   const [sharedReady,setSharedReady]=useState(false);
   const [sharedError,setSharedError]=useState('');
   const [confirmedBackupTasks,setConfirmedBackupTasks]=useState<ProcessTask[]|null>(null);
+  const [confirmedDriveBackupSource,setConfirmedDriveBackupSource]=useState<ConfirmedProcessBackup|null>(null);
+  const driveProcessBackup=useDriveProcessBackup(currentUser,confirmedDriveBackupSource);
   const guardianBackup=useGuardianBackup(currentUser.id,currentUser.active&&currentUser.role==='Administrador',confirmedBackupTasks,sharedReady&&!sharedError);
   const [zohoAudit,setZohoAudit]=useState<ZohoAuditSnapshot|null>(null);
   const [zohoAuditBusy,setZohoAuditBusy]=useState(false);
@@ -569,7 +574,7 @@ export function App() {
       setTasks(remote.map(task=>pendingProcessWrites.current.get(task.id)||task).concat([...pendingProcessWrites.current.values()].filter(task=>!remote.some(row=>row.id===task.id)&&!deletedIds.current.has(task.id))));
       setSharedReady(true);
       setSharedError('');
-    },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);},setConfirmedBackupTasks);
+    },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);},setConfirmedBackupTasks,setConfirmedDriveBackupSource);
     return unsubscribe;
   },[]);
   useEffect(()=>{
@@ -1966,6 +1971,7 @@ export function App() {
               <TechnicalLogsPanel uid={currentUser.id} initialScope={effectiveSettingsTab==='audit'?'*':'settings/'+effectiveSettingsTab} compact={effectiveSettingsTab!=='audit'} health={technicalHealth}/>
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <GuardianBackupPanel backup={guardianBackup}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <SettingsBackupPanel actor={currentUser}/>}
+              {effectiveSettingsTab === 'imports' && currentUser.active && currentUser.role==='Administrador' && <DriveProcessBackupPanel backup={driveProcessBackup}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
                 <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>

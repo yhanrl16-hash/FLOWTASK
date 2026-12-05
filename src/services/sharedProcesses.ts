@@ -1,3 +1,4 @@
+import {captureConfirmedProcessDocuments,type ConfirmedProcessBackup} from '../utils/driveProcessBackup';
 import {assertFinanceDispatch} from '../utils/financeDispatch';
 import {validateStageWithAdministrativeException,recordAdministrativeException} from '../utils/adminStageOverride';
 import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/processAssigneeRouting';
@@ -31,11 +32,15 @@ import {calculateProcessSLA,SLA_MS,isTaskSlaExempt,isStageAfterApproval,isTaskCl
 
 const processes=collection(accessDb,'flowtaskProcesses');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
-export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(error:Error)=>void,onConfirmed?:(tasks:ProcessTask[]|null)=>void){
+export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(error:Error)=>void,onConfirmed?:(tasks:ProcessTask[]|null)=>void,onBackupSnapshot?:(source:ConfirmedProcessBackup|null)=>void){
  // Um snapshot apenas do cache pode estar incompleto/desatualizado após F5.
  // Não tratá-lo como confirmação da etapa ou de uma lista vazia.
  return onSnapshot(processes,{includeMetadataChanges:true},snapshot=>{
-  if(snapshot.metadata.fromCache){onConfirmed?.(null);return;}
+  if(snapshot.metadata.fromCache){onConfirmed?.(null);onBackupSnapshot?.(null);return;}
+  if(onBackupSnapshot){
+   try{onBackupSnapshot(snapshot.metadata.hasPendingWrites?null:captureConfirmedProcessDocuments(snapshot.docs));}
+   catch{onBackupSnapshot(null);}
+  }
   if(onConfirmed){
    const confirmed=snapshot.docs.map(d=>d.data().task as ProcessTask|undefined);
    const valid=!snapshot.metadata.hasPendingWrites&&confirmed.every((task,i)=>task?.id===snapshot.docs[i].id);
@@ -45,7 +50,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
    const data=d.data();
    return data.task && typeof data.task.id==='string'?[data.task as ProcessTask]:[];
   }));
- },error=>{onConfirmed?.(null);fail(error);});
+ },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
 export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
