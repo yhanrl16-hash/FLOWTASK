@@ -5,10 +5,15 @@ const access=readFileSync('src/components/AccessGate.tsx','utf8');
 const css=readFileSync('src/index.css','utf8');
 const globe=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
 
-assert.match(access,/lg:pr-\[2%\]/,'Desktop login should move nearer to the right edge');
-assert.match(access,/lg:w-\[min\(440px,36vw\)\]/,'Responsive form should reserve icon space');
-assert.match(access,/left-\[34%\] top-1\/2 hidden w-\[27%\].*grid-cols-4/,'A grade decorativa permanece posicionada fora do formulário e oculta em telas pequenas');
-assert.match(access,/<HoloGlobe size=\{440\}/,'Existing large globe must remain');
+assert.match(access,/ft-auth-scene ft-compact-access relative flex min-h-screen flex-col items-center justify-center/,'Centralize login on all viewport sizes');
+assert.match(access,/ft-login-panel ft-auth-glass relative z-10 w-full max-w-\[360px\]/,'Compact panel is capped at 360px');
+assert.match(access,/<HoloGlobe size=\{80\}/,'Keep the green holographic globe within the compact panel');
+assert.doesNotMatch(access,/grid-cols-4|lg:items-end|<HoloGlobe size=\{440\}/,'Remove side decorations and the old right-aligned login');
+assert.match(access,/disabled=\{busy\|\|!loginTermsAccepted\} onClick=\{\(\)=>action\(loginGoogle\)\}/,'Google login remains gated by terms and busy state');
+assert.match(access,/Acesso emergencial Guardian \(autorização separada\)/,'Keep emergency access independently authorized');
+assert.match(access,/ft-compact-access\[data-season\]/,'Keep the seasonal background');
+assert.match(access,/prefers-reduced-motion:reduce/,'Respect reduced motion preference');
+assert.match(access,/background:rgba\(17,30,27,\.88\)/,'Compact panel retains translucent dark contrast');
 assert.match(globe,/flowtask-globo-rede-neural-loop\.webm/,'Keep rotating transparent hologram');
 
 const start=css.indexOf('.ft-auth-scene .ft-login-panel.ft-auth-glass {');
@@ -18,10 +23,10 @@ assert.match(panelRule,/rgba\(18,27,43,\.80\)/,'Use translucent background rathe
 assert.match(panelRule,/backdrop-filter:blur\(18px\)/,'Blur the image behind the panel for legibility');
 assert.match(css,/\.ft-auth-scene \.ft-login-panel\.ft-auth-glass :is\(input,select,textarea\) \{\s*background:#111927 !important;/,
   'Keep dark opaque inputs so user-entered text remains legible');
-for(const vw of [1024,1100,1250,1366,1920]){
- const iconsRight=vw*(.34+.27);
- const panelWidth=Math.min(440,vw*.36);
- const panelLeft=vw*.98-panelWidth;
- assert.ok(panelLeft-iconsRight>=8,`At ${vw}px icons must not overlap login; got gap ${panelLeft-iconsRight}px`);
+for(const vw of [320,375,768,1024,1366,1920]){
+ const available=vw-32;
+ const panelWidth=Math.min(360,available);
+ assert.ok(panelWidth<=available && panelWidth<=360,`Panel fits ${vw}px viewport`);
+ assert.ok(panelWidth>=288,`Panel retains readable width at ${vw}px`);
 }
-console.log('Login form spacing, transparency, globe and responsive geometry OK');
+console.log('Compact login: central panel, translucent surface, globe, authentication gates and responsive geometry OK');
