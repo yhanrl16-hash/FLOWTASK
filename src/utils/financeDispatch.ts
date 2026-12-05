@@ -34,13 +34,14 @@ export function financeDispatchPaymentState(task:ProcessTask):{amountCents:numbe
  }
  // A existência de um vínculo detalhado, mesmo cancelado/incompleto,
  // impede reutilizar o espelho daquela obrigação como outro pagamento.
+ let sources:ReturnType<typeof processPaymentSources>=[];
+ try{sources=processPaymentSources(task);}catch{/* Um pagamento explícito continua válido. */}
+ const sourceIds=new Set(sources.map(row=>row.id));
  const represented=(id:string,purpose:string)=>{
   const kind=paymentKind(id,purpose);
   return entries.some(row=>row.sourceId===id||
-   (!row.sourceId&&!!kind&&paymentKind(undefined,row.purpose)===kind));
+   ((!row.sourceId||!sourceIds.has(row.sourceId))&&!!kind&&paymentKind(row.sourceId,row.purpose)===kind));
  };
- let sources:ReturnType<typeof processPaymentSources>=[];
- try{sources=processPaymentSources(task);}catch{/* Um pagamento explícito continua válido. */}
  for(const row of sources){
   if(!represented(row.id,row.purpose)&&row.amountCents>0&&isPaymentScheduleConfirmed({paymentDate:row.dueDate,paymentProcessNumber:row.processNumber}))
    amountCents+=row.amountCents;
