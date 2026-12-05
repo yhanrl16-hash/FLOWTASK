@@ -15,7 +15,7 @@ service cloud.firestore {
   // This check protects Firestore even when requests bypass the React login screen.
   // Keep this revision in sync with POLICY_ACCEPTANCE_VERSION in src/content/flowtaskPolicies.ts.
   function acceptedPolicy(){
-   return exists(/databases/$(database)/documents/flowtaskPolicyAcceptances/$(request.auth.uid + '_2026-10-22-01'));
+   return exists(/databases/$(database)/documents/flowtaskPolicyAcceptances/$(request.auth.uid + '_2026-12-05-02'));
   }
   // Acesso efetivo exige perfil, departamento e aceite vigentes.
   function active() {
@@ -76,10 +76,10 @@ service cloud.firestore {
   // O usuário só pode consultar o próprio aceite. Não permite listagem geral.
   match /flowtaskPolicyAcceptances/{uidVersion} {
    allow get: if verified()
-    && uidVersion == (request.auth.uid + '_2026-10-22-01');
+    && uidVersion == (request.auth.uid + '_2026-12-05-02');
    allow list: if false;
    allow create: if verified()
-    && uidVersion==(request.auth.uid + '_2026-10-22-01')
+    && uidVersion==(request.auth.uid + '_2026-12-05-02')
     && exists(memberPath())
     && member().email==email()
     && member().active==true
@@ -87,7 +87,7 @@ service cloud.firestore {
     && request.resource.data.keys().hasAll(['uid','email','policyVersion','acceptedAt'])
     && request.resource.data.uid==request.auth.uid
     && request.resource.data.email==email()
-    && request.resource.data.policyVersion=='2026-10-22-01'
+    && request.resource.data.policyVersion=='2026-12-05-02'
     && request.resource.data.acceptedAt==request.time;
    allow update,delete: if false;
   }

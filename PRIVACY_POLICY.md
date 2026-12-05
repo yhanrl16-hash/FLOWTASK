@@ -1,6 +1,6 @@
 # FLOWTASK — Política de Privacidade e Proteção de Dados Pessoais
 
-**Atualização:** 22 de outubro de 2026  
+**Atualização:** 5 de dezembro de 2026  
 **Situação:** minuta para validação e aprovação pelo controlador dos dados.
 
 > **Atenção:** antes de tornar este documento definitivo, informar a identidade do controlador, o canal de privacidade, a relação real de prestadores, bases legais e prazos de retenção. A inclusão deste arquivo não ativa controles técnicos nem constitui registro de consentimento.
@@ -92,7 +92,16 @@ Caso surja necessidade de tratamento de dados de crianças ou adolescentes, o co
 
 Alterações relevantes nesta Política deverão ser divulgadas por meios apropriados. A disponibilização do documento no aplicativo não constitui, isoladamente, mecanismo de coleta de consentimento ou registro de ciência.
 
-## 12. Referências
+## 12. Requisitos complementares de governança
+
+- Proibir utilização particular de cadastros e transmissão a serviços externos de IA sem autorização institucional, necessidade, base legal e avaliação do fornecedor.
+- Identificar origem, finalidades, categorias, bases legais, destinatários, transferências internacionais e retenção em matriz aprovada pelo controlador. A transferência internacional exige mecanismo aplicável nos termos da LGPD e da Resolução CD/ANPD nº 19/2024.
+- Quando cabível, a confirmação ou acesso aos dados será disponibilizada em formato simplificado imediatamente ou em declaração completa no prazo de até 15 dias, conforme art. 19 da LGPD. Outros direitos observam suas condições e prazos próprios.
+- Em incidente com risco ou dano relevante aos titulares, o controlador deverá comunicar a ANPD e os titulares em regra em até três dias úteis do conhecimento, ressalvados prazos específicos aplicáveis (Resolução CD/ANPD nº 15/2024).
+- A recusa das condições de uso não elimina direitos dos titulares. A ciência deste aviso não constitui consentimento genérico. O mecanismo de acesso registra a confirmação conjunta por conta, edição e horário do servidor, se confirmada pelo Firestore.
+- A aprovação exige confirmação do controlador, canais, bases legais e fluxos reais; nenhum controle meramente descrito é apresentado como implantado.
+
+## 13. Referências
 
 - [Lei Geral de Proteção de Dados Pessoais — Lei nº 13.709/2018](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm)
 - [Direitos dos titulares — ANPD](https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados-1/direito-dos-titulares)
