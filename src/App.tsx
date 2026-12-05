@@ -51,6 +51,7 @@ import {
 
 import { NewFeaturesProvider } from './components/NewBadge';
 import {TechnicalLogCapture,TechnicalLogsPanel,useTechnicalFailure} from './components/TechnicalLogsPanel';
+import {GuardianBackupPanel,useGuardianBackup} from './components/GuardianBackupPanel';
 import {PersonDirectoryProvider} from './components/PersonDirectoryContext';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
@@ -435,8 +436,10 @@ export function App() {
   // The Firestore listener is authoritative. Local data is retained separately until an admin imports it.
   const [sharedReady,setSharedReady]=useState(false);
   const [sharedError,setSharedError]=useState('');
+  const [confirmedBackupTasks,setConfirmedBackupTasks]=useState<ProcessTask[]|null>(null);
   const [confirmedDriveBackupSource,setConfirmedDriveBackupSource]=useState<ConfirmedProcessBackup|null>(null);
   const driveProcessBackup=useDriveProcessBackup(currentUser,confirmedDriveBackupSource);
+  const guardianBackup=useGuardianBackup(currentUser.id,currentUser.active&&currentUser.role==='Administrador',confirmedBackupTasks,sharedReady&&!sharedError);
   const [zohoAudit,setZohoAudit]=useState<ZohoAuditSnapshot|null>(null);
   const [zohoAuditBusy,setZohoAuditBusy]=useState(false);
   const [zohoAuditAutomatic,setZohoAuditAutomatic]=useState(()=>localStorage.getItem(ZOHO_SHEET_AUDIT_ENABLED_KEY)!=='false');
@@ -571,7 +574,7 @@ export function App() {
       setTasks(remote.map(task=>pendingProcessWrites.current.get(task.id)||task).concat([...pendingProcessWrites.current.values()].filter(task=>!remote.some(row=>row.id===task.id)&&!deletedIds.current.has(task.id))));
       setSharedReady(true);
       setSharedError('');
-    },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);},setConfirmedDriveBackupSource);
+    },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);},setConfirmedBackupTasks,setConfirmedDriveBackupSource);
     return unsubscribe;
   },[]);
   useEffect(()=>{
@@ -1966,6 +1969,7 @@ export function App() {
               />}
               <div id="flowtask-parameter-panel" role="region" aria-label="Editor de parâmetros selecionado" className="space-y-4">
               <TechnicalLogsPanel uid={currentUser.id} initialScope={effectiveSettingsTab==='audit'?'*':'settings/'+effectiveSettingsTab} compact={effectiveSettingsTab!=='audit'} health={technicalHealth}/>
+              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <GuardianBackupPanel backup={guardianBackup}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <SettingsBackupPanel actor={currentUser}/>}
               {effectiveSettingsTab === 'imports' && currentUser.active && currentUser.role==='Administrador' && <DriveProcessBackupPanel backup={driveProcessBackup}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>}
