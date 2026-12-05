@@ -5,7 +5,7 @@ import {ContingencyLocalSettings} from './ContingencyLocalSettings';
 const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 
 /** No AccessContext, operational app, Firestore, cached processes or remote write APIs. Local visual preferences only. */
-export function QuotaContingencyWorkspace({uid,onRetry,onLogout,busy=false}:{uid:string;onRetry:()=>void;onLogout:()=>void;busy?:boolean}){
+export function QuotaContingencyWorkspace({onRetry,onLogout,busy=false}:{onRetry:()=>void;onLogout:()=>void;busy?:boolean}){
  const [tab,setTab]=useState<'status'|'calculator'|'settings'>('status');
  const [base,setBase]=useState('0'),[deductions,setDeductions]=useState('0'),[installments,setInstallments]=useState('1');
  const result=contingencyCalculation(base,deductions,installments);
@@ -40,7 +40,7 @@ export function QuotaContingencyWorkspace({uid,onRetry,onLogout,busy=false}:{uid
     {result?<dl className="grid gap-3 sm:grid-cols-2"><div><dt className="text-xs text-slate-300">Saldo aritmético</dt><dd className="text-lg font-bold">{money(result.balance)}</dd></div><div><dt className="text-xs text-slate-300">Total não negativo para simulação</dt><dd className="text-lg font-bold">{money(result.total)}</dd></div>{result.count>1&&<div><dt className="text-xs text-slate-300">Primeiras {result.count-1} parcelas</dt><dd className="font-semibold">{money(result.installment)}</dd></div>}<div><dt className="text-xs text-slate-300">Última parcela</dt><dd className="font-semibold">{money(result.last)}</dd></div></dl>:<p role="alert" className="text-sm text-amber-200">Informe valores válidos com até dois decimais e de 1 a 240 parcelas.</p>}
     <button type="button" onClick={()=>{setBase('0');setDeductions('0');setInstallments('1');}} className="rounded border border-slate-500 px-3 py-2 text-xs">Limpar cálculo</button>
    </section>}
-   <div hidden={tab!=='settings'}>{tab==='settings'&&<ContingencyLocalSettings uid={uid}/>}</div>
+   <div hidden={tab!=='settings'}>{tab==='settings'&&<ContingencyLocalSettings/>}</div>
   </div>
  </main>;
 }
