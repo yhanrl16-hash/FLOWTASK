@@ -37,7 +37,11 @@ assert.equal(values.medianCompletedStageMs,24*3600000);
 assert.equal(values.measuredSla,3,'Aferição não inclui etapa sem SLA');
 assert.equal(values.withinSla,2);
 assert.equal(values.slaCompliancePercent,2/3*100);
-assert.equal(values.reworkCount,1,'Visita repetida à mesma etapa conta um único retrabalho por processo');
+assert.equal(values.reworkCount,0,'Repetir conferência não é retrabalho');
+const correctionMove={id:'correction-1',timestamp:stamp(-3),user:'Teste',previousStageName:'Conferência',newStageName:'Aguardando Correção',reason:'Teste'};
+const corrected={...tasks[0],history:[correctionMove,{...correctionMove,id:'correction-2'}]};
+assert.equal(buildReportOperationalMetrics([corrected,tasks[1]],stages,now).reworkCount,1,'Contar processo, não movimentos');
+
 assert.equal(values.completionSamples,1);
 assert.equal(values.averageCompletionMs,94*3600000);
 assert.equal(values.closed,0,'Registro de conclusão não implica encerramento se a etapa não é final');
