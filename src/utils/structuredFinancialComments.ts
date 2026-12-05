@@ -3,6 +3,8 @@ import {renderFinancialComment,moneyWords,financialCommentValues} from './financ
 import {integerExtenso,parseBRL} from './commentInstallments';
 import type {ProcessTask} from '../types';
 import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
+import {confirmedDistratoCommentValues} from './distratoCommentValues';
+import {deriveProcessCommentSchedule} from './commentProcessBindings';
 import {buildFinancialSummary} from './financialSummary';
 import {calculateDistratoTotals} from './processCalculations';
 import {paymentAllocationsFromEntries} from './adminPaymentSynchronization';
@@ -90,6 +92,7 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
   !['Distrato Unilateral','Distrato Bilateral'].includes(task.category))return {fields};
  const summary=buildFinancialSummary(task);
  const canonical=canonicalDistratoAllocation(task);
+ const verified=canonical||confirmedDistratoCommentValues(task);
  const d=task.distratoData;
  const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
  const cents=(v:number)=>Math.round(v*100);
@@ -101,6 +104,7 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
   if(cents(calculated.totalPaidAmount)===cents(d.totalPaidAmount)&&cents(calculated.calculatedRetentionAmount)===cents(d.calculatedRetentionAmount))
    gross=Math.max(0,cents(d.totalPaidAmount)-cents(d.calculatedRetentionAmount))/100;
  }
+ if(gross===undefined&&verified)gross=(cents(verified.iptu)+cents(verified.costs)+cents(verified.provisioned))/100;
  if(gross===undefined&&!summary.importedFinancials&&finite(task.adminCancellationData?.refundBaseAmount))gross=summary.allocationBase;
  if(gross===undefined){
   return {fields:{...fields,'VALOR TOTAL':'','VALOR POR EXTENSO':'','QUANTIDADE':'','QUANTIDADE POR EXTENSO':'','DESCRIÇÃO DAS PARCELAS':''},
@@ -113,11 +117,26 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  const rows=summary.allocationRows;
  const parcels:{number:number;amountCents:number;date:string}[]=[];
  for(const [key,number] of [['iptu',1],['costs',2]] as const){
-  const amount=rows.find(row=>row.number===number)?.amount;
+  const amount=verified?verified[key]:rows.find(row=>row.number===number)?.amount;
   if(finite(amount)&&cents(amount)>0)parcels.push({number,amountCents:cents(amount),date:allocations[key]?.paymentDate||''});
  }
  const refundSources=sources.filter(source=>source.id.startsWith('refund:'));
- for(const [index,source] of refundSources.entries()){
+ const schedule=deriveProcessCommentSchedule(task);
+ const grossMaintenance=schedule.allocationBreakdown&&schedule.source==='maintenance'&&schedule.totalCents===cents(gross)?task.installmentMaintenance:undefined;
+ const savedRefunds=grossMaintenance?.rows?.filter(row=>row.number>=3)||[];
+ // Preservar a divisão da manutenção bruta quando ela fecha com a origem.
+ // Vencimento só pode ser associado quando a parcela de pagamento coincide.
+ if(savedRefunds.length){
+  for(const [index,row] of savedRefunds.entries()){
+   if(row.amountCents<=0)continue;
+   const source=refundSources[index];
+   const matches=refundSources.length===savedRefunds.length&&source?.amountCents===row.amountCents;
+   const links=matches?(task.paymentEntries||[]).filter(entry=>entry.sourceId===source.id&&entry.status!=='cancelado'):[];
+   const dates=[...new Set(links.map(entry=>entry.plannedDate))];
+   const date=matches?(links.length?(dates.length===1?dates[0]:''):source.dueDate):'';
+   parcels.push({number:row.number,amountCents:row.amountCents,date});
+  }
+ }else for(const [index,source] of refundSources.entries()){
   const links=(task.paymentEntries||[]).filter(entry=>entry.sourceId===source.id&&entry.status!=='cancelado');
   const dates=[...new Set(links.map(entry=>entry.plannedDate))];
   const date=links.length?(dates.length===1?dates[0]:''):source.dueDate;
@@ -126,7 +145,8 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  const sum=parcels.reduce((total,row)=>total+row.amountCents,0);
  if(!parcels.length||sum!==cents(gross)){
   fields['QUANTIDADE']='';fields['QUANTIDADE POR EXTENSO']='';fields['DESCRIÇÃO DAS PARCELAS']='';
-  return {fields,notice:'A distribuição cadastrada não fecha com o valor após retenção. Confira os valores e as parcelas na origem antes de usar o comentário.'};
+  const known=parcels.filter(row=>row.number<=2).map(row=>'PARC. '+row.number+': '+(validPaymentDay(row.date)?cleanDate(row.date):'DATA NÃO INFORMADA')+' DE R$ '+money(row.amountCents/100)).join(' - ');
+  return {fields,notice:'A distribuição cadastrada não fecha com o valor após retenção. Confira os valores e as parcelas na origem antes de usar o comentário.'+(known?' Destinações registradas: '+known+'.':'')};
  }
  // Quando não há IPTU ou custas, a numeração começa em 1; quando há
  // destinações, conservar a identidade 1=IPTU, 2=custas e 3+=titular.
