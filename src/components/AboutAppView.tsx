@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor } from 'lucide-react';
-import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
+import { ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor } from 'lucide-react';
+import { POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
 import {GitHistoryView} from './GitHistoryView';
+import {PolicyDocumentReader} from './PolicyDocumentReader';
 
 /**
  * Tela institucional: política integral por seções expansíveis.
@@ -29,7 +30,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
     {!confirmed && !acceptedHere && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 px-4" role="dialog" aria-modal="true" aria-labelledby="policy-reconfirm-title">
       <section className="w-full max-w-lg rounded-2xl border border-indigo-400/40 bg-[#102747] p-6 text-white shadow-2xl">
         <h2 id="policy-reconfirm-title" className="text-lg font-bold">Confirmação dos termos de uso e privacidade</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-200">Para continuar no FLOWTASK, confirme novamente que leu e concorda com as Políticas de Privacidade, Segurança e os Termos de Uso. Se não concordar, sua sessão será encerrada.</p>
+        <p className="mt-3 text-sm leading-6 text-slate-200">Para continuar no FLOWTASK, confirme novamente sua concordância com os Termos de Uso e sua ciência das Políticas de Privacidade e Segurança. Se não concordar, sua sessão será encerrada.</p>
         {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
           <button type="button" onClick={accept} disabled={busy} className="flex-1 rounded-lg bg-indigo-500 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-400 disabled:opacity-50">Aceito os termos</button>
@@ -152,41 +153,11 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
           Consulte cada tópico para conhecer as diretrizes de segurança, proteção de dados, reprodução e uso responsável do FLOWTASK.
         </p>
 
-        <div className="space-y-3">
-          {FLOWTASK_POLICIES.map(section => (
-            <details key={section.id} className="group overflow-hidden rounded-xl border border-neutral-800 bg-black/30 open:border-indigo-500/60">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-neutral-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-400 [&::-webkit-details-marker]:hidden">
-                <span className="flex min-w-0 items-center gap-3">
-                  <FileText className="h-4 w-4 shrink-0 text-neutral-300" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-white sm:text-base">{section.title}</span>
-                    <span className="mt-1 block text-xs text-neutral-400">{section.description}</span>
-                  </span>
-                </span>
-                <ChevronDown className="h-5 w-5 shrink-0 text-neutral-300 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              <div className="space-y-5 border-t border-neutral-800 px-4 py-5 sm:px-6">
-                {section.topics.map(topic => (
-                  <article key={topic.heading} className="space-y-2">
-                    <h3 className="text-sm font-semibold text-indigo-200">{topic.heading}</h3>
-                    {topic.paragraphs.map((paragraph, index) => (
-                      <p key={index} className="text-sm leading-7 text-neutral-300">{paragraph}</p>
-                    ))}
-                    {topic.bullets && (
-                      <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-neutral-300">
-                        {topic.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}
-                      </ul>
-                    )}
-                  </article>
-                ))}
-              </div>
-            </details>
-          ))}
-        </div>
+        <PolicyDocumentReader idPrefix="about-policy"/>
       </section>
 
       <footer className="mt-5 space-y-2 border-t border-neutral-800 pt-4 text-xs leading-5 text-neutral-400">
-        <p>Documento atualizado em {POLICY_UPDATED_AT}. Para entrar no FLOWTASK, o usuário deve ter confirmado, na etapa obrigatória de acesso, sua ciência e concordância com as Políticas de Privacidade, Segurança e os Termos de Uso. Esse aceite não substitui as bases legais exigidas pela LGPD para o tratamento de dados.</p>
+        <p>Documento atualizado em {POLICY_UPDATED_AT}. Para entrar no FLOWTASK, o usuário deve ter confirmado, na etapa obrigatória de acesso, sua concordância com os Termos de Uso e obrigações de segurança e sua ciência da Política de Privacidade. Esse aceite não substitui as bases legais exigidas pela LGPD para o tratamento de dados.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <a
             href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm"
