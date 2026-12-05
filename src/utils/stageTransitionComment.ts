@@ -179,6 +179,11 @@ export function stageTransitionSuggestion(
  return [renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
 }
 
+/** Corrige somente o rodapé operacional conhecido, preservando observações manuais. */
+export function finalStageCommentText(stage:Pick<Stage,'name'>&Partial<Stage>,content:string):string{
+ if(!isFinalCommentStage(stage)||isArchiveDestination(stage.name))return content;
+ return content.replace(/^PROCESSO ENCAMINHADO PARA (?:ARQUIVO E PAGAMENTO|PAGAMENTO|ARQUIVO|FINALIZADO|CONCLU[IÍ]DO)\.?\s*$/gim,'PROCESSO FINALIZADO');
+}
 export function automaticStageTransitionComment(
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem{
@@ -193,7 +198,7 @@ export function appendStageTransitionComment(
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem[]{
  const suggestion=!content?(isArchiveDestination(stageName)?buildFinalHandoffComment(task):isFinalCommentStage({name:stageName})?buildFinalHandoffComment(task,'finalizado'):[stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n')):undefined;
- const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content||suggestion);
+ const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content?finalStageCommentText({name:stageName},content):suggestion);
  const previous=task.comments||[];
  return previous.some(entry=>entry.id===automatic.id)?previous:[automatic,...previous];
 }
