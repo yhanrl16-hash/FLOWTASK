@@ -10,7 +10,7 @@ assert.ok(zero.endsWith('PROCESSO ENCAMINHADO PARA ARQUIVO'));
 const debt=buildCapysFinalizationComment({...base,adminCancellationData:{...base.adminCancellationData!,iptuYearsDescription:'2024 e 2025',iptuPendingAmount:100,hasIptuPayment:true}});
 assert.ok(debt.includes('IPTU'));
 assert.ok(!debt.includes('NÃO HÁ TRIBUTOS PENDENTES'));
-assert.ok(debt.endsWith('PROCESSO ENCAMINHADO PARA PAGAMENTO'));
+assert.ok(debt.endsWith('PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO'));
 const entry:ProcessPaymentEntry={id:'1',sourceId:'refund:1',parcel:'1',purpose:'Provisionado',amountCents:45995,processNumber:'123',plannedDate:'2026-12-15',paidDate:'',proof:'',status:'programado',updatedBy:'Operador',updatedAt:'2026-12-02T12:00:00Z'};
 const refund={...base,enterprise:'A4',adminCancellationData:{...base.adminCancellationData!,refundBaseAmount:459.95},paymentEntries:[entry]};
 const planned=buildCapysFinalizationComment(refund);
