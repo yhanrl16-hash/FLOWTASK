@@ -16,3 +16,11 @@ assert.match(css,/width:min\(900px/);
 assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(css,/@media\(max-width:700px\)/);
 console.log('Cadastro compacto: dois blocos, consulta, opções complementares e responsividade presentes.');
+
+assert.ok(primary.indexOf('ft-compact-search-strip')<primary.indexOf('ft-compact-client'),'Consulta ocupa uma faixa única acima dos painéis');
+assert.match(primary,/saleNumber\.trim\(\)&&lookupWork\.trim\(\) \?/,'Aviso de conferência somente após preencher ambos os campos');
+assert.match(primary,/<summary>Ajuda<\/summary>/);
+assert.match(primary,/<summary>Detalhes<\/summary>/);
+assert.match(css,/gap:8px;align-items:start;/);
+assert.match(css,/\.ft-compact-primary > \.ft-compact-search-strip\s*\{\s*grid-column:1\/-1/);
+assert.match(css,/\.ft-compact-primary > \.ft-matrix-module \{align-self:start;min-height:0;\}/);
