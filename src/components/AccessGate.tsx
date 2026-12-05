@@ -4,17 +4,6 @@ import {useSeasonalAppearance} from './SeasonalAppearance';
 import {activeSeason, seasonalWallpaperUrl} from '../utils/seasonalThemes';
 import {loadLayoutColors} from './LayoutThemeSettings';
 import { HoloGlobe } from './holograms/HoloGlobe';
-import { HoloProcesses } from './holograms/HoloProcesses';
-import { HoloReports } from './holograms/HoloReports';
-import { HoloSecurity } from './holograms/HoloSecurity';
-import { HoloSettings } from './holograms/HoloSettings';
-import { HoloClients } from './holograms/HoloClients';
-import { HoloDocuments } from './holograms/HoloDocuments';
-import { HoloAnalytics } from './holograms/HoloAnalytics';
-import { HoloDeadlines } from './holograms/HoloDeadlines';
-import { HoloAgreements } from './holograms/HoloAgreements';
-import { HoloFinancial } from './holograms/HoloFinancial';
-import { HoloAudit } from './holograms/HoloAudit';
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import { PolicyAcceptanceGate } from './PolicyAcceptanceGate';
@@ -175,37 +164,36 @@ export function AccessGate({children}:{children:React.ReactNode}){
        onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
        error={policyActionError} />;
  }
- return <main data-season={season} style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[2%]">
- <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
- <div className="pointer-events-none absolute inset-0 block overflow-hidden" aria-hidden="true">
- <div className="absolute inset-0 bg-transparent" />
- <div className="absolute left-[3%] top-1/2 aspect-square w-[min(440px,30vw)] -translate-y-1/2 opacity-90"><HoloGlobe size={440}/></div>
- <div className="absolute left-[34%] top-1/2 hidden w-[27%] -translate-y-1/2 grid-cols-4 gap-3 lg:grid">
- <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0s infinite`}}><HoloProcesses/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.18s infinite`}}><HoloReports/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.36s infinite`}}><HoloSecurity/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.54s infinite`}}><HoloSettings/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.72s infinite`}}><HoloClients/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.8999999999999999s infinite`}}><HoloDocuments/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.08s infinite`}}><HoloAnalytics/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.26s infinite`}}><HoloDeadlines/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.44s infinite`}}><HoloAgreements/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.6199999999999999s infinite`}}><HoloFinancial/></div>
-<div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.7999999999999998s infinite`}}><HoloAudit/></div>
- </div></div>
- <style>{`@keyframes ftLoginEntrance { from { opacity:0; transform:translateY(22px) scale(.97) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftLoginDot { 0%,100% { opacity:.4; transform:skewX(-12deg) scale(.85) } 45% { opacity:1; transform:skewX(-12deg) scale(1.12) } } @keyframes ftLoginLogoFloat { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-4px) } } @media (prefers-reduced-motion: reduce) { .ft-login-panel,.ft-login-logo,.ft-login-dot { animation:none!important } }`}</style>
- <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-md space-y-4 rounded-2xl p-7 shadow-xl lg:w-[min(440px,36vw)] lg:max-w-none" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
- <div className="flex items-center gap-2.5">
- <FlowtaskBrandMark size="lg"/>
- <h1 className="text-2xl text-blue-950"><span className="sr-only">Flowtask</span><span className="ft-brand-wordmark" aria-hidden="true"/></h1>
- </div><p className="text-xs font-medium text-slate-500">Gestão inteligente de processos <span className="ml-1 text-indigo-500">v{APP_VERSION}</span></p><h2 className="text-lg font-bold text-slate-800">{auth.currentUser?'Validação de acesso':'Entrar no sistema'}</h2><p className="text-xs text-slate-500">Use sua conta Google para acessar o Flowtask.</p>
+ return <main data-season={season} style={themeStyle} className="ft-auth-scene ft-compact-access relative flex min-h-screen flex-col items-center justify-center gap-3 overflow-x-hidden px-4 py-8">
+ <style>{`
+  @keyframes ftCompactEntrance { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:translateY(0) } }
+  .ft-auth-scene.ft-compact-access { background-image:radial-gradient(ellipse at center,rgba(18,62,43,.84),rgba(7,15,19,.95) 78%),var(--ft-wallpaper,none) !important; background-size:cover,cover !important; background-position:center !important; }
+  .ft-auth-scene.ft-compact-access[data-season] { background-image:linear-gradient(135deg,rgba(6,22,17,.56),rgba(7,15,19,.78)),var(--ft-wallpaper,none) !important; }
+  .ft-compact-access .ft-login-panel.ft-auth-glass { background:rgba(17,30,27,.88) !important; background-image:linear-gradient(145deg,rgba(28,48,39,.68),rgba(12,22,23,.78)) !important; border-color:rgba(119,172,145,.38) !important; }
+  .ft-compact-access .ft-login-panel > :is(p,h2,label,div) { overflow-wrap:anywhere; }
+  .ft-compact-access .ft-login-panel .ft-compact-primary { background:#168454 !important; color:#fff !important; border:1px solid #39b77d; }
+  .ft-compact-access .ft-login-panel .ft-compact-primary:hover:not(:disabled) { background:#106a43 !important; }
+  .ft-compact-access .ft-login-panel .ft-compact-primary:disabled { opacity:.55; cursor:not-allowed; }
+  .ft-compact-access .ft-login-panel .ft-compact-primary:focus-visible { outline:2px solid #86efac; outline-offset:3px; }
+  .ft-compact-access .ft-login-panel > label button { color:#86efac !important; }
+  .ft-compact-access .ft-login-panel .ft-compact-guardian { color:#a7e4c5; border-color:rgba(119,172,145,.35); }
+  .ft-compact-access .ft-login-panel .ft-compact-guardian:hover { background:rgba(52,211,153,.1); }
+  @media(prefers-reduced-motion:reduce) { .ft-compact-access .ft-login-panel { animation:none!important; } }
+ `}</style>
+ <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-[360px] space-y-3 rounded-2xl px-5 py-5 shadow-xl sm:px-6" style={{animation:'ftCompactEntrance .35s ease-out both'}}>
+  <header className="flex flex-col items-center gap-1 text-center">
+   <div aria-hidden="true" className="pointer-events-none flex h-20 w-20 items-center justify-center"><HoloGlobe size={80}/></div>
+   <div className="flex items-center justify-center gap-2"><FlowtaskBrandMark size="sm"/><h1 className="text-xl font-bold tracking-widest text-white">FLOWTASK</h1></div>
+   <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-emerald-200">Workspace <span className="tracking-normal">v{APP_VERSION}</span></p>
+   <h2 className="mt-2 text-sm font-semibold text-slate-800">{auth.currentUser?'Validação de acesso':'Entrar no sistema'}</h2>
+  </header>
 
  {!auth.currentUser&&<label className="flex items-start gap-2 text-xs leading-5 text-slate-700">
   <input type="checkbox" checked={loginTermsAccepted} onChange={e=>setLoginTermsAccepted(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-blue-800" aria-label="Li e estou de acordo com os termos e a política de privacidade" />
   <span>Li e estou de acordo com o <button type="button" onClick={()=>setShowLoginPolicies(true)} className="font-semibold text-blue-700 underline hover:text-blue-900">Termo de Uso e Política de Privacidade</button>.</span>
  </label>}
- <p className="text-xs text-slate-600">Em caso de indisponibilidade técnica, o Guardian possui autorização separada e não substitui as permissões normais.</p><a className="block rounded-lg border border-amber-400 px-3 py-2 text-center text-sm font-semibold" href="https://flowtask-guardian.yhanrl16.workers.dev/" target="_blank" rel="noopener noreferrer">Acesso emergencial Guardian (autorização separada)</a>{!auth.currentUser&&<button disabled={busy||!loginTermsAccepted} onClick={()=>action(loginGoogle)} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60">Entrar com Google</button>}
- {auth.currentUser&&<div className="space-y-2"><p className="break-all text-xs text-slate-600">{usernameFromAuthEmail(auth.currentUser.email)?'Usuário: '+usernameFromAuthEmail(auth.currentUser.email):auth.currentUser.email}</p><button className="w-full rounded-lg bg-blue-700 p-3 text-sm font-bold text-white" onClick={()=>action(async()=>{await auth.currentUser?.reload();setVersion(v=>v+1);})}>Já confirmei / verificar acesso novamente</button>{!auth.currentUser.emailVerified&&<button className="text-xs text-blue-700" onClick={()=>action(async()=>{await sendEmailVerification(auth.currentUser!);setMessage('Verificação reenviada.');})}>Reenviar verificação</button>}<button className="block text-sm text-slate-600" onClick={()=>action(exitAccount)}>Sair / trocar conta</button></div>}
+ {!auth.currentUser&&<button disabled={busy||!loginTermsAccepted} onClick={()=>action(loginGoogle)} className="ft-compact-primary w-full rounded-lg px-3 py-3 text-sm font-bold transition-colors">Entrar com Google</button>}
+ {auth.currentUser&&<div className="space-y-2"><p className="break-all text-xs text-slate-600">{usernameFromAuthEmail(auth.currentUser.email)?'Usuário: '+usernameFromAuthEmail(auth.currentUser.email):auth.currentUser.email}</p><button className="ft-compact-primary w-full rounded-lg p-3 text-sm font-bold text-white" onClick={()=>action(async()=>{await auth.currentUser?.reload();setVersion(v=>v+1);})}>Já confirmei / verificar acesso novamente</button>{!auth.currentUser.emailVerified&&<button className="text-xs text-blue-700" onClick={()=>action(async()=>{await sendEmailVerification(auth.currentUser!);setMessage('Verificação reenviada.');})}>Reenviar verificação</button>}<button className="block text-sm text-slate-600" onClick={()=>action(exitAccount)}>Sair / trocar conta</button></div>}
 
  {auth.currentUser&&<button type="button" onClick={()=>setShowLoginPolicies(true)} className="w-full rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50">Ler Termos de Uso, Privacidade e Segurança</button>}
  {showLoginPolicies&&<div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="login-policy-title">
@@ -230,11 +218,14 @@ export function AccessGate({children}:{children:React.ReactNode}){
   </section>
  </div>}
  {profile&&departments.some(d=>d.id===profile.departmentId&&!d.active)&&<p role="alert" className="text-sm text-rose-700">Seu departamento está desativado. Contate o administrador.</p>}{profile&&!profile.active&&<p role="alert" className="text-sm text-rose-700">Usuário desativado. Contate o administrador.</p>}{error&&<p role="alert" className="break-words rounded bg-rose-50 p-3 text-xs text-rose-800">{error.includes('permission')||error.includes('Missing')?'Acesso indisponível. O administrador deve ativar o Firestore e publicar as regras de acesso do FLOWTASK. Nenhum acesso foi liberado.':error}</p>}{message&&<p role="status" className="text-xs text-emerald-700">{message}</p>}
+ <div className="space-y-1.5 border-t border-emerald-100/15 pt-3 text-center">
+  <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-200"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>FLOWTASK Guardian</p>
+  <a className="ft-compact-guardian block rounded-lg border px-2 py-2 text-xs font-semibold" href="https://flowtask-guardian.yhanrl16.workers.dev/" target="_blank" rel="noopener noreferrer">Acesso emergencial Guardian (autorização separada)</a>
+  <p className="text-[11px] leading-snug text-slate-500">O acesso alternativo não substitui as permissões normais.</p>
+ </div>
  </section>
- <footer className="relative z-10 w-full shrink-0 px-4 text-center text-[11px] leading-relaxed text-slate-200 lg:absolute lg:bottom-5 lg:left-[3%] lg:w-[44%] lg:px-0 lg:text-left" aria-label="Autoria do FLOWTASK">
-  <p className="font-semibold">FLOWTASK — Inteligência, inovação e eficiência na gestão de processos.</p>
+ <footer className="relative z-10 w-full max-w-[360px] shrink-0 text-center text-[10px] leading-relaxed text-slate-300" aria-label="Autoria do FLOWTASK">
   <p>© 2026 Yhan Lopes. Todos os direitos reservados sobre os elementos de sua titularidade.</p>
  </footer>
  </main>;
 }
-
