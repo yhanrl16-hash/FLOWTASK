@@ -16,7 +16,7 @@ Ele **não** constitui necessariamente consentimento como base legal da LGPD.
 
 ## Revisão de 05/12/2026 — bloqueio de publicação até aprovação
 
-A edição 2026-12-05-01 é uma proposta sujeita a aprovação jurídica e do controlador. Não integrar nem publicar enquanto não forem confirmados controlador, canal oficial, encarregado quando aplicável, bases legais, destinatários e matriz de retenção. Preparar homologação e publicar frontend e regras coordenadamente; versões divergentes podem bloquear acessos. O registro existente continua armazenando uma manifestação conjunta de ambos os checkboxes por versão, não dois registros autônomos. Não apagar os aceites históricos.
+A edição 2026-12-05-02 substitui o termo preliminar da edição proposta 01, que não foi publicada. Contém 20 cláusulas e nove declarações individuais. É uma proposta sujeita a aprovação jurídica e do controlador. Não integrar nem publicar enquanto não forem confirmados controlador, canal oficial, encarregado quando aplicável, bases legais, destinatários e matriz de retenção. Preparar homologação e publicar frontend e regras coordenadamente; versões divergentes podem bloquear acessos. O registro existente continua armazenando uma manifestação conjunta de ambos os checkboxes por versão, não dois registros autônomos. Não apagar os aceites históricos.
 
 ## Implantação — necessárias duas publicações
 
@@ -29,7 +29,7 @@ O Cloudflare Pages publica o frontend, mas **não publica as regras do Firestore
       (por exemplo, `firebase deploy --only firestore:rules --project <ID_DO_PROJETO>`
       executado em ambiente com autorização adequada).
 - [ ] Testar com uma conta autorizada que ainda não aceitou e verificar o registro no
-      Firestore: `flowtaskPolicyAcceptances/<UID>_2026-12-05-01`.
+      Firestore: `flowtaskPolicyAcceptances/<UID>_2026-12-05-02`.
 - [ ] Testar a reconexão após recarregar a página, recusa com logout, conta desativada e
       usuário de outro departamento.
 - [ ] Confirmar que acessos diretos a processos no Firestore são negados antes do aceite.
