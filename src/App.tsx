@@ -141,6 +141,8 @@ import type {ZohoAuditTarget} from './services/zohoSheetAudit';
 import type {ZohoAuditSnapshot} from './utils/zohoSheetAudit';
 import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/safeSheetSync';
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
+import {addArchiveFinanceStage,isArchiveFinanceStage} from './utils/archiveStageCatalog';
+import {validateStageCatalogDraft} from './utils/flowDesignerCatalog';
 
 export function App() {
   const [savedLayoutColors,setSavedLayoutColors] = useState<LayoutColors>(loadLayoutColors);
@@ -1091,6 +1093,20 @@ export function App() {
     });
     stageSaveQueue.current=operation;
     await operation;
+  };
+  const [archiveFinanceStageStatus,setArchiveFinanceStageStatus]=useState('');
+  const [archiveFinanceStageBusy,setArchiveFinanceStageBusy]=useState(false);
+  const activateArchiveFinanceStage=async()=>{
+    if(archiveFinanceStageBusy||stages.some(isArchiveFinanceStage))return;
+    setArchiveFinanceStageBusy(true);setArchiveFinanceStageStatus('');
+    try{
+      const updated=addArchiveFinanceStage(stages);
+      const issues=validateStageCatalogDraft(stages,updated,tasks.map(t=>t.currentStageId));
+      if(issues.length)throw Error(issues.join('; '));
+      await handleUpdateStages(updated,stages,'FT-20261205-ARCHFINSTAGE: criação de ARQUIVO/FINANCEIRO solicitada para a Central de Arquivo.');
+      setArchiveFinanceStageStatus('Catálogo publicado. Aguardando confirmação compartilhada.');
+    }catch(error){setArchiveFinanceStageStatus(error instanceof Error?error.message:String(error));}
+    finally{setArchiveFinanceStageBusy(false);}
   };
   const handlePublishStages = () => {
     if(currentUser.role!=='Administrador'||!currentUser.active||!sharedStagesReady||sharedStagesExists)return;
@@ -2312,7 +2328,12 @@ export function App() {
                 {preview?<><strong>{preview.clientName}</strong><p className="text-sm">{preview.enterprise} · QD {preview.quadra} LT {preview.lote}</p><p className="text-sm">{preview.category}</p><p className="text-xs">Arquivo: {archiveTab==='pending'?'Pendente de envio':preview.isArchived?'Arquivado':'Encaminhado'}</p><p className="text-xs">Financeiro: {financeBuckets.sent.some(t=>t.id===preview.id)?'Encaminhado':financeBuckets.pending.some(t=>t.id===preview.id)?'Pendente de envio':'Não aplicável'}</p>{(preview.remittances||[]).map(r=><p key={r.id} className="break-all border-t border-slate-400/30 pt-2 text-xs">{r.destination} · {r.sentBy} · {r.effectiveSentAt||r.sentAt}</p>)}<button type="button" className="rounded border border-slate-400/40 px-3 py-2 text-xs" onClick={()=>setSelectedTask(preview)}>Abrir processo</button></>:<p className="text-sm">Nenhum processo nesta etapa.</p>}
               </section>);
             return <>
-              <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></header>
+              <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p>
+                {currentUser.role==='Administrador'&&currentUser.active&&!stages.some(isArchiveFinanceStage)&&<div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={archiveFinanceStageBusy||!sharedStagesExists||!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0} onClick={()=>void activateArchiveFinanceStage()} className="rounded-lg border border-emerald-500 px-3 py-1.5 text-xs font-semibold disabled:opacity-50">{archiveFinanceStageBusy?'Publicando etapa…':'Criar etapa ARQUIVO/FINANCEIRO'}</button>
+                  {archiveFinanceStageStatus&&<span role="status" className="text-xs">{archiveFinanceStageStatus}</span>}
+                </div>}
+              </header>
               <nav aria-label="Destinos dos encaminhamentos" className="mb-4 grid grid-cols-2 gap-3">
                 <button type="button" aria-pressed={dispatchDestination==='archive'} onClick={()=>setDispatchDestination('archive')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='archive'?'border-emerald-500':'border-slate-400/30')}><strong>Arquivo</strong><span className="block text-xs">{archiveBuckets.pending.length} pendente(s) de envio</span></button>
                 <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
