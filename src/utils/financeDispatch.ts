@@ -96,6 +96,6 @@ export function assertFinanceDispatch(task:ProcessTask,stages:Stage[],batchId:st
  if(financeRemittances(task).some(row=>row.batchId===batchId))return;
  if((task.remittances||[]).some(row=>row.batchId===batchId))throw Error('Protocolo já utilizado para outro destino.');
  if(financeRemittances(task).length)throw Error('Processo já encaminhado ao Financeiro. Consulte a remessa existente.');
- if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige encaminhamento válido do Arquivo, etapa ARQUIVO/FINANCEIRO ou vínculo financeiro autorizado, além de pagamento positivo com número e data válidos.');
+ if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige encaminhamento válido do Arquivo, etapa ARQUIVO/FINANCEIRO ou vínculo financeiro autorizado, além de pagamento superior a R$ 0,00 com número e data válidos.');
  if(!task.processNumber?.trim())throw Error('Financeiro: informe o número do processo cadastrado.');
 }
