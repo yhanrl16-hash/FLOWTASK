@@ -39,6 +39,8 @@ const detail='rounded-lg border border-slate-500/40 bg-slate-900/85 px-3 py-2 te
 const field='block text-[10px] font-semibold uppercase tracking-wide text-slate-300';
 
 export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,onExportCosts,isExportingPdf,sla,isSlaActive,activePendings,reviewPending,adminPending,children,editAction}:Props){
+ const [copyStatus,setCopyStatus]=React.useState('');
+ React.useEffect(()=>setCopyStatus(''),[task.id]);
  const currentStage=stages.find(stage=>stage.id===task.currentStageId);
  const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
  const statusPresentation=getProcessStatusPresentation(currentStage?.name,imported.status);
@@ -68,6 +70,7 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
   {label:'Provisionado / restituição',value:legacy?(legacy.provisioned===undefined?undefined:finance.provisioned):hasBase?finance.provisioned:undefined,tone:'text-emerald-300'},
  ];
  const recordedStages=new Set((task.history||[]).map(item=>item.newStageName));
+ const completedStageIds=new Set((task.timers||[]).filter(timer=>timer.status==='concluido_no_prazo'||timer.status==='concluido_com_atraso'||timer.status==='concluido_sem_afericao').map(timer=>timer.stageId));
  const stageList=[...stages].sort((a,b)=>a.order-b.order).filter(stage=>stage.id===task.currentStageId||recordedStages.has(stage.name)||(!stage.isCanceled&&!stage.isFinal));
  const stepIndex=stageList.findIndex(stage=>stage.id===task.currentStageId);
  const startIndex=Math.max(0,Math.min(Math.max(0,stageList.length-5),stepIndex-2));
@@ -82,9 +85,13 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
   ...(firstDue?[['Pagamento da 1ª parcela',day(firstDue)]]:task.paymentDate?[['Pagamento previsto',day(task.paymentDate)]]:[]),
   ['Previsão de conclusão',date(task.expectedEndAt)],
  ];
+ const copySummary=async()=>{
+  const lines=[task.category,show(task.clientName||imported.clientName),'ID: '+show(task.clientId||imported.clientId),show(task.loteamento||imported.loteamento)+' · '+property+' · '+show(task.enterprise||imported.enterprise),'Etapa: '+statusPresentation.label,...financeValues.map(item=>item.label+': '+money(item.value)),...dateRows.map(([label,value])=>label+': '+value),'Pendências ativas: '+pendings.length];
+  try{await navigator.clipboard.writeText(lines.join('\n'));setCopyStatus('Resumo copiado.');}catch{setCopyStatus('Não foi possível copiar o resumo.');}
+ };
  return <section aria-label="Resumo operacional do processo" className="ft-process-compact-overview space-y-2 text-slate-100">
   <div className={panel+' grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.8fr_auto] xl:items-center'}>
-   <div className="min-w-0"><span className={field}>Titular do contrato</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc:''}</p></div>
+   <div className="min-w-0"><span className={field}>Titular do contrato</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
    <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Imóvel</span><strong className="block break-words text-sm">{show(task.loteamento||imported.loteamento)}</strong><p className="break-words text-xs text-slate-300">{property}{task.enterprise||imported.enterprise?' · '+(task.enterprise||imported.enterprise):''}</p></div>
    <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Etapa atual</span><strong className="block break-words text-sm text-sky-200">{statusPresentation.label}</strong><p className="break-words text-xs text-slate-300">Responsável atual: {show(task.currentAssignee)}{task.department?' · '+task.department:''}</p></div>
    {editAction}
@@ -99,7 +106,7 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
     <div className="flex items-center justify-between gap-2"><h3 className={heading}>Andamento e prazos</h3><button type="button" onClick={()=>onNavigate('etapas')} className={link}>Etapas <ArrowUpRight className="h-3 w-3"/></button></div>
     {steps.length>0&&<ol className="my-2 flex min-w-0 items-start gap-1" aria-label="Etapas próximas no fluxo configurado">{steps.map(stage=>{
      const active=stage.id===task.currentStageId;
-     const recorded=recordedStages.has(stage.name);
+     const recorded=completedStageIds.has(stage.id);
      return <li key={stage.id} className="relative min-w-0 flex-1 text-center" aria-current={active?'step':undefined}>
       <div className="flex items-center"><span className="h-px flex-1 bg-slate-600"/><span className={'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border '+(active?'border-sky-300 bg-sky-800 text-white':recorded?'border-emerald-400 bg-emerald-950 text-emerald-300':'border-slate-600 bg-slate-800 text-slate-400')}>{recorded&&!active?<CheckCircle className="h-3 w-3"/>:<span className="h-1.5 w-1.5 rounded-full bg-current"/>}</span><span className="h-px flex-1 bg-slate-600"/></div>
       <p className={'mt-1 break-words text-[10px] leading-tight '+(active?'font-bold text-sky-200':'text-slate-300')} title={stage.name}>{stage.name}</p>
@@ -131,8 +138,8 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
   {(task.description?.trim()||task.notes?.trim()||lastMovement?.reason)&&<details className={detail}><summary className="cursor-pointer text-xs font-semibold">Descrição e instruções / observações</summary><div className="mt-2 space-y-2 text-xs leading-relaxed"><p className="whitespace-pre-wrap">{task.description}</p>{task.notes&&<p className="whitespace-pre-wrap">{task.notes}</p>}{lastMovement?.reason&&<p className="whitespace-pre-wrap">Última movimentação: {lastMovement.reason}</p>}</div></details>}
   <details className={detail}><summary className="cursor-pointer text-xs font-semibold"><UserRoundCheck className="mr-1 inline h-4 w-4"/>Responsáveis por função e equipe</summary><div className="mt-2"><WorkflowParticipantAssignments task={task}/></div></details>
   <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500/40 bg-slate-950 px-3 py-2 text-xs text-slate-300">
-   <span><Clock className="mr-1 inline h-3 w-3"/>Última atualização: {date(lastMovement?.timestamp||task.openedAt)}</span>
-   <div className="flex flex-wrap items-center gap-2">{onExportCosts&&<button type="button" onClick={onExportCosts} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Baixa de custas</button>}<button type="button" disabled={isExportingPdf} onClick={onExportFullPDF} className="inline-flex items-center gap-1 rounded border border-emerald-400 bg-emerald-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50"><FileDown className="h-3.5 w-3.5"/>{isExportingPdf?'Gerando PDF…':'Gerar relatório'}</button></div>
+   <span><Clock className="mr-1 inline h-3 w-3"/>{copyStatus||'Resumo do processo'}</span>
+   <div className="flex flex-wrap items-center gap-2"><span role="status" className="sr-only">{copyStatus}</span><button type="button" onClick={()=>void copySummary()} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Copiar resumo</button>{onExportCosts&&<button type="button" onClick={onExportCosts} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Baixa de custas</button>}<button type="button" disabled={isExportingPdf} onClick={onExportFullPDF} className="inline-flex items-center gap-1 rounded border border-emerald-400 bg-emerald-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50"><FileDown className="h-3.5 w-3.5"/>{isExportingPdf?'Gerando PDF…':'Gerar relatório'}</button></div>
   </footer>
  </section>;
 }
