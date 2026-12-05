@@ -1,4 +1,5 @@
 import type {ProcessTask,Stage,User} from '../types';
+import {missingArchiveRequirements} from './postApprovalRequirements';
 import {archiveNavigationBucket} from './archiveNavigation';
 import {financeDispatchPaymentState,financeRemittances,financeDispatchBuckets,financeQueueRequested} from './financeDispatch';
 
@@ -13,7 +14,9 @@ const queueRequest=(task:ProcessTask,actor:Pick<User,'id'|'name'>,at:string,kind
 });
 export function applyFinanceQueueAction(task:ProcessTask,stages:Stage[],actor:Pick<User,'id'|'name'>,at:string,kind:FinanceQueueAction):ProcessTask{
  if(kind==='copy'){
-  if(!archiveNavigationBucket(task,stages))throw Error('O processo não pertence à Central de Arquivo.');
+  const bucket=archiveNavigationBucket(task,stages);
+  if(!bucket)throw Error('O processo não pertence à Central de Arquivo.');
+  if(bucket==='pending'&&missingArchiveRequirements(task).length)throw Error('Regularize os requisitos do Arquivo antes de criar a cópia financeira.');
   if(!financeDispatchPaymentState(task).complete)throw Error('Cadastre um pagamento positivo com número e data válidos antes de criar a cópia financeira.');
   if(financeDispatchBuckets([task],stages).sent.length)throw Error('O processo já foi encaminhado ao Financeiro. Use o retorno nessa aba.');
   if(financeQueueRequested(task))return task;
