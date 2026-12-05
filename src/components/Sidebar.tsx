@@ -29,7 +29,7 @@ import {
 import { User, ProcessTask, Stage } from '../types';
 import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 
-export type WorkspaceItem = 'calendar' | 'notes';
+export type WorkspaceItem = 'calendar' | 'notes' | 'knowledge';
 
 export type NavView =
   | 'accounts'
@@ -197,7 +197,7 @@ interface SidebarProps {
   clockReady?:boolean;
   currentView: NavView;
   onSelectView: (view: NavView) => void;
-  calendarTab?: 'calendar' | 'notes';
+  calendarTab?: WorkspaceItem;
   onSelectWorkspaceItem?: (item: WorkspaceItem) => void;
   currentUser: User;
   tasks: ProcessTask[];
