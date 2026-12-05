@@ -1,4 +1,11 @@
 import assert from 'node:assert/strict';
+import {addArchiveFinanceStage,isArchiveFinanceStage,ARCHIVE_FINANCE_STAGE_ID} from '../src/utils/archiveStageCatalog';
+import {isArchiveStage,stageRecallBlocks} from '../src/utils/postApprovalRequirements';
+import {hasRecordedArchiveTransition} from '../src/utils/processNavigationCounts';
+import {financeDispatchBuckets,financeDispatchEligible,assertFinanceDispatch} from '../src/utils/financeDispatch';
+import {isArchiveDestination} from '../src/utils/stageTransitionComment';
+import {isPaymentSchedulingStage} from '../src/utils/paymentStageHandoff';
+import {validateStageCatalogDraft} from '../src/utils/flowDesignerCatalog';
 import type {ProcessTask,Stage} from '../src/types';
 import {archiveNavigationBucket,getArchiveNavigationBuckets,archiveNavigationCount} from '../src/utils/archiveNavigation';
 const stages=[{id:'review',name:'Conferência',order:1},{id:'approval',name:'Aprovação',order:2,isApprovalStage:true},{id:'pay',name:'Pagamento',order:3,isPaymentStage:true},{id:'final',name:'Finalizados',order:4,isFinal:true,sidebarGroup:'completed'},{id:'archive',name:'Arquivo',order:5,sidebarGroup:'archive'},{id:'cancel',name:'Cancelado',order:6,isCanceled:true}] as Stage[];
@@ -34,3 +41,35 @@ assert.equal(archiveNavigationBucket({...transitioned,pendings:[]},stages),'pend
 
 assert.equal(archiveNavigationBucket({...sent,remittances:sent.remittances!.map(r=>({...r,effectiveSentAt:undefined,effectiveSentDate:'2026-12-02'}))},stages),'pending');
 assert.equal(archiveNavigationBucket({...sent,remittances:sent.remittances!.map(r=>({...r,effectiveSentAt:'2026-12-02T13:00:00.000Z'}))},stages),'pending');
+
+const expanded=addArchiveFinanceStage(stages);
+const dual=expanded.find(s=>s.id===ARCHIVE_FINANCE_STAGE_ID)!;
+assert.ok(isArchiveFinanceStage(dual));
+assert.equal(dual.name,'ARQUIVO/FINANCEIRO');
+assert.equal(dual.sidebarGroup,'archive');
+assert.equal(dual.order,6);
+assert.equal(expanded.find(s=>s.id==='cancel')?.order,7);
+assert.deepEqual(validateStageCatalogDraft(stages,expanded,[]),[]);
+assert.equal(addArchiveFinanceStage(expanded),expanded,'Criação idempotente');
+assert.equal(stages.length,6,'Não alterar catálogo original em memória');
+assert.ok(isArchiveStage(dual)&&isArchiveDestination(dual.name));
+assert.equal(isPaymentSchedulingStage(dual),false,'Rota documental não é etapa de programação');
+const dualHistory=[{id:'dual-h',timestamp:at,user:'Operador',previousStageName:'Finalizados',newStageName:dual.name}];
+const combined=row('combined',dual.id,{history:dualHistory,paymentEntries:[{id:'p1',parcel:'1',purpose:'Restituição',amountCents:12345,processNumber:'PG-TESTE',plannedDate:'2027-02-03',paidDate:'',proof:'',status:'programado',updatedAt:at,updatedBy:'Operador'}]});
+assert.deepEqual(stageRecallBlocks(combined,dual),stageRecallBlocks(combined,expanded.find(s=>s.id==='archive')!));
+assert.ok(hasRecordedArchiveTransition(combined,dual));
+assert.equal(archiveNavigationBucket(combined,expanded),'pending');
+assert.equal(financeDispatchEligible(combined,expanded),true);
+assert.equal(financeDispatchBuckets([combined,combined],expanded).pending.length,1);
+assert.doesNotThrow(()=>assertFinanceDispatch({...combined,processNumber:'TEST-1'},expanded,'batch-finance'));
+assert.equal(financeDispatchEligible({...combined,history:[]},expanded),false,'Sem transição real');
+assert.equal(financeDispatchEligible({...combined,pendings:[]},expanded),false,'Preservar requisitos do Arquivo');
+assert.equal(financeDispatchEligible({...combined,paymentEntries:[]},expanded),false,'Sem pagamento positivo');
+assert.equal(financeDispatchEligible({...combined,paymentEntries:combined.paymentEntries!.map(p=>({...p,plannedDate:''}))},expanded),false);
+assert.equal(financeDispatchEligible({...combined,currentStageId:'archive'},expanded),false,'Arquivo normal mantém exigência de remessa');
+const onlyArchive={...combined,paymentEntries:[]};
+assert.equal(archiveNavigationBucket(onlyArchive,expanded),'pending');
+assert.equal(financeDispatchEligible(onlyArchive,expanded),false);
+const financeSent={...combined,remittances:[{id:'fin',batchId:'fin-batch',destination:'Depto Financeiro',notes:'',sentAt:'2026-12-02T12:00:00Z',effectiveSentAt:'2026-12-02T11:00:00Z',sentById:'operator',sentBy:'Operador'}]} as ProcessTask;
+assert.equal(archiveNavigationBucket(financeSent,expanded),'pending','Remessa financeira não confirma Arquivo');
+assert.equal(financeDispatchBuckets([financeSent],expanded).sent.length,1);
