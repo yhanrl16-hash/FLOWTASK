@@ -17,6 +17,15 @@ async function driveToken(uid:string){
  if(auth.currentUser?.uid!==uid||!data.accessToken)throw Error('Autorização do Drive indisponível.');
  return data.accessToken;
 }
+export async function verifyGuardianFolder(uid:string,folderId:string){
+ if(!/^[\w-]{10,200}$/.test(folderId))throw Error('Identificador de pasta inválido.');
+ const token=await driveToken(uid);
+ const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(folderId)+'?fields=id,mimeType,trashed,capabilities(canAddChildren)',{headers:{Authorization:'Bearer '+token}});
+ if(!r.ok)throw Error('O OAuth do FLOWTASK ainda não tem acesso a esta pasta (HTTP '+r.status+'). Autorize a pasta neste aplicativo ou crie uma pasta pelo FLOWTASK.');
+ const folder=await r.json();
+ if(folder.mimeType!=='application/vnd.google-apps.folder'||folder.trashed||folder.capabilities?.canAddChildren!==true||auth.currentUser?.uid!==uid)throw Error('Pasta sem autorização de gravação.');
+ return folderId;
+}
 export async function createGuardianFolder(uid:string){
  const token=await driveToken(uid);
  const response=await fetch('https://www.googleapis.com/drive/v3/files?fields=id,name',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({name:'FLOWTASK - Backup de contingência',mimeType:'application/vnd.google-apps.folder',description:'Backups privados, somente para recuperação e consulta autorizada.'})});
