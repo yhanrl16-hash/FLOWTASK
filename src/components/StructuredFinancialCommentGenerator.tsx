@@ -3,8 +3,7 @@ import type {ProcessTask} from '../types';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {configuredGeneratorTemplate,loadAdvancedSettings} from '../services/advancedSettings';
 import {generatorModelDefault} from '../utils/generatorCommentCatalog';
-import {financialCommentValues} from '../utils/financialCommentTemplates';
-import {buildStructuredComment,structuredCommentGroups,structuredCommentTemplate,structuredCommentFieldLabel} from '../utils/structuredFinancialComments';
+import {buildStructuredComment,structuredCommentGroups,structuredCommentTemplate,structuredCommentFieldLabel,structuredProcessCommentValues} from '../utils/structuredFinancialComments';
 import type {StructuredInstallment} from '../utils/structuredFinancialComments';
 
 type Props={
@@ -28,7 +27,8 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
  const configured=configuredGeneratorTemplate(model,generatorModelDefault(model),settings);
  const template=structuredCommentTemplate(model,configured);
  const groups=structuredCommentGroups(template);
- const processValues=task?financialCommentValues(task):{};
+ const automatic:ReturnType<typeof structuredProcessCommentValues>=task?structuredProcessCommentValues(task,model):{fields:{}};
+ const processValues=automatic.fields;
  const preview=buildStructuredComment({template,automatic:processValues,edits,installments});
  const complete=Boolean(preview.text.trim()&&preview.missing.length===0&&preview.issues.length===0);
  const change=(key:string,value:string)=>{
@@ -73,6 +73,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
     ?<p className="mt-2 text-xs">Processo vinculado (opcional): <strong>{task.processNumber}</strong>. Dados já cadastrados servem como sugestão; os campos alterados aqui prevalecem somente neste comentário.</p>
     :<p className="mt-2 text-xs font-semibold">Modo independente: nenhum processo vinculado. Preencha os dados abaixo e copie o comentário final. Nenhum registro será criado no Firestore.</p>}
   </div>
+  {automatic.notice&&<p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">{automatic.notice}</p>}
   {groups.map((group,groupIndex)=><section key={group.name} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
    <h3 className="text-sm font-bold text-slate-900">{group.name}</h3>
    <div className="grid gap-3 sm:grid-cols-2">
@@ -95,6 +96,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
         placeholder={isMoney(key)?'Ex.: 1.913,81':key==='ANO/PERÍODO'?'Ex.: 2025 A 2026':'Preencha esta informação'}
         className={inputClass}/>}
       {controlled&&<span className="mt-1 block text-[11px] font-normal text-slate-500">Gerado automaticamente a partir das parcelas; remova as parcelas para voltar à digitação livre.</span>}
+      {key==='VALOR TOTAL'&&task&&['Distrato Unilateral','Distrato Bilateral'].includes(task.category)&&<span className="mt-1 block text-[11px] font-normal text-slate-500">Saldo após a retenção, antes de IPTU e custas.</span>}
       {['VALOR POR EXTENSO','QUANTIDADE POR EXTENSO'].includes(key)&&<span className="mt-1 block text-[11px] font-normal text-slate-500">Calculado automaticamente quando possível; pode ser corrigido neste campo.</span>}
      </label>;
     })}
