@@ -1,3 +1,4 @@
+import {financeDispatchExpectation,type FinanceDispatchExpectation} from '../utils/financeDispatchActions';
 import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
 import {auth} from '../services/googleAuth';
 import {recordTechnicalFailure,recordTechnicalEvent} from '../utils/technicalLogs';
@@ -119,6 +120,7 @@ interface ProcessListViewProps {
   enableArchiveReport?: boolean;
   archiveReportSigner?:ArchiveReportSigner;
   onReverseArchiveDispatch?:(expected:ArchiveDispatchExpectation[])=>Promise<void>;
+  onCopyToFinance?:(expected:FinanceDispatchExpectation[])=>Promise<void>;
   archiveReportSignatures?:(tasks:ProcessTask[],selection?:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>|ArchiveReportSignatures;
   archiveReportDirectory?:AssigneeDirectoryEntry[];
   archiveDirectoryReady?:boolean;
@@ -177,6 +179,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableArchiveReport=false,
   archiveReportSigner,
   onReverseArchiveDispatch,
+  onCopyToFinance,
   archiveReportSignatures,
   archiveReportDirectory=[],
   archiveDirectoryReady=true,
@@ -275,7 +278,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
   };
-  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision||archiveOnlyRemittance);
+  const canSelect=Boolean(onCopyToFinance||onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision||archiveOnlyRemittance);
   const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],canSelect?48:0);
   const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
    <span className="block truncate pr-2">{c.label}</span>
@@ -1180,6 +1183,16 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             {identityMessage&&<p role="status" className="rounded border border-indigo-300 bg-white p-2 text-xs font-semibold text-indigo-950">{identityMessage}</p>}
           </section>}
         </div>
+      </section>}
+      {onCopyToFinance&&<section aria-label="Copiar processos para o Financeiro" className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+        <button type="button" disabled={archiveReverseBusy||!visibleSelection.length||visibleSelection.length>50} className="rounded-lg border border-emerald-500 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{
+          if(!window.confirm('Adicionar uma cópia de '+visibleSelection.length+' processo(s) à fila de Pendentes de envio do Financeiro? O cadastro original será preservado.'))return;
+          setArchiveReverseBusy(true);setArchiveReportStatus('');
+          try{await onCopyToFinance(visibleSelection.map(financeDispatchExpectation));setSelectedIds([]);setArchiveReportStatus('Cópias vinculadas ao Financeiro.');}
+          catch(error){setArchiveReportStatus(error instanceof Error?error.message:String(error));}
+          finally{setArchiveReverseBusy(false);}
+        }}>{archiveReverseBusy?'Processando…':'Criar cópia para o Financeiro ('+visibleSelection.length+')'}</button>
+        <p className="text-xs">Exige pagamento positivo com número e data válidos. Não duplica o cadastro nem confirma entrega.</p>
       </section>}
       {onReverseArchiveDispatch&&<section aria-label="Retornar processos ao envio pendente" className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
         <button type="button" disabled={archiveReverseBusy||!visibleSelection.length||visibleSelection.length>50} className="rounded-lg border border-amber-500 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{
