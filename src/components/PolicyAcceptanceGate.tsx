@@ -55,12 +55,12 @@ export function PolicyAcceptanceGate({ email, busy, error, onAccept, onDecline, 
               required
             />
             <label htmlFor="flowtask-policy-acknowledgement" className="cursor-pointer text-sm leading-6 text-slate-100">
-              <strong>Concordo com os Termos de Uso e as obrigações de segurança e confidencialidade.</strong> Declaro que tive acesso às condições e comprometo-me a respeitar as autorizações concedidas.
+              <strong>Declaro minha concordância expressa com o Termo de Adesão, Responsabilidade, Confidencialidade, Segurança da Informação e Uso do FLOWTASK.</strong> Declaro ter acesso ao documento integral e às nove declarações individuais.
             </label>
           </div>
           <div className="flex items-start gap-3">
             <input id="flowtask-privacy-acknowledgement" type="checkbox" checked={privacyAcknowledged} disabled={busy} onChange={e=>setPrivacyAcknowledged(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-sky-500" required/>
-            <label htmlFor="flowtask-privacy-acknowledgement" className="cursor-pointer text-sm leading-6 text-slate-100"><strong>Declaro ciência da Política de Privacidade e dos direitos dos titulares.</strong> Esta manifestação não constitui consentimento genérico para tratamento de dados pessoais.</label>
+            <label htmlFor="flowtask-privacy-acknowledgement" className="cursor-pointer text-sm leading-6 text-slate-100"><strong>Declaro ciência da Política de Privacidade e dos direitos relativos ao tratamento de dados pessoais.</strong> Esta manifestação não constitui consentimento genérico para tratamento de dados pessoais.</label>
           </div>
           <p className="text-xs leading-5 text-slate-300">
             A confirmação conjunta é registrada com a conta, a edição do documento ({POLICY_ACCEPTANCE_VERSION}) e a data/hora
