@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {ProcessTask} from '../types';
 import {auth} from '../services/googleAuth';
-import {createGuardianFolder,GUARDIAN_BACKUP_INTERVAL,makeGuardianSnapshot,readGuardianBackup,saveGuardianBackupSettings,uploadGuardianSnapshot,type BackupSettings} from '../services/guardianBackup';
+import {createGuardianFolder,verifyGuardianFolder,GUARDIAN_BACKUP_INTERVAL,makeGuardianSnapshot,readGuardianBackup,saveGuardianBackupSettings,uploadGuardianSnapshot,type BackupSettings} from '../services/guardianBackup';
 
 export function useGuardianBackup(uid:string,allowed:boolean,confirmed:readonly ProcessTask[]|null,ready:boolean){
  const [settings,setSettings]=useState(()=>readGuardianBackup(uid));
@@ -10,10 +10,10 @@ export function useGuardianBackup(uid:string,allowed:boolean,confirmed:readonly 
  current.current={uid,allowed,confirmed,ready};
  useEffect(()=>{setSettings(readGuardianBackup(uid));},[uid]);
  const update=(next:BackupSettings)=>{saveGuardianBackupSettings(uid,next);setSettings(next);};
- const configure=async()=>{
+ const configure=async(existingFolderId?:string)=>{
   if(!allowed||running.current||auth.currentUser?.uid!==uid)return;
   running.current=true;setBusy(true);
-  try{const folderId=await createGuardianFolder(uid);update({folderId,enabled:false,lastAt:'',lastHash:'',lastFileId:''});setStatus('Pasta privada criada. Autorize o backup automático abaixo.');}
+  try{const folderId=existingFolderId?await verifyGuardianFolder(uid,existingFolderId):await createGuardianFolder(uid);update({folderId,enabled:false,lastAt:'',lastHash:'',lastFileId:''});setStatus('Pasta de backup confirmada. Autorize o backup automático abaixo.');}
   catch(e){setStatus(e instanceof Error?e.message:'Falha ao criar pasta.');}
   finally{running.current=false;setBusy(false);}
  };
@@ -54,11 +54,12 @@ export function useGuardianBackup(uid:string,allowed:boolean,confirmed:readonly 
 }
 export function GuardianBackupPanel({backup}:{backup:ReturnType<typeof useGuardianBackup>}){
  const {settings,status,busy,ready,configure,run,toggle}=backup;
+ const [folderDraft,setFolderDraft]=useState('1FwK2CkqV_JNmJAA_xW3oK3BUQ0J8B73y');
  return <section className="space-y-3 rounded-xl border bg-white p-4">
   <h2 className="text-lg font-bold">Guardian · Backup de contingência no Google Drive</h2>
   <p className="text-sm">Cria arquivos JSON integrais, versionados e privados, a partir de snapshots confirmados pelo Firestore. Inclui todos os campos dos processos da coleção operacional; não inclui o conteúdo binário dos anexos.</p>
   <p className="text-xs">Utiliza a autorização Drive da conexão Google Calendar. O gatilho funciona enquanto uma sessão administrativa autorizada deste navegador está aberta. Mudanças são agrupadas em intervalos mínimos de 15 minutos, sem sobrescrever versões anteriores.</p>
-  {!settings.folderId?<button type="button" disabled={busy} onClick={()=>void configure()} className="rounded border px-3 py-2 font-semibold">Criar pasta privada no Drive</button>:<>
+  {!settings.folderId?<div className="space-y-2"><label className="block text-sm">ID da pasta existente<input className="block w-full rounded border p-2" value={folderDraft} onChange={e=>setFolderDraft(e.target.value)}/></label><button type="button" disabled={busy||!folderDraft.trim()} onClick={()=>void configure(folderDraft.trim())} className="rounded border px-3 py-2 font-semibold">Vincular pasta existente</button> <button type="button" disabled={busy} onClick={()=>void configure()} className="rounded border px-3 py-2 font-semibold">Criar outra pasta privada no Drive</button></div>:<>
    <a className="text-blue-700 underline" href={'https://drive.google.com/drive/folders/'+encodeURIComponent(settings.folderId)} target="_blank" rel="noreferrer">Abrir pasta privada de backup</a>
    <label className="flex items-center gap-2"><input type="checkbox" checked={settings.enabled} disabled={busy} onChange={e=>toggle(e.target.checked)}/> Ativar backup automático após alterações confirmadas</label>
    <button type="button" disabled={busy||!ready} onClick={()=>void run(true)} className="rounded bg-indigo-700 px-3 py-2 font-bold text-white disabled:opacity-50">Criar backup agora</button>
