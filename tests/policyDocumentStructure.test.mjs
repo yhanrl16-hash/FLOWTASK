@@ -22,3 +22,12 @@ assert.match(about,/<PolicyDocumentReader/);
 assert.match(gate,/<PolicyDocumentReader/);
 assert.match(policy,/pendentes de confirmação/);
 console.log('Estrutura normativa: cinco documentos, dois controles, versão e conteúdo compartilhados.');
+
+const term=policy.slice(policy.indexOf("id: 'terms'"),policy.indexOf("id: 'privacy'"));
+assert.deepEqual([...term.matchAll(/"clauseNumber": (\d+)/g)].map(m=>Number(m[1])),Array.from({length:20},(_,i)=>i+1));
+const declarations=JSON.parse(term.match(/declarations: (\[[\s\S]*?\]),\s*topics:/)[1]);
+assert.equal(declarations.length,9);
+assert.match(reader,/section\.preamble\.map/);
+assert.match(reader,/section\.declarations\.map/);
+assert.match(reader,/topic\.clauseNumber \? topic\.heading/);
+assert.match(gate,/Declaro minha concordância expressa com o Termo de Adesão/);
