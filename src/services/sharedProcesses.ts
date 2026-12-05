@@ -1,5 +1,6 @@
 import {captureConfirmedProcessDocuments,type ConfirmedProcessBackup} from '../utils/driveProcessBackup';
 import {assertFinanceDispatch} from '../utils/financeDispatch';
+import {applyFinanceQueueAction,financeDispatchExpectation,type FinanceDispatchExpectation,type FinanceQueueAction} from '../utils/financeDispatchActions';
 import {validateStageWithAdministrativeException,recordAdministrativeException} from '../utils/adminStageOverride';
 import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/processAssigneeRouting';
 import {isTaskCanceled} from '../utils/sla';
@@ -145,6 +146,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(current.remittances!==undefined||payload.task.remittances!==undefined?{remittances:serverRemittances}:{}),
     archiveReturnPendingStageId:current.archiveReturnPendingStageId,
+    financeQueueRequest:current.financeQueueRequest,
     ...commentUpdates,auditLogs} as ProcessTask;
    // A movimentação só revalida pendências já salvas; não reabre o checklist.
    // Depois da conciliação por campo, validar novamente a distribuição.
@@ -321,6 +323,24 @@ export async function reverseSharedArchiveDispatches(expected:ArchiveDispatchExp
    const task=snap.data().task as ProcessTask;
    if(archiveNavigationBucket(task,stages)!=='sent'||JSON.stringify(archiveDispatchExpectation(task))!==JSON.stringify(expected[index]))throw Error('O envio mudou em outra sessão. Atualize a lista antes de retornar.');
    return reverseArchiveDispatch(task,actor,at);
+  });
+  for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:at});
+  return updated;
+ });
+}
+
+/** Cópia lógica ou retorno financeiro: reler toda a seleção antes de escrever. */
+export async function changeSharedFinanceQueue(expected:FinanceDispatchExpectation[],kind:FinanceQueueAction,actor:AccountProfile,stages:Stage[]):Promise<ProcessTask[]>{
+ if(!canEditProcess(actor))throw Error('Sem permissão para alterar encaminhamentos financeiros.');
+ if(!expected.length||expected.length>50||new Set(expected.map(row=>row.id)).size!==expected.length)throw Error('Selecione de 1 a 50 processos distintos.');
+ const at=new Date().toISOString();
+ return runTransaction(accessDb,async tx=>{
+  const snapshots=await Promise.all(expected.map(row=>tx.get(doc(processes,row.id))));
+  const updated=snapshots.map((snap,index)=>{
+   if(!snap.exists()||!snap.data().task)throw Error('Processo não encontrado. Atualize a lista.');
+   const task=snap.data().task as ProcessTask;
+   if(JSON.stringify(financeDispatchExpectation(task))!==JSON.stringify(expected[index]))throw Error('O encaminhamento mudou em outra sessão. Atualize a lista.');
+   return applyFinanceQueueAction(task,stages,actor,at,kind);
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:at});
   return updated;

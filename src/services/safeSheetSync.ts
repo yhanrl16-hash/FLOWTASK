@@ -26,6 +26,7 @@ export function preserveFirestoreWorkflowState(
     approvalEffectiveRegistration:firestoreTask.approvalEffectiveRegistration,
     isOverdueEver:firestoreTask.isOverdueEver,
     completionRegistration:firestoreTask.completionRegistration,
+    financeQueueRequest:firestoreTask.financeQueueRequest,
   };
 }
 

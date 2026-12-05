@@ -2,6 +2,7 @@ import {effectiveInspectionPendings} from './utils/reviewPendings';
 import {matchesDashboardStage} from './utils/dashboardMetrics';
 import {validateRemittanceDay} from './utils/processRemittance';
 import type {ArchiveDispatchExpectation} from './utils/archiveDispatchReversal';
+import type {FinanceDispatchExpectation,FinanceQueueAction} from './utils/financeDispatchActions';
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {FinanceDispatchView} from './components/FinanceDispatchView';
 import {financeDispatchBuckets} from './utils/financeDispatch';
@@ -55,7 +56,7 @@ import {GuardianBackupPanel,useGuardianBackup} from './components/GuardianBackup
 import {PersonDirectoryProvider} from './components/PersonDirectoryContext';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
-import {regularizeSharedPostApproval,recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,reverseSharedArchiveDispatches,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {regularizeSharedPostApproval,recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,reverseSharedArchiveDispatches,changeSharedFinanceQueue,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -1579,6 +1580,16 @@ export function App() {
     triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
   };
 
+  const handleFinanceQueueAction=async(expected:FinanceDispatchExpectation[],kind:FinanceQueueAction)=>{
+    if(!sharedReady||sharedError||!sharedStagesReady)throw Error('Aguarde a confirmação da base compartilhada.');
+    if(expected.some(row=>pendingProcessWrites.current.has(row.id)))throw Error('Aguarde a confirmação das alterações antes de continuar.');
+    const updated=await changeSharedFinanceQueue(expected,kind,currentUser,stages);
+    for(const row of updated)remoteBaseline.current.set(row.id,JSON.stringify(row));
+    setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
+    setSelectedTask(previous=>previous?updated.find(row=>row.id===previous.id)||previous:previous);
+    triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
+  };
+
   const handleUpdateTask = (updatedTask: ProcessTask):boolean => {
     if (processNumberExists(tasks, updatedTask.processNumber, updatedTask.id)) {
       window.alert('Não é permitido repetir o número de um processo existente.');
@@ -2338,7 +2349,7 @@ export function App() {
                 <button type="button" aria-pressed={dispatchDestination==='archive'} onClick={()=>setDispatchDestination('archive')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='archive'?'border-emerald-500':'border-slate-400/30')}><strong>Arquivo</strong><span className="block text-xs">{archiveBuckets.pending.length} pendente(s) de envio</span></button>
                 <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
               </nav>
-              {dispatchDestination==='finance'?<FinanceDispatchView tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onOpen={task=>setSelectedTask(task)}/>:<>
+              {dispatchDestination==='finance'?<FinanceDispatchView tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onReturn={canEditProcess(currentUser)?expected=>handleFinanceQueueAction(expected,'return'):undefined} onOpen={task=>setSelectedTask(task)}/>:<>
               <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
                 {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
                   onClick={()=>setArchiveNavigationTab(tab.id)}
@@ -2362,6 +2373,7 @@ export function App() {
                 archiveReportSignatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
+                 onCopyToFinance={canEditProcess(currentUser)?expected=>handleFinanceQueueAction(expected,'copy'):undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
                 archivePreview={archiveTab==='pending'?archiveProcessPreview:undefined}
                 tasks={archiveBuckets[archiveTab]}

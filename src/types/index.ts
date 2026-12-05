@@ -550,6 +550,8 @@ export interface ProcessTask {
   remittances?: ProcessRemittance[];
   /** Retorno explícito à fila do Arquivo, válido apenas na etapa atual. */
   archiveReturnPendingStageId?: string;
+  /** Entrada explícita na fila financeira, vinculada à passagem atual da etapa. */
+  financeQueueRequest?:{stageId:string;stageStartedAt:string;kind:'copy'|'return';at:string;byId:string};
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;
   /** Data prevista/registrada do pagamento do saldo, não altera cálculos financeiros. */

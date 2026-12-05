@@ -28,7 +28,7 @@ export function validateRemittance(ids:string[],destination:RemittanceDestinatio
 }
 export function appendProcessRemittance(task:ProcessTask,entry:ProcessRemittance):ProcessTask{
  if(task.remittances?.some(row=>row.batchId===entry.batchId))return task;
- return {...task,...(entry.destination!=='Depto Financeiro'?{archiveReturnPendingStageId:undefined}:{}),remittances:[entry,...(task.remittances||[])],auditLogs:[{id:entry.id,taskId:task.id,processNumber:task.processNumber,timestamp:entry.sentAt,user:entry.sentBy,action:'Demanda encaminhada',newValue:entry.destination,details:[entry.effectiveSentAt?'Entrega efetiva: '+formatRemittanceDelivery(entry.effectiveSentAt):entry.effectiveSentDate?'Data efetiva: '+entry.effectiveSentDate:'',entry.notes].filter(Boolean).join(' | ')},...(task.auditLogs||[])]};
+ return {...task,...(entry.destination!=='Arquivo Geral'?{financeQueueRequest:undefined}:{}),...(entry.destination!=='Depto Financeiro'?{archiveReturnPendingStageId:undefined}:{}),remittances:[entry,...(task.remittances||[])],auditLogs:[{id:entry.id,taskId:task.id,processNumber:task.processNumber,timestamp:entry.sentAt,user:entry.sentBy,action:'Demanda encaminhada',newValue:entry.destination,details:[entry.effectiveSentAt?'Entrega efetiva: '+formatRemittanceDelivery(entry.effectiveSentAt):entry.effectiveSentDate?'Data efetiva: '+entry.effectiveSentDate:'',entry.notes].filter(Boolean).join(' | ')},...(task.auditLogs||[])]};
 }
 export const selectedVisibleProcesses=(tasks:ProcessTask[],ids:string[])=>tasks.filter(task=>ids.includes(task.id));
 
