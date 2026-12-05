@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildFinalHandoffComment} from '../src/utils/finalHandoffComment';
 import type {ProcessTask} from '../src/types';
-import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText,stageTransitionSuggestion,isApprovalDestination,stageApprovalTechnicalSuggestion,renderStageCommentTemplate,APPROVAL_STAGE_COMMENT_TEMPLATE} from '../src/utils/stageTransitionComment';
+import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText,stageTransitionSuggestion,isApprovalDestination,stageApprovalTechnicalSuggestion,renderStageCommentTemplate,APPROVAL_STAGE_COMMENT_TEMPLATE,finalStageCommentText} from '../src/utils/stageTransitionComment';
 
 const actor={id:'uid-1',name:'Pessoa Autorizada',role:'Administrador'};
 const timestamp='2026-11-10T10:00:00.000Z';
@@ -110,6 +110,8 @@ const separate=buildFinalHandoffComment(separateDates);
 assert.match(separate,/PREVISÃO DE PAGAMENTO PARA 04\/03\/2027/);
 assert.match(separate,/PREVISÃO DE PAGAMENTO PARA 05\/03\/2027/);
 
+assert.equal(finalStageCommentText({name:'Finalizado'},'OBSERVAÇÃO MANUAL\n\nPROCESSO ENCAMINHADO PARA PAGAMENTO'),'OBSERVAÇÃO MANUAL\n\nPROCESSO FINALIZADO');
+assert.equal(finalStageCommentText({name:'Arquivo'},'PROCESSO ENCAMINHADO PARA PAGAMENTO'),'PROCESSO ENCAMINHADO PARA PAGAMENTO');
 const managerSource=readFileSync('src/components/StageManagerModal.tsx','utf8');
 assert.match(managerSource,/Configurar comentário sugestivo/);
 assert.match(managerSource,/Salvar modelo desta etapa/);
