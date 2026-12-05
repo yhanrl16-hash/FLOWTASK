@@ -145,6 +145,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(current.remittances!==undefined||payload.task.remittances!==undefined?{remittances:serverRemittances}:{}),
     archiveReturnPendingStageId:current.archiveReturnPendingStageId,
+    financeQueueRequest:current.financeQueueRequest,
     ...commentUpdates,auditLogs} as ProcessTask;
    // A movimentação só revalida pendências já salvas; não reabre o checklist.
    // Depois da conciliação por campo, validar novamente a distribuição.
