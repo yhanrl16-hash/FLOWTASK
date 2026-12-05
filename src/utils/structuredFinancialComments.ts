@@ -186,7 +186,7 @@ export function buildStructuredComment(input:{
    values['VALOR TOTAL']=money(parsed);
    // Valor por extenso é calculado novamente quando o usuário edita o total.
    if(!Object.hasOwn(edits,'VALOR POR EXTENSO')&&
-     (Object.hasOwn(edits,'VALOR TOTAL')||!values['VALOR POR EXTENSO'].trim()))
+     (Object.hasOwn(edits,'VALOR TOTAL')||!values['VALOR POR EXTENSO']?.trim()))
     values['VALOR POR EXTENSO']=moneyWords(parsed);
   }
  }
@@ -195,7 +195,7 @@ export function buildStructuredComment(input:{
   if(!Number.isSafeInteger(count)||count<1||count>999){
    issues.push('Quantidade inválida: informe um número inteiro positivo de parcelas.');
   }else if(!Object.hasOwn(edits,'QUANTIDADE POR EXTENSO')&&
-    (Object.hasOwn(edits,'QUANTIDADE')||!values['QUANTIDADE POR EXTENSO'].trim())){
+    (Object.hasOwn(edits,'QUANTIDADE')||!values['QUANTIDADE POR EXTENSO']?.trim())){
    values['QUANTIDADE POR EXTENSO']=integerExtenso(count).toLocaleUpperCase('pt-BR');
   }
  }
@@ -242,6 +242,9 @@ export function buildCompactStructuredComment(input:Parameters<typeof buildStruc
  if(input.installments?.length){
   delete edits['QUANTIDADE'];
   delete edits['DESCRIÇÃO DAS PARCELAS'];
+  delete edits['QUANTIDADE POR EXTENSO'];
+  automatic['QUANTIDADE']=String(input.installments.length);
+  delete automatic['QUANTIDADE POR EXTENSO'];
  }
  const result=buildStructuredComment({...input,automatic,edits});
  return {...result,text:result.text.replace(/[\r\n\u2028\u2029]+/g,' ').replace(/[\t ]+/g,' ').trim()};
