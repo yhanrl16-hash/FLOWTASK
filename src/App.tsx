@@ -2307,6 +2307,10 @@ export function App() {
             const archiveBuckets=getArchiveNavigationBuckets(tasks,stages);
             const financeBuckets=financeDispatchBuckets(tasks,stages);
             const preview=archiveBuckets[archiveTab].find(t=>t.id===archivePreviewId)||archiveBuckets[archiveTab][0];
+            const archiveProcessPreview=(<section className="space-y-3 rounded-xl border border-slate-400/30 p-4">
+                <h2 className="font-semibold">Detalhes do arquivamento</h2>
+                {preview?<><strong>{preview.clientName}</strong><p className="text-sm">{preview.enterprise} · QD {preview.quadra} LT {preview.lote}</p><p className="text-sm">{preview.category}</p><p className="text-xs">Arquivo: {archiveTab==='pending'?'Pendente de envio':preview.isArchived?'Arquivado':'Encaminhado'}</p><p className="text-xs">Financeiro: {financeBuckets.sent.some(t=>t.id===preview.id)?'Encaminhado':financeBuckets.pending.some(t=>t.id===preview.id)?'Pendente de envio':'Não aplicável'}</p>{(preview.remittances||[]).map(r=><p key={r.id} className="break-all border-t border-slate-400/30 pt-2 text-xs">{r.destination} · {r.sentBy} · {r.effectiveSentAt||r.sentAt}</p>)}<button type="button" className="rounded border border-slate-400/40 px-3 py-2 text-xs" onClick={()=>setSelectedTask(preview)}>Abrir processo</button></>:<p className="text-sm">Nenhum processo nesta etapa.</p>}
+              </section>);
             return <>
               <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></header>
               <nav aria-label="Destinos dos encaminhamentos" className="mb-4 grid grid-cols-2 gap-3">
@@ -2322,7 +2326,7 @@ export function App() {
                 </button>)}
               </nav>
               <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
-              <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className={archiveTab==='pending'?"min-w-0":"grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}>
               <div className="min-w-0">
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
@@ -2338,6 +2342,7 @@ export function App() {
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
+                archivePreview={archiveTab==='pending'?archiveProcessPreview:undefined}
                 tasks={archiveBuckets[archiveTab]}
                 stages={stages}
                 users={users}
@@ -2350,10 +2355,7 @@ export function App() {
                 title={'Arquivo — '+ARCHIVE_NAVIGATION_TABS.find(tab=>tab.id===archiveTab)!.label}
               />
               </div>
-              <aside className="space-y-3 rounded-xl border border-slate-400/30 p-4">
-                <h2 className="font-semibold">Detalhes do arquivamento</h2>
-                {preview?<><strong>{preview.clientName}</strong><p className="text-sm">{preview.enterprise} · QD {preview.quadra} LT {preview.lote}</p><p className="text-sm">{preview.category}</p><p className="text-xs">Arquivo: {archiveTab==='pending'?'Pendente de envio':preview.isArchived?'Arquivado':'Encaminhado'}</p><p className="text-xs">Financeiro: {financeBuckets.sent.some(t=>t.id===preview.id)?'Encaminhado':financeBuckets.pending.some(t=>t.id===preview.id)?'Pendente de envio':'Não aplicável'}</p>{(preview.remittances||[]).map(r=><p key={r.id} className="break-all border-t border-slate-400/30 pt-2 text-xs">{r.destination} · {r.sentBy} · {r.effectiveSentAt||r.sentAt}</p>)}<button type="button" className="rounded border border-slate-400/40 px-3 py-2 text-xs" onClick={()=>setSelectedTask(preview)}>Abrir processo</button></>:<p className="text-sm">Nenhum processo nesta etapa.</p>}
-              </aside>
+              {archiveTab!=='pending'&&archiveProcessPreview}
               </div>
               </>}
             </>;

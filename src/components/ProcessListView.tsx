@@ -92,6 +92,8 @@ interface ProcessListViewProps {
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   archiveOnlyRemittance?:boolean;
+  /** Resumo lateral da Central de Arquivo; somente a subguia pendente usa menus abaixo dele. */
+  archivePreview?:React.ReactNode;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalDecision?:(items:ProcessTask[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalForwarding?:(ids:string[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
@@ -136,11 +138,11 @@ interface ProcessListViewProps {
 }
 
 /** Mantém os formulários montados ao recolher, preservando os dados digitados. */
-function ArchiveActionMenu({compact,title,count,children}:{compact:boolean;title:string;count:number;children:React.ReactNode}){
+function ArchiveActionMenu({compact,title,count,children}:{compact:boolean;title:string;count?:number;children:React.ReactNode}){
  if(!compact)return <>{children}</>;
  return <details className="ft-archive-action-menu min-w-0 rounded-xl border border-slate-400/40">
   <summary className="cursor-pointer px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-   <span className="ml-1 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">{title}<span className="text-[11px] font-normal tabular-nums opacity-80">({count} selecionado(s))</span></span>
+   <span className="ml-1 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-1 align-middle">{title}{count!==undefined&&<span className="text-[11px] font-normal tabular-nums opacity-80">({count} selecionado(s))</span>}</span>
   </summary>
   <div className="min-w-0 px-2 pb-2">{children}</div>
  </details>;
@@ -150,6 +152,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
   archiveOnlyRemittance=false,
+  archivePreview,
   onBulkStageAdvance,
   onBulkApprovalForwarding,
   onBulkApprovalDecision,
@@ -478,7 +481,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
 
   const reportSignatures=async(candidates:ProcessTask[]):Promise<ArchiveReportSignatures>=>archiveReportSignatures?.(candidates,archiveSignerSelection)??{sender:archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined};
-  const renderArchiveSignerSelection=()=> <div className="flex w-full flex-wrap items-end gap-2" aria-label="Responsáveis pelas assinaturas do relatório">{(['senderId','receiverId'] as const).map(key=><label key={key} className="min-w-0 flex-1 text-xs font-semibold">{key==='senderId'?'Responsável pela entrega':'Responsável pelo recebimento'}<SearchableSelect aria-label={key==='senderId'?'Responsável pela entrega do relatório':'Responsável pelo recebimento do relatório'} value={archiveSignerSelection[key]||''} disabled={archiveReportBusy||archiveDirectoryRefreshing||!archiveDirectoryReady} onChange={e=>{setArchiveSignerSelection(old=>({...old,[key]:e.target.value||undefined}));setArchiveReportStatus('');}} className="mt-1 w-full rounded border p-2 text-xs"><option value="">{key==='senderId'?'Automático: configuração ou emissor':'Automático: configuração do Arquivo'}</option>{archiveReportDirectory.filter(person=>person.active).map(person=><option key={person.id} value={person.id}>{person.name} — {person.jobTitle?.trim()||(archiveDirectoryReady?'Cargo não informado no cadastro':'Cargo aguardando atualização')}{person.id.startsWith('participant:')?' (cadastro operacional)':''}</option>)}{archiveSignerSelection[key]&&!archiveReportDirectory.some(person=>person.active&&person.id===archiveSignerSelection[key])&&<option value={archiveSignerSelection[key]} disabled>Cadastro indisponível; selecione novamente</option>}</SearchableSelect></label>)}<p className="w-full text-xs text-slate-500">Nome e cargo consultados no cadastro oficial ao emitir. Não exige login do recebedor nem confirma entrega.</p>{onRefreshArchiveDirectory&&<button type="button" disabled={archiveDirectoryRefreshing||archiveReportBusy} onClick={()=>void onRefreshArchiveDirectory()} className="rounded border px-2 py-1 text-xs disabled:opacity-50">{archiveDirectoryRefreshing?'Atualizando cadastros…':'Atualizar cadastros'}</button>}{archiveDirectoryError?<p role="alert" className="w-full text-xs text-rose-600">Não foi possível confirmar os cadastros: {archiveDirectoryError}</p>:!archiveDirectoryReady&&<p role="status" className="w-full text-xs">Aguardando confirmação do diretório no servidor.</p>}</div>;
+  const renderArchiveSignerSelection=()=> <div className="flex w-full flex-wrap items-end gap-2" aria-label="Responsáveis pelas assinaturas do relatório">{(['senderId','receiverId'] as const).map(key=><label key={key} className={archiveOnlyRemittance?"w-full min-w-0 text-xs font-semibold":"min-w-0 flex-1 text-xs font-semibold"}>{key==='senderId'?'Responsável pela entrega':'Responsável pelo recebimento'}<SearchableSelect aria-label={key==='senderId'?'Responsável pela entrega do relatório':'Responsável pelo recebimento do relatório'} value={archiveSignerSelection[key]||''} disabled={archiveReportBusy||archiveDirectoryRefreshing||!archiveDirectoryReady} onChange={e=>{setArchiveSignerSelection(old=>({...old,[key]:e.target.value||undefined}));setArchiveReportStatus('');}} className="mt-1 w-full rounded border p-2 text-xs"><option value="">{key==='senderId'?'Automático: configuração ou emissor':'Automático: configuração do Arquivo'}</option>{archiveReportDirectory.filter(person=>person.active).map(person=><option key={person.id} value={person.id}>{person.name} — {person.jobTitle?.trim()||(archiveDirectoryReady?'Cargo não informado no cadastro':'Cargo aguardando atualização')}{person.id.startsWith('participant:')?' (cadastro operacional)':''}</option>)}{archiveSignerSelection[key]&&!archiveReportDirectory.some(person=>person.active&&person.id===archiveSignerSelection[key])&&<option value={archiveSignerSelection[key]} disabled>Cadastro indisponível; selecione novamente</option>}</SearchableSelect></label>)}<p className="w-full text-xs text-slate-500">Nome e cargo consultados no cadastro oficial ao emitir. Não exige login do recebedor nem confirma entrega.</p>{onRefreshArchiveDirectory&&<button type="button" disabled={archiveDirectoryRefreshing||archiveReportBusy} onClick={()=>void onRefreshArchiveDirectory()} className="rounded border px-2 py-1 text-xs disabled:opacity-50">{archiveDirectoryRefreshing?'Atualizando cadastros…':'Atualizar cadastros'}</button>}{archiveDirectoryError?<p role="alert" className="w-full text-xs text-rose-600">Não foi possível confirmar os cadastros: {archiveDirectoryError}</p>:!archiveDirectoryReady&&<p role="status" className="w-full text-xs">Aguardando confirmação do diretório no servidor.</p>}</div>;
   const signatureDescription=(signatures:ArchiveReportSignatures)=>' | Entrega: '+(signatures.sender?signatures.sender.name+' — '+(signatures.sender.jobTitle?.trim()||'cargo não cadastrado'):'não designada')+' | Recebimento: '+(signatures.receiver?signatures.receiver.name+' — '+(signatures.receiver.jobTitle?.trim()||'cargo não cadastrado'):'não designado');
   const generatePendingArchiveGuide=async(scope:ArchiveReportScope)=>{
     if(archiveReportBusy)return;
@@ -509,8 +512,282 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   };
   const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
+  const archiveCompact=archiveOnlyRemittance&&archivePreview!==undefined;
+  const viewModeControls=(<div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
+            <button
+              type="button"
+              aria-pressed={viewMode === 'table'}
+              onClick={() => setViewMode('table')}
+              className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                viewMode === 'table' ? 'bg-indigo-700 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <TableIcon className="w-3.5 h-3.5" />
+              Tabela
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'kanban'}
+              onClick={() => setViewMode('kanban')}
+              className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                viewMode === 'kanban' ? 'bg-indigo-700 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Kanban className="w-3.5 h-3.5" />
+              Kanban
+            </button>
+            {processHub&&([["matrix","Matriz"],["timeline","Cronologia"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={viewMode===id} className="ft-navigation-tab px-3 py-1.5 text-xs rounded-md" onClick={()=>setViewMode(id)}>{label}</button>)}
+          </div>);
+  const filterPanel=(<div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
+        <div className={processHub?"ft-hub-filter-row":"contents"}><label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+          {!processHub&&"Ordenar por"}
+          <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className={archiveCompact?"w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-normal text-slate-900":"w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900"}>
+            {(enableOverdueOrder ? [...OVERDUE_ORDER_OPTIONS, ...PROCESS_ORDER_OPTIONS] : PROCESS_ORDER_OPTIONS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+          </SearchableSelect>
+        </label>
+        {processHub?<select aria-label="Categoria" className="ft-hub-category-select rounded-lg border p-2 text-xs" value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}><option value="">Categorias ({operationalTasks.length})</option>{['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=><option key={category} value={category}>{category} ({operationalTasks.filter(t=>t.category===category).length})</option>)}</select>:<>        {/* Category Filter Pills */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
+            Categoria:
+          </span>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              !filterCategory
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Todas ({tasks.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('Distrato Unilateral')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              filterCategory === 'Distrato Unilateral'
+                ? 'bg-amber-500 text-white shadow-xs'
+                : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Distrato Unilateral ({tasks.filter((t) => t.category === 'Distrato Unilateral').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('Distrato Bilateral')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              filterCategory === 'Distrato Bilateral'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+            }`}
+          >
+            <Building className="w-3.5 h-3.5" />
+            Distrato Bilateral ({tasks.filter((t) => t.category === 'Distrato Bilateral').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('Acordo Jurídico')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              filterCategory === 'Acordo Jurídico'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100'
+            }`}
+          >
+            <Gavel className="w-3.5 h-3.5" />
+            Acordo Jurídico ({tasks.filter((t) => t.category === 'Acordo Jurídico').length})
+          </button>
+        </div>
+
+</>}
+        <div className={processHub?"contents":archiveCompact?"grid grid-cols-1 gap-2":"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"}>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar processo, cliente, CPF..."
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <SearchableSelect
+              value={filterStage}
+              onChange={(e) => setFilterStage(e.target.value)}
+              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">Todas as Etapas</option><option value="__conferencia">Em conferência (etapas reconhecidas)</option><option value="__pagamento_andamento">Pagamento em andamento (etapas reconhecidas)</option><option value="__cancelados">Cancelados (todas as etapas)</option><option value="__vistoria_vencida">Vistoria vencida</option><option value="__vistoria_pendente">Vistoria ausente ou inválida</option><option value="__sem_etapa">Etapa não localizada</option>
+              {stages.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.order}. {s.name}
+                </option>
+              ))}
+            </SearchableSelect>
+          </div>
+
+          <div>
+            <SearchableSelect
+              value={filterAssignee}
+              onChange={(e) => setFilterAssignee(e.target.value)}
+              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">Todos os Responsáveis</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.name}>
+                  {u.name} ({u.department})
+                </option>
+              ))}
+            </SearchableSelect>
+          </div>
+
+          <div>
+            <SearchableSelect
+              value={filterSLA}
+              onChange={(e) => setFilterSLA(e.target.value)}
+              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+            >
+              <option value="">Status SLA (Todos)</option><option value="pausado">SLA pausado</option><option value="sem_sla">Sem SLA aferível</option>
+              <option value="dentro_do_prazo">🟢 No Prazo (≥12h)</option>
+              <option value="proximo_do_vencimento">🟡 Próximo do Vencimento (4–12h)</option>
+              <option value="vencendo">🟠 Vencendo (&lt; 4h)</option>
+              <option value="prazo_vencido">🔴 PRAZO VENCIDO (Total)</option>
+              <option value="vencidos_24h">⛔ Vencidos há 24h ou mais</option>
+              <option value="vencidos_48h">🔥 Vencidos há 48h ou mais</option>
+            </SearchableSelect>
+          </div>
+        </div>
+
+        <div className={processHub?"ft-hub-filter-actions":"flex items-center justify-between pt-1"}>
+          <button
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+          >
+            <Filter className="w-3.5 h-3.5" />
+            {processHub?(showAdvancedFilters?'Ocultar':'Mais filtros'):(showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)')}
+          </button>
+
+          {hasActiveFilters && (
+            <button
+              onClick={resetFilters}
+              className="text-xs font-semibold text-rose-600 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {processHub?"Limpar":"Limpar Todos os Filtros"}
+            </button>
+          )}
+        </div>
+
+        </div>{showAdvancedFilters && (
+          <div className={archiveCompact?"pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2":"pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"}>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Empreendimento</label>
+              <SearchableSelect
+                value={filterEnterprise}
+                onChange={(e) => setFilterEnterprise(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todos</option>
+                {enterprises.map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Quadra</label>
+              <input
+                type="text"
+                value={filterQuadra}
+                onChange={(e) => setFilterQuadra(e.target.value)}
+                placeholder="Ex: Qd 14"
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Lote</label>
+              <input
+                type="text"
+                value={filterLote}
+                onChange={(e) => setFilterLote(e.target.value)}
+                placeholder="Ex: Lt 08"
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Prioridade</label>
+              <SearchableSelect
+                value={filterPriority}
+                onChange={(e) => setFilterPriority(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todas</option>
+                <option value="baixa">Baixa</option>
+                <option value="normal">Normal</option>
+                <option value="alta">Alta</option>
+                <option value="urgente">Urgente</option>
+              </SearchableSelect>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Departamento</label>
+              <SearchableSelect
+                value={filterDepartment}
+                onChange={(e) => setFilterDepartment(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todos</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">SPE / Construtora</label>
+              <SearchableSelect
+                value={filterSpe}
+                onChange={(e) => setFilterSpe(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todas</option>
+                {spes.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+          </div>
+        )}
+      </div>);
+  const archiveActions=(<div className={archiveOnlyRemittance?"ft-archive-stacked-menus flex min-w-0 flex-col gap-2":"contents"}>{onBulkStageAdvance&&<ArchiveActionMenu compact={archiveOnlyRemittance} title="Avançar etapa em lote" count={visibleSelection.length}><section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
+        {!archiveOnlyRemittance&&<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>}
+        <div className={archiveCompact?"flex flex-col gap-2":"flex flex-wrap items-end gap-3"}>
+          <label className="min-w-0 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
+          <label className={archiveCompact?"min-w-0 text-xs font-semibold text-slate-700":"min-w-44 flex-[2] text-xs font-semibold text-slate-700"}>Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
+          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
+        </div>
+        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
+        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
+      </section></ArchiveActionMenu>}
+      {onForwardProcesses&&<><ArchiveActionMenu compact={archiveOnlyRemittance} title="Encaminhar processos para o Arquivo" count={visibleSelection.length}><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} compactHeading={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/></ArchiveActionMenu><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}</div>);
+  const pendingReportControls=(<section className="flex flex-wrap items-center gap-2" aria-label="Relatório de processos pendentes de envio">
+            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={archiveReportBusy||!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
+            <button type="button" disabled={archiveReportBusy||!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
+          </section>);
+  const archivePendingReport=(<ArchiveActionMenu compact={true} title="Protocolos, responsáveis e visualização" count={visibleSelection.length}>{pendingReportControls}<div className="mt-2 flex flex-wrap items-center gap-2">{viewModeControls}</div></ArchiveActionMenu>);
   return (
-    <div className={processHub?"ft-process-hub space-y-2 pb-12":"space-y-4 pb-12"}>
+    <div className={archiveCompact?"ft-archive-workspace grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]":"contents"}>
+    <div className={processHub?"ft-process-hub space-y-2 pb-12":archiveCompact?"min-w-0 space-y-2 pb-12":"space-y-4 pb-12"}>
       {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
       {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -661,21 +938,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>}
       </section>}
-      <div className={archiveOnlyRemittance?"ft-archive-stacked-menus flex min-w-0 flex-col gap-2":"contents"}>
-      {onBulkStageAdvance&&<ArchiveActionMenu compact={archiveOnlyRemittance} title="Avançar etapa em lote" count={visibleSelection.length}><section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
-        {!archiveOnlyRemittance&&<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>}
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
-          <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
-          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
-        </div>
-        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
-        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
-      </section></ArchiveActionMenu>}
-      {onForwardProcesses&&<><ArchiveActionMenu compact={archiveOnlyRemittance} title="Encaminhar processos para o Arquivo" count={visibleSelection.length}><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} compactHeading={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/></ArchiveActionMenu><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
-      </div>
+      {!archiveCompact&&archiveActions}
 </>}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+      <div className={archiveCompact?"min-w-0 rounded-xl border border-slate-200 bg-white p-3":"flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs"}>
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <Layers className="w-5 h-5 text-indigo-600" />
@@ -686,7 +951,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+        <div className={archiveCompact?"hidden":"flex flex-wrap items-center gap-2 self-end sm:self-auto"}>
           {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
             title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -742,36 +1007,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             </button>
           </section>}
 </>}
-          {archiveOnlyRemittance&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório de processos pendentes de envio">
-            {archiveReportSignatures?renderArchiveSignerSelection():archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={archiveReportBusy||!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
-            <button type="button" disabled={archiveReportBusy||!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
-          </section>}
-          <div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
-            <button
-              type="button"
-              aria-pressed={viewMode === 'table'}
-              onClick={() => setViewMode('table')}
-              className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                viewMode === 'table' ? 'bg-indigo-700 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <TableIcon className="w-3.5 h-3.5" />
-              Tabela
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'kanban'}
-              onClick={() => setViewMode('kanban')}
-              className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                viewMode === 'kanban' ? 'bg-indigo-700 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Kanban className="w-3.5 h-3.5" />
-              Kanban
-            </button>
-            {processHub&&([["matrix","Matriz"],["timeline","Cronologia"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={viewMode===id} className="ft-navigation-tab px-3 py-1.5 text-xs rounded-md" onClick={()=>setViewMode(id)}>{label}</button>)}
-          </div>
+          {!archiveCompact&&<>{archiveOnlyRemittance&&pendingReportControls}{viewModeControls}</>}
         </div>
       </div>
 
@@ -957,236 +1193,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {(enableArchiveReport||archiveOnlyRemittance)&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
-      <div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
-        <div className={processHub?"ft-hub-filter-row":"contents"}><label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
-          {!processHub&&"Ordenar por"}
-          <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className="w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900">
-            {(enableOverdueOrder ? [...OVERDUE_ORDER_OPTIONS, ...PROCESS_ORDER_OPTIONS] : PROCESS_ORDER_OPTIONS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-          </SearchableSelect>
-        </label>
-        {processHub?<select aria-label="Categoria" className="ft-hub-category-select rounded-lg border p-2 text-xs" value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}><option value="">Categorias ({operationalTasks.length})</option>{['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=><option key={category} value={category}>{category} ({operationalTasks.filter(t=>t.category===category).length})</option>)}</select>:<>        {/* Category Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
-            Categoria:
-          </span>
-          <button
-            type="button"
-            onClick={() => setFilterCategory('')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-              !filterCategory
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Todas ({tasks.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterCategory('Distrato Unilateral')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-              filterCategory === 'Distrato Unilateral'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
-            }`}
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Distrato Unilateral ({tasks.filter((t) => t.category === 'Distrato Unilateral').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterCategory('Distrato Bilateral')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-              filterCategory === 'Distrato Bilateral'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-            }`}
-          >
-            <Building className="w-3.5 h-3.5" />
-            Distrato Bilateral ({tasks.filter((t) => t.category === 'Distrato Bilateral').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterCategory('Acordo Jurídico')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-              filterCategory === 'Acordo Jurídico'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100'
-            }`}
-          >
-            <Gavel className="w-3.5 h-3.5" />
-            Acordo Jurídico ({tasks.filter((t) => t.category === 'Acordo Jurídico').length})
-          </button>
-        </div>
-
-</>}
-        <div className={processHub?"contents":"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"}>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar processo, cliente, CPF..."
-              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div>
-            <SearchableSelect
-              value={filterStage}
-              onChange={(e) => setFilterStage(e.target.value)}
-              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">Todas as Etapas</option><option value="__conferencia">Em conferência (etapas reconhecidas)</option><option value="__pagamento_andamento">Pagamento em andamento (etapas reconhecidas)</option><option value="__cancelados">Cancelados (todas as etapas)</option><option value="__vistoria_vencida">Vistoria vencida</option><option value="__vistoria_pendente">Vistoria ausente ou inválida</option><option value="__sem_etapa">Etapa não localizada</option>
-              {stages.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.order}. {s.name}
-                </option>
-              ))}
-            </SearchableSelect>
-          </div>
-
-          <div>
-            <SearchableSelect
-              value={filterAssignee}
-              onChange={(e) => setFilterAssignee(e.target.value)}
-              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">Todos os Responsáveis</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.name}>
-                  {u.name} ({u.department})
-                </option>
-              ))}
-            </SearchableSelect>
-          </div>
-
-          <div>
-            <SearchableSelect
-              value={filterSLA}
-              onChange={(e) => setFilterSLA(e.target.value)}
-              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
-            >
-              <option value="">Status SLA (Todos)</option><option value="pausado">SLA pausado</option><option value="sem_sla">Sem SLA aferível</option>
-              <option value="dentro_do_prazo">🟢 No Prazo (≥12h)</option>
-              <option value="proximo_do_vencimento">🟡 Próximo do Vencimento (4–12h)</option>
-              <option value="vencendo">🟠 Vencendo (&lt; 4h)</option>
-              <option value="prazo_vencido">🔴 PRAZO VENCIDO (Total)</option>
-              <option value="vencidos_24h">⛔ Vencidos há 24h ou mais</option>
-              <option value="vencidos_48h">🔥 Vencidos há 48h ou mais</option>
-            </SearchableSelect>
-          </div>
-        </div>
-
-        <div className={processHub?"ft-hub-filter-actions":"flex items-center justify-between pt-1"}>
-          <button
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-          >
-            <Filter className="w-3.5 h-3.5" />
-            {processHub?(showAdvancedFilters?'Ocultar':'Mais filtros'):(showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)')}
-          </button>
-
-          {hasActiveFilters && (
-            <button
-              onClick={resetFilters}
-              className="text-xs font-semibold text-rose-600 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {processHub?"Limpar":"Limpar Todos os Filtros"}
-            </button>
-          )}
-        </div>
-
-        </div>{showAdvancedFilters && (
-          <div className="pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Empreendimento</label>
-              <SearchableSelect
-                value={filterEnterprise}
-                onChange={(e) => setFilterEnterprise(e.target.value)}
-                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-              >
-                <option value="">Todos</option>
-                {enterprises.map((e) => (
-                  <option key={e} value={e}>
-                    {e}
-                  </option>
-                ))}
-              </SearchableSelect>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Quadra</label>
-              <input
-                type="text"
-                value={filterQuadra}
-                onChange={(e) => setFilterQuadra(e.target.value)}
-                placeholder="Ex: Qd 14"
-                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Lote</label>
-              <input
-                type="text"
-                value={filterLote}
-                onChange={(e) => setFilterLote(e.target.value)}
-                placeholder="Ex: Lt 08"
-                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Prioridade</label>
-              <SearchableSelect
-                value={filterPriority}
-                onChange={(e) => setFilterPriority(e.target.value)}
-                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-              >
-                <option value="">Todas</option>
-                <option value="baixa">Baixa</option>
-                <option value="normal">Normal</option>
-                <option value="alta">Alta</option>
-                <option value="urgente">Urgente</option>
-              </SearchableSelect>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Departamento</label>
-              <SearchableSelect
-                value={filterDepartment}
-                onChange={(e) => setFilterDepartment(e.target.value)}
-                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-              >
-                <option value="">Todos</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </SearchableSelect>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">SPE / Construtora</label>
-              <SearchableSelect
-                value={filterSpe}
-                onChange={(e) => setFilterSpe(e.target.value)}
-                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-              >
-                <option value="">Todas</option>
-                {spes.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </SearchableSelect>
-            </div>
-          </div>
-        )}
-      </div>
+      {!archiveCompact&&filterPanel}
 
       {!processHub&&<>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
        <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
@@ -1678,6 +1685,15 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>
       )}
+    </div>
+    {archiveCompact&&<aside aria-label="Resumo do processo e menus do Arquivo" className="min-w-0 space-y-2">
+      {archivePreview}
+      <div className="ft-archive-stacked-menus flex min-w-0 flex-col gap-2">
+        {archiveActions}
+        {archivePendingReport}
+        <ArchiveActionMenu compact={true} title={hasActiveFilters?"Filtros e ordenação · ativos":"Filtros e ordenação"}>{filterPanel}</ArchiveActionMenu>
+      </div>
+    </aside>}
     </div>
   );
 };

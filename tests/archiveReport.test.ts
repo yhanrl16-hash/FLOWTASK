@@ -127,9 +127,15 @@ assert.equal(pending.remittances.length,0);
 assert.ok(archivePanel.includes('Gerar relatório de pendentes (PDF)'));
 assert.ok(archivePanel.includes('Relatório dos selecionados'));
 const pendingControls=archivePanel.indexOf('aria-label="Relatório de processos pendentes de envio"');
-const pendingOutsideHub=archivePanel.indexOf('</>}\n          {archiveOnlyRemittance&&<section');
-assert.ok(pendingOutsideHub>=0&&pendingControls>pendingOutsideHub,'Controles de pendentes fora do menu condicional Process Hub');
-assert.ok(pendingControls<archivePanel.indexOf('aria-label="Modo de visualização dos processos"'));
+assert.ok(pendingControls>=0,'Controles de pendentes continuam disponíveis');
+assert.ok(archivePanel.includes('archiveOnlyRemittance&&pendingReportControls'));
+assert.ok(archivePanel.includes('{pendingReportControls}<div className="mt-2 flex flex-wrap items-center gap-2">{viewModeControls}</div>'));
+assert.ok(archivePanel.includes('const archiveCompact=archiveOnlyRemittance&&archivePreview!==undefined;'));
+const archiveSidebar=archivePanel.slice(archivePanel.indexOf('aria-label="Resumo do processo e menus do Arquivo"'));
+assert.ok(archiveSidebar.indexOf('{archivePreview}')<archiveSidebar.indexOf('{archiveActions}'));
+assert.ok(archiveSidebar.indexOf('{archiveActions}')<archiveSidebar.indexOf('{archivePendingReport}'));
+assert.ok(archiveSidebar.includes('Filtros e ordenação'));
+assert.ok(app.includes("archivePreview={archiveTab==='pending'?archiveProcessPreview:undefined}"));
 assert.ok(archivePanel.includes("generatePendingArchiveGuide('filtered')")&&archivePanel.includes("generatePendingArchiveGuide('selected')"));
 assert.ok(archivePanel.includes('exportPendingArchiveGuidePdf(candidates,stages,scope'));
 
