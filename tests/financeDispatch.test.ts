@@ -27,6 +27,13 @@ assert.doesNotThrow(()=>assertFinanceDispatch(sent,stages,'batch1'));
 assert.throws(()=>assertFinanceDispatch({...ready,processNumber:''},stages,'batch2'),/número/);
 const incomplete={...ready,paymentEntries:[{id:'split-1',sourceId:'refund:1',parcel:'1',purpose:'Provisionado',amountCents:5000,status:'programado',plannedDate:'2027-02-03',processNumber:'PG-TESTE',paidDate:'',proof:''}]} as ProcessTask;
 assert.equal(financeDispatchEligible(incomplete,stages),false,'Vínculo parcial não usa espelho antigo');
+const chargesOnly={...ready,id:'charges-only',adminCancellationData:undefined,
+ distratoData:{paidPrincipalAmount:1000,totalPaidAmount:1000,retentionPercentage:50,calculatedRetentionAmount:500,outstandingIptuAmount:200,outstandingSaleCostsAmount:300,totalToReceive:0},
+ paymentAllocations:{iptu:{paymentDate:'2027-02-03',paymentProcessNumber:'PG-IPTU'},costs:{paymentDate:'2027-02-04',paymentProcessNumber:'PG-CUSTAS'}}
+} as unknown as ProcessTask;
+assert.equal(financeDispatchAmount(chargesOnly),500,'IPTU e custas positivos mesmo sem restituição');
+assert.equal(financeDispatchEligible(chargesOnly,stages),true);
+assert.equal(financeDispatchEligible({...chargesOnly,paymentAllocations:{...chargesOnly.paymentAllocations,costs:{paymentDate:'',paymentProcessNumber:'PG-CUSTAS'}}},stages),false,'Todas as destinações precisam de cadastro completo');
 const pdf=createFinanceDispatchPdf([ready,zero,sent],stages,{issuedAt:new Date('2026-12-04T12:00:00Z')}).output();
 assert.ok(pdf.includes('FIX URBANISMO'));
 assert.ok(pdf.includes('PROC-001'));
