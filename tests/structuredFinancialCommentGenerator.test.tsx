@@ -8,7 +8,7 @@ import {CommentGeneratorView} from '../src/components/CommentGeneratorView';
 import {StructuredFinancialCommentGenerator} from '../src/components/StructuredFinancialCommentGenerator';
 import {
  STRUCTURED_COMMENT_MODEL_IDS,isStructuredCommentModel,structuredCommentTemplate,
- structuredCommentKeys,structuredCommentGroups,buildStructuredComment,structuredProcessCommentValues
+ structuredCommentKeys,structuredCommentGroups,buildStructuredComment,structuredProcessCommentValues,buildCompactStructuredComment
 } from '../src/utils/structuredFinancialComments';
 
 // MODELO DE COMENTARIOS.rtf: somente os padrões genéricos, sem dados pessoais,
@@ -110,6 +110,34 @@ assert.equal(unknown.fields['VALOR TOTAL'],'');
 assert.ok(unknown.notice);
 const judicial=structuredProcessCommentValues({category:'Acordo Jurídico',agreementData:{netAmountToReceive:500}} as ProcessTask,'sentence_payment');
 assert.equal(judicial.fields['VALOR TOTAL'],'500,00');
+
+// O estúdio não reutiliza extensos manuais antigos e não insere quebras.
+const compact=buildCompactStructuredComment({
+ template:'VALOR R$ [VALOR TOTAL] ([VALOR POR EXTENSO])\r\nEM [QUANTIDADE] ([QUANTIDADE POR EXTENSO])\n[DESCRIÇÃO DAS PARCELAS]',
+ automatic:{'VALOR TOTAL':'125,00','QUANTIDADE':'99','VALOR POR EXTENSO':'ERRADO'},
+ edits:{'VALOR POR EXTENSO':'ANTIGO','QUANTIDADE':'999','QUANTIDADE POR EXTENSO':'ANTIGO','DESCRIÇÃO DAS PARCELAS':'ANTIGO'},
+ installments:[{id:'p1',number:1,dueDate:'2027-02-05',amount:'100,00'},{id:'p2',number:2,dueDate:'2027-02-06',amount:'25,00'}]
+});
+assert.deepEqual(compact.issues,[]);
+assert.deepEqual(compact.missing,[]);
+assert.doesNotMatch(compact.text,/[\r\n\u2028\u2029]|ANTIGO|ERRADO/);
+assert.match(compact.text,/CENTO E VINTE E CINCO REAIS/);
+assert.match(compact.text,/EM 2 \(DOIS\)/);
+assert.match(compact.text,/PARC\. 1: 05\/02\/2027 DE R\$ 100,00 - PARC\. 2: 06\/02\/2027 DE R\$ 25,00/);
+assert.equal(gross.installments?.length,3);
+assert.deepEqual(gross.installments?.map(row=>row.purpose),['IPTU / Taxas','Custas','Restituição']);
+assert.equal(gross.installments?.[1].dueDate,'2027-02-04');
+assert.equal(undated.installments?.[1].dueDate,'');
+const linkedHtml=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="unilateral_with"
+ modelLabel="RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS" userId="test-compact" task={{...grossTask,id:'synthetic',processNumber:'TEST-01'}}/>);
+assert.match(linkedHtml,/ft-simulation-compact-studio/);
+assert.match(linkedHtml,/lg:grid-cols-\[minmax\(0,3fr\)_minmax\(0,2fr\)\]/);
+assert.match(linkedHtml,/aria-label="Vencimento da parcela 1"/);
+assert.match(linkedHtml,/aria-label="Valor da parcela 2"/);
+assert.doesNotMatch(linkedHtml,/<(?:input|textarea)[^>]*aria-label="Valor por extenso"/);
+assert.doesNotMatch(linkedHtml,/<(?:input|textarea)[^>]*aria-label="Quantidade por extenso"/);
+assert.doesNotMatch(linkedHtml,/<(?:input|textarea)[^>]*aria-label="Descrição das parcelas e vencimentos"/);
+assert.match(linkedHtml,/whitespace-nowrap/);
 
 const html=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="refund_with"
  modelLabel="RESTITUIÇÃO COM IPTU" userId="test-no-process"/>);
