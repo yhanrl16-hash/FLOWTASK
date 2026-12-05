@@ -179,6 +179,11 @@ assert.ok(pendingExternalPdf.includes('RECEBEDOR SEM LOGIN')&&pendingExternalPdf
 assert.ok(archivePanel.includes('await reportSignatures(candidates)'));
 
 const archivePdfSource=readFileSync('src/utils/archiveReport.ts','utf8');
+// As duas identificações devem ficar abaixo da linha e na mesma altura.
+assert.ok(archivePdfSource.includes('const signatureTitleY=lineY+6;'));
+assert.ok(archivePdfSource.includes("doc.text('RESPONSÁVEL PELA ENTREGA',left+blockWidth/2,signatureTitleY"));
+assert.ok(archivePdfSource.includes("doc.text('RESPONSÁVEL PELO RECEBIMENTO',right+blockWidth/2,signatureTitleY"));
+assert.ok(!archivePdfSource.includes("doc.text('RESPONSÁVEL PELO RECEBIMENTO',right+blockWidth/2,lineY-"));
 assert.ok(archivePdfSource.includes('const step=3.4'));
 assert.ok(archivePdfSource.includes('drawLines(column.names,column.x,nameY)'));
 assert.ok(archivePdfSource.includes('drawLines(column.jobs,column.x,jobY)'));
