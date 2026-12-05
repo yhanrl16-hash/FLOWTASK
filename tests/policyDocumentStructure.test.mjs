@@ -31,3 +31,8 @@ assert.match(reader,/section\.preamble\.map/);
 assert.match(reader,/section\.declarations\.map/);
 assert.match(reader,/topic\.clauseNumber \? topic\.heading/);
 assert.match(gate,/Declaro minha concordância expressa com o Termo de Adesão/);
+
+const deploy=read('.github/workflows/deploy-firestore-rules.yml');
+assert.ok(deploy.includes("src/content/flowtaskPolicies.ts"),'Deploy deve ler a versão vigente');
+assert.ok(deploy.includes('rules.split(version).length-1!==4'),'Deploy deve bloquear divergência dos quatro identificadores');
+assert.ok(!deploy.includes("'2026-10-22-01'"),'Deploy não deve exigir versão histórica fixa');
