@@ -94,3 +94,10 @@ const reachedWithPending=task('payment-reached-pending',{currentStageId:payment.
 const paymentRisks=buildFlowIntelligence([reached,past,future,reachedWithPending],stages,now);
 assert.deepEqual(paymentRisks.risks.filter(r=>r.kind==='payment').map(r=>r.taskId),[future.id]);
 assert.ok(paymentRisks.risks.some(r=>r.taskId===reachedWithPending.id&&r.kind==='pending'),'Outras pendências permanecem');
+
+const reworked=task('reworked',{history:[{id:'c1',timestamp:'2026-11-24T12:00:00Z',user:'Teste',previousStageName:'Revisão',newStageName:'Em Correção',reason:'Teste'}]});
+const repeated=task('repeated',{timers:[{id:'r1',stageId:'review'},{id:'r2',stageId:'review'}] as ProcessTask['timers']});
+const correctionAnalytics=buildAdvancedFlowAnalytics([reworked,repeated],stages,now);
+assert.equal(correctionAnalytics.rework,1);
+assert.equal(correctionAnalytics.processSamples,2);
+assert.equal(correctionAnalytics.rework,correctionAnalytics.metrics.reworkCount);
