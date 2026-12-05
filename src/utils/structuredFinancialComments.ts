@@ -151,6 +151,12 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  // Quando não há IPTU ou custas, a numeração começa em 1; quando há
  // destinações, conservar a identidade 1=IPTU, 2=custas e 3+=titular.
  const noCharges=!parcels.some(row=>row.number<=2);
+ // O saldo destinado ao titular só é apresentado quando a distribuição
+ // completa fecha; não reutilizar o bruto como restituição.
+ if(!noCharges&&!fields['PARCELAS DESTINADAS AO TITULAR']){
+  const refundCents=parcels.filter(row=>row.number>=3).reduce((total,row)=>total+row.amountCents,0);
+  if(refundCents>0)fields['PARCELAS DESTINADAS AO TITULAR']='R$ '+money(refundCents/100);
+ }
  fields['QUANTIDADE']=String(parcels.length);
  fields['QUANTIDADE POR EXTENSO']=integerExtenso(parcels.length).toUpperCase();
  fields['DESCRIÇÃO DAS PARCELAS']=parcels.map((row,index)=>
