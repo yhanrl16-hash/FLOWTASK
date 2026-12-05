@@ -128,7 +128,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
     <FlowtaskLoading />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
     <p className="mt-3 text-sm font-semibold text-indigo-100">Validando seu acesso...</p>
-    <p className="mt-1 text-xs text-slate-300">Verificando autenticação e permissões do usuário.</p>
+    <p className="mt-1 text-xs text-slate-300">Verificando autenticação e permissões do usuário.</p><a className="block rounded-lg border border-amber-400 px-3 py-2 text-center text-sm font-semibold" href="https://flowtask-guardian.yhanrl16.workers.dev/" target="_blank" rel="noopener noreferrer">Acesso emergencial Guardian (autorização separada)</a>
   </section>
 </main>;
  if(mustChangePassword)return <UsernamePasswordChangeGate onComplete={async next=>{
@@ -145,7 +145,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
    <h1 className="text-xl font-bold">Limite de utilização do Firestore atingido</h1>
    <p className="text-sm">Autenticação Firebase realizada. A autorização operacional ainda não pôde ser confirmada.</p>
    <p className="text-sm text-slate-200">{bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='verified'?'Referência de identidade confirmada no Realtime Database.':bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='loading'?'Consultando referência de identidade no Realtime Database…':'Referência de identidade de contingência indisponível.'}</p>
-   <p className="text-xs text-slate-300">A referência não substitui o perfil ativo, o departamento, as permissões ou o aceite das políticas. Nenhum processo ou dado administrativo é liberado sem as verificações oficiais.</p>
+   <p className="text-xs text-slate-300">A referência não substitui o perfil ativo, o departamento, as permissões ou o aceite das políticas. Nenhum processo ou dado administrativo é liberado sem as verificações oficiais.</p><a className="block rounded-lg border border-amber-400 px-3 py-2 text-center text-sm font-semibold" href="https://flowtask-guardian.yhanrl16.workers.dev/" target="_blank" rel="noopener noreferrer">Acesso emergencial Guardian (autorização separada)</a>
    <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>setVersion(v=>v+1)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold">Verificar acesso novamente</button><button type="button" disabled={busy} onClick={()=>void action(exitAccount)} className="rounded-lg border border-slate-500 px-4 py-2 text-sm">Sair da conta</button></div>
   </section>
  </main>;
@@ -204,7 +204,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   <input type="checkbox" checked={loginTermsAccepted} onChange={e=>setLoginTermsAccepted(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-blue-800" aria-label="Li e estou de acordo com os termos e a política de privacidade" />
   <span>Li e estou de acordo com o <button type="button" onClick={()=>setShowLoginPolicies(true)} className="font-semibold text-blue-700 underline hover:text-blue-900">Termo de Uso e Política de Privacidade</button>.</span>
  </label>}
- {!auth.currentUser&&<button disabled={busy||!loginTermsAccepted} onClick={()=>action(loginGoogle)} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60">Entrar com Google</button>}
+ <p className="text-xs text-slate-600">Em caso de indisponibilidade técnica, o Guardian possui autorização separada e não substitui as permissões normais.</p><a className="block rounded-lg border border-amber-400 px-3 py-2 text-center text-sm font-semibold" href="https://flowtask-guardian.yhanrl16.workers.dev/" target="_blank" rel="noopener noreferrer">Acesso emergencial Guardian (autorização separada)</a>{!auth.currentUser&&<button disabled={busy||!loginTermsAccepted} onClick={()=>action(loginGoogle)} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60">Entrar com Google</button>}
  {auth.currentUser&&<div className="space-y-2"><p className="break-all text-xs text-slate-600">{usernameFromAuthEmail(auth.currentUser.email)?'Usuário: '+usernameFromAuthEmail(auth.currentUser.email):auth.currentUser.email}</p><button className="w-full rounded-lg bg-blue-700 p-3 text-sm font-bold text-white" onClick={()=>action(async()=>{await auth.currentUser?.reload();setVersion(v=>v+1);})}>Já confirmei / verificar acesso novamente</button>{!auth.currentUser.emailVerified&&<button className="text-xs text-blue-700" onClick={()=>action(async()=>{await sendEmailVerification(auth.currentUser!);setMessage('Verificação reenviada.');})}>Reenviar verificação</button>}<button className="block text-sm text-slate-600" onClick={()=>action(exitAccount)}>Sair / trocar conta</button></div>}
 
  {auth.currentUser&&<button type="button" onClick={()=>setShowLoginPolicies(true)} className="w-full rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50">Ler Termos de Uso, Privacidade e Segurança</button>}
