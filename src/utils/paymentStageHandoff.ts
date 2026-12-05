@@ -1,4 +1,5 @@
 import type {Stage} from '../types';
+import {isArchiveFinanceStage} from './archiveStageCatalog';
 
 export type PaymentStageDetails = {
   /** Data prevista do pagamento, no formato YYYY-MM-DD. */
@@ -9,7 +10,7 @@ export type PaymentStageDetails = {
 
 /** Etapas de previsão/execução de pagamento, não etapas de liquidação já realizada. */
 export function isPaymentSchedulingStage(stage: Stage | undefined): boolean {
-  if (!stage) return false;
+  if (!stage||isArchiveFinanceStage(stage)) return false;
   if (/(?:realizad[oa]|liquidad[oa]|finalizad[oa]|conclu[ií]d[oa]|efetuad[oa]|pago)/i.test(stage.name)) return false;
   return stage.isPaymentStage === true ||
     stage.sidebarGroup === 'payments' ||
