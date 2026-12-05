@@ -3,7 +3,7 @@ import type {ProcessTask,Stage} from '../src/types';
 import {financeDispatchAmount,financeDispatchBuckets,assertFinanceDispatch,financeDispatchEligible,financeDispatchPaymentState} from '../src/utils/financeDispatch';
 import {createFinanceDispatchPdf} from '../src/utils/financeDispatchReport';
 const stages=[{id:'approved',name:'Processo Aprovado'},{id:'review',name:'Conferência'}] as Stage[];
-const base={id:'one',processNumber:'PROC-001',clientName:'Cliente teste',enterprise:'A4',quadra:'01',lote:'02',category:'Distrato Unilateral',currentStageId:'approved',approvalEffectiveRegistration:{approvedAt:'2026-12-04T12:00:00Z'},adminCancellationData:{refundBaseAmount:125.55}} as unknown as ProcessTask;
+const base={id:'one',processNumber:'PROC-001',clientName:'Cliente teste',enterprise:'A4',loteamento:'Residencial Teste (A4)',quadra:'01',lote:'02',category:'Distrato Unilateral',currentStageId:'approved',approvalEffectiveRegistration:{approvedAt:'2026-12-04T12:00:00Z'},adminCancellationData:{refundBaseAmount:125.55}} as unknown as ProcessTask;
 const archive={id:'arc-1',batchId:'arc-batch',destination:'Arquivo Geral',notes:'',sentAt:'2026-12-04T15:00:00Z',effectiveSentAt:'2026-12-04T14:00:00Z',sentById:'u',sentBy:'Operador'} as const;
 const ready={...base,remittances:[archive],paymentDate:'2027-02-03',paymentProcessNumber:'PG-TESTE'} as ProcessTask;
 assert.equal(financeDispatchEligible(base,stages),false,'Aprovação isolada não libera Financeiro');
@@ -56,6 +56,13 @@ assert.ok(!pdf.includes('PROC-001'),'Não imprimir o identificador interno da ta
 assert.ok(pdf.includes('DATA DA ENTREGA:')&&pdf.includes('DATA DE RECEBIMENTO:'));
 assert.ok(pdf.includes('HORA: ____:____'),'Protocolo pendente possui espaços para ambas as datas e horas');
 assert.ok(pdf.includes('Total de processos: 1'));
+assert.ok(pdf.includes('TITULAR')&&pdf.includes('IDENTIFICADOR')&&pdf.includes('LOTEAMENTO'));
+assert.ok(pdf.includes('QD 01 LT 02'),'Identificador preserva quadra/lote com zeros');
+assert.ok(pdf.includes('RESIDENCIAL TESTE')&&pdf.includes('(A4)'));
+assert.ok(!pdf.includes('(A4) (A4)'),'Obra não é repetida no loteamento');
+assert.ok(pdf.includes('Distrato Unilateral')||pdf.includes('Distrato')&&pdf.includes('Unilateral'));
+assert.ok(pdf.includes('125,55'),'Total financeiro permanece no rodapé');
+
 assert.throws(()=>createFinanceDispatchPdf([zero],stages),/Não há processos/);
 
 assert.deepEqual(financeDispatchPaymentState(chargesOnly).paymentReferences,['PG-IPTU','PG-CUSTAS']);
@@ -66,6 +73,7 @@ assert.equal(financeDispatchAmount(commonReference),500,'Uma referência comum n
 const delivered={...sent,remittances:[{...sent.remittances![0],effectiveSentAt:'2026-12-04T11:30:00Z'}]};
 const sentPdf=createFinanceDispatchPdf([delivered],stages,{sent:true,batchId:'batch1',issuedAt:new Date('2026-12-05T12:00:00Z'),sender:{name:'ENTREGADOR TESTE',jobTitle:'ANALISTA'},receiver:{name:'RECEBEDOR TESTE',jobTitle:'COORDENADOR'}}).output();
 assert.ok(sentPdf.includes('PG-TESTE')&&!sentPdf.includes('PROC-001'));
+assert.ok(sentPdf.includes('TITULAR')&&sentPdf.includes('IDENTIFICADOR')&&sentPdf.includes('LOTEAMENTO')&&sentPdf.includes('QD 01 LT 02'));
 assert.ok(sentPdf.includes('04/12/2026')&&sentPdf.includes('08:30'),'Horário real da entrega, em Brasília, não data de emissão');
 assert.ok(sentPdf.includes('DATA DE RECEBIMENTO:')&&sentPdf.includes('HORA: ____:____'),'Recebimento não confirmado independentemente fica em branco');
 const differentDates={...delivered,id:'another',remittances:[{...delivered.remittances[0],effectiveSentAt:'2026-12-04T11:45:00Z'}]};

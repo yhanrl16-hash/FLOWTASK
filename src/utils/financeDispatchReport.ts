@@ -5,7 +5,7 @@ import {financeDispatchPaymentState,financeDispatchBuckets,financeRemittances} f
 import {drawInstitutionalHeading,institutionalTableStyles,drawInstitutionalFooter,drawInstitutionalSignatures} from './institutionalReport';
 import {downloadPdf} from './exportDownload';
 import {currentRemittanceDay,validRecordedDelivery} from './processRemittance';
-import type {ArchiveReportSigner} from './archiveReport';
+import {archiveReportIdentifier,archiveReportLoteamento,type ArchiveReportSigner} from './archiveReport';
 
 const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export function createFinanceDispatchPdf(tasks:ProcessTask[],stages:Stage[],options:{sent?:boolean;issuedAt?:Date;sender?:ArchiveReportSigner;receiver?:ArchiveReportSigner;batchId?:string}={}){
@@ -19,8 +19,10 @@ export function createFinanceDispatchPdf(tasks:ProcessTask[],stages:Stage[],opti
  const batches=[...new Set(rows.flatMap(task=>financeRemittances(task).map(row=>row.batchId)))];
  const protocol=sent?(batchId||(batches.length===1?batches[0]:'Consultar remessas individuais')):undefined;
  const y=drawInstitutionalHeading(doc,title,{origin:'Distratos',destination:'Departamento Financeiro',issuedAt,protocol},sent?['Valores atuais dos processos; consulte a remessa original no histórico.']:[]);
- const widths=[35,65,18,11,11,42];
- autoTable(doc,{...institutionalTableStyles(),startY:y,head:[['Processo de pagamento','Cliente','Obra','QD','LT','Valor']],body:paymentRows.map(({task:t,payment})=>[payment.paymentReferences.join('; ')||'Não informado',t.clientName||'Não informado',t.enterprise||'',t.quadra||'',t.lote||'',money(payment.amountCents/100)]),columnStyles:{0:{cellWidth:35},1:{cellWidth:65},2:{cellWidth:18},3:{cellWidth:11},4:{cellWidth:11},5:{cellWidth:42,halign:'right'}},margin:{left:14,right:14,top:14,bottom:72},showHead:'everyPage',rowPageBreak:'avoid',didParseCell:({cell,column})=>{
+ // Mesma identificação cadastral do relatório do Arquivo, preservando
+ // zeros à esquerda e evitando duplicar o código da obra no loteamento.
+ const widths=[30,55,22,45,30];
+ autoTable(doc,{...institutionalTableStyles(),startY:y,head:[['Nº PROC. PGTO','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],body:paymentRows.map(({task:t,payment})=>[payment.paymentReferences.join('; ')||'Não informado',t.clientName||'Não informado',archiveReportIdentifier(t)||'Não informado',archiveReportLoteamento(t)||'Não informado',t.category||'Não informado']),columnStyles:Object.fromEntries(widths.map((cellWidth,index)=>[index,{cellWidth}])),margin:{left:14,right:14,top:14,bottom:72},showHead:'everyPage',rowPageBreak:'avoid',didParseCell:({cell,column})=>{
   const prior=doc.getFont(),size=doc.getFontSize();
   doc.setFont(cell.styles.font,cell.styles.fontStyle);doc.setFontSize(cell.styles.fontSize);
   const tw=Math.max(...cell.text.map(line=>doc.getTextWidth(line)),0);
