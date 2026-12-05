@@ -7,55 +7,304 @@ export interface PolicyTopic {
   heading: string;
   paragraphs: string[];
   bullets?: string[];
+  clauseNumber?: number;
 }
 export interface PolicySection {
   id: string;
   title: string;
   description: string;
+  shortTitle?: string;
+  preamble?: string[];
+  declarations?: string[];
   topics: PolicyTopic[];
 }
 
 export const POLICY_UPDATED_AT = '05/12/2026';
 // Aumentar este identificador quando os termos exigirem nova ciência do usuário.
 // Sincronizar o mesmo identificador nas regras do Firestore antes do deploy.
-export const POLICY_ACCEPTANCE_VERSION = '2026-12-05-01';
+export const POLICY_ACCEPTANCE_VERSION = '2026-12-05-02';
 
 export const FLOWTASK_POLICIES: PolicySection[] = [
   {
     id: 'terms',
-    title: 'Termos de Uso e Responsabilidades',
-    description: 'Condutas esperadas e utilização profissional',
+    title: "Termo de Adesão, Responsabilidade, Confidencialidade, Segurança da Informação e Uso de Sistema",
+    shortTitle: 'Termos de Uso',
+    description: 'Documento normativo institucional · Adesão obrigatória · Minuta para aprovação institucional e jurídica',
+    preamble: [
+  "O presente instrumento estabelece as condições obrigatórias para acesso, utilização, tratamento, armazenamento, compartilhamento e proteção das informações disponibilizadas no ambiente digital FLOWTASK.",
+  "A utilização da plataforma está condicionada à manifestação expressa de concordância com as disposições deste instrumento, observadas as normas legais, contratuais e institucionais aplicáveis.",
+  "A concessão de acesso ao FLOWTASK constitui autorização restrita de utilização profissional, não conferindo ao usuário direito de propriedade, reprodução, exploração econômica, distribuição ou livre disposição sobre o sistema e suas informações."
+],
+    declarations: [
+  "I. Tive acesso integral ao presente documento;",
+  "II. Compreendo as condições e os limites da autorização concedida;",
+  "III. Comprometo-me a preservar a confidencialidade, segurança e integridade das informações;",
+  "IV. Comprometo-me a utilizar o FLOWTASK exclusivamente para finalidades legítimas e autorizadas;",
+  "V. Estou ciente da possibilidade de registro e auditoria das operações, nos limites legais;",
+  "VI. Estou ciente das medidas administrativas, contratuais e legais que poderão decorrer de irregularidades comprovadas;",
+  "VII. Comprometo-me a comunicar incidentes, falhas e suspeitas de utilização indevida;",
+  "VIII. Reconheço que a cessação do acesso não extingue as obrigações de sigilo legalmente aplicáveis;",
+  "IX. Concordo com as condições de utilização estabelecidas neste instrumento."
+],
     topics: [
       {
-        heading: 'Utilização legítima',
-        paragraphs: [
-          'O FLOWTASK destina-se às atividades administrativas e contratuais autorizadas pela organização. O usuário deve inserir informações verdadeiras e pertinentes, conferir cálculos e documentos antes de decisões e respeitar as permissões concedidas.',
+        "heading": "Cláusula 1ª — Do objeto e da abrangência",
+        "paragraphs": [
+          "1.1. Este instrumento disciplina a utilização do FLOWTASK, incluindo seus módulos, funcionalidades, bancos de dados, documentos, integrações, relatórios, mecanismos de automação, códigos, interfaces e recursos tecnológicos.",
+          "1.2. Suas disposições aplicam-se a administradores, gestores, colaboradores, prestadores de serviços, desenvolvedores, operadores e demais usuários autorizados, independentemente do nível hierárquico ou perfil de acesso.",
+          "1.3. Nenhuma autorização administrativa deverá ser interpretada como permissão irrestrita para utilização dos recursos disponibilizados."
         ],
-        bullets: [
-          'É vedado utilizar a aplicação para finalidades ilícitas, discriminatórias ou incompatíveis com as atividades autorizadas.',
-          'É vedada a extração sistemática de cadastros ou relatórios sem autorização, inclusive por ferramentas automatizadas.',
-          'Documentos exportados devem ser compartilhados somente com destinatários legítimos, pelos canais apropriados.',
-          'Qualquer erro de cálculo, divergência cadastral ou suspeita de uso indevido deve ser comunicado ao responsável pelo processo ou administrador.',
-        ],
+        "clauseNumber": 1
       },
       {
-        heading: 'Cálculos, documentos e decisões',
-        paragraphs: [
-          'Simulações financeiras, relatórios e comentários gerados pelo sistema servem de apoio operacional e devem ser conferidos por responsáveis competentes antes de aprovação, comunicação ao cliente ou execução de pagamentos.',
-          'A responsabilidade pelos lançamentos e pelas decisões adotadas seguirá a legislação, as atribuições profissionais e os contratos aplicáveis. Esta política não afasta direitos legalmente assegurados aos usuários ou titulares.',
+        "heading": "Cláusula 2ª — Da natureza restrita da autorização",
+        "paragraphs": [
+          "2.1. O acesso ao FLOWTASK é pessoal, individual, intransferível, limitado às atribuições profissionais e passível de revogação.",
+          "2.2. A existência de credenciais válidas não constitui autorização para consultar, modificar, extrair ou utilizar informações estranhas às atribuições do usuário.",
+          "2.3. É expressamente vedado aproveitar falhas técnicas, permissões excessivas, inconsistências de configuração ou vulnerabilidades para acessar recursos não autorizados.",
+          "2.4. O usuário deverá comunicar imediatamente qualquer concessão indevida de privilégios ou acesso incompatível com suas responsabilidades."
         ],
+        "clauseNumber": 2
       },
       {
-        heading: 'Medidas diante do descumprimento',
-        paragraphs: [
-          'Condutas incompatíveis com as regras de segurança e uso poderão ser apuradas e resultar em restrição de acesso e outras providências administrativas, contratuais ou legais cabíveis, observando proporcionalidade, competência e garantias aplicáveis.',
+        "heading": "Cláusula 3ª — Da responsabilidade pelas credenciais",
+        "paragraphs": [
+          "3.1. O usuário deverá manter suas credenciais sob guarda e controle exclusivos, adotando medidas adequadas para impedir sua utilização por terceiros.",
+          "3.2. Constituem infrações:",
+          "I. Compartilhar senhas, tokens, códigos de autenticação ou sessões;",
+          "II. Permitir que terceiros executem operações utilizando sua identidade;",
+          "III. Utilizar credenciais pertencentes a outro usuário;",
+          "IV. Manter sessões abertas em equipamentos de acesso compartilhado sem proteção adequada;",
+          "V. Ocultar, simular ou falsificar a autoria de operações.",
+          "3.3. As operações realizadas mediante uma conta autenticada poderão ser vinculadas aos registros daquela conta para fins de auditoria e investigação, sem prejuízo da apuração da autoria efetiva.",
+          "3.4. A suspeita de comprometimento de credenciais deverá ser comunicada imediatamente, ainda que não exista confirmação de acesso indevido."
         ],
+        "clauseNumber": 3
       },
-      {"heading":"1. Acesso pessoal e limites da autorização","paragraphs":["A autorização é individual, restrita à função e à finalidade profissional atribuída. O usuário não adquire direito de acesso a todos os cadastros em razão de possuir uma conta. É obrigatório encerrar a sessão em equipamentos compartilhados e comunicar imediatamente mudanças de função ou desligamento que afetem o acesso."],"bullets":["É proibido emprestar contas, utilizar identidade de terceiros, ocultar autoria de atos ou aprovar operações fora da competência atribuída.","É proibido contornar controles de acesso, inclusive mediante integrações, scripts, modo de contingência ou restauração de cópias."]},
-      {"heading":"2. Sigilo profissional e uso de informações","paragraphs":["Cadastros, contratos, documentos financeiros, comentários, relatórios e registros de acesso devem ser tratados como informações restritas, salvo autorização formal ou obrigação legal. O dever de confidencialidade subsiste após o encerramento do acesso, nos limites legais e contratuais."],"bullets":["Não enviar dados para e-mail pessoal, mensageiros, armazenamento particular ou serviços externos de inteligência artificial sem autorização institucional e avaliação de proteção de dados.","Não fotografar telas, copiar bases, exportar em massa, divulgar credenciais ou reutilizar informações para finalidade particular sem autorização legítima.","Não utilizar registros reais em demonstrações, testes ou solicitações técnicas quando dados sintéticos ou anonimizados forem suficientes."]},
-      {"heading":"3. Integridade, conferência e rastreabilidade","paragraphs":["O usuário deve verificar a identificação do cliente e imóvel, os documentos de origem e os valores antes de concluir, aprovar, encaminhar ou exportar processos. A automação não substitui a conferência profissional exigida. Erros devem ser corrigidos por procedimento autorizado, preservando histórico e evidências."],"bullets":["Não inserir registros falsos, adulterar datas ou aprovações, omitir divergências relevantes, excluir evidências ou manipular registros de auditoria.","Não realizar pagamentos, alterações de titularidade ou comunicações externas apenas com base em uma sugestão automática não conferida."]},
-      {"heading":"4. Apuração, suspensão e responsabilização","paragraphs":["Diante de risco concreto de acesso irregular ou incidente, a administração competente poderá restringir preventivamente o acesso pelo tempo necessário à contenção e à apuração. A medida deve ser proporcional, documentada e revista quando cessar o risco.","Eventual responsabilidade administrativa, disciplinar, contratual, civil ou penal depende das circunstâncias, da legislação, da competência e do procedimento aplicável. Não há multa automática, presunção de culpa ou renúncia a direitos por meio do aceite."]},
-      {"heading":"5. Disponibilidade, contingência e encerramento","paragraphs":["A plataforma pode sofrer manutenção ou indisponibilidade. A contingência deve utilizar somente meios autorizados, sem contornar autenticação ou ampliar acesso aos dados. Não se garante continuidade ininterrupta ou ausência absoluta de falhas.","A recusa das condições de uso impede o ingresso na plataforma; não extingue direitos do titular, obrigações legais de conservação ou canais de atendimento. A ciência da política de privacidade não equivale a autorização irrestrita de tratamento."]},
+      {
+        "heading": "Cláusula 4ª — Do sigilo e da confidencialidade",
+        "paragraphs": [
+          "4.1. São consideradas informações de acesso restrito, quando não legitimamente públicas: dados pessoais e cadastrais de clientes; informações contratuais e imobiliárias; dados financeiros, tributários e patrimoniais; documentos, acordos e processos administrativos; relatórios internos e indicadores operacionais; estratégias, procedimentos e fluxos de trabalho; configurações de segurança; códigos-fonte e documentação técnica protegidos; credenciais e informações de infraestrutura; registros de auditoria, comunicações e históricos.",
+          "4.2. O usuário obriga-se a preservar a confidencialidade das informações às quais obtiver acesso em razão de suas atividades.",
+          "4.3. A obrigação de sigilo permanece após o desligamento, encerramento contratual, revogação de acesso ou descontinuidade da utilização do FLOWTASK, enquanto subsistir a natureza confidencial da informação e nos limites legais aplicáveis.",
+          "4.4. O dever de confidencialidade não impede comunicações legalmente obrigatórias, denúncias legítimas ou o exercício regular de direitos perante autoridades competentes."
+        ],
+        "clauseNumber": 4
+      },
+      {
+        "heading": "Cláusula 5ª — Da proibição de extração e transferência indevida",
+        "paragraphs": [
+          "5.1. É expressamente proibida, sem autorização legítima:",
+          "I. A extração integral ou parcial de bancos de dados;",
+          "II. A realização de exportações em massa;",
+          "III. A transferência de documentos para contas pessoais;",
+          "IV. O armazenamento de informações em dispositivos ou serviços particulares;",
+          "V. A captura de telas para finalidades não autorizadas;",
+          "VI. A utilização de dados em ferramentas externas de inteligência artificial;",
+          "VII. A comercialização, cessão, distribuição ou disponibilização de informações restritas;",
+          "VIII. A manutenção de cópias particulares após a cessação da autorização de acesso.",
+          "5.2. A disponibilidade técnica de uma funcionalidade de exportação não representa autorização irrestrita para sua utilização.",
+          "5.3. O usuário permanece responsável pela destinação legítima dos arquivos que exportar ou receber, observadas suas atribuições e as responsabilidades institucionais."
+        ],
+        "clauseNumber": 5
+      },
+      {
+        "heading": "Cláusula 6ª — Da propriedade intelectual e proteção do sistema",
+        "paragraphs": [
+          "6.1. O código-fonte, identidade visual, elementos gráficos, documentação, materiais originais e demais componentes protegidos do FLOWTASK estão sujeitos aos direitos de seus respectivos titulares e às licenças aplicáveis.",
+          "6.2. Salvo autorização expressa ou hipótese legalmente permitida, é vedado:",
+          "I. Reproduzir componentes protegidos do sistema;",
+          "II. Desenvolver réplicas mediante apropriação indevida de código ou materiais confidenciais;",
+          "III. Distribuir, comercializar ou disponibilizar cópias não autorizadas;",
+          "IV. Utilizar a identidade visual para simular uma instância oficial;",
+          "V. Remover identificações legítimas de autoria ou titularidade;",
+          "VI. Utilizar documentação interna ou segredos comerciais para exploração não autorizada;",
+          "VII. Apropriar-se indevidamente de componentes protegidos para desenvolvimento de sistemas concorrentes ou derivados.",
+          "6.3. O acesso ao FLOWTASK não implica cessão ou transferência de direitos de propriedade intelectual.",
+          "6.4. As restrições desta cláusula deverão respeitar as licenças de terceiros, as exceções legais e a titularidade estabelecida pela legislação e pelos instrumentos contratuais aplicáveis."
+        ],
+        "clauseNumber": 6
+      },
+      {
+        "heading": "Cláusula 7ª — Da integridade das informações",
+        "paragraphs": [
+          "7.1. O usuário deverá assegurar que os registros sob sua responsabilidade correspondam aos documentos e acontecimentos efetivamente verificados.",
+          "7.2. Constituem condutas expressamente proibidas:",
+          "I. Inserir informações falsas ou fraudulentas;",
+          "II. Adulterar datas, horários, valores ou identificadores;",
+          "III. Simular aprovações inexistentes;",
+          "IV. Alterar indevidamente etapas ou prazos;",
+          "V. Manipular indicadores de produtividade;",
+          "VI. Omitir pendências relevantes;",
+          "VII. Excluir evidências para impedir investigações;",
+          "VIII. Modificar registros de auditoria sem autorização;",
+          "IX. Registrar a conclusão de atividades não realizadas.",
+          "7.3. Correções legítimas deverão observar os mecanismos autorizados, preservando a rastreabilidade e o histórico das alterações.",
+          "7.4. A adulteração intencional de registros poderá ser classificada como infração gravíssima."
+        ],
+        "clauseNumber": 7
+      },
+      {
+        "heading": "Cláusula 8ª — Das responsabilidades operacionais e financeiras",
+        "paragraphs": [
+          "8.1. O usuário deverá conferir os dados de origem, documentos, valores, cálculos e demais elementos necessários à regularidade dos processos sob sua responsabilidade.",
+          "8.2. Deverão receber atenção especial: cálculos de distratos e restituições; retenções contratuais; débitos tributários; custas administrativas; parcelamentos; valores provisionados; aprovações; encaminhamentos financeiros; documentos e comentários oficiais.",
+          "8.3. Nenhum cálculo, relatório, comentário ou resultado automatizado deverá ser considerado definitivamente validado sem a conferência exigida pelo procedimento institucional.",
+          "8.4. A identificação de divergências deverá resultar na comunicação ao responsável competente e, quando necessário, na interrupção do encaminhamento até sua regularização."
+        ],
+        "clauseNumber": 8
+      },
+      {
+        "heading": "Cláusula 9ª — Da inteligência artificial e automações",
+        "paragraphs": [
+          "9.1. Os recursos de inteligência artificial e automação possuem natureza auxiliar e não substituem a competência profissional ou a responsabilidade pela decisão.",
+          "9.2. É vedado utilizar mecanismos automatizados para:",
+          "I. Aprovar processos fora das atribuições autorizadas;",
+          "II. Contornar verificações obrigatórias;",
+          "III. Produzir registros fictícios;",
+          "IV. Realizar alterações em massa sem autorização;",
+          "V. Transmitir informações confidenciais para serviços não autorizados;",
+          "VI. Manipular resultados ou ocultar falhas.",
+          "9.3. O usuário deverá verificar a exatidão, pertinência e legitimidade das informações produzidas por ferramentas automatizadas antes de sua utilização oficial."
+        ],
+        "clauseNumber": 9
+      },
+      {
+        "heading": "Cláusula 10ª — Do monitoramento e da auditoria",
+        "paragraphs": [
+          "10.1. Para fins legítimos de segurança, integridade operacional, prevenção de irregularidades e prestação de contas, poderão ser registrados, conforme os mecanismos efetivamente implantados: identificação da conta autenticada; data e horário das operações; acessos e eventos de autenticação; alterações de informações; movimentações de processos; aprovações e exclusões; exportações de dados; alterações de permissões; eventos técnicos e ocorrências de segurança.",
+          "10.2. Os registros poderão subsidiar auditorias, investigações internas e procedimentos administrativos ou judiciais legalmente cabíveis.",
+          "10.3. É proibida qualquer tentativa de desativar, ocultar, adulterar ou comprometer mecanismos de auditoria.",
+          "10.4. O monitoramento deverá observar finalidade legítima, necessidade, proporcionalidade, transparência e proteção dos dados pessoais.",
+          "10.5. A existência de um registro técnico não constitui, isoladamente, prova definitiva de responsabilidade individual."
+        ],
+        "clauseNumber": 10
+      },
+      {
+        "heading": "Cláusula 11ª — Da classificação das infrações",
+        "paragraphs": [
+          "As irregularidades poderão ser classificadas, após avaliação das circunstâncias, conforme os seguintes níveis:",
+          "I — INFRAÇÃO LEVE: Descumprimento procedimental de menor gravidade, sem comprometimento relevante da segurança ou integridade das informações.",
+          "II — INFRAÇÃO MODERADA: Reincidência de irregularidades, negligência operacional relevante ou descumprimento de obrigações que gere risco aos processos.",
+          "III — INFRAÇÃO GRAVE: Compartilhamento indevido de credenciais, acesso irregular, exportação não autorizada ou comprometimento relevante da segurança e da integridade operacional.",
+          "IV — INFRAÇÃO GRAVÍSSIMA: Fraude, adulteração intencional de registros, vazamento deliberado de informações, sabotagem, apropriação indevida de dados, exploração maliciosa de vulnerabilidades ou outras condutas capazes de produzir danos substanciais.",
+          "A classificação deverá considerar intenção, negligência, reincidência, extensão dos danos, riscos produzidos, circunstâncias e demais elementos pertinentes."
+        ],
+        "clauseNumber": 11
+      },
+      {
+        "heading": "Cláusula 12ª — Das medidas cautelares e restritivas",
+        "paragraphs": [
+          "12.1. Diante de indícios fundamentados de irregularidade, comprometimento de conta ou risco relevante, a administração competente poderá adotar medidas proporcionais de contenção.",
+          "12.2. Poderão ser aplicadas:",
+          "I. Restrição temporária de funcionalidades;",
+          "II. Suspensão preventiva de credenciais;",
+          "III. Revogação de sessões comprometidas;",
+          "IV. Bloqueio de exportações;",
+          "V. Redução de privilégios;",
+          "VI. Preservação de registros e evidências;",
+          "VII. Instauração de procedimento de apuração;",
+          "VIII. Revogação definitiva da autorização, quando cabível.",
+          "12.3. A adoção de medida cautelar poderá ocorrer antes da conclusão da investigação, quando necessária à contenção de riscos, devendo ser fundamentada e posteriormente revista.",
+          "12.4. A medida preventiva não constitui declaração antecipada de culpa."
+        ],
+        "clauseNumber": 12
+      },
+      {
+        "heading": "Cláusula 13ª — Da responsabilização e reparação de danos",
+        "paragraphs": [
+          "13.1. O descumprimento deste instrumento poderá ensejar, conforme os fatos, a legislação e os instrumentos aplicáveis:",
+          "I. Advertência ou orientação formal;",
+          "II. Restrição ou revogação de acesso;",
+          "III. Medidas administrativas e disciplinares;",
+          "IV. Providências contratuais;",
+          "V. Responsabilização civil;",
+          "VI. Comunicação às autoridades competentes;",
+          "VII. Adoção das medidas judiciais legalmente cabíveis.",
+          "13.2. O responsável por conduta ilícita que comprovadamente cause prejuízos poderá ser obrigado a reparar os danos, observados os requisitos legais de responsabilização.",
+          "13.3. A apuração poderá considerar prejuízos materiais, custos de recuperação, consequências operacionais e demais danos juridicamente indenizáveis.",
+          "13.4. Este instrumento não estabelece descontos salariais automáticos, multas unilaterais, presunção de culpa ou transferência integral dos riscos da organização ao usuário.",
+          "13.5. Permanecem assegurados os direitos de defesa, contestação e demais garantias legalmente aplicáveis."
+        ],
+        "clauseNumber": 13
+      },
+      {
+        "heading": "Cláusula 14ª — Dos incidentes de segurança",
+        "paragraphs": [
+          "14.1. Qualquer suspeita de incidente deverá ser comunicada imediatamente ao canal institucional competente.",
+          "14.2. Incluem-se nessa obrigação: vazamentos ou exposição indevida; perda ou comprometimento de credenciais; exclusão irregular de informações; alterações não autorizadas; falhas de permissões; acessos suspeitos; indisponibilidade relevante; identificação de vulnerabilidades.",
+          "14.3. É vedada a ocultação deliberada de incidentes ou a destruição de evidências relacionadas.",
+          "14.4. O usuário deverá colaborar legitimamente com os procedimentos de contenção, investigação e recuperação.",
+          "14.5. Caberá ao controlador avaliar e realizar as comunicações legalmente exigidas à ANPD e aos titulares afetados, observando os prazos regulamentares aplicáveis."
+        ],
+        "clauseNumber": 14
+      },
+      {
+        "heading": "Cláusula 15ª — Da proteção de dados pessoais",
+        "paragraphs": [
+          "15.1. O tratamento de dados pessoais deverá observar a legislação vigente, especialmente a Lei nº 13.709/2018.",
+          "15.2. O usuário deverá utilizar somente os dados necessários ao exercício de suas atribuições.",
+          "15.3. É proibida a utilização de informações pessoais para interesses particulares, finalidades incompatíveis ou atividades não autorizadas.",
+          "15.4. A manifestação de ciência da Política de Privacidade não representa autorização genérica para tratamento de dados pessoais.",
+          "15.5. Permanecem preservados os direitos dos titulares e as obrigações legais do controlador e dos demais agentes de tratamento."
+        ],
+        "clauseNumber": 15
+      },
+      {
+        "heading": "Cláusula 16ª — Do acesso em contingência",
+        "paragraphs": [
+          "16.1. Os mecanismos de acesso emergencial destinam-se exclusivamente à continuidade das atividades autorizadas durante indisponibilidades ou situações excepcionais.",
+          "16.2. A contingência não confere autorização para:",
+          "I. Ampliar privilégios;",
+          "II. Contornar controles de autenticação;",
+          "III. Acessar informações não autorizadas;",
+          "IV. Restaurar bases sem autorização;",
+          "V. Executar operações incompatíveis com as limitações do ambiente emergencial.",
+          "16.3. As obrigações de segurança, sigilo e responsabilidade permanecem integralmente aplicáveis durante a contingência."
+        ],
+        "clauseNumber": 16
+      },
+      {
+        "heading": "Cláusula 17ª — Do encerramento da autorização",
+        "paragraphs": [
+          "17.1. Encerrado o vínculo ou cessada a autorização, o usuário deverá interromper imediatamente a utilização dos recursos aos quais não possua mais direito de acesso.",
+          "17.2. Deverão ser devolvidos, eliminados ou encaminhados à organização, conforme procedimento autorizado, os materiais e informações restritos que permaneçam sob sua guarda.",
+          "17.3. É proibida a manutenção injustificada de cópias particulares, credenciais ou mecanismos alternativos de acesso.",
+          "17.4. A cessação da autorização não extingue responsabilidades anteriores nem os deveres de confidencialidade que legalmente subsistam."
+        ],
+        "clauseNumber": 17
+      },
+      {
+        "heading": "Cláusula 18ª — Da disponibilidade e continuidade",
+        "paragraphs": [
+          "18.1. O FLOWTASK poderá sofrer interrupções decorrentes de manutenção, atualização, falhas técnicas, indisponibilidade de fornecedores ou eventos externos.",
+          "18.2. Não se estabelece garantia absoluta de funcionamento ininterrupto, ausência de falhas ou disponibilidade permanente.",
+          "18.3. A indisponibilidade não autoriza o usuário a adotar procedimentos inseguros ou não aprovados.",
+          "18.4. Esta cláusula não exclui responsabilidades legalmente atribuíveis aos responsáveis pela operação da plataforma."
+        ],
+        "clauseNumber": 18
+      },
+      {
+        "heading": "Cláusula 19ª — Da vigência e atualização normativa",
+        "paragraphs": [
+          "19.1. O presente instrumento produzirá efeitos a partir de sua aprovação, disponibilização e manifestação de adesão, conforme aplicável.",
+          "19.2. Alterações relevantes deverão ser identificadas mediante controle de versão e comunicadas aos usuários.",
+          "19.3. Quando exigida nova manifestação, o acesso poderá permanecer condicionado à confirmação da edição vigente.",
+          "19.4. Os registros históricos de aceite deverão ser preservados conforme critérios legítimos de retenção.",
+          "19.5. Nenhuma atualização poderá afastar direitos assegurados pela legislação."
+        ],
+        "clauseNumber": 19
+      },
+      {
+        "heading": "Cláusula 20ª — Das disposições finais",
+        "paragraphs": [
+          "20.1. Este instrumento deverá ser interpretado conjuntamente com a Política de Privacidade, a Política de Segurança da Informação e as demais normas institucionais aplicáveis.",
+          "20.2. A eventual invalidade de uma disposição não implicará necessariamente a invalidade das demais cláusulas.",
+          "20.3. A ausência de aplicação imediata de uma medida diante de determinada irregularidade não representa autorização para sua repetição.",
+          "20.4. As disposições deste instrumento deverão observar a legislação brasileira e os direitos legalmente assegurados às partes envolvidas."
+        ],
+        "clauseNumber": 20
+      },
     ],
   },
   {
