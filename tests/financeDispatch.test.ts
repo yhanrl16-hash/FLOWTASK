@@ -61,7 +61,9 @@ assert.ok(pdf.includes('QD 01 LT 02'),'Identificador preserva quadra/lote com ze
 assert.ok(pdf.includes('RESIDENCIAL TESTE')&&pdf.includes('(A4)'));
 assert.ok(!pdf.includes('(A4) (A4)'),'Obra não é repetida no loteamento');
 assert.ok(pdf.includes('Distrato Unilateral')||pdf.includes('Distrato')&&pdf.includes('Unilateral'));
-assert.ok(pdf.includes('125,55'),'Total financeiro permanece no rodapé');
+assert.ok(!pdf.includes('125,55'),'Relatório não deve imprimir valores monetários');
+assert.ok(pdf.indexOf('(ORDEM)')>=0&&pdf.indexOf('(ORDEM)')<pdf.indexOf('(TITULAR)')&&pdf.indexOf('(TITULAR)')<pdf.indexOf('(Nº PROC. PGTO)'),'Ordem primeiro; número de pagamento por último');
+assert.ok(pdf.indexOf('(1)')<pdf.indexOf('(Cliente teste)'),'Numeração sequencial antes do titular');
 
 assert.throws(()=>createFinanceDispatchPdf([zero],stages),/Não há processos/);
 
@@ -73,10 +75,13 @@ assert.equal(financeDispatchAmount(commonReference),500,'Uma referência comum n
 const delivered={...sent,remittances:[{...sent.remittances![0],effectiveSentAt:'2026-12-04T11:30:00Z'}]};
 const sentPdf=createFinanceDispatchPdf([delivered],stages,{sent:true,batchId:'batch1',issuedAt:new Date('2026-12-05T12:00:00Z'),sender:{name:'ENTREGADOR TESTE',jobTitle:'ANALISTA'},receiver:{name:'RECEBEDOR TESTE',jobTitle:'COORDENADOR'}}).output();
 assert.ok(sentPdf.includes('PG-TESTE')&&!sentPdf.includes('PROC-001'));
+assert.ok(!sentPdf.includes('125,55'),'Relatório encaminhado também omite valores');
+assert.ok(sentPdf.indexOf('(ORDEM)')>=0&&sentPdf.indexOf('(ORDEM)')<sentPdf.indexOf('(TITULAR)')&&sentPdf.indexOf('(TITULAR)')<sentPdf.indexOf('(Nº PROC. PGTO)'));
 assert.ok(sentPdf.includes('TITULAR')&&sentPdf.includes('IDENTIFICADOR')&&sentPdf.includes('LOTEAMENTO')&&sentPdf.includes('QD 01 LT 02'));
 assert.ok(sentPdf.includes('04/12/2026')&&sentPdf.includes('08:30'),'Horário real da entrega, em Brasília, não data de emissão');
 assert.ok(sentPdf.includes('DATA DE RECEBIMENTO:')&&sentPdf.includes('HORA: ____:____'),'Recebimento não confirmado independentemente fica em branco');
 const differentDates={...delivered,id:'another',remittances:[{...delivered.remittances[0],effectiveSentAt:'2026-12-04T11:45:00Z'}]};
 const multiplePdf=createFinanceDispatchPdf([delivered,differentDates],stages,{sent:true,issuedAt:new Date('2026-12-05T12:00:00Z')}).output();
 assert.ok(!multiplePdf.includes('08:30')&&!multiplePdf.includes('08:45'),'Não atribuir data única quando remessas têm horários distintos');
+assert.ok(multiplePdf.includes('(1)')&&multiplePdf.includes('(2)'),'A ordem segue a sequência de processos do relatório');
 console.log('Financeiro: elegibilidade, duplicidade e emissão institucional.');
