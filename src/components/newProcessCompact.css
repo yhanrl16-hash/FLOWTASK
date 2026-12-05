@@ -13,9 +13,9 @@
 .flowtask-app .ft-compact-registration .ft-matrix-top.ft-compact-category {grid-template-columns:minmax(0,1fr);}
 .flowtask-app .ft-compact-registration .ft-category-option:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
 .flowtask-app .ft-compact-registration .ft-matrix-grid.ft-compact-primary {
-  grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;
 }
-.flowtask-app .ft-compact-registration .ft-compact-primary .ft-matrix-module {padding:12px;gap:10px;}
+.flowtask-app .ft-compact-registration .ft-compact-primary .ft-matrix-module {padding:10px;gap:6px;}
 .flowtask-app .ft-compact-registration .ft-compact-primary h3 {
   display:flex;align-items:center;gap:7px;color:inherit;font-size:14px;padding-bottom:8px;
 }
@@ -45,4 +45,30 @@
 }
 @media(max-width:390px){
   .flowtask-app .ft-compact-registration :is(.ft-compact-client-fields,.ft-compact-lookup-fields,.ft-compact-property-fields){grid-template-columns:minmax(0,1fr);}
+}
+
+/* Consulta única acima dos painéis; sem alongar artificialmente o cartão do cliente. */
+.flowtask-app .ft-compact-registration .ft-compact-primary > .ft-compact-search-strip {
+  grid-column:1/-1;display:grid;gap:6px;min-width:0;
+}
+.flowtask-app .ft-compact-registration .ft-compact-search-title {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;
+}
+.flowtask-app .ft-compact-registration .ft-compact-search-title details {max-width:70%;text-align:right;}
+.flowtask-app .ft-compact-registration :is(.ft-compact-search-title,.ft-compact-search-status) summary {cursor:pointer;text-decoration:underline;}
+.flowtask-app .ft-compact-registration .ft-compact-search-title details p {text-align:left;margin-top:4px;}
+.flowtask-app .ft-compact-registration .ft-compact-search-strip .ft-compact-lookup-fields {
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:6px;
+}
+.flowtask-app .ft-compact-registration .ft-compact-search-strip .ft-compact-lookup-fields > button {grid-column:auto;white-space:nowrap;}
+.flowtask-app .ft-compact-registration .ft-compact-search-status {font-size:11px;display:flex;flex-wrap:wrap;gap:6px;align-items:start;}
+.flowtask-app .ft-compact-registration .ft-compact-search-status details p {margin-top:4px;overflow-wrap:anywhere;}
+.flowtask-app .ft-compact-registration .ft-compact-primary > .ft-matrix-module {align-self:start;min-height:0;}
+.flowtask-app .ft-compact-registration .ft-compact-company > .space-y-2 {display:grid;gap:6px;}
+.flowtask-app .ft-compact-registration .ft-compact-company > .space-y-2 > label {display:grid;gap:3px;margin:0;}
+/* Instrução de correção inativa não ocupa espaço; ações habilitadas e divergências seguem visíveis. */
+.flowtask-app .ft-compact-registration .ft-compact-company > .space-y-2 > .space-y-1:has(> button:disabled) {display:none;}
+@media(max-width:460px){
+  .flowtask-app .ft-compact-registration .ft-compact-search-strip .ft-compact-lookup-fields {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .flowtask-app .ft-compact-registration .ft-compact-search-strip .ft-compact-lookup-fields > button {grid-column:1/-1;}
 }
