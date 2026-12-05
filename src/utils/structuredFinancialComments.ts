@@ -1,6 +1,13 @@
 import {GENERATOR_FINANCIAL_MODEL_IDS,generatorModelDefault} from './generatorCommentCatalog';
-import {renderFinancialComment,moneyWords} from './financialCommentTemplates';
+import {renderFinancialComment,moneyWords,financialCommentValues} from './financialCommentTemplates';
 import {integerExtenso,parseBRL} from './commentInstallments';
+import type {ProcessTask} from '../types';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
+import {buildFinancialSummary} from './financialSummary';
+import {calculateDistratoTotals} from './processCalculations';
+import {paymentAllocationsFromEntries} from './adminPaymentSynchronization';
+import {processPaymentSources} from './processPaymentSources';
+import {validPaymentDay} from './paymentDataValidation';
 
 export type StructuredInstallment={id:string;dueDate:string;amount:string};
 
@@ -75,6 +82,62 @@ const cleanDate=(date:string)=>{
   ?String(day).padStart(2,'0')+'/'+String(month).padStart(2,'0')+'/'+year:'';
 };
 
+/** Na Simulação, o total dos modelos de distrato é o saldo após retenção,
+ * antes das destinações. Não mudar o conceito de provisionado nos demais consumidores. */
+export function structuredProcessCommentValues(task:ProcessTask,model:string):{fields:Record<string,string>;notice?:string}{
+ const fields=financialCommentValues(task);
+ if(!['unilateral_with','unilateral_without','refund_with','refund_without','amort_with','amort_without'].includes(model)||
+  !['Distrato Unilateral','Distrato Bilateral'].includes(task.category))return {fields};
+ const summary=buildFinancialSummary(task);
+ const canonical=canonicalDistratoAllocation(task);
+ const d=task.distratoData;
+ const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+ const cents=(v:number)=>Math.round(v*100);
+ let gross:number|undefined=canonical?.base;
+ // Totais persistidos devem conferir com o cálculo da tela; dados incompletos
+ // não são tratados como uma retenção zero.
+ if(gross===undefined&&d&&finite(d.totalPaidAmount)&&finite(d.calculatedRetentionAmount)){
+  const calculated=calculateDistratoTotals(d);
+  if(cents(calculated.totalPaidAmount)===cents(d.totalPaidAmount)&&cents(calculated.calculatedRetentionAmount)===cents(d.calculatedRetentionAmount))
+   gross=Math.max(0,cents(d.totalPaidAmount)-cents(d.calculatedRetentionAmount))/100;
+ }
+ if(gross===undefined&&!summary.importedFinancials&&finite(task.adminCancellationData?.refundBaseAmount))gross=summary.allocationBase;
+ if(gross===undefined){
+  return {fields:{...fields,'VALOR TOTAL':'','VALOR POR EXTENSO':'','QUANTIDADE':'','QUANTIDADE POR EXTENSO':'','DESCRIÇÃO DAS PARCELAS':''},
+   notice:'Valor após retenção não confirmado na origem. Confira a Tela de Distrato ou informe os dados manualmente.'};
+ }
+ fields['VALOR TOTAL']=money(gross);
+ fields['VALOR POR EXTENSO']=moneyWords(gross);
+ const allocations=paymentAllocationsFromEntries(task);
+ const sources=processPaymentSources(task);
+ const rows=summary.allocationRows;
+ const parcels:{number:number;amountCents:number;date:string}[]=[];
+ for(const [key,number] of [['iptu',1],['costs',2]] as const){
+  const amount=rows.find(row=>row.number===number)?.amount;
+  if(finite(amount)&&cents(amount)>0)parcels.push({number,amountCents:cents(amount),date:allocations[key]?.paymentDate||''});
+ }
+ const refundSources=sources.filter(source=>source.id.startsWith('refund:'));
+ for(const [index,source] of refundSources.entries()){
+  const links=(task.paymentEntries||[]).filter(entry=>entry.sourceId===source.id&&entry.status!=='cancelado');
+  const dates=[...new Set(links.map(entry=>entry.plannedDate))];
+  const date=links.length?(dates.length===1?dates[0]:''):source.dueDate;
+  parcels.push({number:index+3,amountCents:source.amountCents,date});
+ }
+ const sum=parcels.reduce((total,row)=>total+row.amountCents,0);
+ if(!parcels.length||sum!==cents(gross)){
+  fields['QUANTIDADE']='';fields['QUANTIDADE POR EXTENSO']='';fields['DESCRIÇÃO DAS PARCELAS']='';
+  return {fields,notice:'A distribuição cadastrada não fecha com o valor após retenção. Confira os valores e as parcelas na origem antes de usar o comentário.'};
+ }
+ // Quando não há IPTU ou custas, a numeração começa em 1; quando há
+ // destinações, conservar a identidade 1=IPTU, 2=custas e 3+=titular.
+ const noCharges=!parcels.some(row=>row.number<=2);
+ fields['QUANTIDADE']=String(parcels.length);
+ fields['QUANTIDADE POR EXTENSO']=integerExtenso(parcels.length).toUpperCase();
+ fields['DESCRIÇÃO DAS PARCELAS']=parcels.map((row,index)=>
+  'PARC. '+(noCharges?index+1:row.number)+': '+(validPaymentDay(row.date)?cleanDate(row.date):'DATA NÃO INFORMADA')+' DE R$ '+money(row.amountCents/100)).join(' - ');
+ return {fields,...(parcels.some(row=>!validPaymentDay(row.date))?{notice:'Há parcelas sem data cadastrada ou com datas de vínculos diferentes. Confira ou complete os vencimentos antes de utilizar o texto.'}:{})};
+}
+
 export function buildStructuredComment(input:{
  template:string;automatic?:Record<string,string>;edits?:Record<string,string>;
  installments?:StructuredInstallment[];
@@ -112,7 +175,7 @@ export function buildStructuredComment(input:{
    values['DESCRIÇÃO DAS PARCELAS']='';
   }else{
    values['DESCRIÇÃO DAS PARCELAS']=installments.map((row,index)=>
-    'Parc. '+(index+1)+': '+cleanDate(row.dueDate)+' de '+money(parseBRL(row.amount)!)).join(' - ');
+    'PARC. '+(index+1)+': '+cleanDate(row.dueDate)+' DE R$ '+money(parseBRL(row.amount)!)).join(' - ');
    values['QUANTIDADE']=String(installments.length);
    if(!Object.hasOwn(edits,'QUANTIDADE POR EXTENSO'))
     values['QUANTIDADE POR EXTENSO']=integerExtenso(installments.length).toLocaleUpperCase('pt-BR');
