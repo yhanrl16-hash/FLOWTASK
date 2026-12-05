@@ -1,46 +1,72 @@
 import type {ProcessTask,Stage} from '../types';
-import {afterApproval} from './postApprovalRequirements';
 import {getAdministrativeRefund} from './refundDeductions';
 import {isTaskCanceled} from './sla';
 import {confirmedArchiveDelivery} from './myPendingTasks';
-import {processPaymentSources,paymentSourceRegistration} from './processPaymentSources';
+import {processPaymentSources} from './processPaymentSources';
+import {resolvePaymentAllocations,isPaymentScheduleConfirmed} from './paymentAllocations';
 import {hasRegisteredPaymentData} from './paymentEntries';
 
 const cents=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.round(n*100)):0;
-/** Reutiliza obrigações oficiais e registros detalhados; não soma espelhos
- * de um pagamento vinculado novamente. Registro não equivale a quitação. */
+const normalize=(v:string|undefined)=>(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+const paymentKind=(sourceId:string|undefined,purpose:string|undefined)=>{
+ if(sourceId==='iptu'||sourceId==='costs')return sourceId;
+ if(/^(?:refund|applicant):\d+$/.test(sourceId||''))return 'provisioned';
+ if(/^lawyer:\d+$/.test(sourceId||''))return 'lawyer';
+ const p=normalize(purpose);
+ if(/^(?:iptu|iptu\s*\/\s*taxas|iptu e taxas|tributos|lixo|taxa de lixo)$/.test(p))return 'iptu';
+ if(/^(?:custas|custas de iptu|custas de cartorio|notificacao via cartorio)$/.test(p))return 'costs';
+ if(/^(?:provisionado|restituicao(?: (?:ao titular|do titular|do requerente|do cliente))?)$/.test(p))return 'provisioned';
+ if(/^honorarios/.test(p))return 'lawyer';
+ return '';
+};
+/** Fila documental: um pagamento positivo, com referência e data no MESMO
+ * registro, basta. Não exigir conciliação de todas as parcelas. Registros
+ * detalhados prevalecem sobre seus espelhos administrativos, inclusive cancelados. */
 export function financeDispatchPaymentState(task:ProcessTask):{amountCents:number;complete:boolean}{
- try{
-  const sources=processPaymentSources(task);
-  const entries=task.paymentEntries||[];
-  const active=entries.filter(row=>row.status!=='cancelado');
-  const ids=new Set(sources.map(row=>row.id));
-  const standalone=active.filter(row=>!row.sourceId);
-  const distinct=standalone.filter((row,i)=>standalone.findIndex(other=>other.id===row.id)===i);
-  const amountCents=sources.reduce((sum,row)=>sum+row.amountCents,0)+distinct.reduce((sum,row)=>sum+(Number.isSafeInteger(row.amountCents)&&row.amountCents>0?row.amountCents:0),0);
-  const official=getAdministrativeRefund(task);
-  const sourceCents=(match:(id:string)=>boolean)=>sources.filter(row=>match(row.id)).reduce((sum,row)=>sum+row.amountCents,0);
-  const judicial=task.category==='Acordo Jurídico';
-  // Os pagamentos judiciais do titular e advogado têm fontes próprias.
-  // IPTU judicial não está no cronograma dessas duas pessoas: exigir o
-  // registro avulso identificado, quando houver valor previsto para IPTU.
-  const judicialIptu=distinct.filter(row=>/^(?:IPTU|IPTU\/TAXAS|IPTU E TAXAS)$/i.test(row.purpose.trim())&&hasRegisteredPaymentData(row)).reduce((sum,row)=>sum+row.amountCents,0);
-  const covered=judicial?
-   sourceCents(id=>id.startsWith('applicant:'))>=cents(task.agreementData?.netAmountToReceive)&&
-   sourceCents(id=>id.startsWith('lawyer:'))>=cents(task.agreementData?.lawyerFeesAmount)&&judicialIptu>=cents(task.agreementData?.iptuPaymentAmount):
-   official.allocationRows.every(row=>sourceCents(id=>row.number===1?id==='iptu':row.number===2?id==='costs':id.startsWith('refund:'))>=cents(row.amount));
-  // Não liberar obrigação sem fonte ou vínculo válido. Registros avulsos
-  // podem representar obrigações próprias, mas não substituir parcelas ausentes.
-  const complete=amountCents>0&&covered&&
-   sources.every(row=>paymentSourceRegistration(row,entries).done)&&
-   active.every(row=>hasRegisteredPaymentData(row)&&(!row.sourceId||ids.has(row.sourceId)));
-  return {amountCents,complete};
- }catch{return {amountCents:0,complete:false};}
+ const entries=task.paymentEntries||[];
+ const seenIds=new Set<string>(),seenRecords=new Set<string>();
+ let amountCents=0;
+ for(const row of entries){
+  if(!hasRegisteredPaymentData(row)||seenIds.has(row.id))continue;
+  const signature=JSON.stringify([row.sourceId||'',normalize(row.purpose),row.parcel?.trim(),normalize(row.processNumber),row.plannedDate||row.paidDate,row.amountCents]);
+  if(seenRecords.has(signature))continue;
+  seenIds.add(row.id);seenRecords.add(signature);amountCents+=row.amountCents;
+ }
+ // A existência de um vínculo detalhado, mesmo cancelado/incompleto,
+ // impede reutilizar o espelho daquela obrigação como outro pagamento.
+ const represented=(id:string,purpose:string)=>{
+  const kind=paymentKind(id,purpose);
+  return entries.some(row=>row.sourceId===id||
+   (!row.sourceId&&!!kind&&paymentKind(undefined,row.purpose)===kind));
+ };
+ let sources:ReturnType<typeof processPaymentSources>=[];
+ try{sources=processPaymentSources(task);}catch{/* Um pagamento explícito continua válido. */}
+ for(const row of sources){
+  if(!represented(row.id,row.purpose)&&row.amountCents>0&&isPaymentScheduleConfirmed({paymentDate:row.dueDate,paymentProcessNumber:row.processNumber}))
+   amountCents+=row.amountCents;
+ }
+ // Compatibilidade com alocações salvas antes da introdução de paymentEntries.
+ // Usar valor da origem oficial quando existir; nunca atribuir um valor por
+ // causa da simples presença de data ou número. Não reconstruir parcelas.
+ const allocations=resolvePaymentAllocations(task);
+ let official:ReturnType<typeof getAdministrativeRefund>|undefined;
+ try{official=getAdministrativeRefund(task);}catch{/* Sem cálculo confirmado. */}
+ for(const [key,number] of [['iptu',1],['costs',2],['provisioned',3]] as const){
+  const row=allocations[key];
+  if(!isPaymentScheduleConfirmed(row)||sources.some(source=>paymentKind(source.id,source.purpose)===key)||
+   entries.some(entry=>paymentKind(entry.sourceId,entry.purpose)===key))continue;
+  if(key==='provisioned'&&(task.adminCancellationData?.refundInstallmentsCount||0)>1)continue;
+  const officialAmount=task.category==='Acordo Jurídico'?
+   (key==='iptu'?task.agreementData?.iptuPaymentAmount:key==='provisioned'?task.agreementData?.netAmountToReceive:undefined):
+   official?.allocationRows.find(item=>item.number===number)?.amount;
+  amountCents+=cents(officialAmount??row.amount);
+ }
+ return {amountCents,complete:amountCents>0};
 }
 export function financeDispatchAmount(task:ProcessTask):number{return financeDispatchPaymentState(task).amountCents/100;}
 export const financeRemittances=(task:ProcessTask)=>(task.remittances||[]).filter(row=>row.destination==='Depto Financeiro'||row.destination==='Arquivo & Financeiro');
 function financeDispatchReady(task:ProcessTask,stages:Stage[],archiveDeliveryInSameTransaction=false):boolean{
- return !isTaskCanceled(task.currentStageId,stages)&&! /^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||'')&&afterApproval(task,stages)&&
+ return !isTaskCanceled(task.currentStageId,stages)&&! /^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||'')&&
   (archiveDeliveryInSameTransaction||Boolean(confirmedArchiveDelivery(task)))&&financeDispatchPaymentState(task).complete;
 }
 export function financeDispatchEligible(task:ProcessTask,stages:Stage[]):boolean{return financeDispatchReady(task,stages);}
@@ -60,6 +86,6 @@ export function assertFinanceDispatch(task:ProcessTask,stages:Stage[],batchId:st
  if(financeRemittances(task).some(row=>row.batchId===batchId))return;
  if((task.remittances||[]).some(row=>row.batchId===batchId))throw Error('Protocolo já utilizado para outro destino.');
  if(financeRemittances(task).length)throw Error('Processo já encaminhado ao Financeiro. Consulte a remessa existente.');
- if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige aprovação, entrega confirmada ao Arquivo e valor a pagar superior a R$ 0,00, com número e data válidos em todas as parcelas.');
+ if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige entrega confirmada ao Arquivo e pelo menos um pagamento superior a R$ 0,00 com número e data válidos no mesmo registro.');
  if(!task.processNumber?.trim())throw Error('Financeiro: informe o número do processo cadastrado.');
 }
