@@ -190,8 +190,9 @@ export function createArchiveReportPdf(
    doc.setDrawColor(71,85,105);doc.setLineWidth(0.25);
    for(const x of [left,right])doc.line(x,lineY,x+blockWidth,lineY);
    doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(8);
-   doc.text('RESPONSÁVEL PELA ENTREGA',left+blockWidth/2,lineY+6,{align:'center'});
-   doc.text('RESPONSÁVEL PELO RECEBIMENTO',right+blockWidth/2,lineY-8,{align:'center'});
+   const signatureTitleY=lineY+6;
+   doc.text('RESPONSÁVEL PELA ENTREGA',left+blockWidth/2,signatureTitleY,{align:'center'});
+   doc.text('RESPONSÁVEL PELO RECEBIMENTO',right+blockWidth/2,signatureTitleY,{align:'center'});
    const signatureColumns=[
     {x:left+blockWidth/2,person:signer,date:pendingGuide?'DATA DE EMISSÃO: '+timestamp:'DATA DE RECEBIMENTO: '+deliveryDate},
     {x:right+blockWidth/2,person:receiver,date:pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate},
