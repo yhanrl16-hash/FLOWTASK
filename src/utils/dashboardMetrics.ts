@@ -4,6 +4,7 @@ import {inspectionDeadlineApplies} from './processCompletion';
 import {normalizeIptuCalculationDay} from './administrativeCharges';
 import {calculateWorkingMsBetween} from './slaWorkSchedule';
 import {isApprovalSlaStage} from './approvalSlaStart';
+import {correctionStage} from './correctionNavigation';
 
 export function isOperationallyActive(task:ProcessTask,stages:Stage[]):boolean{
  return !task.isArchived&&!isTaskClosed(task.currentStageId,stages);
@@ -54,6 +55,23 @@ export function hasRepeatedStage(task:ProcessTask):boolean{
   seen.add(timer.stageId);
  }
  return false;
+}
+/** Retrabalho é um encaminhamento real para correção, não uma visita
+ * repetida a qualquer etapa. O retorno à reconferência, isoladamente,
+ * não comprova que houve correção. Cada processo conta uma única vez. */
+export function hasCorrectionRework(task:ProcessTask,stages:readonly Stage[],now:Date):boolean{
+ const normalize=(name:string|undefined)=>(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const correction=(name:string|undefined)=>{const kind=correctionStage(name||'');return kind==='waiting'||kind==='working';};
+ const valid=(at:string|undefined)=>{const time=Date.parse(at||'');return Number.isFinite(time)&&time<=now.getTime();};
+ const directed=(previous:string|undefined,next:string|undefined)=>Boolean(normalize(previous)&&normalize(previous)!==normalize(next)&&correction(next));
+ if((task.history||[]).some(h=>valid(h.timestamp)&&directed(h.previousStageName,h.newStageName)))return true;
+ // Compatibilidade com registros antigos que preservaram a movimentação
+ // no timer, inclusive quando a etapa foi posteriormente renomeada.
+ return (task.timers||[]).some(timer=>{
+  if(timer.status==='cancelado'||!valid(timer.startedAt))return false;
+  const name=timer.stageName?.trim()||stages.find(s=>s.id===timer.stageId)?.name;
+  return directed(timer.previousStageName,name);
+ });
 }
 export function isStalled(task:ProcessTask,stages:Stage[],now:Date,hours:number):boolean{
  if(!isOperationallyActive(task,stages))return false;

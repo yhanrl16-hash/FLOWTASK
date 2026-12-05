@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
-import {isOperationallyActive,dashboardSlaBucket,matchesDashboardStage,hasRepeatedStage,completionDuration,openingBuckets,inspectionState} from '../src/utils/dashboardMetrics';
+import {isOperationallyActive,dashboardSlaBucket,matchesDashboardStage,hasRepeatedStage,hasCorrectionRework,completionDuration,openingBuckets,inspectionState} from '../src/utils/dashboardMetrics';
 import {dashboardFinancialTotals} from '../src/utils/dashboardFinancialMetrics';
 const stages=[{id:'review',name:'Conferência',order:1},{id:'approval',name:'Aprovação',order:2,isApprovalStage:true},{id:'payment',name:'Pagamento',order:3,isPaymentStage:true},{id:'cancel-custom',name:'Cancelado',order:4,isCanceled:true}] as Stage[];
 const now=new Date(2026,10,27,10);
@@ -26,3 +26,17 @@ const agreement=row({category:'Acordo Jurídico',agreementData:{agreementAmount:
 const f=dashboardFinancialTotals([agreement,row({agreementData:agreement.agreementData})]);
 assert.equal(f.agreements.cents,12345);assert.equal(f.withheld.cents,1001);assert.equal(f.iptu.samples,0);
 console.log('Dashboard: escopo, SLA, filtros, datas e origem financeira coerentes.');
+
+const correctionStages=[...stages,{id:'correction',name:'Aguardando Correção',order:5},{id:'recheck',name:'Aguardando Reconferência',order:6}] as Stage[];
+const move=(previousStageName:string,newStageName:string,timestamp=now.toISOString())=>({id:'h',previousStageName,newStageName,timestamp,user:'Teste',reason:'Teste'});
+const rework=(extra:Partial<ProcessTask>)=>hasCorrectionRework(row(extra),correctionStages,now);
+assert.equal(rework({history:[move('Conferência','Aguardando Correção')]}),true,'Primeiro encaminhamento já conta');
+assert.equal(rework({history:[move('Aprovação','Conferência'),move('Conferência','Aprovação')]}),false);
+assert.equal(rework({history:[move('Conferência','Aguardando Reconferência')]}),false);
+assert.equal(rework({history:[move('Aguardando Correção','Aguardando Correção')]}),false);
+assert.equal(rework({currentStageId:'correction'}),false,'Classificação isolada não prova movimento');
+assert.equal(rework({history:[move('Conferência','Aguardando Correção','2027-01-01')]}),false);
+const legacyTimer={id:'old',stageId:'correction',startedAt:now.toISOString(),previousStageName:'Conferência',status:'em_andamento'} as ProcessTask['timers'][number];
+assert.equal(rework({timers:[legacyTimer]}),true);
+assert.equal(rework({timers:[{...legacyTimer,status:'cancelado'}]}),false);
+assert.equal(rework({timers:[{...legacyTimer,stageName:'Aprovação'}]}),false,'Nome histórico prevalece sobre catálogo');

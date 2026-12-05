@@ -191,7 +191,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ['Tempo mediano por etapa concluída',formatReportElapsed(controlMetrics.medianCompletedStageMs),'Passagens encerradas com datas válidas'],
           ['Tempo médio até conclusão registrada',formatReportElapsed(controlMetrics.averageCompletionMs),String(controlMetrics.completionSamples)+' conclusões datadas'],
           ['Cumprimento de SLA',controlMetrics.slaCompliancePercent===null?'Sem registros':controlMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',controlMetrics.withinSla+'/'+controlMetrics.measuredSla+' passagens aferidas'],
-          ['Processos com retrabalho',String(controlMetrics.reworkCount),'Etapas repetidas registradas nos timers'],
+          ['Processos com retrabalho',String(controlMetrics.reworkCount),'Encaminhamento para correção registrado'],
           ['Processos em andamento',String(controlMetrics.pending),'Não encerrados'],
           ['Total no período',String(controlMetrics.total),'Abertura no intervalo selecionado'],
           ['Concluídos / encerrados',String(controlMetrics.closed),'Etapa encerrada ou arquivamento registrado'],
@@ -548,7 +548,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {label:'SLA cumprido',value:controlMetrics.slaCompliancePercent===null?'Sem registros':controlMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',sub:`${controlMetrics.withinSla}/${controlMetrics.measuredSla} passagens aferidas`},
             {label:'Em andamento',value:String(controlMetrics.pending),sub:'Não concluídos, cancelados nem arquivados'},
             {label:'Concluídos / encerrados',value:String(controlMetrics.closed),sub:'Etapa encerrada ou arquivamento registrado'},
-            {label:'Processos com retrabalho',value:String(controlMetrics.reworkCount),sub:'Etapas repetidas no histórico de timers'},
+            {label:'Processos com retrabalho',value:String(controlMetrics.reworkCount),sub:'Encaminhamento para correção registrado'},
             {label:'Total no período',value:String(controlMetrics.total),sub:'Processos com abertura no intervalo'},
           ].map(item=><div key={item.label} className="rounded-xl border border-slate-300 bg-slate-50 p-3">
             <p className="text-xs font-bold text-slate-700">{item.label}</p>

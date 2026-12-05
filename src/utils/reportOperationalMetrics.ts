@@ -1,4 +1,4 @@
-import {hasRepeatedStage,completionDuration,isOperationallyActive,dashboardSlaBucket} from './dashboardMetrics';
+import {hasCorrectionRework,completionDuration,isOperationallyActive,dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval} from './sla';
 import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
@@ -58,7 +58,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
    const span=completionDuration(task);
    if(span!==null)completedProcessDurations.push(span);
   }
-  const repeated=hasRepeatedStage(task);
+  const reworked=hasCorrectionRework(task,stages,now);
   for(const timer of task.timers||[]){
    if(!timer.endedAt||timer.status==='em_andamento'||timer.status==='cancelado')continue;
    const ms=duration(timer.startedAt,timer.endedAt);
@@ -73,7 +73,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
     if(timer.status==='concluido_no_prazo')withinSla++;
    }
   }
-  if(repeated)reworkCount++;
+  if(reworked)reworkCount++;
   if(includeLiveSla&&isOperationallyActive(task,[...stages])){
    const ms=duration(task.currentStageStartedAt,now.toISOString());
    if(ms!==null){

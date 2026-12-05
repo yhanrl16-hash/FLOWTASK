@@ -1,6 +1,6 @@
 import {pendingsWithSavedReview} from './reviewPendings';
 import type {ProcessTask,Stage} from '../types';
-import {dashboardSlaBucket,inspectionState,isStalled,completionDuration,hasRepeatedStage} from './dashboardMetrics';
+import {dashboardSlaBucket,inspectionState,isStalled,completionDuration} from './dashboardMetrics';
 import {isOpenPriorityProcess,resolveProcessPriority,resolveAutomaticProcessPriority} from './processPriority';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
 import {isStageAfterApproval,isTaskApproved} from './sla';
@@ -104,11 +104,10 @@ export function buildAdvancedFlowAnalytics(tasks:readonly ProcessTask[],stages:S
  const metrics=buildReportOperationalMetrics(all,stages,now,clockReady);
  const pendingReasons=new Map<string,number>(),responsibles=new Map<string,number>();
  const approvalWaits:number[]=[];
- let firstPass=0,decisionSamples=0,rework=0;
+ let firstPass=0,decisionSamples=0;
  for(const t of all){
   const decisions=(t.approvals||[]).filter(a=>Number.isFinite(validStamp(a.decidedAt))&&validStamp(a.decidedAt)<=now.getTime()).sort((a,b)=>validStamp(a.decidedAt)-validStamp(b.decidedAt));
   if(decisions.length){decisionSamples++;if(decisions[0].decision==='aprovado')firstPass++;}
-  if(hasRepeatedStage(t))rework++;
   const effective=effectiveApprovalTime(t,stages,now),forwarded=validStamp(t.approvalForwardedAt);
   if(effective&&Number.isFinite(forwarded)&&validStamp(effective.at)>=forwarded)approvalWaits.push(validStamp(effective.at)-forwarded);
   if(isOpenPriorityProcess(t,stages))for(const p of activePending(t,stages)){
@@ -120,5 +119,5 @@ export function buildAdvancedFlowAnalytics(tasks:readonly ProcessTask[],stages:S
   }
  }
  const sort=(m:Map<string,number>)=>[...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
- return {metrics,firstPass,decisionSamples,rework,processSamples:all.length,approvalWaitSamples:approvalWaits.length,averageApprovalWait:approvalWaits.length?approvalWaits.reduce((a,b)=>a+b,0)/approvalWaits.length:null,pendingReasons:sort(pendingReasons),responsibles:sort(responsibles)};
+ return {metrics,firstPass,decisionSamples,rework:metrics.reworkCount,processSamples:all.length,approvalWaitSamples:approvalWaits.length,averageApprovalWait:approvalWaits.length?approvalWaits.reduce((a,b)=>a+b,0)/approvalWaits.length:null,pendingReasons:sort(pendingReasons),responsibles:sort(responsibles)};
 }
