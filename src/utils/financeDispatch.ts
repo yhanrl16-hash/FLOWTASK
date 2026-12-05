@@ -1,4 +1,7 @@
 import type {ProcessTask,Stage} from '../types';
+import {isArchiveFinanceStage} from './archiveStageCatalog';
+import {hasRecordedArchiveTransition} from './processNavigationCounts';
+import {missingArchiveRequirements} from './postApprovalRequirements';
 import {getAdministrativeRefund} from './refundDeductions';
 import {isTaskCanceled} from './sla';
 import {confirmedArchiveDelivery} from './myPendingTasks';
@@ -69,8 +72,10 @@ export function financeDispatchPaymentState(task:ProcessTask):{amountCents:numbe
 export function financeDispatchAmount(task:ProcessTask):number{return financeDispatchPaymentState(task).amountCents/100;}
 export const financeRemittances=(task:ProcessTask)=>(task.remittances||[]).filter(row=>row.destination==='Depto Financeiro'||row.destination==='Arquivo & Financeiro');
 function financeDispatchReady(task:ProcessTask,stages:Stage[],archiveDeliveryInSameTransaction=false):boolean{
+ const stage=stages.find(s=>s.id===task.currentStageId);
+ const doubleRouting=isArchiveFinanceStage(stage)&&hasRecordedArchiveTransition(task,stage)&&missingArchiveRequirements(task).length===0;
  return !isTaskCanceled(task.currentStageId,stages)&&! /^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||'')&&
-  (archiveDeliveryInSameTransaction||Boolean(confirmedArchiveDelivery(task)))&&financeDispatchPaymentState(task).complete;
+  (archiveDeliveryInSameTransaction||Boolean(confirmedArchiveDelivery(task))||doubleRouting)&&financeDispatchPaymentState(task).complete;
 }
 export function financeDispatchEligible(task:ProcessTask,stages:Stage[]):boolean{return financeDispatchReady(task,stages);}
 export function financeDispatchBuckets(tasks:readonly ProcessTask[],stages:Stage[]){
@@ -89,6 +94,6 @@ export function assertFinanceDispatch(task:ProcessTask,stages:Stage[],batchId:st
  if(financeRemittances(task).some(row=>row.batchId===batchId))return;
  if((task.remittances||[]).some(row=>row.batchId===batchId))throw Error('Protocolo já utilizado para outro destino.');
  if(financeRemittances(task).length)throw Error('Processo já encaminhado ao Financeiro. Consulte a remessa existente.');
- if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige entrega confirmada ao Arquivo e pelo menos um pagamento superior a R$ 0,00 com número e data válidos no mesmo registro.');
+ if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige entrega confirmada ao Arquivo ou transição registrada para ARQUIVO/FINANCEIRO sem pendências, além de pagamento positivo com número e data válidos.');
  if(!task.processNumber?.trim())throw Error('Financeiro: informe o número do processo cadastrado.');
 }
