@@ -93,8 +93,6 @@ import {
   Printer,
   Copy,
   Check,
-  ArrowUp,
-  ArrowDown,
   Info,
   MoreHorizontal,
   Maximize2,
@@ -241,11 +239,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'pagamento'
     | 'historico'
   >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
-  // O SLA é compartilhado por todas as abas, portanto não participa mais
-  // da ordenação exclusiva dos grupos do Resumo. Entradas antigas "sla"
-  // no rascunho de ordem são ignoradas sem modificar os outros grupos.
-  const [summaryGroupOrder,setSummaryGroupOrder]=useSessionDraftState<string[]>(currentUser.id,draftScope,'summaryGroupOrder',['client','custom','overview']);
-  const summaryOrder=[...summaryGroupOrder.filter(group=>['client','custom','overview'].includes(group)),...['client','custom','overview'].filter(group=>!summaryGroupOrder.includes(group))];
   // Keep older per-user session tabs usable after the layout consolidation.
   // No task data or user drafts are rewritten by this display-only mapping.
   const activeTab = storedTab === 'maintenance' && !hasMaintenanceTab ? 'admin' : storedTab;
@@ -1475,42 +1468,32 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} data-command-tab={visibleTab==='distrato'?undefined:visibleTab} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
-            <div className="ft-command-client-sheet space-y-3" aria-label="Resumo e dados do cliente"><header className="ft-command-heading"><h2 className="text-lg font-bold">{task.clientName}</h2><p className="text-xs">{task.clientId} · {task.processNumber} · {currentStage?.name}</p></header>
-              {onOpenEdit&&<div className="flex justify-end">
-                <button type="button" onClick={()=>onOpenEdit(task)}
-                  aria-label="Editar todas as informações do resumo"
-                  title="Editar todas as informações do resumo"
-                  className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
-                  <Pencil className="h-4 w-4"/>
-                  Editar cadastro e corrigir Obra/SPE
-                </button>
-              </div>}
-              {summaryOrder.map((group,index)=>{
-                const move=(direction:-1|1)=>{
-                  const next=index+direction;
-                  if(next<0||next>=summaryOrder.length)return;
-                  setSummaryGroupOrder(current=>{const updated=[...summaryOrder];const [item]=updated.splice(index,1);updated.splice(next,0,item);return updated;});
-                };
-                const controls=<div className="flex items-center gap-1" aria-label="Alterar ordem do grupo">
-                  <button type="button" disabled={index===0} onClick={()=>move(-1)} title="Mover grupo para cima" aria-label="Mover grupo para cima" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5"/></button>
-                  <button type="button" disabled={index===summaryOrder.length-1} onClick={()=>move(1)} title="Mover grupo para baixo" aria-label="Mover grupo para baixo" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5"/></button>
-                </div>;
-                if(group==='client')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Dados do cliente e informações específicas</h3>{controls}</div>
-                  <ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality={canEditAdmin?onSaveSaleModality:undefined}/></section>;
-                if(group==='custom')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Informações específicas do tipo de processo</h3>{controls}</div>
-                  {task.customFields&&Object.keys(task.customFields).length>0
-                    ?<ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields/>
-                    :<p className="text-xs text-slate-500">Nenhum campo específico cadastrado.</p>}
-                  </section>;
-                if(group==='overview')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Visão geral do processo</h3>{controls}</div>
-                  <ProcessOverviewTab task={task} stages={stages} now={now} onNavigate={destination=>setActiveTab(destination)}
-                    onExportFullPDF={handleExportFullPDF}
-                    onExportCosts={task.category==='Distrato Unilateral'&&collectFormCharges(task).length>0
-                      ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
-                      :undefined}
-                    isExportingPdf={isExportingPdf}/></section>;
-                return null;
-              })}
+            <div className="ft-command-client-sheet space-y-2" aria-label="Resumo e dados do cliente">
+              <ProcessOverviewTab task={task} stages={stages} now={now} sla={sla} isSlaActive={isSlaActive}
+                activePendings={visiblePendings}
+                reviewPending={reviewMode==='inactive'?undefined:reviewTabPending}
+                adminPending={task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral'||task.adminCancellationData?adminTabPending:undefined}
+                onNavigate={destination=>selectProcessTab(destination)}
+                onExportFullPDF={handleExportFullPDF}
+                onExportCosts={task.category==='Distrato Unilateral'&&collectFormCharges(task).length>0
+                  ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
+                  :undefined}
+                isExportingPdf={isExportingPdf}
+                editAction={onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)}
+                  aria-label="Editar todas as informações do resumo" title="Editar cadastro e corrigir Obra/SPE"
+                  className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-500 px-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+                  <Pencil className="h-3.5 w-3.5"/> Editar cadastro
+                </button>}>
+                <details className="rounded-lg border border-slate-500/40 bg-slate-900/85 px-3 py-2 text-slate-100">
+                  <summary className="cursor-pointer text-xs font-semibold">Dados cadastrais complementares e auditoria</summary>
+                  <div className="mt-3 rounded-md bg-white p-3 text-slate-900">
+                    <ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality={canEditAdmin?onSaveSaleModality:undefined}/>
+                    {task.customFields&&Object.keys(task.customFields).length>0&&<div className="mt-3 border-t border-slate-200 pt-3">
+                      <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields/>
+                    </div>}
+                  </div>
+                </details>
+              </ProcessOverviewTab>
             </div>
           )}
 
