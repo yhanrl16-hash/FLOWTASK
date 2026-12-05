@@ -1,13 +1,16 @@
 import React from 'react';
-import {AlertTriangle,ArrowUpRight,Calculator,Camera,FileDown,FileText,History,UserRoundCheck} from 'lucide-react';
-import type {ProcessTask,Stage} from '../types';
-import {formatDateTime} from '../utils/sla';
+import {ArrowUpRight,CheckCircle,Clock,FileDown,AlertTriangle,UserRoundCheck} from 'lucide-react';
+import type {PendingItem,ProcessTask,Stage} from '../types';
+import {formatDateTime,type SLACalculation} from '../utils/sla';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
-import {validateInspectionPhotoDate} from '../utils/processCalculations';
+import {validateInspectionPhotoDate,formatBRL} from '../utils/processCalculations';
 import {getProcessSummaryFallback,getProcessStatusPresentation} from '../utils/processCustomFieldDeduplication';
+import {buildFinancialSummary} from '../utils/financialSummary';
+import {canonicalDistratoAllocation} from '../utils/canonicalDistratoAllocation';
+import {resolveMaintenanceFinancialAllocation} from '../utils/maintenanceAdminSynchronization';
 import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
 
-type Destination='distrato'|'acordo'|'admin'|'etapas';
+type Destination='distrato'|'acordo'|'admin'|'etapas'|'pendencias'|'revisao';
 type Props={
  task:ProcessTask;
  stages:Stage[];
@@ -16,71 +19,127 @@ type Props={
  onExportFullPDF:()=>void;
  onExportCosts?:()=>void;
  isExportingPdf:boolean;
+ sla:SLACalculation;
+ isSlaActive:boolean;
+ activePendings:PendingItem[];
+ reviewPending?:boolean;
+ adminPending?:boolean;
+ children?:React.ReactNode;
+ editAction?:React.ReactNode;
 };
 
-const show=(value:string|undefined)=>value?.trim()||'Não informado';
-export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,onExportCosts,isExportingPdf}:Props){
+const show=(value:string|undefined)=>value?.trim()||'—';
+const date=(value?:string)=>value?formatDateTime(value):'—';
+const day=(value?:string)=>value&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('/'):date(value);
+const money=(value?:number)=>typeof value==='number'&&Number.isFinite(value)?formatBRL(value):'—';
+const panel='min-w-0 rounded-lg border border-slate-500/40 bg-slate-900/85 p-3 text-slate-100';
+const heading='mb-2 text-xs font-bold text-slate-100';
+const link='inline-flex items-center gap-1 rounded px-1 py-1 text-xs font-semibold text-emerald-300 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300';
+const detail='rounded-lg border border-slate-500/40 bg-slate-900/85 px-3 py-2 text-slate-100';
+const field='block text-[10px] font-semibold uppercase tracking-wide text-slate-300';
+
+export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,onExportCosts,isExportingPdf,sla,isSlaActive,activePendings,reviewPending,adminPending,children,editAction}:Props){
+ const [copyStatus,setCopyStatus]=React.useState('');
+ React.useEffect(()=>setCopyStatus(''),[task.id]);
  const currentStage=stages.find(stage=>stage.id===task.currentStageId);
- const importedStatus=getProcessSummaryFallback(task.customFields,task.customFieldLabels).status;
- const statusPresentation=getProcessStatusPresentation(currentStage?.name,importedStatus);
+ const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
+ const statusPresentation=getProcessStatusPresentation(currentStage?.name,imported.status);
  const inspection=task.adminCancellationData&&inspectionDeadlineApplies(task,stages)
   ?validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate,now):null;
  const lastMovement=task.history?.slice().sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0];
- const tiles=[
-  {label:'Etapa atual',value:statusPresentation.label,style:'border-sky-300 bg-sky-50 text-sky-950'},
-  {label:'Responsável atual',value:show(task.currentAssignee),style:'border-indigo-300 bg-indigo-50 text-indigo-950'},
-  {label:'Abertura',value:task.openedAt?formatDateTime(task.openedAt):'Não informada',style:'border-slate-300 bg-slate-100 text-slate-950'},
-  {label:'Previsão de conclusão',value:task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informada',style:'border-violet-300 bg-violet-50 text-violet-950'},
-  {label:'Departamento',value:show(task.department),style:'border-teal-300 bg-teal-50 text-teal-950'}
+ const agreement=task.agreementData;
+ const firstDue=task.category==='Acordo Jurídico'
+  ?agreement?.firstDueDate||agreement?.applicantInstallments?.find(row=>row.number===1)?.dueDate||agreement?.applicantInstallments?.[0]?.dueDate
+  :task.adminCancellationData?.refundFirstDueDate;
+ const finance=buildFinancialSummary(task);
+ const canonical=canonicalDistratoAllocation(task);
+ const maintenance=canonical?undefined:resolveMaintenanceFinancialAllocation(task);
+ const legacy=canonical||maintenance?undefined:finance.importedFinancials;
+ const d=task.distratoData;
+ const admin=task.adminCancellationData;
+ // Não transformar ausência em zero. O resumo usa a distribuição oficial,
+ // respeitando a precedência do distrato validado, manutenção e CSV.
+ const hasBase=Boolean(canonical||maintenance)||typeof admin?.refundBaseAmount==='number'||typeof d?.totalToReceive==='number'||typeof agreement?.netAmountToReceive==='number';
+ const iptu=finance.allocationRows.find(row=>row.number===1)?.amount;
+ const costs=finance.allocationRows.find(row=>row.number===2)?.amount;
+ const financeValues=[
+  {label:task.category==='Acordo Jurídico'?'Valor do acordo / base':'Valor do distrato',value:legacy?legacy.distrato:hasBase?finance.base:undefined,tone:'text-slate-100'},
+  {label:'IPTU em aberto',value:legacy?(iptu&&iptu>0?iptu:undefined):canonical||maintenance||typeof d?.outstandingIptuAmount==='number'||(iptu&&iptu>0)?iptu:undefined,tone:'text-amber-200'},
+  {label:'Custas',value:legacy?legacy.costs:canonical||maintenance||typeof d?.outstandingSaleCostsAmount==='number'||(costs&&costs>0)?costs:undefined,tone:'text-amber-200'},
+  {label:'Retenção',value:!legacy&&(typeof d?.calculatedRetentionAmount==='number'||finance.retained>0)?finance.retained:undefined,tone:'text-slate-100'},
+  {label:'Provisionado / restituição',value:legacy?(legacy.provisioned===undefined?undefined:finance.provisioned):hasBase?finance.provisioned:undefined,tone:'text-emerald-300'},
  ];
- return <section aria-label="Resumo operacional do processo" className="space-y-4">
-  <div className="rounded-xl border border-indigo-300/50 bg-gradient-to-r from-slate-950 to-indigo-950 p-4 text-white">
-   <h3 className="text-base font-bold">Visão geral do processo</h3>
-   <p className="mt-1 text-xs text-indigo-100">Identificação do cliente e do imóvel, acompanhamento, prazos, pendências e encaminhamentos reunidos nesta aba.</p>
+ const recordedStages=new Set((task.history||[]).map(item=>item.newStageName));
+ const completedStageIds=new Set((task.timers||[]).filter(timer=>timer.status==='concluido_no_prazo'||timer.status==='concluido_com_atraso'||timer.status==='concluido_sem_afericao').map(timer=>timer.stageId));
+ const stageList=[...stages].sort((a,b)=>a.order-b.order).filter(stage=>stage.id===task.currentStageId||recordedStages.has(stage.name)||(!stage.isCanceled&&!stage.isFinal));
+ const stepIndex=stageList.findIndex(stage=>stage.id===task.currentStageId);
+ const startIndex=Math.max(0,Math.min(Math.max(0,stageList.length-5),stepIndex-2));
+ const steps=stageList.slice(startIndex,startIndex+5);
+ const pendings=activePendings.filter(item=>item.status==='pendente'||item.status==='em_andamento');
+ const property=[task.quadra||imported.quadra,task.lote||imported.lote].some(Boolean)
+  ?[task.quadra||imported.quadra?'QD '+(task.quadra||imported.quadra):'',task.lote||imported.lote?'LT '+(task.lote||imported.lote):''].filter(Boolean).join(' · ')
+  :show(imported.property);
+ const dateRows=[
+  ['Abertura',date(task.openedAt)],
+  ['Última movimentação',date(lastMovement?.timestamp)],
+  ...(firstDue?[['Pagamento da 1ª parcela',day(firstDue)]]:task.paymentDate?[['Pagamento previsto',day(task.paymentDate)]]:[]),
+  ['Previsão de conclusão',date(task.expectedEndAt)],
+ ];
+ const copySummary=async()=>{
+  const lines=[task.category,show(task.clientName||imported.clientName),'ID: '+show(task.clientId||imported.clientId),show(task.loteamento||imported.loteamento)+' · '+property+' · '+show(task.enterprise||imported.enterprise),'Etapa: '+statusPresentation.label,...financeValues.map(item=>item.label+': '+money(item.value)),...dateRows.map(([label,value])=>label+': '+value),'Pendências ativas: '+pendings.length];
+  try{await navigator.clipboard.writeText(lines.join('\n'));setCopyStatus('Resumo copiado.');}catch{setCopyStatus('Não foi possível copiar o resumo.');}
+ };
+ return <section aria-label="Resumo operacional do processo" className="ft-process-compact-overview space-y-2 text-slate-100">
+  <div className={panel+' grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.8fr_auto] xl:items-center'}>
+   <div className="min-w-0"><span className={field}>Titular do contrato</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
+   <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Imóvel</span><strong className="block break-words text-sm">{show(task.loteamento||imported.loteamento)}</strong><p className="break-words text-xs text-slate-300">{property}{task.enterprise||imported.enterprise?' · '+(task.enterprise||imported.enterprise):''}</p></div>
+   <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Etapa atual</span><strong className="block break-words text-sm text-sky-200">{statusPresentation.label}</strong><p className="break-words text-xs text-slate-300">Responsável atual: {show(task.currentAssignee)}{task.department?' · '+task.department:''}</p></div>
+   {editAction}
   </div>
-  {statusPresentation.conflict&&<div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"><strong>Divergência no status importado.</strong> A etapa atual do FLOWTASK é <strong>{currentStage?.name}</strong>, enquanto o dado importado informa <strong>{statusPresentation.importedStatus}</strong>. A etapa do processo permanece como referência operacional.</div>}
-  <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-   {tiles.map(tile=><div key={tile.label} className={'rounded-xl border p-3 shadow-sm '+tile.style}>
-    <span className="block text-[11px] font-bold uppercase tracking-wide opacity-80">{tile.label}</span>
-    <strong className="mt-1 block break-words text-sm">{tile.value}</strong>
-   </div>)}
-  </div>
-  {inspection&&<div role="alert" className={'flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs '+(inspection.isExpired?'border-rose-400 bg-rose-50 text-rose-950':'border-emerald-300 bg-emerald-50 text-emerald-950')}>
-   <span className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4 shrink-0"/>{inspection.isExpired
-    ?'Vistoria vencida: '+inspection.daysSincePhoto+' dias desde a foto. Exige nova conferência.'
-    :'Vistoria dentro do prazo: '+inspection.daysRemaining+' dias restantes.'}</span>
-   <button type="button" onClick={()=>onNavigate('admin')} className="font-bold underline underline-offset-2">Conferir vistoria <ArrowUpRight className="inline h-3 w-3"/></button>
-  </div>}
-  <div className="grid gap-3 md:grid-cols-2">
-   <section className="rounded-xl border border-slate-200 bg-white p-4">
-    <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900"><FileText className="h-4 w-4 text-indigo-700"/> Descrição e instruções</h4>
-    <p className="whitespace-pre-wrap text-xs leading-5 text-slate-800">{show(task.description)}</p>
-    {task.notes?.trim()&&<div className="mt-3 border-t border-slate-200 pt-3"><strong className="text-xs text-slate-700">Observações operacionais</strong><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{task.notes}</p></div>}
-   </section>
-   <section className="rounded-xl border border-slate-200 bg-white p-4">
-    <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900"><History className="h-4 w-4 text-indigo-700"/> Última movimentação</h4>
-    {lastMovement?<div className="space-y-1 text-xs text-slate-700">
-     <p className="font-semibold text-slate-900">{lastMovement.newStageName||'Movimentação registrada'}</p>
-     <p>{formatDateTime(lastMovement.timestamp)} · {lastMovement.user||'Responsável não informado'}</p>
-     {lastMovement.reason&&<p className="line-clamp-2 whitespace-pre-wrap">{lastMovement.reason}</p>}
-    </div>:<p className="text-xs text-slate-500">Nenhuma movimentação registrada.</p>}
-    <button type="button" onClick={()=>onNavigate('etapas')} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-700 underline">Abrir etapas, timers e histórico <ArrowUpRight className="h-3 w-3"/></button>
-   </section>
-  </div>
-  <details className="rounded-xl border border-slate-200 bg-white p-3">
-   <summary className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800"><UserRoundCheck className="h-4 w-4 text-indigo-700"/> Responsáveis por função e equipe</summary>
-   <div className="mt-3"><WorkflowParticipantAssignments task={task}/></div>
-  </details>
-  <section className="space-y-2 rounded-xl border border-indigo-200 bg-white p-4" aria-label="Atalhos para as abas especializadas">
-   <h4 className="text-sm font-bold text-slate-900">Acessar detalhes</h4>
-   <div className="flex flex-wrap gap-2">
-    <button type="button" onClick={()=>onNavigate(task.category==='Acordo Jurídico'?'acordo':'distrato')} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800"><Calculator className="h-4 w-4"/> {task.category==='Acordo Jurídico'?'Acordo jurídico':'Distrato'}</button>
-    {(task.category!=='Acordo Jurídico'||task.adminCancellationData)&&<button type="button" onClick={()=>onNavigate('admin')} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800"><Camera className="h-4 w-4"/> Cancelamento ADM</button>}
-   </div>
-   <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
-    <button type="button" disabled={isExportingPdf} onClick={onExportFullPDF} className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/>{isExportingPdf?'Gerando PDF…':'Baixar relatório completo'}</button>
-    {onExportCosts&&<button type="button" onClick={onExportCosts} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-800"><FileDown className="h-4 w-4"/> Formulário de baixa de custas</button>}
-   </div>
+  {statusPresentation.conflict&&<p role="alert" className="rounded-md border border-amber-500/50 bg-amber-950/80 px-3 py-2 text-xs text-amber-100"><strong>Divergência no status importado:</strong> {statusPresentation.importedStatus}. A etapa atual permanece como referência.</p>}
+  <section aria-label="Resumo financeiro" className={panel+' grid grid-cols-2 gap-y-3 p-2 sm:grid-cols-3 xl:grid-cols-5'}>
+   {financeValues.map(item=><div key={item.label} className="min-w-0 border-l border-slate-500/35 px-3 first:border-l-0"><span className={field}>{item.label}</span><strong className={'mt-1 block break-words text-base font-bold tabular-nums '+item.tone}>{money(item.value)}</strong></div>)}
+   {legacy&&<p className="col-span-full px-3 text-[10px] text-slate-300">Valores importados preservados; traço indica ausência de informação. <button type="button" onClick={()=>onNavigate('admin')} className={link}>Conferir origem</button></p>}
   </section>
+  <div className="grid gap-2 xl:grid-cols-[1.7fr_1fr]">
+   <section className={panel} aria-label="Andamento e prazos">
+    <div className="flex items-center justify-between gap-2"><h3 className={heading}>Andamento e prazos</h3><button type="button" onClick={()=>onNavigate('etapas')} className={link}>Etapas <ArrowUpRight className="h-3 w-3"/></button></div>
+    {steps.length>0&&<ol className="my-2 flex min-w-0 items-start gap-1" aria-label="Etapas próximas no fluxo configurado">{steps.map(stage=>{
+     const active=stage.id===task.currentStageId;
+     const recorded=completedStageIds.has(stage.id);
+     return <li key={stage.id} className="relative min-w-0 flex-1 text-center" aria-current={active?'step':undefined}>
+      <div className="flex items-center"><span className="h-px flex-1 bg-slate-600"/><span className={'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border '+(active?'border-sky-300 bg-sky-800 text-white':recorded?'border-emerald-400 bg-emerald-950 text-emerald-300':'border-slate-600 bg-slate-800 text-slate-400')}>{recorded&&!active?<CheckCircle className="h-3 w-3"/>:<span className="h-1.5 w-1.5 rounded-full bg-current"/>}</span><span className="h-px flex-1 bg-slate-600"/></div>
+      <p className={'mt-1 break-words text-[10px] leading-tight '+(active?'font-bold text-sky-200':'text-slate-300')} title={stage.name}>{stage.name}</p>
+     </li>;
+    })}</ol>}
+    <div className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-slate-300"><span>Tempo na etapa: <strong>{isSlaActive?sla.formattedElapsed:'—'}</strong></span><span>Prazo restante: <strong>{isSlaActive?sla.formattedRemaining:'Não aplicável'}</strong></span></div>
+    {isSlaActive&&<div role="progressbar" aria-label="SLA da etapa" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,sla.progressPercent))} className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700"><div className={'h-full rounded-full '+(sla.isOverdue?'bg-rose-400':'bg-emerald-400')} style={{width:Math.max(0,Math.min(100,sla.progressPercent))+'%'}}/></div>}
+   </section>
+   <section className={panel} aria-label="Datas importantes"><h3 className={heading}>Datas importantes</h3><dl className="space-y-1.5">{dateRows.map(([label,value])=><div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><dt className="text-slate-300">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}</dl></section>
+  </div>
+  <div className="grid gap-2 lg:grid-cols-2">
+   <section className={panel} aria-label="Pendências e alertas">
+    <div className="flex items-center justify-between gap-2"><h3 className={heading}>Pendências e alertas</h3><button type="button" onClick={()=>onNavigate('pendencias')} className={link}>Ver todas ({pendings.length}) <ArrowUpRight className="h-3 w-3"/></button></div>
+    {pendings.length?<ul className="space-y-1">{pendings.slice(0,3).map(item=><li key={item.id} className="flex items-start gap-2 rounded bg-amber-950/65 px-2 py-1.5 text-xs text-amber-100"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0"/><span className="break-words">{item.description}</span></li>)}</ul>:<p className="text-xs text-slate-300">Nenhuma pendência ativa registrada.</p>}
+    {pendings.length>3&&<p className="mt-1 text-[11px] text-slate-300">+ {pendings.length-3} na aba Pendências</p>}
+    {inspection?.isExpired&&<button type="button" onClick={()=>onNavigate('admin')} className="mt-2 text-left text-xs font-semibold text-rose-200 underline">Vistoria vencida ({inspection.daysSincePhoto} dias desde a foto). Conferir vistoria.</button>}
+   </section>
+   <section className={panel} aria-label="Conferências essenciais">
+    <h3 className={heading}>Conferências essenciais</h3>
+    <div className="space-y-1">
+     {adminPending!==undefined&&<button type="button" onClick={()=>onNavigate('admin')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Dados administrativos</span><span className={adminPending?'text-amber-200':'text-emerald-300'}>{adminPending?'A verificar':'Registrados'}</span></button>}
+     {reviewPending!==undefined&&<button type="button" onClick={()=>onNavigate('revisao')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Revisão e documentos</span><span className={reviewPending?'text-amber-200':'text-emerald-300'}>{reviewPending?'A verificar':'Sem alerta ativo'}</span></button>}
+     {inspection&&!inspection.isExpired&&<button type="button" onClick={()=>onNavigate('admin')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Vistoria</span><span className="text-emerald-300">{inspection.daysRemaining} dias restantes</span></button>}
+     <button type="button" onClick={()=>onNavigate(task.category==='Acordo Jurídico'?'acordo':'distrato')} className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs"><span>Dados financeiros</span><span className="text-slate-300">Conferir origem <ArrowUpRight className="inline h-3 w-3"/></span></button>
+    </div>
+   </section>
+  </div>
+  {children}
+  {(task.description?.trim()||task.notes?.trim()||lastMovement?.reason)&&<details className={detail}><summary className="cursor-pointer text-xs font-semibold">Descrição e instruções / observações</summary><div className="mt-2 space-y-2 text-xs leading-relaxed"><p className="whitespace-pre-wrap">{task.description}</p>{task.notes&&<p className="whitespace-pre-wrap">{task.notes}</p>}{lastMovement?.reason&&<p className="whitespace-pre-wrap">Última movimentação: {lastMovement.reason}</p>}</div></details>}
+  <details className={detail}><summary className="cursor-pointer text-xs font-semibold"><UserRoundCheck className="mr-1 inline h-4 w-4"/>Responsáveis por função e equipe</summary><div className="mt-2"><WorkflowParticipantAssignments task={task}/></div></details>
+  <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500/40 bg-slate-950 px-3 py-2 text-xs text-slate-300">
+   <span><Clock className="mr-1 inline h-3 w-3"/>{copyStatus||'Resumo do processo'}</span>
+   <div className="flex flex-wrap items-center gap-2"><span role="status" className="sr-only">{copyStatus}</span><button type="button" onClick={()=>void copySummary()} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Copiar resumo</button>{onExportCosts&&<button type="button" onClick={onExportCosts} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Baixa de custas</button>}<button type="button" disabled={isExportingPdf} onClick={onExportFullPDF} className="inline-flex items-center gap-1 rounded border border-emerald-400 bg-emerald-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50"><FileDown className="h-3.5 w-3.5"/>{isExportingPdf?'Gerando PDF…':'Gerar relatório'}</button></div>
+  </footer>
  </section>;
 }

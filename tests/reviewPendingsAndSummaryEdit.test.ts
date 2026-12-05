@@ -95,7 +95,7 @@ const admin=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 const summary=modal.slice(modal.indexOf('{visibleTab === \'resumo\''),modal.indexOf("{activeTab === 'maintenance'"));
 assert.equal((summary.match(/<Pencil/g)||[]).length,1,'Há somente um ícone de lápis em todo o resumo');
 assert.ok(summary.includes('aria-label="Editar todas as informações do resumo"'));
-assert.ok(summary.includes('<ProcessClientTab task={task} showCustomFields={false}/>'),'Remover lápis individuais do resumo cadastral');
+assert.ok(summary.includes('<ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality='),'Remover lápis individuais do resumo cadastral');
 assert.ok(!summary.includes('onSaveField='),'Remover lápis por campo na seção de dados específicos');
 assert.ok(modal.includes('savedFromReview&&adminCancellationData.conferenceData'),'Somente Salvar Revisão pode sincronizar pendências');
 assert.ok(modal.includes('visiblePendings.map'),'Pendências salvas/derivadas exibidas na aba correspondente');

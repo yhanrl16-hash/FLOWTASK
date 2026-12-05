@@ -17,7 +17,7 @@ assert.ok(area.includes('showCustomFields={false}'),'O painel do cliente não re
 assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
 assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 
-for(const label of ['Etapa atual','Responsável atual','Abertura','Previsão de conclusão','Departamento','Descrição e instruções','Última movimentação'])
+for(const label of ['Etapa atual','Responsável atual','Abertura','Previsão de conclusão','Descrição e instruções','Última movimentação'])
  assert.ok(overview.includes(label),'Resumo operacional deve conter '+label);
 for(const word of ['task.clientName','task.clientId','task.enterprise','task.loteamento','task.quadra','task.lote','task.companySpe'])
  assert.ok(client.includes(word),'Cadastro deve conter '+word);
@@ -25,6 +25,7 @@ for(const word of ['task.currentAssignee','task.priority','task.expectedEndAt','
  assert.ok(!client.includes(word),'Cadastro não deve conter informação operacional '+word);
 assert.ok(client.includes('grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2'),'Dados cadastrais permanecem em grade simples e responsiva, sem cartões desnecessários');
 assert.ok(client.includes('aria-label={\'Editar \'+item.title}'),'Edição individual do cadastro continua acessível');
+assert.ok(overview.includes('ft-process-compact-overview')&&overview.includes('grid-cols-[1.7fr_1fr]'),'Painel compacto, sem cartões individuais de indicadores');
 assert.ok(!overview.includes("label:'Prioridade'"),'Prioridade não deve reaparecer na grade inferior');
 assert.ok(modal.includes('data-testid="process-sla-priority"'),'Prioridade deve constar no painel global de SLA');
 assert.ok(modal.includes('data-testid="process-priority-select"'),'Prioridade deve poder ser alterada dentro do SLA');

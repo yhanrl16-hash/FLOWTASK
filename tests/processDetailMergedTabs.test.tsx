@@ -21,7 +21,7 @@ assert.match(modal,/activeTab==='comentario-padrao'\?'comentarios'/,'Aba oficial
 const summaryStart=modal.indexOf("visibleTab === 'resumo' && (");
 const summaryEnd=modal.indexOf("visibleTab === 'etapas'",summaryStart);
 const summaryMarkup=modal.slice(summaryStart,summaryEnd);
-assert.ok(summaryStart>=0&&summaryEnd>summaryStart&&summaryMarkup.indexOf('<ProcessClientTab')>=0&&summaryMarkup.indexOf('<ProcessClientTab')<summaryMarkup.indexOf('<ProcessOverviewTab'),
+assert.ok(summaryStart>=0&&summaryEnd>summaryStart&&summaryMarkup.indexOf('<ProcessClientTab')>=0&&summaryMarkup.indexOf('<ProcessOverviewTab')<summaryMarkup.indexOf('<ProcessClientTab'),
  'Cadastro e resumo devem compartilhar uma única aba e a mesma tarefa');
 assert.equal((modal.match(/<ProcessClientTab/g)||[]).length,1,'Dados do cliente não devem aparecer duplicados');
 assert.equal((modal.match(/<ProcessOverviewTab/g)||[]).length,1,'Resumo não deve aparecer duplicado');

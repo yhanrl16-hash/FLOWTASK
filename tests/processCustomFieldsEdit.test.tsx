@@ -34,7 +34,7 @@ const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const summarySection=detail.slice(detail.indexOf("{visibleTab === 'resumo'"),detail.indexOf("{activeTab === 'maintenance'"));
 assert.ok(summarySection.includes('aria-label="Editar todas as informações do resumo"'),'Editor do cadastro é acionado em botão único no Resumo');
 assert.equal((summarySection.match(/<Pencil/g)||[]).length,1,'Resumo não repete lápis a cada campo');
-assert.ok(summarySection.includes('<ProcessClientTab task={task} showCustomFields={false}/>'),'Resumo cadastral não mostra lápis individuais');
+assert.ok(summarySection.includes('<ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality='),'Resumo cadastral não mostra lápis individuais');
 assert.ok(!summarySection.includes('onSaveField='),'Campos específicos do resumo usam o editor único');
 
 const edit=readFileSync('src/components/EditProcessModal.tsx','utf8');

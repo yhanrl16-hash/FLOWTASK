@@ -31,9 +31,7 @@ for(const marker of [
 }
 assert.match(src,/const sla = calculateProcessSLA\(task, stages, now\)/,
  'Um único cálculo de SLA deve alimentar todas as abas');
-assert.match(src,/const summaryOrder=\[\.\.\.summaryGroupOrder\.filter\(group=>\['client','custom','overview'\]/,
- 'Somente grupos internos ao resumo podem ser reordenados');
-assert.ok(src.includes("'summaryGroupOrder',['client','custom','overview']"));
+assert.ok(!src.includes('summaryGroupOrder'),'Resumo compacto utiliza hierarquia fixa aprovada');
 for(const tabId of [
  'maintenance','resumo','distrato','admin','revisao','etapas',
  'comentarios','pendencias','documentos','aprovacao','pagamento'
