@@ -1,7 +1,7 @@
 import React, {useEffect,useRef,useState} from 'react';
 import {Settings2} from 'lucide-react';
 import {WindowGlobe} from './holograms/WindowGlobe';
-import type {NavView} from './Sidebar';
+import type {NavView,WorkspaceItem} from './Sidebar';
 import {PARAMETER_SECTIONS,visibleParameterSections,type ParameterSection} from './ConfigurationParametersView';
 import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
@@ -12,7 +12,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
  dashboardTab?:'overview'|'reports'|'intelligence'|'automation';
  processTab?:'list'|'queue';
  overdueTab?:'list'|'risk';
- calendarTab:'calendar'|'notes';
+ calendarTab:WorkspaceItem;
  simulationTab:SimulationTab;
  settingsTab:string;
  parameterSection:ParameterSection;

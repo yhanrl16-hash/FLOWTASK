@@ -1,4 +1,4 @@
-import type {NavView} from '../components/Sidebar';
+import type {NavView,WorkspaceItem} from '../components/Sidebar';
 import type {ParameterSection} from '../components/ConfigurationParametersView';
 
 /**
@@ -7,12 +7,13 @@ import type {ParameterSection} from '../components/ConfigurationParametersView';
  */
 export function contextualSettingsForView(
   view:NavView,
-  options:{dashboardTab?:'overview'|'reports'|'intelligence'|'automation';calendarTab?:'calendar'|'notes'}={},
+  options:{dashboardTab?:'overview'|'reports'|'intelligence'|'automation';calendarTab?:WorkspaceItem}={},
 ):readonly ParameterSection[]{
   if(view==='advanced_settings'||view==='accounts'||view==='stage_config'||view==='rules_config')return [];
   if(view==='dashboard')return options.dashboardTab==='reports'
     ? ['report_templates','preferences','appearance']
     : ['appearance','preferences','report_templates'];
+  if(view==='calendar'&&options.calendarTab==='knowledge')return [];
   if(view==='calendar')return options.calendarTab==='notes'
     ? ['advanced','preferences']
     : ['preferences','advanced'];

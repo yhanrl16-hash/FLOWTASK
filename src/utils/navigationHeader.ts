@@ -1,4 +1,4 @@
-import type {NavView} from '../components/Sidebar';
+import type {NavView,WorkspaceItem} from '../components/Sidebar';
 import {PARAMETER_SECTIONS,type ParameterSection} from '../components/ConfigurationParametersView';
 import {SIMULATION_TABS,isSimulationView,type SimulationTab} from './simulationNavigation';
 
@@ -29,7 +29,7 @@ const settingsLabels:Record<string,string>={
 };
 export function resolveNavigationHeading(
  view:NavView,
- options:{dashboardTab?:'overview'|'reports'|'intelligence'|'automation';processTab?:'list'|'queue';overdueTab?:'list'|'risk';calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
+ options:{dashboardTab?:'overview'|'reports'|'intelligence'|'automation';processTab?:'list'|'queue';overdueTab?:'list'|'risk';calendarTab?:WorkspaceItem;simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
 ):NavigationHeading{
  if(view==='dashboard'&&options.dashboardTab==='intelligence')
   return {section:'Dashboard',title:'Analytics avançado',description:'Indicadores históricos de qualidade, retrabalho, aprovação e SLA.'};
@@ -39,6 +39,8 @@ export function resolveNavigationHeading(
  if(view==='dashboard'&&options.dashboardTab==='reports')
   return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais, gráficos, análises e exportações dos processos.'};
  if(view==='reports')return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais e relatórios do FLOWTASK.'};
+ if(view==='calendar'&&options.calendarTab==='knowledge')
+  return {section:'Workspace',title:'FlowKnowledge',description:'Central de conhecimento, ciência e desenvolvimento profissional.'};
  if(view==='calendar'&&options.calendarTab==='notes')
   return {section:'Workspace',title:'Notas',description:'Anotações e registros compartilhados.'};
  if(isSimulationView(view)){
