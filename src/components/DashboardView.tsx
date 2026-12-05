@@ -1,6 +1,6 @@
 import {SlaSpeedometer} from './SlaSpeedometer';
 import {dashboardSnapshot} from '../utils/dashboardSnapshot';
-import {dashboardSlaBucket,hasRepeatedStage,isStalled,openingBuckets} from '../utils/dashboardMetrics';
+import {dashboardSlaBucket,hasCorrectionRework,isStalled,openingBuckets} from '../utils/dashboardMetrics';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
 import {summarizeReviewWork,formatConferenceWorkTime} from '../utils/conferenceWorkClock';
 import {taskNameWithSale} from '../utils/processIdentity';
@@ -135,7 +135,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   },[heatmapMonth,heatmapEvents]);
   const selectedHeatmapDay=heatmapDays.find(day=>day.key===heatmapSelectedDate);
   const stalledTasks=React.useMemo(()=>tasks.filter(t=>isStalled(t,stages,now,stalledHours)),[tasks,stages,now.getTime(),stalledHours]);
-  const reworkedTasks=React.useMemo(()=>tasks.filter(hasRepeatedStage),[tasks]);
+  const reworkedTasks=React.useMemo(()=>tasks.filter(t=>hasCorrectionRework(t,stages,now)),[tasks,stages,now.getTime()]);
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
   const snapshot=React.useMemo(()=>dashboardSnapshot(tasks,stages,users,now),[tasks,stages,users,now]);
@@ -221,7 +221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>}
             {key==='rework'&&<div>
               <p className="text-3xl font-bold">{tasks.length?(100*reworkedTasks.length/tasks.length).toLocaleString('pt-BR',{maximumFractionDigits:1}):'0,0'}%</p>
-              <p className="text-xs mb-2">{reworkedTasks.length} de {tasks.length} processos com etapa repetida nos timers</p>
+              <p className="text-xs mb-2">{reworkedTasks.length} de {tasks.length} processos encaminhados para correção</p>
               <div className="max-h-40 overflow-y-auto space-y-1">{reworkedTasks.slice(0,30).map(t=><button key={t.id} type="button" onClick={()=>onOpenTask(t)} className="block text-left text-xs underline w-full truncate">{t.processNumber} — {t.clientName}</button>)}</div>
             </div>}
           </article>
