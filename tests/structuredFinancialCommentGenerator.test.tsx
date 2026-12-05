@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type {ProcessTask} from '../src/types';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../src/utils/generatorCommentCatalog';
@@ -7,7 +8,7 @@ import {CommentGeneratorView} from '../src/components/CommentGeneratorView';
 import {StructuredFinancialCommentGenerator} from '../src/components/StructuredFinancialCommentGenerator';
 import {
  STRUCTURED_COMMENT_MODEL_IDS,isStructuredCommentModel,structuredCommentTemplate,
- structuredCommentKeys,structuredCommentGroups,buildStructuredComment
+ structuredCommentKeys,structuredCommentGroups,buildStructuredComment,structuredProcessCommentValues
 } from '../src/utils/structuredFinancialComments';
 
 // MODELO DE COMENTARIOS.rtf: somente os padrões genéricos, sem dados pessoais,
@@ -60,8 +61,8 @@ assert.deepEqual(complete.missing,[],'Comentários sem processo devem ser gerado
 assert.deepEqual(complete.issues,[],'Parcelas que fecham com o total não geram alertas');
 assert.match(complete.text,/NO VALOR DE R\$ 1\.913,81 \(MIL NOVECENTOS E TREZE REAIS E OITENTA E UM CENTAVOS\)/);
 assert.match(complete.text,/EM 5 \(CINCO\) PARCELA\(S\)/);
-assert.match(complete.text,/Parc\. 1: 25\/10\/2026 de 535,24/);
-assert.match(complete.text,/Parc\. 5: 25\/12\/2028 de 388,22/);
+assert.match(complete.text,/PARC\. 1: 25\/10\/2026 DE R\$ 535,24/);
+assert.match(complete.text,/PARC\. 5: 25\/12\/2028 DE R\$ 388,22/);
 assert.doesNotMatch(complete.text,/GABRIEL|U2 EMPREENDIMENTOS|078\.419/,'Nada do exemplo RTF pode estar fixado');
 
 const absent=buildStructuredComment({template,edits:{}});
@@ -82,6 +83,33 @@ const source={...edits,'VALOR TOTAL':'100,00'};
 const manual=buildStructuredComment({template,automatic:source,edits:{'VALOR TOTAL':'250,00'}});
 assert.match(manual.text,/R\$ 250,00 \(DUZENTOS E CINQUENTA REAIS\)/);
 assert.equal(source['VALOR TOTAL'],'100,00','Nenhum dado do processo pode ser reescrito');
+
+// Base pós-retenção distinta do saldo líquido; datas lidas das alocações.
+const grossTask={
+ category:'Distrato Unilateral',
+ distratoData:{paidPrincipalAmount:12000,totalPaidAmount:12000,retentionPercentage:25,calculatedRetentionAmount:3000,outstandingIptuAmount:1250.25,outstandingSaleCostsAmount:750.75,totalToReceive:6999},
+ paymentAllocations:{
+  iptu:{paymentDate:'2027-02-03',paymentProcessNumber:'P1'},
+  costs:{paymentDate:'2027-02-04',paymentProcessNumber:'P2'},
+  provisioned:{paymentDate:'2027-03-05',paymentProcessNumber:'P3'}
+ },
+} as unknown as ProcessTask;
+const initial=JSON.stringify(grossTask);
+const gross=structuredProcessCommentValues(grossTask,'unilateral_with');
+assert.equal(gross.fields['VALOR TOTAL'],'9.000,00');
+assert.equal(gross.fields['VALOR POR EXTENSO'],'NOVE MIL REAIS');
+assert.equal(gross.fields['DESCRIÇÃO DAS PARCELAS'],'PARC. 1: 03/02/2027 DE R$ 1.250,25 - PARC. 2: 04/02/2027 DE R$ 750,75 - PARC. 3: 05/03/2027 DE R$ 6.999,00');
+assert.equal(gross.fields['QUANTIDADE'],'3');
+assert.equal(gross.notice,undefined);
+assert.equal(JSON.stringify(grossTask),initial);
+const undated=structuredProcessCommentValues({...grossTask,paymentAllocations:{...grossTask.paymentAllocations,costs:{paymentDate:'',paymentProcessNumber:'P2'}}},'unilateral_with');
+assert.match(undated.fields['DESCRIÇÃO DAS PARCELAS'],/PARC\. 2: DATA NÃO INFORMADA DE R\$ 750,75/);
+assert.ok(undated.notice);
+const unknown=structuredProcessCommentValues({category:'Distrato Bilateral'} as ProcessTask,'refund_with');
+assert.equal(unknown.fields['VALOR TOTAL'],'');
+assert.ok(unknown.notice);
+const judicial=structuredProcessCommentValues({category:'Acordo Jurídico',agreementData:{netAmountToReceive:500}} as ProcessTask,'sentence_payment');
+assert.equal(judicial.fields['VALOR TOTAL'],'500,00');
 
 const html=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="refund_with"
  modelLabel="RESTITUIÇÃO COM IPTU" userId="test-no-process"/>);
