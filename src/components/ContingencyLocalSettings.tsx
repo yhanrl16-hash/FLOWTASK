@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {getAuth} from 'firebase/auth';
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY,DEFAULT_LAYOUT_COLORS,validWallpaper,type LayoutColors} from './LayoutThemeSettings';
 import {AppearanceLivePreview} from './AppearanceLivePreview';
 import {NavigationStudio} from './NavigationStudio';
@@ -11,7 +12,14 @@ import {getPrimaryNavigationItems} from './Sidebar';
 
 /** Reuse only the existing browser-local visual editors. Never mount the
  * operational App, access context, remote settings or cached process data. */
-export function ContingencyLocalSettings({uid}:{uid:string}){
+export function ContingencyLocalSettings(){
+ // The existing AccessGate remains the only entry into this workspace.
+ // Read the already authenticated identity solely to scope local preferences.
+ const user=getAuth().currentUser;
+ if(!user?.emailVerified)return <p role="alert">Sessão não confirmada. Entre novamente.</p>;
+ return <LocalSettingsEditor key={user.uid} uid={user.uid}/>;
+}
+function LocalSettingsEditor({uid}:{uid:string}){
  const [tab,setTab]=useState<'appearance'|'navigation'>('appearance');
  const [saved,setSaved]=useState(loadLayoutColors);
  const [preview,setPreview]=useState<ThemePreview|null>(null);
