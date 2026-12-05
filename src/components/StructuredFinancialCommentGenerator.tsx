@@ -34,8 +34,9 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
  const automatic:ReturnType<typeof structuredProcessCommentValues>=task?structuredProcessCommentValues(task,model):{fields:{}};
  const processValues=automatic.fields;
  const usesInstallments=allKeys.includes('DESCRIÇÃO DAS PARCELAS');
- const rows=usesInstallments?(manualRows||installments.length?installments:automatic.installments||[]):[];
- const preview=buildCompactStructuredComment({template,automatic:processValues,edits,installments:rows});
+ const rows=usesInstallments?(manualRows||installments.length?installments:automatic.installments||[]).map((row,index)=>({...row,number:row.number??index+1})):[];
+ const effectiveAutomatic=manualRows&&!rows.length?{...processValues,'QUANTIDADE':'','QUANTIDADE POR EXTENSO':'','DESCRIÇÃO DAS PARCELAS':''}:processValues;
+ const preview=buildCompactStructuredComment({template,automatic:effectiveAutomatic,edits,installments:rows});
  const complete=Boolean(preview.text.trim()&&preview.missing.length===0&&preview.issues.length===0);
  const clearFeedback=()=>{setFeedback('');setError('');};
  const change=(key:string,value:string)=>{setEdits(old=>({...old,[key]:value}));clearFeedback();};
@@ -47,6 +48,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
  const changeInstallment=(id:string,field:'amount'|'dueDate',value:string)=>updateRows(rows.map(row=>row.id===id?{...row,[field]:value}:row));
  const removeInstallment=(id:string)=>{
   // Preserve actual source numbers; do not silently relabel IPTU as custas.
+  setEdits(old=>{const next={...old};delete next['QUANTIDADE'];delete next['QUANTIDADE POR EXTENSO'];delete next['DESCRIÇÃO DAS PARCELAS'];return next;});
   updateRows(rows.filter(row=>row.id!==id));
  };
  const restore=()=>{
@@ -69,7 +71,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
   (key==='VALOR POR EXTENSO'&&allKeys.includes('VALOR TOTAL'))||
   (key==='QUANTIDADE POR EXTENSO'&&(allKeys.includes('QUANTIDADE')||rows.length>0))||
   (rows.length>0&&['DESCRIÇÃO DAS PARCELAS','QUANTIDADE'].includes(key));
- const fieldValue=(key:string)=>computed(key)?preview.fields[key]||'':Object.hasOwn(edits,key)?edits[key]:key==='paymentDate'?processValues[key]||'':preview.fields[key]||'';
+ const fieldValue=(key:string)=>computed(key)?preview.fields[key]||'':Object.hasOwn(edits,key)?edits[key]:key==='paymentDate'?effectiveAutomatic[key]||'':preview.fields[key]||'';
  const field=(key:string,groupIndex:number,index:number)=>{
   const id='ft-structured-'+groupIndex+'-'+index;
   const label=structuredCommentFieldLabel(key);
