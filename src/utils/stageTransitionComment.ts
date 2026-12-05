@@ -12,7 +12,7 @@ import {resolvePaymentAllocations} from './paymentAllocations';
 export function stageTransitionCommentText(stageName:string):string{
  const name=stageName.trim().replace(/\s+/g,' ');
  if(!name)throw Error('Etapa de destino sem nome. Não é possível gerar comentário.');
- return 'PROCESSO ENCAMINHADO PARA '+name.toLocaleUpperCase('pt-BR')+'.';
+ return isFinalCommentStage({name})?'PROCESSO FINALIZADO':'PROCESSO ENCAMINHADO PARA '+name.toLocaleUpperCase('pt-BR')+'.';
 }
 /** Modelo técnico sugerido para aprovação, somente com dados do processo. */
 export function isApprovalDestination(stage:Pick<Stage,'name'|'isApprovalStage'>|undefined):boolean{
@@ -173,11 +173,17 @@ export function stageTransitionSuggestion(
  if(!stage?.name.trim())return '';
  // Campo ausente ou vazio mantém o comportamento padrão já aceito.
  const custom=stage.commentSuggestionTemplate?.trim();
- if(isArchiveDestination(stage.name)||isFinalCommentStage(stage))return buildFinalHandoffComment(task);
+ if(isArchiveDestination(stage.name))return buildFinalHandoffComment(task);
+ if(isFinalCommentStage(stage))return buildFinalHandoffComment(task,'finalizado');
  const template=custom||(isApprovalDestination(stage)?APPROVAL_STAGE_COMMENT_TEMPLATE:DEFAULT_STAGE_COMMENT_TEMPLATE);
  return [renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
 }
 
+/** Corrige somente o rodapé operacional conhecido, preservando observações manuais. */
+export function finalStageCommentText(stage:Pick<Stage,'name'>&Partial<Stage>,content:string):string{
+ if(!isFinalCommentStage(stage)||isArchiveDestination(stage.name))return content;
+ return content.replace(/^PROCESSO ENCAMINHADO PARA (?:ARQUIVO E PAGAMENTO|PAGAMENTO|ARQUIVO|FINALIZADO|CONCLU[IÍ]DO)\.?\s*$/gim,'PROCESSO FINALIZADO');
+}
 export function automaticStageTransitionComment(
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem{
@@ -191,8 +197,8 @@ export function appendStageTransitionComment(
  task:Pick<ProcessTask,'comments'> & Partial<ProcessTask>,
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem[]{
- const suggestion=!content?(isArchiveDestination(stageName)||isFinalCommentStage({name:stageName})?buildFinalHandoffComment(task):[stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n')):undefined;
- const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content||suggestion);
+ const suggestion=!content?(isArchiveDestination(stageName)?buildFinalHandoffComment(task):isFinalCommentStage({name:stageName})?buildFinalHandoffComment(task,'finalizado'):[stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n')):undefined;
+ const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content?finalStageCommentText({name:stageName},content):suggestion);
  const previous=task.comments||[];
  return previous.some(entry=>entry.id===automatic.id)?previous:[automatic,...previous];
 }

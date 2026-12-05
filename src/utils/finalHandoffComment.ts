@@ -13,13 +13,62 @@ const cents=(v:unknown)=>known(v)?Math.round(v*100):0;
 const date=(v:string)=>validPaymentDay(v)?v.split('-').reverse().join('/'):'';
 const unique=(items:string[])=>[...new Set(items.filter(Boolean))];
 const fiscalNames=(v:string)=>{const n=norm(v);return unique([/\bIPTU\b/.test(n)?'IPTU':'',/\bLIXO\b/.test(n)?'LIXO':'',/\bCIP\b/.test(n)?'CIP':'',/HONORAR/.test(n)?'HONORÁRIOS':'']);};
-export function isFinalCommentStage(stage:Pick<Stage,'name'>&Partial<Stage>):boolean{
- return !stage.isCanceled&&!stage.isPaymentStage&&!stage.isApprovalStage&&Boolean(stage.isFinal||stage.sidebarGroup==='completed'||stage.sidebarGroups?.includes('completed')||/^(?:PROCESSO )?(?:FINALIZAD[OA]S?|CONCLUID[OA]S?)$/.test(norm(stage.name.trim())));
+type RevenueLabel={name:string;periods:string[]};
+const revenue=(name:string,period=''):RevenueLabel=>({name:clean(name).toLocaleUpperCase('pt-BR'),periods:period?[clean(period)]:[]});
+const itemLabels=(items:readonly {description:string;period?:string;year?:number}[]):RevenueLabel[]=>items.flatMap(item=>{
+ const description=clean(item.description);
+ const names=fiscalNames(description);
+ const period=clean(item.period)||(Number.isInteger(item.year)?String(item.year):'');
+ return (names.length?names:description?[description]:[]).map(name=>revenue(name,period));
+});
+function mergeLabels(items:RevenueLabel[]):RevenueLabel[]{
+ const merged=new Map<string,RevenueLabel>();
+ for(const item of items){
+  if(!item.name)continue;
+  const key=norm(item.name);
+  const old=merged.get(key);
+  if(old)old.periods=unique([...old.periods,...item.periods]);
+  else merged.set(key,{name:item.name,periods:unique(item.periods)});
+ }
+ return [...merged.values()];
 }
-type Schedule={kind:string;day:string;number:string;paid:boolean};
+/** Compactar apenas exercícios explicitamente cadastrados; não preencher lacunas. */
+function formatPeriods(periods:string[]):string{
+ const years=new Set<number>(),other:string[]=[];
+ for(const raw of periods){
+  const value=norm(clean(raw));
+  if(!value)continue;
+  const tokens=value.split(/\s*(?:,|;|\bE\b)\s*/);
+  if(tokens.every(token=>/^\d{4}(?:\s*(?:A|AT[EÉ]|[-–])\s*\d{4})?$/.test(token))){
+   for(const token of tokens){
+    const numbers=token.match(/\d{4}/g)!.map(Number);
+    const start=numbers[0],end=numbers[1]??start;
+    if(start>=1900&&end<=2199&&end>=start)for(let y=start;y<=end;y++)years.add(y);
+    else other.push(token);
+   }
+  }else other.push(value);
+ }
+ const sorted=[...years].sort((a,b)=>a-b),ranges:string[]=[];
+ for(let i=0;i<sorted.length;i++){
+  const start=sorted[i];let end=start;
+  while(sorted[i+1]===end+1){end=sorted[++i];}
+  ranges.push(start===end?String(start):start+' A '+end);
+ }
+ return unique([...ranges,...other]).join(', ');
+}
+const renderLabels=(items:RevenueLabel[])=>mergeLabels(items).map(item=>{
+ const period=formatPeriods(item.periods);
+ return item.name+(period?' ('+period+')':'');
+}).join(', ');
+export function isFinalCommentStage(stage:Pick<Stage,'name'>&Partial<Stage>):boolean{
+ if(stage.isCanceled)return false;
+ if(/^(?:PROCESSO )?(?:FINALIZAD[OA]S?|CONCLUID[OA]S?)$/.test(norm(stage.name.trim())))return true;
+ return !stage.isPaymentStage&&!stage.isApprovalStage&&Boolean(stage.isFinal||stage.sidebarGroup==='completed'||stage.sidebarGroups?.includes('completed'));
+}
+type Schedule={kinds:RevenueLabel[];day:string;number:string;paid:boolean};
 /** Uma única fonte para CAPYS, conclusão e remessa. Não registra quitação,
  * não muda a etapa e não inventa valor, previsão ou número de pagamento. */
-export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
+export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto'|'finalizado'|'pagamento'='auto'):string{
  const a=task.adminCancellationData,d=task.distratoData,g=task.agreementData;
  const isAgreement=task.category==='Acordo Jurídico';
  let financial:ReturnType<typeof getAdministrativeRefund>|undefined;
@@ -32,16 +81,30 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
  const waste=Math.max(cents(a?.wasteFeeAnnualAmount),cents(a?.wasteFeeProportionalAmount));
  const fees=cents(g?.lawyerFeesAmount);
  const fiscalItems=[...(a?.iptuRevenueItems||[]),...(a?.costRevenueItems||[]),...(a?.additionalRevenues||[])].filter(i=>cents(i.amount)>0);
- const labels=unique([...(iptu>0||a?.hasIptuPayment||g?.hasIptuPayment||clean(a?.iptuYearsDescription)?['IPTU']:[]),...(waste>0||clean(a?.wasteFeeYearsDescription)?['LIXO']:[]),...(fees>0?['HONORÁRIOS']:[]),...fiscalItems.flatMap(i=>fiscalNames(clean(i.description))),...entries.flatMap(p=>fiscalNames(p.purpose))]);
+ const iptuItems=(a?.iptuRevenueItems||[]).filter(i=>cents(i.amount)>0);
+ const costItems=[...(a?.costRevenueItems||[]),...(a?.additionalRevenues||[])].filter(i=>cents(i.amount)>0);
+ const taxLabels=mergeLabels([
+  ...(iptu>0||a?.hasIptuPayment||g?.hasIptuPayment||clean(a?.iptuYearsDescription)?[revenue('IPTU',clean(a?.iptuYearsDescription)||clean(g?.iptuPaymentPeriod)||clean(g?.iptuPeriod))]:[]),
+  ...(waste>0||clean(a?.wasteFeeYearsDescription)?[revenue('LIXO',clean(a?.wasteFeeYearsDescription))]:[]),
+  ...itemLabels(iptuItems)
+ ]);
+ const costLabels=mergeLabels(itemLabels(costItems));
  const identifiedFiscalItems=fiscalItems.filter(i=>fiscalNames(clean(i.description)).length>0);
- const otherItems=fiscalItems.filter(i=>!fiscalNames(clean(i.description)).length);
+ const labels=mergeLabels([...taxLabels,...costLabels.filter(i=>fiscalNames(i.name).length>0),...(fees>0?[revenue('HONORÁRIOS')]:[]),...entries.flatMap(p=>fiscalNames(p.purpose).map(name=>revenue(name)))]);
  const taxKnown=isAgreement?Boolean(g&&known(g.iptuWithheldAmount)&&g.hasIptuPayment===false):Boolean(known(d?.outstandingIptuAmount)||known(a?.iptuPendingAmount)||a?.hasIptuPayment===false);
  const costsKnown=Boolean(known(d?.outstandingSaleCostsAmount)||known(financial?.importedFinancials?.costs)||a?.costRevenueItems!==undefined||(a?.hasIptuPayment===false&&known(a?.iptuPendingAmount))||isAgreement&&g);
  let sources:ReturnType<typeof processPaymentSources>=[];
  try{if(task.category&&(a||d||g))sources=processPaymentSources(task as ProcessTask)}catch{/* Preservar referências explícitas. */}
  const schedule:Schedule[]=[];
- const add=(kind:string,dayValue:string,numberValue:string,paid=false)=>{const row={kind:clean(kind)||'PAGAMENTO',day:date(dayValue),number:validPaymentReference(numberValue)?clean(numberValue):'',paid};if(!schedule.some(x=>x.kind===row.kind&&x.day===row.day&&x.number===row.number&&x.paid===row.paid))schedule.push(row)};
- const label=(purpose:string,sourceId?:string)=>sourceId==='iptu'?(labels.filter(x=>x!=='HONORÁRIOS').join(', ')||'IPTU'):sourceId==='costs'?(unique([...identifiedFiscalItems.flatMap(i=>fiscalNames(clean(i.description))),...otherItems.map(i=>clean(i.description))]).join(', ')||'CUSTAS'):sourceId?.startsWith('refund:')||sourceId?.startsWith('applicant:')?'RESTITUIÇÃO AO TITULAR':clean(purpose);
+ const add=(kinds:RevenueLabel[],dayValue:string,numberValue:string,paid=false)=>{
+  const row={kinds:kinds.length?kinds:[revenue('PAGAMENTO')],day:date(dayValue),number:validPaymentReference(numberValue)?clean(numberValue):'',paid};
+  schedule.push(row);
+ };
+ const label=(purpose:string,sourceId?:string):RevenueLabel[]=>
+  sourceId==='iptu'?(taxLabels.length?taxLabels:[revenue('IPTU')]):
+  sourceId==='costs'?(costLabels.length?costLabels:[revenue('CUSTAS')]):
+  sourceId?.startsWith('refund:')||sourceId?.startsWith('applicant:')?[revenue('RESTITUIÇÃO AO TITULAR')]:
+  fiscalNames(purpose).length?fiscalNames(purpose).map(name=>revenue(name)):[revenue(clean(purpose))];
  for(const p of entries){const paid=p.status==='pago'&&validPaymentDay(p.paidDate)&&validPaymentReference(p.processNumber)&&Boolean(clean(p.proof));add(label(p.purpose,p.sourceId),paid?p.paidDate:p.plannedDate,p.processNumber,paid)}
  for(const s of sources){if((task.paymentEntries||[]).some(p=>p.sourceId===s.id))continue;add(label(s.purpose,s.id),s.dueDate,s.processNumber)}
  const allocations=resolvePaymentAllocations(task);
@@ -54,21 +117,35 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
  }
  const needsPayment=refund>0||iptu>0||costs>0||waste>0||fees>0||fiscalItems.length>0||entries.length>0||sources.length>0;
  const lines=[refundKnown?(refund>0?'VALOR A RECEBER: '+formatBRL(refund/100):'TITULAR SEM VALORES A RECEBER'):'VALOR A RECEBER: NÃO CONFIRMADO'];
- if(labels.length)lines.push('TRIBUTOS E DEMAIS ENCARGOS: '+labels.join(', '));
- else if(taxKnown&&costsKnown&&!needsPayment)lines.push('NÃO HÁ TRIBUTOS PENDENTES');
- else if(!taxKnown||!costsKnown)lines.push('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA');
+ // O cabeçalho só complementa receitas/períodos que não aparecem nas linhas de pagamento.
+ const scheduledLabels=mergeLabels(schedule.flatMap(row=>row.kinds));
+ const unscheduledLabels=labels.filter(item=>{
+  const scheduled=scheduledLabels.find(row=>norm(row.name)===norm(item.name));
+  return !scheduled||Boolean(item.periods.length&&formatPeriods([...scheduled.periods,...item.periods])!==formatPeriods(scheduled.periods));
+ });
+ if(unscheduledLabels.length)lines.push('TRIBUTOS E DEMAIS ENCARGOS: '+renderLabels(unscheduledLabels));
+ else if(!labels.length&&taxKnown&&costsKnown&&!needsPayment)lines.push('NÃO HÁ TRIBUTOS PENDENTES');
+ else if(!labels.length&&(!taxKnown||!costsKnown))lines.push('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA');
  if(costs>0&&!identifiedFiscalItems.length)lines.push('CUSTAS: '+formatBRL(costs/100));
  const work=clean(task.enterprise)||clean(Object.entries(task.customFields||{}).find(([k])=>norm(k.trim())==='OBRA')?.[1]);
  // Agrupar somente data e processo iguais, mantendo finalidades distintas.
- const grouped=new Map<string,{day:string;number:string;paid:boolean;kinds:string[]}>();
- for(const s of schedule){const k=JSON.stringify([s.day,s.number,s.paid]);const previous=grouped.get(k);if(previous)previous.kinds=unique([...previous.kinds,s.kind]);else grouped.set(k,{...s,kinds:[s.kind]});}
- for(const s of grouped.values()){
-  lines.push(s.kinds.join(', ')+' — '+(s.paid?'DATA DO PAGAMENTO: ':'PREVISÃO DE PAGAMENTO PARA ')+(s.day||'NÃO INFORMADA'));
-  lines.push("PROC'S DE PGTO "+(s.number||'NÃO INFORMADOS')+(work?' - '+work:' - OBRA NÃO INFORMADA'));
+ const grouped=new Map<string,{day:string;number:string;paid:boolean;kinds:RevenueLabel[]}>();
+ for(const s of schedule){const k=JSON.stringify([s.day,s.number,s.paid]);const previous=grouped.get(k);if(previous)previous.kinds=mergeLabels([...previous.kinds,...s.kinds]);else grouped.set(k,{...s,kinds:mergeLabels(s.kinds)});}
+ // Uma referência comum cobre todas as suas datas, sem repetir o número.
+ // Referências diferentes (ou não informadas) não são fundidas.
+ const byReference=new Map<string,Schedule[]>();
+ for(const [key,row] of grouped){
+  const reference=row.number?'ref:'+norm(row.number):'missing:'+key;
+  const block=byReference.get(reference);
+  if(block)block.push(row);else byReference.set(reference,[row]);
+ }
+ for(const block of byReference.values()){
+  for(const row of block)lines.push(renderLabels(row.kinds)+' — '+(row.paid?'DATA DO PAGAMENTO: ':'PREVISÃO DE PAGAMENTO PARA ')+(row.day||'NÃO INFORMADA'));
+  lines.push("PROC'S DE PGTO "+(block[0].number||'NÃO INFORMADOS')+(work?' - '+work:' - OBRA NÃO INFORMADA'));
  }
  if(needsPayment&&!schedule.length){lines.push('PREVISÃO DE PAGAMENTO: NÃO INFORMADA',"PROC'S DE PGTO NÃO INFORMADOS"+(work?' - '+work:''));}
  const identity=clean(task.taskName)?taskNameWithSale(task as ProcessTask):standardTaskName(task as ProcessTask);
  lines.push(identity||clean(task.processNumber)||clean(task.id)||'IDENTIFICAÇÃO DA TAREFA NÃO INFORMADA');
- lines.push('',needsPayment?'PROCESSO ENCAMINHADO PARA PAGAMENTO':refundKnown&&taxKnown&&costsKnown?'PROCESSO ENCAMINHADO PARA ARQUIVO':'ENCAMINHAMENTO AO ARQUIVO — DADOS FINANCEIROS A CONFERIR');
+ lines.push('',outcome==='finalizado'?'PROCESSO FINALIZADO':outcome==='pagamento'?'PROCESSO ENCAMINHADO PARA PAGAMENTO':needsPayment?'PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO':refundKnown&&taxKnown&&costsKnown?'PROCESSO ENCAMINHADO PARA ARQUIVO':'ENCAMINHAMENTO AO ARQUIVO — DADOS FINANCEIROS A CONFERIR');
  return lines.join('\n').toLocaleUpperCase('pt-BR');
 }

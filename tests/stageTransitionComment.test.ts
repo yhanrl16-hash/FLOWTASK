@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText,stageTransitionSuggestion,isApprovalDestination,stageApprovalTechnicalSuggestion,renderStageCommentTemplate,APPROVAL_STAGE_COMMENT_TEMPLATE} from '../src/utils/stageTransitionComment';
+import {buildFinalHandoffComment} from '../src/utils/finalHandoffComment';
+import type {ProcessTask} from '../src/types';
+import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText,stageTransitionSuggestion,isApprovalDestination,stageApprovalTechnicalSuggestion,renderStageCommentTemplate,APPROVAL_STAGE_COMMENT_TEMPLATE,finalStageCommentText} from '../src/utils/stageTransitionComment';
 
 const actor={id:'uid-1',name:'Pessoa Autorizada',role:'Administrador'};
 const timestamp='2026-11-10T10:00:00.000Z';
@@ -64,6 +66,52 @@ assert.match(noDocument,/PRIORIDADE ALTA/);
 assert.equal(stageTransitionSuggestion({name:'Conferência',commentSuggestionTemplate:''},approvalTask),'PROCESSO ENCAMINHADO PARA CONFERÊNCIA.');
 assert.equal(stageTransitionSuggestion({name:'Aprovação',isApprovalStage:true,commentSuggestionTemplate:''},approvalTask),renderStageCommentTemplate(APPROVAL_STAGE_COMMENT_TEMPLATE,{name:'Aprovação'},approvalTask));
 assert.doesNotMatch(stageTransitionSuggestion({name:'Conferência',commentSuggestionTemplate:'{CHAVE_SECRETA}'},approvalTask),/CHAVE_SECRETA/);
+// Exercícios distintos da imagem, valores sintéticos e mesma programação.
+const fiscalTask={...approvalTask,category:'Distrato Unilateral',comments:[],
+ adminCancellationData:{
+  refundBaseAmount:5000,iptuAdminRate:0,iptuYearsDescription:'2021 A 2023',wasteFeeYearsDescription:'2022',
+  iptuRevenueItems:[2021,2022,2023].map(year=>({id:'tax-'+year,description:'IPTU',year,period:String(year),amount:100})),
+  costRevenueItems:[
+   {id:'tax-copy',description:'IPTU',year:2022,period:'2022',amount:25},
+   {id:'waste',description:'LIXO',year:2022,period:'2022',amount:60},
+   {id:'notice',description:'Notificação via cartório',period:'',amount:100}
+  ]
+ },
+ paymentAllocations:{
+  iptu:{paymentDate:'2027-03-04',paymentProcessNumber:'PG-123'},
+  costs:{paymentDate:'2027-03-04',paymentProcessNumber:'PG-123'},
+  provisioned:{paymentDate:'2027-04-10',paymentProcessNumber:'PG-456'}
+ }
+} as unknown as ProcessTask;
+const originalFiscal=JSON.stringify(fiscalTask);
+const finalText=stageTransitionSuggestion({name:'Finalizado',isFinal:true},fiscalTask);
+assert.ok(finalText.endsWith('PROCESSO FINALIZADO'));
+assert.doesNotMatch(finalText,/PROCESSO ENCAMINHADO PARA PAGAMENTO/);
+assert.doesNotMatch(finalText,/TRIBUTOS E DEMAIS ENCARGOS:/,'Tributos já discriminados não aparecem duas vezes');
+const groupedPayment=finalText.split('\n').find(line=>line.includes('PREVISÃO DE PAGAMENTO PARA 04/03/2027'));
+assert.equal(groupedPayment,'IPTU (2021 A 2023), LIXO (2022), NOTIFICAÇÃO VIA CARTÓRIO — PREVISÃO DE PAGAMENTO PARA 04/03/2027');
+assert.match(finalText,/PROC'S DE PGTO PG-123/);
+assert.equal(JSON.stringify(fiscalTask),originalFiscal);
+assert.ok(buildFinalHandoffComment(fiscalTask).endsWith('PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO'),'Remessa mantém seu comportamento');
+assert.ok(appendStageTransitionComment(fiscalTask,'final-1','Finalizado',actor,timestamp)[0].content.endsWith('PROCESSO FINALIZADO'));
+assert.ok(stageTransitionSuggestion({name:'Concluído'},fiscalTask).endsWith('PROCESSO FINALIZADO'));
+assert.ok(stageTransitionSuggestion({name:'Finalizado',isPaymentStage:true},fiscalTask).endsWith('PROCESSO FINALIZADO'));
+assert.ok(stageTransitionSuggestion({name:'Encerramento',isFinal:true},fiscalTask).endsWith('PROCESSO FINALIZADO'));
+const nonContinuous={...fiscalTask,adminCancellationData:{...fiscalTask.adminCancellationData!,iptuYearsDescription:'2021, 2023',iptuRevenueItems:[{id:'a',description:'IPTU',period:'2021',amount:100},{id:'b',description:'IPTU',period:'2023',amount:100}],costRevenueItems:[]}};
+assert.match(buildFinalHandoffComment(nonContinuous),/IPTU \(2021, 2023\)/,'Não inventar exercício intermediário');
+const sameReference={...fiscalTask,paymentAllocations:{...fiscalTask.paymentAllocations,provisioned:{paymentDate:'2027-04-10',paymentProcessNumber:'PG-123'}}};
+const common=buildFinalHandoffComment(sameReference);
+assert.equal((common.match(/PROC'S DE PGTO PG-123/g)||[]).length,1);
+assert.match(common,/PREVISÃO DE PAGAMENTO PARA 04\/03\/2027/);
+assert.match(common,/PREVISÃO DE PAGAMENTO PARA 10\/04\/2027/);
+assert.ok(buildFinalHandoffComment(sameReference,'pagamento').endsWith('PROCESSO ENCAMINHADO PARA PAGAMENTO'));
+const separateDates={...fiscalTask,paymentAllocations:{...fiscalTask.paymentAllocations,costs:{paymentDate:'2027-03-05',paymentProcessNumber:'PG-999'}}};
+const separate=buildFinalHandoffComment(separateDates);
+assert.match(separate,/PREVISÃO DE PAGAMENTO PARA 04\/03\/2027/);
+assert.match(separate,/PREVISÃO DE PAGAMENTO PARA 05\/03\/2027/);
+
+assert.equal(finalStageCommentText({name:'Finalizado'},'OBSERVAÇÃO MANUAL\n\nPROCESSO ENCAMINHADO PARA PAGAMENTO'),'OBSERVAÇÃO MANUAL\n\nPROCESSO FINALIZADO');
+assert.equal(finalStageCommentText({name:'Arquivo'},'PROCESSO ENCAMINHADO PARA PAGAMENTO'),'PROCESSO ENCAMINHADO PARA PAGAMENTO');
 const managerSource=readFileSync('src/components/StageManagerModal.tsx','utf8');
 assert.match(managerSource,/Configurar comentário sugestivo/);
 assert.match(managerSource,/Salvar modelo desta etapa/);
@@ -74,6 +122,7 @@ const app=readFileSync('src/App.tsx','utf8');
 const bulk=readFileSync('src/services/sharedProcesses.ts','utf8');
 assert.ok(app.includes('appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso,comment)'), 'Transição individual salva o texto do campo editável');
 assert.ok(!app.includes('content: `[Movimentação para'), 'Não duplica o comentário em outra entrada');
+assert.ok(bulk.includes('isFinalCommentStage(destination)?stageTransitionSuggestion(destination,task)'), 'Conclusão em lote utiliza o destino real');
 const modal=readFileSync('src/components/StageChangeModal.tsx','utf8');
 assert.ok(modal.includes('const [comment, setComment] = useState(() =>'), 'Sugestão preenchida no próprio campo');
 assert.ok(modal.includes('stageTransitionSuggestion(initialStage,task)'), 'O próprio campo inclui o modelo de aprovação');

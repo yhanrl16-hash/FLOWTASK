@@ -1,6 +1,6 @@
 import {isArchiveStage,stageRecallBlocks} from '../utils/postApprovalRequirements';
 import {WindowGlobe} from './holograms/WindowGlobe';
-import {stageTransitionSuggestion,isApprovalDestination} from '../utils/stageTransitionComment';
+import {stageTransitionSuggestion,isApprovalDestination,finalStageCommentText} from '../utils/stageTransitionComment';
 import {SearchableSelect} from './SearchableSelect';
 import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import React, { useState } from 'react';
@@ -71,10 +71,11 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     setError(null);
     setSaving(true);
     try {
+      const finalComment=finalStageCommentText(nextStageObj,comment.trim());
       const confirmed=await onConfirmStageChange(
         selectedStageId,
-        comment.trim(),
-        comment.trim(),undefined,undefined
+        finalComment,
+        finalComment,undefined,undefined
       );
       if(confirmed)onClose();
       else setError({
