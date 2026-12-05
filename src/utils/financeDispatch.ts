@@ -19,13 +19,19 @@ export function financeDispatchPaymentState(task:ProcessTask):{amountCents:numbe
   const distinct=standalone.filter((row,i)=>standalone.findIndex(other=>other.id===row.id)===i);
   const amountCents=sources.reduce((sum,row)=>sum+row.amountCents,0)+distinct.reduce((sum,row)=>sum+(Number.isSafeInteger(row.amountCents)&&row.amountCents>0?row.amountCents:0),0);
   const official=getAdministrativeRefund(task);
-  const expected=task.category==='Acordo Jurídico'
-   ?cents(task.agreementData?.netAmountToReceive)+cents(task.agreementData?.lawyerFeesAmount)+cents(task.agreementData?.iptuPaymentAmount)
-   :official.allocationRows.reduce((sum,row)=>sum+cents(row.amount),0);
-  const covered=sources.reduce((sum,row)=>sum+row.amountCents,0);
+  const sourceCents=(match:(id:string)=>boolean)=>sources.filter(row=>match(row.id)).reduce((sum,row)=>sum+row.amountCents,0);
+  const judicial=task.category==='Acordo Jurídico';
+  // Os pagamentos judiciais do titular e advogado têm fontes próprias.
+  // IPTU judicial não está no cronograma dessas duas pessoas: exigir o
+  // registro avulso identificado, quando houver valor previsto para IPTU.
+  const judicialIptu=distinct.filter(row=>/^(?:IPTU|IPTU\/TAXAS|IPTU E TAXAS)$/i.test(row.purpose.trim())&&hasRegisteredPaymentData(row)).reduce((sum,row)=>sum+row.amountCents,0);
+  const covered=judicial?
+   sourceCents(id=>id.startsWith('applicant:'))>=cents(task.agreementData?.netAmountToReceive)&&
+   sourceCents(id=>id.startsWith('lawyer:'))>=cents(task.agreementData?.lawyerFeesAmount)&&judicialIptu>=cents(task.agreementData?.iptuPaymentAmount):
+   official.allocationRows.every(row=>sourceCents(id=>row.number===1?id==='iptu':row.number===2?id==='costs':id.startsWith('refund:'))>=cents(row.amount));
   // Não liberar obrigação sem fonte ou vínculo válido. Registros avulsos
   // podem representar obrigações próprias, mas não substituir parcelas ausentes.
-  const complete=amountCents>0&&covered>=expected&&
+  const complete=amountCents>0&&covered&&
    sources.every(row=>paymentSourceRegistration(row,entries).done)&&
    active.every(row=>hasRegisteredPaymentData(row)&&(!row.sourceId||ids.has(row.sourceId)));
   return {amountCents,complete};
