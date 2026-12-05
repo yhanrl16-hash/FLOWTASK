@@ -4,7 +4,7 @@ import type {ProcessTask,RemittanceDestination} from '../types';
 import {REMITTANCE_DESTINATIONS,validateRemittanceDateTime} from '../utils/processRemittance';
 import {exportArchiveRemittancePDF} from '../utils/processPdfExport';
 export type ForwardProcesses=(ids:string[],destination:RemittanceDestination,notes:string,batchId:string,effectiveSentAt?:string)=>Promise<ProcessTask[]>;
-export function BatchRemittancePanel({tasks,onForward,onClear,archiveOnly=false}:{tasks:ProcessTask[];onForward:ForwardProcesses;onClear:(ids?:string[])=>void;archiveOnly?:boolean}){
+export function BatchRemittancePanel({tasks,onForward,onClear,archiveOnly=false,compactHeading=false}:{tasks:ProcessTask[];onForward:ForwardProcesses;onClear:(ids?:string[])=>void;archiveOnly?:boolean;compactHeading?:boolean}){
  const [destination,setDestination]=useState<RemittanceDestination>(archiveOnly?'Arquivo Geral':'Arquivo & Financeiro');
  const [effectiveSentAt,setEffectiveSentAt]=useState('');
  const [notes,setNotes]=useState('');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');
@@ -21,7 +21,7 @@ export function BatchRemittancePanel({tasks,onForward,onClear,archiveOnly=false}
  };
  const download=()=>{try{exportArchiveRemittancePDF(completed,undefined,{explicitSelection:true,batchId:completedBatch});}catch{setError('A remessa está salva. Não foi possível gerar a guia; tente novamente.');}};
  return <section aria-label="Encaminhamento de processos selecionados" className="space-y-3 rounded-xl border border-purple-200 bg-purple-50 p-4">
-  <h2 className="text-sm font-bold text-purple-950">{archiveOnly?'Encaminhar processos para o Arquivo':'Encaminhar demandas para Arquivo e Financeiro'}</h2>
+  {!compactHeading&&<h2 className="text-sm font-bold text-purple-950">{archiveOnly?'Encaminhar processos para o Arquivo':'Encaminhar demandas para Arquivo e Financeiro'}</h2>}
   <p className="text-xs">Selecione processos pelas caixas da lista. Apenas os selecionados e visíveis entram nesta remessa. O encaminhamento registra destino e histórico sem finalizar ou arquivar automaticamente o processo.</p>
   <p className="text-sm font-semibold">{tasks.length} processo(s) selecionado(s) · máximo de 50</p>
   {tasks.length>0&&<p className="text-xs break-words">{tasks.map(t=>t.processNumber).join(', ')}</p>}
