@@ -4282,3 +4282,17 @@ dialog.ft-identity-viewport-dialog::backdrop {
  overscroll-behavior:contain;
  padding:16px 16px max(16px,env(safe-area-inset-bottom,0px));
 }
+
+/* Estúdio compacto da Simulação: não afetar os demais geradores. */
+.flowtask-app .ft-comment-workspace[data-special=true]:has(.ft-simulation-compact-studio) {
+ min-width:0;
+ grid-template-columns:minmax(0,1fr);
+}
+.flowtask-app .ft-simulation-compact-studio .ft-compact-comment-preview {
+ white-space:nowrap !important;
+ overflow-wrap:normal !important;
+ word-break:normal !important;
+ overflow-x:auto;
+ user-select:text !important;
+ -webkit-user-select:text !important;
+}

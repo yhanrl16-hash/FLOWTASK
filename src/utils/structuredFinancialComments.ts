@@ -11,7 +11,7 @@ import {paymentAllocationsFromEntries} from './adminPaymentSynchronization';
 import {processPaymentSources} from './processPaymentSources';
 import {validPaymentDay} from './paymentDataValidation';
 
-export type StructuredInstallment={id:string;dueDate:string;amount:string};
+export type StructuredInstallment={id:string;dueDate:string;amount:string;number?:number;purpose?:string};
 
 /** IDs e textos canônicos compartilhados com Financeiro/Simulação.
  * A revisão foi feita com MODELO DE COMENTARIOS.rtf. Dados pessoais do
@@ -86,7 +86,7 @@ const cleanDate=(date:string)=>{
 
 /** Na Simulação, o total dos modelos de distrato é o saldo após retenção,
  * antes das destinações. Não mudar o conceito de provisionado nos demais consumidores. */
-export function structuredProcessCommentValues(task:ProcessTask,model:string):{fields:Record<string,string>;notice?:string}{
+export function structuredProcessCommentValues(task:ProcessTask,model:string):{fields:Record<string,string>;notice?:string;installments?:StructuredInstallment[]}{
  const fields=financialCommentValues(task);
  if(!['unilateral_with','unilateral_without','refund_with','refund_without','amort_with','amort_without'].includes(model)||
   !['Distrato Unilateral','Distrato Bilateral'].includes(task.category))return {fields};
@@ -161,7 +161,12 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  fields['QUANTIDADE POR EXTENSO']=integerExtenso(parcels.length).toUpperCase();
  fields['DESCRIÇÃO DAS PARCELAS']=parcels.map((row,index)=>
   'PARC. '+(noCharges?index+1:row.number)+': '+(validPaymentDay(row.date)?cleanDate(row.date):'DATA NÃO INFORMADA')+' DE R$ '+money(row.amountCents/100)).join(' - ');
- return {fields,...(parcels.some(row=>!validPaymentDay(row.date))?{notice:'Há parcelas sem data cadastrada ou com datas de vínculos diferentes. Confira ou complete os vencimentos antes de utilizar o texto.'}:{})};
+ const installments=parcels.map((row,index)=>({
+  id:'source-parcel-'+row.number,number:noCharges?index+1:row.number,
+  purpose:noCharges?'Restituição':row.number===1?'IPTU / Taxas':row.number===2?'Custas':'Restituição',
+  dueDate:validPaymentDay(row.date)?row.date:'',amount:money(row.amountCents/100)
+ }));
+ return {fields,installments,...(parcels.some(row=>!validPaymentDay(row.date))?{notice:'Há parcelas sem data cadastrada ou com datas de vínculos diferentes. Confira ou complete os vencimentos antes de utilizar o texto.'}:{})};
 }
 
 export function buildStructuredComment(input:{
@@ -181,7 +186,7 @@ export function buildStructuredComment(input:{
    values['VALOR TOTAL']=money(parsed);
    // Valor por extenso é calculado novamente quando o usuário edita o total.
    if(!Object.hasOwn(edits,'VALOR POR EXTENSO')&&
-     (Object.hasOwn(edits,'VALOR TOTAL')||!values['VALOR POR EXTENSO'].trim()))
+     (Object.hasOwn(edits,'VALOR TOTAL')||!values['VALOR POR EXTENSO']?.trim()))
     values['VALOR POR EXTENSO']=moneyWords(parsed);
   }
  }
@@ -190,7 +195,7 @@ export function buildStructuredComment(input:{
   if(!Number.isSafeInteger(count)||count<1||count>999){
    issues.push('Quantidade inválida: informe um número inteiro positivo de parcelas.');
   }else if(!Object.hasOwn(edits,'QUANTIDADE POR EXTENSO')&&
-    (Object.hasOwn(edits,'QUANTIDADE')||!values['QUANTIDADE POR EXTENSO'].trim())){
+    (Object.hasOwn(edits,'QUANTIDADE')||!values['QUANTIDADE POR EXTENSO']?.trim())){
    values['QUANTIDADE POR EXTENSO']=integerExtenso(count).toLocaleUpperCase('pt-BR');
   }
  }
@@ -201,7 +206,7 @@ export function buildStructuredComment(input:{
    values['DESCRIÇÃO DAS PARCELAS']='';
   }else{
    values['DESCRIÇÃO DAS PARCELAS']=installments.map((row,index)=>
-    'PARC. '+(index+1)+': '+cleanDate(row.dueDate)+' DE R$ '+money(parseBRL(row.amount)!)).join(' - ');
+    'PARC. '+(row.number??index+1)+': '+cleanDate(row.dueDate)+' DE R$ '+money(parseBRL(row.amount)!)).join(' - ');
    values['QUANTIDADE']=String(installments.length);
    if(!Object.hasOwn(edits,'QUANTIDADE POR EXTENSO'))
     values['QUANTIDADE POR EXTENSO']=integerExtenso(installments.length).toLocaleUpperCase('pt-BR');
@@ -220,4 +225,27 @@ export function buildStructuredComment(input:{
  }
  const result=renderFinancialComment(template,values);
  return {text:result.text,fields:values,missing:result.missing,issues};
+}
+
+/** Apenas a estação de comentários: o texto final é um parágrafo, não muda modelos
+ * configurados nem textos históricos. Campos derivados não aceitam rascunhos antigos. */
+export function buildCompactStructuredComment(input:Parameters<typeof buildStructuredComment>[0]){
+ const edits={...input.edits};
+ const automatic={...input.automatic};
+ const keys=structuredCommentKeys(input.template);
+ for(const [numeric,words] of [['VALOR TOTAL','VALOR POR EXTENSO'],['QUANTIDADE','QUANTIDADE POR EXTENSO']]){
+  if(keys.includes(numeric)&&keys.includes(words)){
+   delete edits[words];
+   delete automatic[words];
+  }
+ }
+ if(input.installments?.length){
+  delete edits['QUANTIDADE'];
+  delete edits['DESCRIÇÃO DAS PARCELAS'];
+  delete edits['QUANTIDADE POR EXTENSO'];
+  automatic['QUANTIDADE']=String(input.installments.length);
+  delete automatic['QUANTIDADE POR EXTENSO'];
+ }
+ const result=buildStructuredComment({...input,automatic,edits});
+ return {...result,text:result.text.replace(/[\r\n\u2028\u2029]+/g,' ').replace(/[\t ]+/g,' ').trim()};
 }
