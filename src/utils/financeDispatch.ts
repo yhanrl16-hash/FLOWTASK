@@ -71,11 +71,13 @@ export function financeDispatchPaymentState(task:ProcessTask):{amountCents:numbe
 }
 export function financeDispatchAmount(task:ProcessTask):number{return financeDispatchPaymentState(task).amountCents/100;}
 export const financeRemittances=(task:ProcessTask)=>(task.remittances||[]).filter(row=>row.destination==='Depto Financeiro'||row.destination==='Arquivo & Financeiro');
+export const financeQueueRequested=(task:ProcessTask)=>Boolean(task.financeQueueRequest&&task.financeQueueRequest.stageId===task.currentStageId&&task.financeQueueRequest.stageStartedAt===task.currentStageStartedAt);
+const financeTaskCanceled=(task:ProcessTask,stages:Stage[])=>isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||'');
 function financeDispatchReady(task:ProcessTask,stages:Stage[],archiveDeliveryInSameTransaction=false):boolean{
  const stage=stages.find(s=>s.id===task.currentStageId);
  const doubleRouting=isArchiveFinanceStage(stage)&&hasRecordedArchiveTransition(task,stage)&&missingArchiveRequirements(task).length===0;
- return !isTaskCanceled(task.currentStageId,stages)&&! /^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||'')&&
-  (archiveDeliveryInSameTransaction||Boolean(confirmedArchiveDelivery(task))||doubleRouting)&&financeDispatchPaymentState(task).complete;
+ return !financeTaskCanceled(task,stages)&&
+  (archiveDeliveryInSameTransaction||Boolean(confirmedArchiveDelivery(task))||doubleRouting||financeQueueRequested(task))&&financeDispatchPaymentState(task).complete;
 }
 export function financeDispatchEligible(task:ProcessTask,stages:Stage[]):boolean{return financeDispatchReady(task,stages);}
 export function financeDispatchBuckets(tasks:readonly ProcessTask[],stages:Stage[]){
@@ -86,7 +88,7 @@ export function financeDispatchBuckets(tasks:readonly ProcessTask[],stages:Stage
   seen.add(task.id);
   // Histórico de remessa já registrada não pode ser apagado por alteração posterior.
   if(financeRemittances(task).length)sent.push(task);
-  else if(financeDispatchEligible(task,stages))pending.push(task);
+  else if(financeDispatchEligible(task,stages)||(!financeTaskCanceled(task,stages)&&financeQueueRequested(task)&&task.financeQueueRequest?.kind==='return'))pending.push(task);
  }
  return {pending,sent};
 }
