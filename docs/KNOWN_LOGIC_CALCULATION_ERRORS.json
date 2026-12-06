@@ -719,6 +719,25 @@
         619
       ],
       "safety": "Preservar outros modais, persistência visual, contraste, permissões e dados."
+    },
+    {
+      "id": "LOGIC-048",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Processos cancelados e arquivados aumentam contadores de outras guias da navegação.",
+      "rootCause": "A fonte dos badges excluía apenas envios confirmados do total geral; outros grupos e etapas podiam contar remessas vigentes e cancelados.",
+      "expected": "Excluir cancelados e arquivados dos badges operacionais, preservar o contador do Arquivo e permitir retorno após reabertura efetiva.",
+      "sources": [
+        "src/utils/navigationGroupCounts.ts"
+      ],
+      "tests": [
+        "tests/navigationClosedProcessBadges.test.ts"
+      ],
+      "relatedPRs": [
+        481,
+        482
+      ],
+      "safety": "Preservar histórico, listas de consulta, registros financeiros, pendências de envio, permissões e etapas."
     }
   ]
 }
