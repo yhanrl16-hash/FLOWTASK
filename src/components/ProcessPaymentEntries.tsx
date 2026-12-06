@@ -1,7 +1,7 @@
 import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
 import {InlinePaymentNumber} from './InlinePaymentNumber';
 import {processPaymentSources,type PaymentSourceRow} from '../utils/processPaymentSources';
-import {planPaymentReferenceSave} from '../utils/paymentReferenceReplication';
+import {planPaymentReferenceSave,planSelectedPaymentReferences,selectablePaymentReferenceSources} from '../utils/paymentReferenceReplication';
 import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
 import {summarizePaymentEntries,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries} from '../utils/paymentEntries';
@@ -78,11 +78,14 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const sources=processPaymentSources(task);
  const agreement=task.agreementData;
  const [sourceId,setSourceId]=useState('');
+ const [bulk,setBulk]=useState<{number:string;selected:string[];baseline:string}|null>(null);
+ const eligible=selectablePaymentReferenceSources(records,sources);
+ const openBulk=()=>{setError('');setNotice('');setBulk({number:'',selected:eligible.filter(x=>!x.current.trim()).map(x=>x.row.id),baseline:JSON.stringify([records,sources])});};
  const allocated=(id:string,except='')=>records.filter(r=>r.id!==except&&r.sourceId===id&&r.status!=='cancelado').reduce((s,r)=>s+r.amountCents,0);
  const [draft,setDraft]=useState<ProcessPaymentEntry|null>(null),[amount,setAmount]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[baseline,setBaseline]=useState('');
  const start=(r?:ProcessPaymentEntry,source?:PaymentSourceRow)=>{setSourceId(source?.id||r?.sourceId||'');setDraft(r?{...r}:{id:crypto.randomUUID(),parcel:source?.parcel||'',purpose:source?.purpose||'IPTU',amountCents:source?Math.max(0,source.amountCents-allocated(source.id)):0,plannedDate:source?.dueDate||'',processNumber:source?.processNumber||'',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:''});setAmount(r?(r.amountCents/100).toFixed(2):source?(Math.max(0,source.amountCents-allocated(source.id))/100).toFixed(2):'');setBaseline(JSON.stringify(records));setError('');setNotice('');};
  const saveInlineNumber=async(source:PaymentSourceRow|undefined,number:string,existing?:ProcessPaymentEntry)=>{
-  if(!onSave||busy||draft)return false;
+  if(!onSave||busy||draft||bulk)return false;
   const current=existing?records.find(r=>r.id===existing.id):undefined;
   if(existing&&(!current||current.sourceId!==existing.sourceId||(source&&current.sourceId!==source.id)||current.status==='cancelado'||current.processNumber!==existing.processNumber))return false;
   if(!existing&&(!source||allocated(source.id)!==0||source.amountCents<=0))return false;
@@ -90,7 +93,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   const entry:ProcessPaymentEntry=current
    ?{...current,processNumber:number,updatedAt:new Date().toISOString(),updatedBy:actor}
    :{id:crypto.randomUUID(),sourceId:source!.id,parcel:source!.parcel,purpose:source!.purpose,amountCents:source!.amountCents,plannedDate:source!.dueDate,processNumber:number,status:'programado',paidDate:'',proof:'',updatedAt:new Date().toISOString(),updatedBy:actor};
-  const plan=planPaymentReferenceSave(records,sources,entry,!existing,()=>crypto.randomUUID());
+  const plan=planPaymentReferenceSave(records,sources,entry,true,()=>crypto.randomUUID());
   if(plan.error){setError(plan.error);return false;}
   setBusy(true);setError('');setNotice('');
   try{const ok=await onSave(plan.entries);if(ok)setNotice(plan.replicated?'Número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Número do processo salvo somente nesta parcela.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
@@ -102,9 +105,18 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const entry={...draft,...(sourceId?{sourceId}:{}),amountCents:/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN,paidDate:draft.status==='pago'?draft.paidDate:'',proof:draft.status==='pago'?draft.proof.trim():'',updatedBy:actor,updatedAt:new Date().toISOString()};
  const source=sources.find(s=>s.id===sourceId);
  if(sourceId&&(!source||entry.status!=='cancelado'&&allocated(sourceId,entry.id)+entry.amountCents>source.amountCents)){setError('O valor ultrapassa o saldo da parcela de origem ou o cronograma mudou.');return;}
- const plan=planPaymentReferenceSave(records,sources,entry,!records.some(r=>r.id===entry.id)&&Boolean(sourceId),()=>crypto.randomUUID());if(plan.error){setError(plan.error);return;}
+ const plan=planPaymentReferenceSave(records,sources,entry,Boolean(sourceId),()=>crypto.randomUUID());if(plan.error){setError(plan.error);return;}
  setBusy(true);setError('');
  try{if(await onSave(plan.entries)){setDraft(null);setNotice(plan.replicated?'Registro salvo e número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
+ };
+ const applyBulk=async()=>{
+  if(!bulk||!onSave||busy||draft)return;
+  if(bulk.baseline!==JSON.stringify([records,sources])){setError('Os pagamentos mudaram. Feche e reabra a replicação.');return;}
+  const plan=planSelectedPaymentReferences(records,sources,bulk.selected,bulk.number,actor,new Date().toISOString(),()=>crypto.randomUUID());
+  if(plan.error){setError(plan.error);return;}
+  if(!plan.replicated){setBulk(null);setNotice('Os números selecionados já estão atualizados.');return;}
+  setBusy(true);setError('');setNotice('');
+  try{if(await onSave(plan.entries)){setBulk(null);setNotice('Número replicado em '+plan.replicated+' parcela(s).');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
  };
  const groups=summarizePaymentEntries(records);
  const total=groups.reduce((sum,g)=>sum+g.totalCents,0),paid=groups.reduce((sum,g)=>sum+g.paidCents,0);
@@ -114,7 +126,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const statusLabel=(r:ProcessPaymentEntry)=>operationalPaymentStatus(r);
  const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<div className="text-xs">Em {day(r.paidDate)}</div>}</>;
  const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
-  {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
+  {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft||!!bulk} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
   {r.notes&&<details className="text-xs"><summary className="cursor-pointer">Observações</summary><p className="whitespace-pre-wrap break-words">{r.notes}</p></details>}
  </>;
  const actions=(s?:PaymentSourceRow,r?:ProcessPaymentEntry)=>{
@@ -123,16 +135,16 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   return <details className="text-xs">
    <summary aria-label="Ações do pagamento" className="cursor-pointer font-bold">⋯</summary>
    <div className="flex flex-col items-start gap-2 py-2">
-    {r&&<button type="button" className="underline text-left" disabled={busy||!!draft} onClick={()=>start(r)}>Editar pagamento e observações</button>}
-    {partial&&s&&<button type="button" className="underline text-left" disabled={busy||!!draft} onClick={()=>start(undefined,s)}>Vincular pagamento parcial</button>}
+    {r&&<button type="button" className="underline text-left" disabled={busy||!!draft||!!bulk} onClick={()=>start(r)}>Editar pagamento e observações</button>}
+    {partial&&s&&<button type="button" className="underline text-left" disabled={busy||!!draft||!!bulk} onClick={()=>start(undefined,s)}>Vincular pagamento parcial</button>}
    </div>
   </details>;
  };
- const sourceNumber=(s:PaymentSourceRow)=>(onSave?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
+ const sourceNumber=(s:PaymentSourceRow)=>(onSave?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft||!!bulk} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
  return <section className="rounded-xl border p-4 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2">
   <h3 className="font-bold">Controle de pagamentos</h3>
-  {onSave&&<button type="button" disabled={busy||!!draft} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button>}
+  {onSave&&<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!!draft||!!bulk||!eligible.length} className="rounded border border-sky-400 px-3 py-2 font-semibold" onClick={openBulk}>Replicar número</button><button type="button" disabled={busy||!!draft||!!bulk} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button></div>}
  </div>
  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-sm">
   <div>Total cadastrado: <strong>{money(total)}</strong></div>
@@ -142,6 +154,13 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  </div>
  <p className="text-xs">Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
  <PaymentCommentSelector key={task.id} task={task}/>
+ {bulk&&onSave&&<section aria-label="Replicação de número de pagamento" className="rounded-xl border p-3 space-y-2">
+  <h4 className="font-bold">Replicar número nas parcelas selecionadas</h4><p className="text-xs">As parcelas com número existente só serão alteradas se você as selecionar explicitamente. Pagamentos parciais, cancelados e pagos ficam fora da seleção.</p>
+  <label className="block text-xs font-semibold">Número do processo de pagamento<input className={field} value={bulk.number} maxLength={120} disabled={busy} onChange={e=>setBulk({...bulk,number:e.target.value})}/></label>
+  <div className="flex gap-3 text-xs"><button type="button" disabled={busy} className="underline" onClick={()=>setBulk({...bulk,selected:eligible.map(x=>x.row.id)})}>Selecionar todas as disponíveis</button><button type="button" disabled={busy} className="underline" onClick={()=>setBulk({...bulk,selected:[]})}>Limpar seleção</button></div>
+  <div className="grid gap-1 sm:grid-cols-2">{eligible.map(({row,current})=><label key={row.id} className="flex items-start gap-2 rounded border p-2 text-xs"><input type="checkbox" disabled={busy} checked={bulk.selected.includes(row.id)} onChange={e=>setBulk({...bulk,selected:e.target.checked?[...bulk.selected,row.id]:bulk.selected.filter(id=>id!==row.id)})}/><span>{row.parcel} · {row.purpose} · {day(row.dueDate)}<br/>Atual: {current||'Sem número'}</span></label>)}</div>
+  <div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!bulk.selected.length||!bulk.number.trim()} className="rounded bg-sky-700 text-white px-3 py-2 font-semibold" onClick={()=>void applyBulk()}>Aplicar em {bulk.selected.length} parcela(s)</button><button type="button" disabled={busy} onClick={()=>setBulk(null)}>Cancelar replicação</button></div>
+ </section>}
  {agreement&&<details className="text-xs"><summary className="cursor-pointer">Composição do acordo</summary><div className="flex flex-wrap gap-4 py-2">{[['Líquido do requerente',agreement.netAmountToReceive],['Aditivo financeiro',agreement.financialAddendumAmount],['Indenização',agreement.compensationAmount]].map(([label,value])=><div key={String(label)}>{label}: <strong>{typeof value==='number'?formatBRL(value):'Não informado'}</strong></div>)}<p className="w-full">Aditivo e indenização compõem o acordo; não são somados novamente ao cronograma.</p></div></details>}
  {!sources.length&&!records.length&&<p className="text-xs">Nenhuma parcela recuperada ou pagamento cadastrado neste painel.</p>}
  {!!(sources.length||records.length)&&<div className="overflow-x-auto"><table className="w-full text-xs">
@@ -174,7 +193,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <td className="p-2">{recordNumber(r)}</td><td className="p-2">{recordStatus(r)}</td><td className="p-2">{actions(undefined,r)}</td>
  </tr>)}
  </tbody></table></div>}
- {onSave&&!!sources.length&&<p className="text-xs">Ao informar o primeiro número em uma parcela sem vínculo, ele é replicado nas demais parcelas ainda sem vínculo ou número cadastrado. Alterações posteriores são individuais. Datas e valores de cada parcela são preservados; confirmação por data não substitui quitação. Use o menu de ações para vínculos parciais.</p>}
+ {onSave&&!!sources.length&&<p className="text-xs">Ao informar um número em uma parcela integral ainda sem referência, ele preenche as demais parcelas livres. Editar uma referência já cadastrada altera somente aquela parcela. Para aplicar um número a parcelas já vinculadas, use Replicar número e selecione os destinos. Datas e valores de cada parcela são preservados; confirmação por data não substitui quitação. Use o menu de ações para vínculos parciais.</p>}
  {draft&&onSave&&<div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
  {([['Parcela','parcel'],['Finalidade','purpose'],['Número do processo de pagamento','processNumber'],['Data prevista','plannedDate']] as const).map(([label,key])=><label key={key}>{label}<input className={field} type={key==='plannedDate'?'date':'text'} value={draft[key]} readOnly={!!sourceId&&key==='parcel'} list={key==='purpose'?'payment-purpose-options':undefined} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
  <datalist id="payment-purpose-options">{['Provisionado','Aditivo','Indenização','Honorários','IPTU','Custas','Restituição do requerente'].map(p=><option key={p} value={p}/>)}</datalist>
