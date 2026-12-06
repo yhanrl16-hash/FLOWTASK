@@ -492,3 +492,6 @@ Por solicitação expressa do responsável, restaurar o WebM/MP4 original com lo
 
 ## HOLO-V2-VIDEO — modelo 2.0 pré-renderizado (06/12/2026)
 Ativar o modelo 2.0 fornecido pelo responsável somente com os dois arquivos de mídia presentes em `public/media/flowtask-globo-v2-loop.webm` e `.mp4`. Preferir WebM com canal alfa, MP4 com composição de luz e mídias originais/SVG como contingência. Preservar o player persistente da âncora HOLO-PERSISTENT-VIDEO; não montar Canvas nem reiniciar a posição. O loop não deve repetir o quadro de borda desnecessariamente. Sem alteração de dados ou regras operacionais. Teste: `tests/holoGlobeV2Media.test.mjs`.
+
+## HOLO-V2-OFFLINE — geração automática (06/12/2026)
+Gerar mídia do modelo 2.0 fora do navegador por script Python/FFmpeg, com fechamento periódico exato, WebM alfa e MP4. Reutilizar player persistente e detecção de ambos os arquivos. Workflow só grava na branch de trabalho; prebuild condicional é alternativa quando arquivos ausentes. Se falhar, registrar aviso e preservar mídia original. Não alterar dados, permissões ou o globo original de contingência. Teste: tests/globeV2OfflineGeneration.test.mjs.

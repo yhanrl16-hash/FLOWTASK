@@ -617,6 +617,28 @@
         614
       ],
       "safety": "Não modificar informações de processos, estados, pagamentos ou permissões."
+    },
+    {
+      "id": "LOGIC-043",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Globo 2.0 não aparece após integrar a PR de preparação do player.",
+      "rootCause": "Os dois arquivos de mídia 2.0 estavam ausentes da branch principal, então a condição do Vite selecionava o globo original.",
+      "expected": "Gerar os vídeos offline e incluí-los na branch, ou gerar no prebuild antes da seleção de mídia.",
+      "sources": [
+        "scripts/generate-holo-v2.py",
+        ".github/workflows/generate-holo-v2.yml",
+        "scripts/ensure-globe-v2.mjs",
+        "vite.config.ts"
+      ],
+      "tests": [
+        "tests/globeV2OfflineGeneration.test.mjs",
+        "tests/holoGlobeV2Media.test.mjs"
+      ],
+      "relatedPRs": [
+        616
+      ],
+      "safety": "Preservar mídia original, player persistente, dados e regras operacionais."
     }
   ]
 }

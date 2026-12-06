@@ -15,7 +15,8 @@
     "test": "node scripts/run-tests.mjs",
     "check": "npm run check:consistency && npm run lint && npm test && npm run build",
     "deploy": "npm run build && npx --yes wrangler deploy",
-    "check:consistency": "node scripts/check-global-consistency.mjs"
+    "check:consistency": "node scripts/check-global-consistency.mjs",
+    "prebuild": "node scripts/ensure-globe-v2.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
