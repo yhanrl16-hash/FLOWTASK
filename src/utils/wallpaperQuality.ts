@@ -1,3 +1,4 @@
+import {CORPORATE_WALLPAPERS} from './corporateWallpapers';
 // Upgrade only known gallery URLs; keep saved preferences and local images intact.
 export const DEFAULT_WALLPAPER='https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80';
 const preset=/^https:\/\/images\.unsplash\.com\/photo-(1497366754035-f200968a6e72|1497366811353-6870744d04b2|1497366858526-0766cadbe8fa)\?auto=format&fit=crop&w=2000&q=80$/;
@@ -7,7 +8,7 @@ export function wallpaperWidth(width:number,height:number,dpr:number):number{
 }
 export function wallpaperSource(url:string|undefined,width:number):string{
  const source=url??DEFAULT_WALLPAPER;
- return preset.test(source)?source.replace('w=2000&q=80','w='+width+'&q=88'):source;
+ return (preset.test(source)||CORPORATE_WALLPAPERS.some(photo=>photo.url===source))?source.replace('w=2000&q=80','w='+Math.max(320,Math.min(3840,Math.round(width)||1920))+'&q=88'):source;
 }
 // Retain the existing local-storage budget.
 export const WALLPAPER_DATA_LIMIT=850000;
