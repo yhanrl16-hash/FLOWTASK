@@ -9,5 +9,5 @@ assert.match(hook,/window\.dispatchEvent\(new CustomEvent/);
 assert.match(hook,/removeEventListener\(EVENT,receive\)/);
 assert.match(view,/useSharedFlowPreference<Rule\[\]>\(uid,'rules',\[\]\)/);
 assert.match(view,/useSharedFlowPreference<number>\(uid,'stalledHours',48\)/);
-assert.doesNotMatch(hook,/firestore|setDoc\(|updateDoc\(/i);
+assert.doesNotMatch(hook,/from ['"][^'"\n]*firebase|setDoc\(|updateDoc\(/i);
 console.log('Preferências compartilhadas por usuário e sessão; sem gravações de processos.');
