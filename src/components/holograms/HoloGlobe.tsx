@@ -1,5 +1,4 @@
-import React, {useId,useState,useCallback} from 'react';
-import {HoloGlobeV2} from './HoloGlobeV2';
+import React, {useId,useState,useEffect,useRef} from 'react';
 
 interface HoloGlobeProps {
   size?: number;
@@ -11,11 +10,23 @@ interface HoloGlobeProps {
 
 export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = '', isHovered = false, svgOnly = false }) => {
   // The original SVG is a real fallback while the optimized video loads or if media fails.
-  const [modelReady,setModelReady]=useState(false);
-  const [modelUnavailable,setModelUnavailable]=useState(false);
   const [videoReady, setVideoReady] = useState(false);
-  const handleModelFailure=useCallback(()=>{setModelReady(false);setVideoReady(false);setModelUnavailable(true);},[]);
   const [videoUnavailable, setVideoUnavailable] = useState(false);
+  const videoRef=useRef<HTMLVideoElement>(null);
+  // Native decoding and loop. Do not reload or seek when the UI re-renders.
+  useEffect(()=>{
+    const video=videoRef.current;
+    if(svgOnly||videoUnavailable||!video)return;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPlayback=()=>{
+      if(document.hidden||motion.matches){video.pause();return;}
+      if(video.paused)void video.play().catch(()=>{/* Browser may block autoplay; retain the decoded frame/SVG. */});
+    };
+    document.addEventListener('visibilitychange',syncPlayback);
+    motion.addEventListener('change',syncPlayback);
+    syncPlayback();
+    return()=>{document.removeEventListener('visibilitychange',syncPlayback);motion.removeEventListener('change',syncPlayback);video.pause();};
+  },[svgOnly,videoUnavailable]);
   // Cada janela contém um SVG próprio: IDs repetidos fazem gradientes e filtros
   // de uma janela interferirem no globo de outras.
   const globeId=useId().replace(/:/g,'');
@@ -25,16 +36,17 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
       style={{ width: size, height: size, maxWidth: '100%', maxHeight: '100%' }}
       aria-label="Globo holográfico com rede neural em rotação contínua"
     >
-      {!svgOnly&&!modelUnavailable&&<HoloGlobeV2 ready={modelReady} onReady={setModelReady} onUnavailable={handleModelFailure}/>}
-      {!svgOnly && modelUnavailable && !videoUnavailable && <video
+      {!svgOnly && !videoUnavailable && <video
+        ref={videoRef}
         aria-hidden="true"
         autoPlay
         loop
         muted
         playsInline
-        preload="metadata"
+        preload="auto"
         disablePictureInPicture
-        onCanPlay={() => setVideoReady(true)}
+        onLoadedData={() => setVideoReady(true)}
+        onCanPlay={() => {const video=videoRef.current;if(video&&(document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches))video.pause();}}
         onError={() => {setVideoUnavailable(true);setVideoReady(false);}}
         className="absolute inset-0 h-full w-full object-contain"
         style={{opacity: videoReady ? 1 : 0, transition: "opacity 250ms ease", pointerEvents: "none", filter: "grayscale(1) sepia(1) saturate(3) hue-rotate(75deg)"}}
@@ -42,7 +54,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         <source src="/media/flowtask-globo-rede-neural-loop.webm" type="video/webm" />
         <source src="/media/flowtask-globo-rede-neural-loop.mp4" type="video/mp4" />
       </video>}
-      <div className={`absolute inset-0 ${(modelReady || videoReady) && !svgOnly ? "invisible" : "visible"}`} aria-hidden="true">
+      <div className={`absolute inset-0 ${videoReady && !svgOnly ? "invisible" : "visible"}`} aria-hidden="true">
       <svg
         viewBox="0 0 300 300"
         className="w-full h-full overflow-visible"

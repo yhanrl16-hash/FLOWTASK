@@ -48,7 +48,6 @@ import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {WindowGlobe} from './holograms/WindowGlobe';
-import {HoloGlobe} from './holograms/HoloGlobe';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 
@@ -1186,12 +1185,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   return (
     <div className="flowtask-process ft-process-fullscreen fixed inset-0 z-20 flex bg-[#f5f7fb]">
 
-      {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
-      <div className="ft-process-ambient-globe pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
-        <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
-          <HoloGlobe size={620}/>
-        </div>
-      </div>
+      {/* O fundo do App permanece montado; nenhum segundo player é criado aqui. */}
       <div className="ft-process-layout ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col">
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <div className="ft-process-fixed-header ft-fusion-header">

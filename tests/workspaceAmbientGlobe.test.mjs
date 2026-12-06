@@ -20,7 +20,7 @@ assert.ok(nav.indexOf("view!=='dashboard'&&<WindowGlobe/>")>nav.indexOf('<header
 const detailHeader=detail.slice(detail.indexOf('<header className='),detail.indexOf('</header>'));
 assert.doesNotMatch(detailHeader,/<WindowGlobe/,'Cabeçalho do processo não exibe globo');
 assert.equal((detail.match(/<WindowGlobe\/>/g)||[]).length,2,'Globos dos demais diálogos internos continuam ativos');
-assert.ok(detail.includes('<HoloGlobe size={620}/>'),'Globo ambiental do processo permanece onde já existia');
+assert.doesNotMatch(detail,/<HoloGlobe\b/,'Detalhe reutiliza o mesmo plano de fundo do App, sem segundo player');
 assert.match(css,/\.ft-window-globe\s*\{[\s\S]*?position:\s*relative;/,'Globo acompanha o layout');
 assert.match(css,/flex:\s*0 0 64px;/,'Área física reservada no cabeçalho');
 assert.match(css,/pointer-events:\s*none !important;/,'Globo não captura cliques');
@@ -31,4 +31,4 @@ assert.match(globe,/autoPlay[\s\S]*?loop[\s\S]*?muted[\s\S]*?playsInline/,'Rota�
 assert.match(globe,/useId\(\)/,'Instâncias de globo usam filtros SVG independentes');
 console.log('Globo de ambiente: visível no cabeçalho, sem sobreposição de janelas e com SVG exclusivo OK.');
 
-assert.ok(app.includes('{!selectedTask&&<div className="ft-app-hologram-background'),'Globo do Workspace desmontado durante a visualização de processo');
+assert.ok(!app.includes('{!selectedTask&&<div className="ft-app-hologram-background'),'Globo permanece montado durante a visualização de processo');

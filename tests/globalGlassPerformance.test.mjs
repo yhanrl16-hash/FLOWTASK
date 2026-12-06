@@ -7,6 +7,6 @@ assert.ok(rules.includes('--ft-live-glass-alpha:clamp(.42,var(--ft-card-opacity,
 assert.ok(rules.includes('.ft-glass-dashboard')&&rules.includes('.ft-intelligence-panel')&&rules.includes('.ft-process-hub')&&rules.includes('.ft-process-unified-surface'));
 assert.ok(rules.includes('backdrop-filter:none!important')&&rules.includes('prefers-reduced-transparency'));
 assert.ok(rules.includes(':not(.ft-dashboard-color-card[data-customized="true"])')&&rules.includes(':not([role="alert"])')&&rules.includes(':not([data-payment-row-state])'));
-assert.ok(app.includes('{!selectedTask&&<div className="ft-app-hologram-background'));
+assert.ok(!app.includes('{!selectedTask&&<div className="ft-app-hologram-background'));
 assert.ok(css.includes('rgba(34,197,94,.16)')&&css.includes('rgba(239,68,68,.13)'),'Preservar realces de pagamentos');
 console.log('Superfícies compartilhadas, cores protegidas e animação sem duplicidade.');

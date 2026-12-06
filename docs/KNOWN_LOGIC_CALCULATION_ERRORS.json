@@ -593,6 +593,30 @@
         613
       ],
       "safety": "Não alterar dados, cálculos, status de pagamentos ou permissões."
+    },
+    {
+      "id": "LOGIC-042",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Globo parece reiniciar e trava ao navegar ou abrir processos.",
+      "rootCause": "O Canvas é reinicializado na montagem, e a correção anterior desmontava o player global ao abrir o detalhe. O custo de renderização em tempo real também pode contribuir; não medido em produção.",
+      "expected": "Reprodução nativa do vídeo original em loop periódico, um player ambiental persistente, pausa e retomada sem redefinir posição.",
+      "sources": [
+        "src/App.tsx",
+        "src/components/ProcessDetailModal.tsx",
+        "src/components/holograms/HoloGlobe.tsx",
+        "src/index.css"
+      ],
+      "tests": [
+        "tests/persistentHoloVideo.test.mjs",
+        "tests/workspaceAmbientGlobe.test.mjs",
+        "tests/holographicGlobeAllWindows.test.tsx"
+      ],
+      "relatedPRs": [
+        613,
+        614
+      ],
+      "safety": "Não modificar informações de processos, estados, pagamentos ou permissões."
     }
   ]
 }
