@@ -4434,6 +4434,6 @@ dialog.ft-identity-viewport-dialog::backdrop {
 }
 
 /* PAYMENT-ROW-STATE: color the entire financial row, not only its label. */
-.flowtask-app table tbody tr[data-payment-row-state="cleared"] > td {background:rgba(20,83,45,.72)!important;color:#f0fdf4;}
-.flowtask-app table tbody tr[data-payment-row-state="pending"] > td {background:rgba(127,29,29,.62)!important;color:#fff1f2;}
-.flowtask-app table tbody tr[data-payment-row-state="canceled"] > td {background:rgba(51,65,85,.72)!important;color:#e2e8f0;}
+.flowtask-app table tbody tr[data-payment-row-state="cleared"] > td {background:rgba(34,197,94,.16)!important;color:#f0fdf4;}
+.flowtask-app table tbody tr[data-payment-row-state="pending"] > td {background:rgba(239,68,68,.13)!important;color:#fff1f2;}
+.flowtask-app table tbody tr[data-payment-row-state="canceled"] > td {background:rgba(148,163,184,.09)!important;color:#e2e8f0;}
