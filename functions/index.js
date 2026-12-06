@@ -327,3 +327,5 @@ Object.assign(exports, require("./googleCalendarOAuth"));
 Object.assign(exports, require("./assistantGemini"));
 
 Object.assign(exports, require('./pexelsWallpapers'));
+
+Object.assign(exports, require('./unsplashWallpapers'));
