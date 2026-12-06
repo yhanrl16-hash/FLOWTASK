@@ -14,6 +14,7 @@ import {buildApprovalDecision} from './utils/processApprovalDecision';
 import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
 import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
 import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
+import {PaymentCenter} from './components/PaymentCenter';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
 import {appendStageTransitionComment,stageTransitionSuggestion} from './utils/stageTransitionComment';
@@ -2286,7 +2287,7 @@ export function App() {
           })()}
 
           {currentView === 'payments' && (
-            <>
+            <PaymentCenter tasks={tasks} stages={stages} now={now} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}} legacy={<>
             <PaymentEntriesSummary stages={stages} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={getProcessesInNavigationGroup(tasks,stages,'payments')} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}}/>
             <ProcessListView
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
@@ -2302,7 +2303,7 @@ export function App() {
               onDeleteTask={handleDeleteTask}
               title="Controle de Pagamento & Liquidação"
             />
-            </>
+            </>}/>
           )}
 
           {currentView === 'completed' && (
