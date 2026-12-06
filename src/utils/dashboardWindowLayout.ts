@@ -1,8 +1,8 @@
 /**
- * Grid de janelas do Dashboard: apenas ordem em posições predefinidas e bloqueio.
- * Layout legado com coordenadas x/y é intencionalmente ignorado: não há posição livre.
+ * Grade compartilhada: ordem global, largura, altura e bloqueio por janela.
+ * Coordenadas livres legadas são ignoradas para impedir sobreposição.
  */
-export type DashboardWindowPosition={order?:number;locked:boolean};
+export type DashboardWindowPosition={order?:number;locked:boolean;columns?:number;rows?:number};
 export type DashboardWindowLayout=Record<string,DashboardWindowPosition>;
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
 
@@ -15,7 +15,9 @@ export function normalizeDashboardWindowLayout(value:unknown):DashboardWindowLay
   const item=position as Record<string,unknown>;
   if(typeof item.locked!=='boolean')continue;
   const order=typeof item.order==='number'&&Number.isInteger(item.order)&&item.order>=0&&item.order<100?item.order:undefined;
-  result[id]=order===undefined?{locked:item.locked}:{order,locked:item.locked};
+  const columns=typeof item.columns==='number'&&Number.isInteger(item.columns)&&item.columns>=1&&item.columns<=12?item.columns:undefined;
+  const rows=typeof item.rows==='number'&&Number.isInteger(item.rows)&&item.rows>=3&&item.rows<=60?item.rows:undefined;
+  result[id]={locked:item.locked,...(order===undefined?{}:{order}),...(columns===undefined?{}:{columns}),...(rows===undefined?{}:{rows})};
  }
  return result;
 }
@@ -38,6 +40,23 @@ export function moveDashboardWindowInGrid(layout:DashboardWindowLayout,ids:strin
  if(from<0||to<0||to>=ordered.length||layout[ordered[to]]?.locked)return layout;
  [ordered[from],ordered[to]]=[ordered[to],ordered[from]];
  const updated={...layout};
- for(const [order,key] of ordered.entries())updated[key]={locked:layout[key]?.locked||false,order};
+ for(const [order,key] of ordered.entries())updated[key]={...layout[key],locked:layout[key]?.locked||false,order};
  return normalizeDashboardWindowLayout(updated);
+}
+
+/** Move across all visible windows without changing the locked order slots. */
+export function placeDashboardWindow(layout:DashboardWindowLayout,ids:string[],id:string,target:string):DashboardWindowLayout{
+ if(id===target||layout[id]?.locked||layout[target]?.locked)return layout;
+ const ordered=sortedDashboardSiblings(ids,layout),from=ordered.indexOf(id),to=ordered.indexOf(target);
+ if(from<0||to<0)return layout;
+ const movable=ordered.filter(key=>!layout[key]?.locked);
+ const source=movable.indexOf(id),destination=movable.indexOf(target);
+ movable.splice(destination,0,movable.splice(source,1)[0]);
+ let index=0;const next={...layout};
+ ordered.map(key=>layout[key]?.locked?key:movable[index++]).forEach((key,order)=>{next[key]={...layout[key],locked:layout[key]?.locked||false,order};});
+ return normalizeDashboardWindowLayout(next);
+}
+export function resizeDashboardWindow(layout:DashboardWindowLayout,id:string,columns:number,rows:number):DashboardWindowLayout{
+ if(layout[id]?.locked)return layout;
+ return setDashboardWindowPosition(layout,id,{columns:Math.max(1,Math.min(12,Math.round(columns))),rows:Math.max(3,Math.min(60,Math.round(rows)))});
 }
