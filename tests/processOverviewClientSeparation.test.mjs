@@ -14,6 +14,17 @@ assert.ok(!area.includes('<WorkflowParticipantAssignments'),'Equipe é gerenciad
 assert.ok(!area.includes('<ProcessStandardCommentCard'),'Gerador de comentários não deve duplicar no Resumo');
 assert.equal((area.match(/<ProcessCustomFields/g)||[]).length,1,'Campos específicos são apresentados uma vez, em grupo próprio do Resumo');
 assert.ok(area.includes('showCustomFields={false}'),'O painel do cliente não repete os campos específicos já exibidos no grupo próprio');
+assert.match(area,/<section aria-label="Dados cadastrais complementares e auditoria"/,'Dados cadastrais ficam visíveis sem expansão');
+assert.doesNotMatch(area,/<details\b|<summary\b/,'Não recolher os dados principais da aba Resumo');
+assert.match(overview,/<section className=\{detail\} aria-label="Descrição e instruções \/ observações"/);
+assert.match(overview,/<section className=\{detail\} aria-label="Responsáveis por função e equipe"/);
+assert.doesNotMatch(overview,/<details\b|<summary\b/,'Observações e equipe também ficam acessíveis diretamente');
+assert.ok(area.includes('ft-summary-command-center')&&area.includes('ft-summary-cadastral-body'),'Layout cadastral exclusivo do Resumo');
+assert.ok(overview.indexOf('{children}')<overview.indexOf('<section aria-label="Resumo financeiro"'),'Cadastro acima dos indicadores financeiros e operacionais');
+assert.ok(overview.includes('ft-summary-identity')&&overview.includes('ft-summary-grid')&&overview.includes('ft-summary-actions'));
+const css=readFileSync('src/index.css','utf8');
+assert.ok(css.includes('grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))'),'Grade adapta ao espaço efetivo, sem duas colunas fixas');
+assert.ok(css.includes('.ft-summary-actions {position:static;z-index:auto;}'),'Rodapé não sobrepõe conteúdo do cadastro');
 assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
 assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 

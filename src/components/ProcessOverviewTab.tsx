@@ -89,19 +89,20 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
   const lines=[task.category,show(task.clientName||imported.clientName),'ID: '+show(task.clientId||imported.clientId),show(task.loteamento||imported.loteamento)+' · '+property+' · '+show(task.enterprise||imported.enterprise),'Etapa: '+statusPresentation.label,...financeValues.map(item=>item.label+': '+money(item.value)),...dateRows.map(([label,value])=>label+': '+value),'Pendências ativas: '+pendings.length];
   try{await navigator.clipboard.writeText(lines.join('\n'));setCopyStatus('Resumo copiado.');}catch{setCopyStatus('Não foi possível copiar o resumo.');}
  };
- return <section aria-label="Resumo operacional do processo" className="ft-process-compact-overview space-y-2 text-slate-100">
-  <div className={panel+' grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.8fr_auto] xl:items-center'}>
-   <div className="min-w-0"><span className={field}>Titular do contrato</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
+ return <section aria-label="Resumo operacional do processo" className="ft-process-compact-overview ft-summary-grid text-slate-100">
+  <div className={panel+' ft-summary-identity grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.8fr_auto] xl:items-center'}>
+   <div className="min-w-0"><span className={field}>Titular do contrato · {task.category}</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
    <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Imóvel</span><strong className="block break-words text-sm">{show(task.loteamento||imported.loteamento)}</strong><p className="break-words text-xs text-slate-300">{property}{task.enterprise||imported.enterprise?' · '+(task.enterprise||imported.enterprise):''}</p></div>
    <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Etapa atual</span><strong className="block break-words text-sm text-sky-200">{statusPresentation.label}</strong><p className="break-words text-xs text-slate-300">Responsável atual: {show(task.currentAssignee)}{task.department?' · '+task.department:''}</p></div>
    {editAction}
   </div>
   {statusPresentation.conflict&&<p role="alert" className="rounded-md border border-amber-500/50 bg-amber-950/80 px-3 py-2 text-xs text-amber-100"><strong>Divergência no status importado:</strong> {statusPresentation.importedStatus}. A etapa atual permanece como referência.</p>}
-  <section aria-label="Resumo financeiro" className={panel+' grid grid-cols-2 gap-y-3 p-2 sm:grid-cols-3 xl:grid-cols-5'}>
+  {children}
+  <section aria-label="Resumo financeiro" className={panel+' ft-summary-financial grid grid-cols-2 gap-y-3 p-2 sm:grid-cols-3 xl:grid-cols-5'}>
    {financeValues.map(item=><div key={item.label} className="min-w-0 border-l border-slate-500/35 px-3 first:border-l-0"><span className={field}>{item.label}</span><strong className={'mt-1 block break-words text-base font-bold tabular-nums '+item.tone}>{money(item.value)}</strong></div>)}
    {legacy&&<p className="col-span-full px-3 text-[10px] text-slate-300">Valores importados preservados; traço indica ausência de informação. <button type="button" onClick={()=>onNavigate('admin')} className={link}>Conferir origem</button></p>}
   </section>
-  <div className="grid gap-2 xl:grid-cols-[1.7fr_1fr]">
+  <div className="ft-summary-operational grid gap-2 xl:grid-cols-[1.7fr_1fr]">
    <section className={panel} aria-label="Andamento e prazos">
     <div className="flex items-center justify-between gap-2"><h3 className={heading}>Andamento e prazos</h3><button type="button" onClick={()=>onNavigate('etapas')} className={link}>Etapas <ArrowUpRight className="h-3 w-3"/></button></div>
     {steps.length>0&&<ol className="my-2 flex min-w-0 items-start gap-1" aria-label="Etapas próximas no fluxo configurado">{steps.map(stage=>{
@@ -117,7 +118,7 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
    </section>
    <section className={panel} aria-label="Datas importantes"><h3 className={heading}>Datas importantes</h3><dl className="space-y-1.5">{dateRows.map(([label,value])=><div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><dt className="text-slate-300">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}</dl></section>
   </div>
-  <div className="grid gap-2 lg:grid-cols-2">
+  <div className="ft-summary-checks grid gap-2 lg:grid-cols-2">
    <section className={panel} aria-label="Pendências e alertas">
     <div className="flex items-center justify-between gap-2"><h3 className={heading}>Pendências e alertas</h3><button type="button" onClick={()=>onNavigate('pendencias')} className={link}>Ver todas ({pendings.length}) <ArrowUpRight className="h-3 w-3"/></button></div>
     {pendings.length?<ul className="space-y-1">{pendings.slice(0,3).map(item=><li key={item.id} className="flex items-start gap-2 rounded bg-amber-950/65 px-2 py-1.5 text-xs text-amber-100"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0"/><span className="break-words">{item.description}</span></li>)}</ul>:<p className="text-xs text-slate-300">Nenhuma pendência ativa registrada.</p>}
@@ -134,10 +135,9 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
     </div>
    </section>
   </div>
-  {children}
-  {(task.description?.trim()||task.notes?.trim()||lastMovement?.reason)&&<details className={detail}><summary className="cursor-pointer text-xs font-semibold">Descrição e instruções / observações</summary><div className="mt-2 space-y-2 text-xs leading-relaxed"><p className="whitespace-pre-wrap">{task.description}</p>{task.notes&&<p className="whitespace-pre-wrap">{task.notes}</p>}{lastMovement?.reason&&<p className="whitespace-pre-wrap">Última movimentação: {lastMovement.reason}</p>}</div></details>}
-  <details className={detail}><summary className="cursor-pointer text-xs font-semibold"><UserRoundCheck className="mr-1 inline h-4 w-4"/>Responsáveis por função e equipe</summary><div className="mt-2"><WorkflowParticipantAssignments task={task}/></div></details>
-  <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500/40 bg-slate-950 px-3 py-2 text-xs text-slate-300">
+  {(task.description?.trim()||task.notes?.trim()||lastMovement?.reason)&&<section className={detail} aria-label="Descrição e instruções / observações"><h3 className="text-xs font-semibold">Descrição e instruções / observações</h3><div className="mt-2 space-y-2 text-xs leading-relaxed"><p className="whitespace-pre-wrap">{task.description}</p>{task.notes&&<p className="whitespace-pre-wrap">{task.notes}</p>}{lastMovement?.reason&&<p className="whitespace-pre-wrap">Última movimentação: {lastMovement.reason}</p>}</div></section>}
+  <section className={detail} aria-label="Responsáveis por função e equipe"><h3 className="text-xs font-semibold"><UserRoundCheck className="mr-1 inline h-4 w-4"/>Responsáveis por função e equipe</h3><div className="mt-2"><WorkflowParticipantAssignments task={task}/></div></section>
+  <footer className="ft-summary-actions flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500/40 bg-slate-950 px-3 py-2 text-xs text-slate-300">
    <span><Clock className="mr-1 inline h-3 w-3"/>{copyStatus||'Resumo do processo'}</span>
    <div className="flex flex-wrap items-center gap-2"><span role="status" className="sr-only">{copyStatus}</span><button type="button" onClick={()=>void copySummary()} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Copiar resumo</button>{onExportCosts&&<button type="button" onClick={onExportCosts} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Baixa de custas</button>}<button type="button" disabled={isExportingPdf} onClick={onExportFullPDF} className="inline-flex items-center gap-1 rounded border border-emerald-400 bg-emerald-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50"><FileDown className="h-3.5 w-3.5"/>{isExportingPdf?'Gerando PDF…':'Gerar relatório'}</button></div>
   </footer>

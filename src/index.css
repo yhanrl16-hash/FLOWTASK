@@ -4296,3 +4296,69 @@ dialog.ft-identity-viewport-dialog::backdrop {
  user-select:text !important;
  -webkit-user-select:text !important;
 }
+
+
+/* Process Command Center: cadastro primeiro, leitura densa e sem recolhimento.
+   Escopo exclusivo da aba Resumo; mantém os componentes e suas regras. */
+.flowtask-app [data-command-tab="resumo"] .ft-summary-grid {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:12px;container-type:inline-size;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-grid > * {min-width:0;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-grid > .ft-summary-identity {
+ border:1px solid #4c7188;border-left:3px solid #38bdf8;padding:12px 14px;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-identity strong {font-size:15px;line-height:1.35;overflow-wrap:anywhere;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral {padding:12px 14px;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-section-title {
+ font-size:11px;font-weight:800;letter-spacing:.065em;text-transform:uppercase;color:#a5f3fc;
+ padding-bottom:8px;border-bottom:1px solid #475569;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body {
+ color:#f1f5f9;background:transparent;padding:0;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is([aria-label="Resumo e dados completos do cliente e do imóvel"],.ft-summary-specific section) {
+ display:flex;flex-direction:column;gap:9px;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is([aria-label="Resumo e dados completos do cliente e do imóvel"],.ft-summary-specific section) > .grid {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0 16px;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is([aria-label="Resumo e dados completos do cliente e do imóvel"],.ft-summary-specific section) > .grid > div {
+ min-width:0;border-bottom:1px solid #475569;padding:6px 0;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is([aria-label="Resumo e dados completos do cliente e do imóvel"],.ft-summary-specific section) > .grid > div > strong {
+ margin-top:2px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;
+ color:#f8fafc!important;-webkit-text-fill-color:#f8fafc!important;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is([aria-label="Resumo e dados completos do cliente e do imóvel"],.ft-summary-specific section) > .grid > div > div > span,
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is([aria-label="Resumo e dados completos do cliente e do imóvel"],.ft-summary-specific section) > .grid > div > span {
+ color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important;line-height:1.3;overflow-wrap:anywhere;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body :is(h3,h4) {
+ font-size:12px;font-weight:700;color:#e2e8f0!important;-webkit-text-fill-color:#e2e8f0!important;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Resumo e dados completos do cliente e do imóvel"] > div:first-child > p,
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] > p {
+ color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border-color:#475569;padding:8px 10px;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] > select {
+ background:#18263a!important;color:#f8fafc!important;-webkit-text-fill-color:#f8fafc!important;border-color:#64748b;max-width:100%;min-width:0;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] > label {color:#e2e8f0!important;-webkit-text-fill-color:#e2e8f0!important;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-financial {padding:12px 6px;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-actions {position:static;z-index:auto;}
+@container (min-width:680px) {
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] {
+  grid-template-columns:minmax(180px,1fr) minmax(220px,1fr);align-items:center;
+ }
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] > p {grid-column:1/-1;}
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-operational,
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-checks {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);}
+}
+@media(max-width:600px){
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-grid {gap:8px;}
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-grid > .ft-summary-identity,
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral {padding:9px;}
+}

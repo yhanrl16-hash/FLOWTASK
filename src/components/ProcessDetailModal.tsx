@@ -1468,7 +1468,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} data-command-tab={visibleTab==='distrato'?undefined:visibleTab} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
-            <div className="ft-command-client-sheet space-y-2" aria-label="Resumo e dados do cliente">
+            <div className="ft-command-client-sheet ft-summary-command-center" aria-label="Resumo e dados do cliente">
               <ProcessOverviewTab task={task} stages={stages} now={now} sla={sla} isSlaActive={isSlaActive}
                 activePendings={visiblePendings}
                 reviewPending={reviewMode==='inactive'?undefined:reviewTabPending}
@@ -1484,15 +1484,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-500 px-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
                   <Pencil className="h-3.5 w-3.5"/> Editar cadastro
                 </button>}>
-                <details className="rounded-lg border border-slate-500/40 bg-slate-900/85 px-3 py-2 text-slate-100">
-                  <summary className="cursor-pointer text-xs font-semibold">Dados cadastrais complementares e auditoria</summary>
-                  <div className="mt-3 rounded-md bg-white p-3 text-slate-900">
+                <section aria-label="Dados cadastrais complementares e auditoria" className="ft-summary-cadastral rounded-lg border border-slate-500/40 bg-slate-900/85 p-3 text-slate-100">
+                  <h3 className="ft-summary-section-title">Dados cadastrais complementares e auditoria</h3>
+                  <div className="ft-summary-cadastral-body mt-2 p-2">
                     <ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality={canEditAdmin?onSaveSaleModality:undefined}/>
-                    {task.customFields&&Object.keys(task.customFields).length>0&&<div className="mt-3 border-t border-slate-200 pt-3">
+                    {task.customFields&&Object.keys(task.customFields).length>0&&<div className="ft-summary-specific mt-3 border-t border-slate-500/40 pt-3">
                       <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields/>
                     </div>}
                   </div>
-                </details>
+                </section>
               </ProcessOverviewTab>
             </div>
           )}
