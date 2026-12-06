@@ -4476,3 +4476,28 @@ dialog.ft-identity-viewport-dialog::backdrop {
 @media(prefers-reduced-motion:reduce){
  .flowtask-app .ft-hologram-instance svg * {animation:none!important;}
 }
+
+
+/* HOLO-PERSISTENT-VIDEO — one authenticated ambient player, never remounted by
+   a view or process change. Hide only the previous page; keep its scroll state.
+   The fullscreen process shares the same wallpaper and video behind its glass. */
+.flowtask-app[data-process-open="true"] .ft-nav-shell > main.ft-unified-main {
+ visibility:hidden!important;
+ pointer-events:none!important;
+}
+.flowtask-app[data-process-open="true"] .flowtask-process.ft-process-fullscreen {
+ background:transparent!important;
+ background-image:none!important;
+}
+.flowtask-app .ft-nav-shell > .ft-app-hologram-background {
+ pointer-events:none!important;
+}
+.flowtask-app .ft-nav-shell {
+ background-color:var(--ft-background,#0b1321);
+ background-image:linear-gradient(115deg,rgb(10 12 20 / max(.80,calc(var(--ft-photo-overlay,.85)*.90))),rgb(13 20 29 / max(.76,calc(var(--ft-photo-overlay,.85)*.70)))),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80'));
+ background-size:cover,cover;
+ background-position:center,center;
+ background-repeat:no-repeat;
+ background-attachment:fixed,fixed;
+}
+@media(max-width:767px){.flowtask-app .ft-nav-shell{background-attachment:scroll,scroll;}}

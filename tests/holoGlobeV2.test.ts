@@ -13,9 +13,9 @@ assert.match(src,/prefers-reduced-motion/);
 assert.match(src,/cancelAnimationFrame/);
 assert.match(src,/IntersectionObserver/);
 const parent=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
-assert.ok(parent.includes('!svgOnly&&!modelUnavailable&&<HoloGlobeV2'));
+assert.ok(!parent.includes('<HoloGlobeV2'),'Versão procedural preservada, mas não usada no player ativo');
 assert.ok(parent.includes('flowtask-globo-rede-neural-loop.webm')&&parent.includes('<svg'));
 console.log('Globo v2: geometria, loop, transparência e fallback.');
 
 assert.ok(src.includes('lowDetail?12:20')&&src.includes('lowDetail?320:448'),'Limites adaptativos de FPS e resolução');
-assert.ok(parent.includes('modelUnavailable && !videoUnavailable && <video'),'Vídeo só inicia após indisponibilidade do Canvas');
+assert.ok(parent.includes('!svgOnly && !videoUnavailable && <video'),'Reprodução nativa é a primeira opção');
