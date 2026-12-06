@@ -12,7 +12,7 @@ const end=app.indexOf('</main>',fg);
 assert.ok(start>=0&&fg>start&&end>fg,'Conteúdo das páginas permanece na camada principal');
 assert.ok(app.includes('ft-app-hologram-background pointer-events-none fixed'),
  'Globo central permanece atrás das janelas, sem cobrir o conteúdo');
-assert.ok(app.includes('<HoloGlobe size={layoutColors.globeSize??620}/>'),'Globo grande do fundo global continua ativo');
+assert.ok(app.includes('<HoloGlobe size={layoutColors.globeSize??620} rgb={'),'Globo grande do fundo global continua ativo');
 assert.ok(nav.includes("view!=='dashboard'&&<WindowGlobe/>"),
  'Somente o cabeçalho da Dashboard esconde o globo pequeno');
 assert.ok(nav.indexOf("view!=='dashboard'&&<WindowGlobe/>")>nav.indexOf('<header className='),
