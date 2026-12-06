@@ -28,8 +28,8 @@ export function CardTransparencyControl({value,savedOpacity,dirty,notice,onChang
 }
 export function CardTransparencyDialog({children,onClose}:{children:React.ReactNode;onClose:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);
- useEffect(()=>{const el=ref.current;if(!el)return;const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;el.showModal();return()=>{if(el.open)el.close();previous?.focus();};},[]);
- return <dialog ref={ref} aria-label="Paleta de aparência" onCancel={e=>{e.preventDefault();onClose();}} className="ft-card-transparency-dialog fixed m-0 ml-auto mt-4 mr-4 w-[min(420px,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-xl">
-  <div className="mb-2 flex justify-end"><button type="button" aria-label="Fechar paleta" onClick={onClose} className="rounded border border-slate-500 p-1"><X size={18}/></button></div>{children}
+ useEffect(()=>{const el=ref.current;if(!el)return;const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;el.show();return()=>{const restoreFocus=el.contains(document.activeElement)||document.activeElement===document.body;if(el.open)el.close();if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});};},[]);
+ return <dialog ref={ref} aria-label="Paleta de aparência" aria-modal={false} onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();}}} className="ft-card-transparency-dialog fixed top-4 right-4 bottom-auto left-auto z-[120] m-0 overscroll-contain w-[min(420px,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-xl">
+  <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs text-slate-200">Role a página fora da paleta para conferir a prévia.</p><button type="button" aria-label="Fechar paleta" onClick={onClose} className="rounded border border-slate-500 p-1"><X size={18}/></button></div>{children}
  </dialog>;
 }
