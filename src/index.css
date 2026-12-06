@@ -4607,3 +4607,6 @@ dialog.ft-identity-viewport-dialog::backdrop {
  .flowtask-app .ft-fusion-bar .ft-fusion-tools{grid-column:1;grid-row:1;border:0;padding:0;}
  .flowtask-app .ft-fusion-bar .ft-fusion-tools.ft-fusion-aux{grid-column:2;grid-row:1;border:0;padding:0;}
 }
+
+/* The selected Pexels photo uses its explicitly configured overlay, while other wallpapers keep the established protective floor. */
+.flowtask-app[data-pexels-wallpaper="true"] .ft-nav-shell{background-image:linear-gradient(115deg,rgb(10 12 20 / var(--ft-photo-overlay,.30)),rgb(13 20 29 / var(--ft-photo-overlay,.30))),var(--ft-wallpaper)!important;}
