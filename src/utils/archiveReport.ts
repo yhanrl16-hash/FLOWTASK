@@ -6,7 +6,7 @@ import {getArchiveNavigationBuckets} from './archiveNavigation';
 import {confirmedArchiveDelivery} from './myPendingTasks';
 import {formatRemittanceDelivery,currentRemittanceDay} from './processRemittance';
 import {jsPDF} from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import {reportAutoTable as autoTable} from './reportModelTable';
 import type {ProcessTask,Stage} from '../types';
 import {drawInstitutionalHeading,institutionalTableStyles,drawInstitutionalFooter} from './institutionalReport';
 import {downloadPdf} from './exportDownload';
