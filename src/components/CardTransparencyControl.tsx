@@ -1,20 +1,21 @@
 import React,{useEffect,useRef} from 'react';
 import {Palette,X} from 'lucide-react';
+import {createPortal} from 'react-dom';
 import type {LayoutColors} from './LayoutThemeSettings';
 type Props={value:LayoutColors;savedOpacity:number;dirty:boolean;notice:string;onChange:(patch:Partial<LayoutColors>)=>void;onApply:()=>void;onDiscard:()=>void};
 export function CardTransparencyControl({value,savedOpacity,dirty,notice,onChange,onApply,onDiscard}:Props){
  const transparency=100-(value.cardOpacity??92);
  const rgb=[value.globeRed??34,value.globeGreen??197,value.globeBlue??94];
  const hex='#'+rgb.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('');
- return <section aria-label="Paleta global de aparência" className="ft-keep-white rounded-xl border border-slate-500 p-4 space-y-3 text-white" style={{background:'#172438'}}>
+ return <section aria-label="Paleta global de aparência" className="ft-keep-white rounded-xl border border-slate-500 p-3 space-y-2 text-white" style={{background:'#172438'}}>
   <h2 className="flex items-center gap-2 font-bold"><Palette size={18}/> Transparência dos cards</h2>
-  <p className="text-xs text-slate-200">Ajuste global dos fundos de cards, tabelas e painéis de todos os menus. Textos, ícones, bordas e controles continuam visíveis.</p>
+  <p className="text-xs text-slate-200">Ajuste os fundos de todos os menus, sem ocultar textos ou controles.</p>
   <label className="block"><span className="flex justify-between text-sm font-semibold">Transparência <output>{transparency}%</output></span>
    <input aria-label="Transparência dos cards" type="range" min={0} max={100} step={1} value={transparency} onChange={e=>onChange({cardOpacity:100-Number(e.target.value)})} className="w-full accent-cyan-400"/>
   </label>
   <div className="flex justify-between text-xs"><span>Opaco</span><span>Totalmente transparente</span></div>
   <div className="flex flex-wrap gap-2">{[0,25,50,75,100].map(n=><button type="button" key={n} aria-pressed={transparency===n} onClick={()=>onChange({cardOpacity:100-n})} className="rounded border border-slate-500 px-2 py-1 text-xs aria-pressed:bg-sky-800">{n}%</button>)}</div>
-  <p className="text-xs">Salvo: {100-savedOpacity}% de transparência. Em 100%, os fundos operacionais desaparecem; campos, etiquetas e documentos protegidos mantêm contraste. Confira a leitura sobre o cenário antes de aplicar.</p>
+  <p className="text-xs">Salvo: {100-savedOpacity}% de transparência. Confira o contraste antes de aplicar.</p>
   <button type="button" onClick={()=>onChange({cardOpacity:92})} className="rounded border px-3 py-2 text-xs">Restaurar transparência padrão</button>
   <div className="border-t border-slate-500 pt-3 space-y-2">
    <h3 className="font-bold">Cor RGB do globo ambiente</h3>
@@ -29,7 +30,7 @@ export function CardTransparencyControl({value,savedOpacity,dirty,notice,onChang
 export function CardTransparencyDialog({children,onClose}:{children:React.ReactNode;onClose:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=ref.current;if(!el)return;const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;el.show();return()=>{const restoreFocus=el.contains(document.activeElement)||document.activeElement===document.body;if(el.open)el.close();if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});};},[]);
- return <dialog ref={ref} aria-label="Paleta de aparência" aria-modal={false} onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();}}} className="ft-card-transparency-dialog fixed top-4 right-4 bottom-auto left-auto z-[120] m-0 overscroll-contain w-[min(420px,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-xl">
+ return createPortal(<dialog ref={ref} aria-label="Paleta de aparência" aria-modal={false} onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();}}} className="ft-card-transparency-dialog ft-keep-white fixed z-[120] m-0 overscroll-contain overflow-y-auto rounded-xl border border-slate-500 bg-slate-900 p-2 text-white shadow-xl">
   <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs text-slate-200">Role a página fora da paleta para conferir a prévia.</p><button type="button" aria-label="Fechar paleta" onClick={onClose} className="rounded border border-slate-500 p-1"><X size={18}/></button></div>{children}
- </dialog>;
+ </dialog>,document.body);
 }
