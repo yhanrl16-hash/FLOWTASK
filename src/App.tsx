@@ -1924,7 +1924,7 @@ export function App() {
   const primaryView=primaryNavigationId(currentView);
   const internalNavigationReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
   const internalNavigationClockReady=slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError;
-  const dockQueues=React.useMemo(()=>stageDockLists(internalNavigationReady?tasks:[],stages),[internalNavigationReady,tasks,stages]);
+  const dockQueues=stageDockLists(internalNavigationReady?tasks:[],stages);
   const activeDockRoute=DOCK_DESTINATIONS.some(([id])=>id!=='none'&&id===currentView)?currentView as DockRoute:null;
   const internalNavigationLists=internalNavigationReady&&navigation.showCounts&&['all_tasks','approvals'].includes(primaryView)?navigationProcessLists(tasks,stages,currentUser.name,now,internalNavigationClockReady):{};
   const processInternalTabs=getSidebarItems(stages).filter(item=>item.id!=='workspace'&&primaryNavigationId(item.id)==='all_tasks');
