@@ -78,6 +78,7 @@ import {AccountSessionPanel} from './components/AccountSessionPanel';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
+import {CardTransparencyControl,CardTransparencyDialog} from './components/CardTransparencyControl';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView,getSidebarItems,type WorkspaceItem } from './components/Sidebar';
 import { FlowKnowledgeView } from './components/FlowKnowledgeView';
@@ -151,6 +152,7 @@ export function App() {
   const [themePreview,setThemePreview] = useState<ThemePreview|null>(null);
   const [compareSavedTheme,setCompareSavedTheme] = useState(false);
   const [themeNotice,setThemeNotice] = useState('');
+  const [cardPaletteOpen,setCardPaletteOpen]=useState(false);
   const layoutColors=themePreview&&!compareSavedTheme?themePreview.value:savedLayoutColors;
   const [slaWorkSchedule,setSlaWorkSchedule]=useState<SlaWorkSchedule>({workingDays:[1,2,3,4,5],intervals:[{start:'08:00',end:'12:00'},{start:'13:00',end:'18:00'}]});
   const [slaScheduleReady,setSlaScheduleReady]=useState(false);
@@ -1963,6 +1965,8 @@ export function App() {
     {label:'Expediente SLA',state:healthState(slaScheduleReady,slaScheduleError)},
     {label:'Políticas de planilhas',state:healthState(sheetPoliciesReady,sheetPoliciesError)},
   ];
+  const paletteValue=themePreview?.value??savedLayoutColors;
+  const transparencyControl=<CardTransparencyControl value={paletteValue} savedOpacity={savedLayoutColors.cardOpacity??92} dirty={themePreview!==null} notice={themeNotice} onChange={patch=>previewLayoutColors({...paletteValue,...patch},themePreview?.protocol??0)} onApply={applyThemePreview} onDiscard={discardThemePreview}/>;
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -2067,7 +2071,7 @@ export function App() {
     <div data-process-open={Boolean(selectedTask)} data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} data-nav-sidebar={navigation.sidebar} data-navigation-shell="dock-only" data-nav-topbar={navigation.topbar} data-nav-breadcrumb={navigation.breadcrumb} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
       <LatestUpdateNotice uid={currentUser.id}/>
       <Navbar searchOpen={globalSearchOpen} onSearchOpenChange={setGlobalSearchOpen}
-        preferences={navigation} commands={navigationCommands} onToggleSidebar={toggleNavigation} onNavigateHome={()=>navigateView('dashboard')} onOpenSettings={()=>openNavigationSettings('navigation')} onOpenTheme={()=>openNavigationSettings('appearance')} onOpenEvents={()=>navigateWorkspace('calendar')} onOpenNotes={()=>navigateWorkspace('notes')} onOpenSimulation={()=>navigateView('simulation')} onOpenReports={()=>navigateView('reports')} canCreate={authorizeProcessAction(currentUser,'create')} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} now={now}
+        preferences={navigation} commands={navigationCommands} onToggleSidebar={toggleNavigation} onNavigateHome={()=>navigateView('dashboard')} onOpenSettings={()=>openNavigationSettings('navigation')} onOpenTheme={()=>setCardPaletteOpen(true)} onOpenEvents={()=>navigateWorkspace('calendar')} onOpenNotes={()=>navigateWorkspace('notes')} onOpenSimulation={()=>navigateView('simulation')} onOpenReports={()=>navigateView('reports')} canCreate={authorizeProcessAction(currentUser,'create')} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} now={now}
         currentUser={currentUser}
         presenceLocation={currentPresenceLocation}
         users={users}
@@ -2090,7 +2094,7 @@ export function App() {
         {/* Ambient globe is outside the scrolling and filtered main element. */}
         <div className="ft-app-hologram-background pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
           <div style={{width:`min(${layoutColors.globeSize??620}px,75vw,75dvh)`}}>
-            <HoloGlobe size={layoutColors.globeSize??620}/>
+            <HoloGlobe size={layoutColors.globeSize??620} rgb={[layoutColors.globeRed??34,layoutColors.globeGreen??197,layoutColors.globeBlue??94]}/>
           </div>
         </div>
         <Sidebar minimizedProcesses={minimizedProcessIds.flatMap(id=>{const task=tasks.find(row=>row.id===id);return task?[task]:[];})} onRestoreProcess={id=>{if(selectedTask&&selectedTask.id!==id)setMinimizedProcessIds(ids=>ids.includes(selectedTask.id)?ids:[...ids,selectedTask.id]);restoreMinimizedProcess(id);}} onCloseMinimizedProcess={id=>setMinimizedProcessIds(ids=>ids.filter(value=>value!==id))} canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
@@ -2117,7 +2121,7 @@ export function App() {
             <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={()=>setCompareSavedTheme(v=>!v)}>{compareSavedTheme?'Voltar à prévia':'Comparar com tema salvo'}</button><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={discardThemePreview}>Descartar</button><button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white" onClick={applyThemePreview}>Aplicar tema</button></div>
           </section>}
           {themeNotice&&<div role="status" className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"><span>{themeNotice}</span><button type="button" aria-label="Fechar aviso de aparência" onClick={()=>setThemeNotice('')}>Fechar</button></div>}
-          <NavigationPageHeader onNavigateHome={()=>navigateView('dashboard')} view={currentView} dashboardTab={dashboardTab} processTab={processTab} overdueTab={overdueTab} calendarTab={calendarTab}
+          <NavigationPageHeader onOpenAppearance={()=>setCardPaletteOpen(true)} onNavigateHome={()=>navigateView('dashboard')} view={currentView} dashboardTab={dashboardTab} processTab={processTab} overdueTab={overdueTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
@@ -2159,6 +2163,7 @@ export function App() {
               dataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
               clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
               currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
+              appearanceControl={transparencyControl}
               mode={dashboardTab} onMode={tab=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
@@ -2493,6 +2498,7 @@ export function App() {
           users={users}
           currentUser={currentUser}
           now={now}
+          onOpenAppearance={()=>setCardPaletteOpen(true)}
           onMinimize={()=>minimizeProcess(selectedTask)}
           onClose={() => {setSelectedTask(null);setCommentRequestedTab(undefined);}}
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
@@ -2621,6 +2627,7 @@ export function App() {
         />
       )}
 
+      {cardPaletteOpen&&<CardTransparencyDialog onClose={()=>setCardPaletteOpen(false)}>{transparencyControl}</CardTransparencyDialog>}
       {showBrandSettings&&<FlowtaskBrandSettings onClose={()=>setShowBrandSettings(false)}/>}
 
       {showGoogleSheetsModal && currentUser.role === 'Administrador' && (

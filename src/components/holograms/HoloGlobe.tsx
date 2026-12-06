@@ -1,4 +1,5 @@
 import React, {useId,useState,useEffect,useRef} from 'react';
+import {globeTintMatrix,isOriginalGlobeRGB,ORIGINAL_GLOBE_RGB,type GlobeRGB} from '../../utils/globeTint';
 
 declare const __FLOWTASK_GLOBE_V2_READY__:boolean;
 const globeV2Ready=typeof __FLOWTASK_GLOBE_V2_READY__!=='undefined'&&__FLOWTASK_GLOBE_V2_READY__;
@@ -9,9 +10,10 @@ interface HoloGlobeProps {
   isHovered?: boolean;
   /** Usar somente o globo SVG (animado e transparente) em janelas menores. */
   svgOnly?: boolean;
+  rgb?:GlobeRGB;
 }
 
-export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = '', isHovered = false, svgOnly = false }) => {
+export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = '', isHovered = false, svgOnly = false, rgb=ORIGINAL_GLOBE_RGB }) => {
   // The original SVG is a real fallback while the optimized video loads or if media fails.
   const [videoReady, setVideoReady] = useState(false);
   const [mediaVariant,setMediaVariant]=useState<'original'|'v2-webm'|'v2-mp4'>('original');
@@ -34,10 +36,12 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
   // Cada janela contém um SVG próprio: IDs repetidos fazem gradientes e filtros
   // de uma janela interferirem no globo de outras.
   const globeId=useId().replace(/:/g,'');
+  const tintId=globeId+'-rgb-tint';
+  const customTint=!isOriginalGlobeRGB(rgb);
   return (
     <div 
       className={`ft-hologram-instance relative flex items-center justify-center select-none ${className}`}
-      style={{ width: size, height: size, maxWidth: '100%', maxHeight: '100%' }}
+      style={{ width: size, height: size, maxWidth: '100%', maxHeight: '100%',filter:customTint?'url(#'+tintId+')':undefined }}
       aria-label="Globo holográfico com rede neural em rotação contínua"
     >
       {!svgOnly && !videoUnavailable && <video
@@ -68,6 +72,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
+          <filter id={tintId} colorInterpolationFilters="sRGB" x="-25%" y="-25%" width="150%" height="150%"><feColorMatrix type="matrix" values={globeTintMatrix(rgb)}/></filter>
           {/* Radial green atmospheric glow */}
           <radialGradient id={`${globeId}-globeAtmosphere`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#34d399" stopOpacity="0.32" />

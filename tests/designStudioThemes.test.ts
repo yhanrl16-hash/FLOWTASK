@@ -12,7 +12,7 @@ for(const [id] of DESIGN_THEMES){
  const theme=normalizeDesignTheme({...defaults,themeId:id,surface:'#ffffff',cardText:'#ffffff',inputTextColor:'#ffffff',inputBackground:'#ffffff',cardOpacity:0},defaults);
  assert.equal(theme.themeId,id);
  assert.deepEqual(auditThemeContrast(theme),[]);
- assert.equal(theme.cardOpacity,90);
+ assert.equal(theme.cardOpacity,40);
  const bg=parseCssColor(theme.surface)!;
  const worst=compositeColor({...bg,a:.90},parseCssColor('#ffffff')!);
  for(const c of [theme.cardText,theme.mutedColor,theme.headingColor]){
@@ -29,4 +29,4 @@ assert.deepEqual(normalizeDashboardTheme(Object.fromEntries(DASHBOARD_CARD_IDS.m
 assert.ok(themeColors('royal').surface!=='#ffffff');
 assert.doesNotMatch(readFileSync('src/components/DesignStudio.tsx','utf8'),/type="color"/);
 assert.doesNotMatch(readFileSync('src/components/DashboardCardColorEditor.tsx','utf8'),/type="color"/);
-console.log('Design Studio: 24 temas, segurança de pares, opacidade mínima, migração e bloqueio de cores avulsas.');
+console.log('Design Studio: 24 temas, segurança de pares, opacidade ajustável, migração e bloqueio de cores avulsas.');

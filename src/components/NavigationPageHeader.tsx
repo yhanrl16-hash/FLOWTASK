@@ -1,5 +1,5 @@
 import React, {useEffect,useRef,useState} from 'react';
-import {Settings2} from 'lucide-react';
+import {Settings2,Palette} from 'lucide-react';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import type {NavView,WorkspaceItem} from './Sidebar';
 import {PARAMETER_SECTIONS,visibleParameterSections,type ParameterSection} from './ConfigurationParametersView';
@@ -7,7 +7,7 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
 import {contextualSettingsForView} from '../utils/contextualSettings';
 
-export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onNavigateHome,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
+export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onNavigateHome,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings,onOpenAppearance}:{ 
  view:NavView;
  dashboardTab?:'overview'|'reports'|'intelligence'|'automation';
  processTab?:'list'|'queue';
@@ -18,6 +18,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
  parameterSection:ParameterSection;
  isAdmin?:boolean;
  onNavigateHome?:()=>void;
+ onOpenAppearance?:()=>void;
  onOpenSettings?:(section:ParameterSection)=>void;
  onOpenDashboardSettings?:()=>void;
  onOpenCalendarSettings?:()=>void;
@@ -57,6 +58,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
     </div>
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
      {view!=='dashboard'&&<WindowGlobe/>}
+     {onOpenAppearance&&<button type="button" aria-label="Paleta de aparência e transparência" title="Aparência e transparência" onClick={onOpenAppearance} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-cyan-300/50 bg-slate-900/80 text-cyan-100 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"><Palette className="h-5 w-5" aria-hidden="true"/></button>}
     {((onOpenSettings&&sections.length>0)||calendarSettings)&&
      <div ref={menuRef} className="relative shrink-0">
       <button type="button" aria-label={`Configurações da aba ${heading.title}`} title="Configurações desta aba"
