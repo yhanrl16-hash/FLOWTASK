@@ -1,3 +1,4 @@
+import {validPexelsWallpaper} from '../utils/pexelsWallpapers';
 import {WALLPAPER_DATA_LIMIT} from '../utils/wallpaperQuality';
 import React from 'react';
 import {normalizeDesignTheme} from '../utils/designStudioThemes';
@@ -13,7 +14,7 @@ export const WALLPAPERS = [
 ] as const;
 export const CUSTOM_WALLPAPER_KEY='flowtask_custom_wallpapers_v1';
 export const validWallpaper=(url:unknown):url is string=>typeof url==='string'&&(
- WALLPAPERS.some(item=>item.url===url)||(/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)&&url.length<WALLPAPER_DATA_LIMIT)
+ validPexelsWallpaper(url)||WALLPAPERS.some(item=>item.url===url)||(/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)&&url.length<WALLPAPER_DATA_LIMIT)
 );
 export const loadCustomWallpapers=():string[]=>{
  try{const value=JSON.parse(localStorage.getItem(CUSTOM_WALLPAPER_KEY)||'[]');return Array.isArray(value)?value.filter(validWallpaper).filter(v=>v.startsWith('data:')).slice(0,3):[];}catch{return [];}
