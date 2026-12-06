@@ -35,7 +35,7 @@ export function BlankReportTemplateSettings(){
    <div className="rounded-xl bg-indigo-50 p-2 text-indigo-700"><FileText aria-hidden="true" className="h-6 w-6"/></div>
    <div>
     <h2 className="text-xl font-bold text-slate-900">Editor de modelos de relatórios</h2>
-    <p className="mt-1 text-sm leading-6 text-slate-600">Personalize separadamente os cabeçalhos dos relatórios institucionais e exporte formulários em branco. Os dados, colunas obrigatórias e regras de cálculo são preservados.</p>
+    <p className="mt-1 text-sm leading-6 text-slate-600">Personalize separadamente os cabeçalhos e tabelas dos relatórios institucionais e exporte formulários em branco. Os dados, colunas obrigatórias e regras de cálculo são preservados.</p>
    </div>
   </header>
   <section aria-label="Personalizar modelo de relatório" className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 text-slate-900">
@@ -51,6 +51,8 @@ export function BlankReportTemplateSettings(){
     <label className="text-sm font-semibold">Cor institucional<input type="color" value={model.accent} onChange={e=>setModelField('accent',e.target.value)} className="mt-1 block h-10 w-full rounded border p-1"/></label>
     <label className="text-sm font-semibold">Tamanho do nome da organização (pt)<input type="number" min={11} max={18} value={model.organizationSize} onChange={e=>setModelField('organizationSize',Number(e.target.value))} className="mt-1 block w-full rounded border p-2"/></label>
     <label className="text-sm font-semibold">Tamanho do título (pt)<input type="number" min={9} max={14} value={model.titleSize} onChange={e=>setModelField('titleSize',Number(e.target.value))} className="mt-1 block w-full rounded border p-2"/></label>
+    <label className="text-sm font-semibold">Fonte das tabelas (pt)<select value={model.tableFontSize??''} onChange={e=>setModelField('tableFontSize',e.target.value===''?null:Number(e.target.value))} className="mt-1 block w-full rounded border p-2"><option value="">Original do relatório</option>{[6,7,7.5,8,8.5,9].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+    <label className="text-sm font-semibold">Espaçamento das células (mm)<select value={model.tablePadding??''} onChange={e=>setModelField('tablePadding',e.target.value===''?null:Number(e.target.value))} className="mt-1 block w-full rounded border p-2"><option value="">Original do relatório</option>{[.7,1,1.5,2,2.5,3].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
    </div>
    <div className="space-y-2 rounded-lg border border-slate-300 bg-slate-50 p-4 text-center" aria-label="Prévia do cabeçalho do relatório">
     <p className="text-xs font-semibold text-slate-500">Prévia do cabeçalho — sem dados de processos</p>
@@ -66,7 +68,7 @@ export function BlankReportTemplateSettings(){
     <button type="button" onClick={()=>{if(!resetReportModel(modelTitle)){setModelNotice('Não foi possível restaurar o modelo.');return;}setModel(readReportModel(modelTitle));setModelNotice('Modelo padrão restaurado.');}} className="rounded-lg border px-4 py-2 text-sm font-semibold">Restaurar padrão</button>
    </div>
    {modelNotice&&<p role="status" className="text-xs text-slate-700">{modelNotice}</p>}
-   <p className="text-xs text-slate-600">Preferências locais por modelo. A edição desta versão altera o cabeçalho dos PDFs institucionais; não altera assinaturas, totalizadores, campos ou ordem das colunas.</p>
+   <p className="text-xs text-slate-600">Preferências locais por modelo. A edição desta versão altera o cabeçalho e a apresentação das tabelas dos PDFs institucionais; não altera assinaturas, totalizadores, campos ou ordem das colunas.</p>
   </section>
   <h3 className="text-lg font-bold text-slate-900">Formulários em branco</h3>
   <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
