@@ -14,3 +14,10 @@ assert.ok(css.includes('/* CARD-TRANSPARENCY')&&css.includes('var(--ops-custom-b
 assert.ok(globe.includes('globeTintMatrix(rgb)')&&globe.includes('[svgOnly,videoUnavailable]'));
 assert.doesNotMatch(globe,/currentTime\s*=|\.load\(\)|<HoloGlobeV2/);
 console.log('Global palette: card transparency, RGB alpha, persistent player.');
+
+// The live preview must not make the underlying page inert.
+const palette=readFileSync('src/components/CardTransparencyControl.tsx','utf8');
+assert.match(palette,/\bel\.show\(\)/);
+assert.doesNotMatch(palette,/\.showModal\(/);
+assert.ok(palette.includes('aria-modal={false}')&&palette.includes('overflow-y-auto')&&palette.includes('overscroll-contain'));
+assert.ok(palette.includes("e.key==='Escape'")&&palette.includes('preventScroll:true'));

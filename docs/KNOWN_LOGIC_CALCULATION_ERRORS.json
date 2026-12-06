@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
-  "lastReviewed": "2026-11-30",
+  "lastReviewed": "2026-12-06",
   "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
   "statuses": [
     "observado",
@@ -701,6 +701,24 @@
         621
       ],
       "safety": "Preservar dados, filtros, cálculos, status, transparência configurável e reprodução do globo."
+    },
+    {
+      "id": "LOGIC-047",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "A página ao fundo não pode ser rolada enquanto a paleta de aparência está aberta.",
+      "rootCause": "A API showModal torna o conteúdo externo ao diálogo inerte mesmo com backdrop transparente.",
+      "expected": "Painel não modal fixo, rolagem independente e prévia ao vivo sem bloquear a página; fechamento explícito e Escape dentro da paleta.",
+      "sources": [
+        "src/components/CardTransparencyControl.tsx"
+      ],
+      "tests": [
+        "tests/globalCardGlobePalette.test.ts"
+      ],
+      "relatedPRs": [
+        619
+      ],
+      "safety": "Preservar outros modais, persistência visual, contraste, permissões e dados."
     }
   ]
 }
