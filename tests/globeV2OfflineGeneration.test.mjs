@@ -17,3 +17,9 @@ assert.match(ensure,/if\(ready\(\)\)/);
 assert.match(ensure,/Mantendo mídia original/);
 assert.match(ensure,/scripts\/generate-holo-v2\.py/);
 console.log('Globo 2.0: renderização offline, fase periódica, alfa e contingência de build.');
+
+assert.match(script,/LAND_MASK = np\.unpackbits/);
+assert.match(script,/cv2\.circle\(im,tuple\(np\.rint\(p\[:2\]\*16\)\.astype\(int\)\),11,/);
+assert.doesNotMatch(script,/dot\(im,p,0,/);
+assert.match(ensure,/readFileSync\(stamp,'utf8'\)\.trim\(\)===sourceHash/);
+assert.match(workflow,/flowtask-globo-v2-loop\.sha256/);

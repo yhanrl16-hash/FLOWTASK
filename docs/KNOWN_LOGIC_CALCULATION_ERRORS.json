@@ -639,6 +639,26 @@
         616
       ],
       "safety": "Preservar mídia original, player persistente, dados e regras operacionais."
+    },
+    {
+      "id": "LOGIC-044",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Continentes quase invisíveis no globo 2.0 pré-renderizado.",
+      "rootCause": "Pontos de raio zero e contornos simplificados na geração offline.",
+      "expected": "Continentes definidos e pontos luminosos de raio positivo, preservando loop nativo e demais elementos.",
+      "sources": [
+        "scripts/generate-holo-v2.py",
+        "scripts/ensure-globe-v2.mjs",
+        "vite.config.ts"
+      ],
+      "tests": [
+        "tests/globeV2OfflineGeneration.test.mjs"
+      ],
+      "relatedPRs": [
+        617
+      ],
+      "safety": "Somente mídia visual; sem mudança de dados, regras ou permissões."
     }
   ]
 }
