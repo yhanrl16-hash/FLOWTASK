@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {validPexelsWallpaper,FUTURISTIC_PRESET} from '../src/utils/pexelsWallpapers';
+import {normalizeDesignTheme} from '../src/utils/designStudioThemes';
+import type {LayoutColors} from '../src/components/LayoutThemeSettings';
+const url='https://images.pexels.com/photos/123/pexels-photo-123.jpeg?auto=compress&cs=tinysrgb&w=2560';
+assert.ok(validPexelsWallpaper(url));
+for(const invalid of ['javascript:alert(1)',url.replace('images.pexels.com','evil.example'),url+'#bad',url.replace('w=2560','w=480'),url.replace('https:','http:')])assert.ok(!validPexelsWallpaper(invalid));
+const defaults={sidebar:'#101c30',background:'#0b1321',primary:'#2456b0',accent:'#a6ccff',surface:'#1b293d'} as LayoutColors;
+const preset=normalizeDesignTheme({...defaults,...FUTURISTIC_PRESET,wallpaper:url},defaults);
+assert.equal(preset.cardOpacity,35);assert.equal(preset.photoOverlay,30);assert.equal(preset.cardBlur,0);
+assert.equal(normalizeDesignTheme({...defaults,photoOverlay:30},defaults).photoOverlay,85);
+const backend=readFileSync('functions/pexelsWallpapers.js','utf8');
+assert.ok(backend.includes("defineSecret('PEXELS_API_KEY')")&&backend.includes('request.auth')&&backend.includes('profile?.active'));
+assert.ok(readFileSync('src/components/PexelsWallpaperGallery.tsx','utf8').includes('Foto: {photo.photographer} / Pexels'));
+console.log('Pexels URL validation and exact futuristic settings.');
