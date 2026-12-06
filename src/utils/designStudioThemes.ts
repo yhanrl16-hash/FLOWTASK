@@ -1,5 +1,5 @@
 import type {LayoutColors} from '../components/LayoutThemeSettings';
-import {validPexelsWallpaper} from './pexelsWallpapers';
+import {validRemoteWallpaper,normalizeWallpaperCredit} from './wallpaperProviders';
 import {auditThemeContrast} from './themeContrastAudit';
 
 export const DESIGN_THEMES=[
@@ -49,9 +49,10 @@ export function normalizeDesignTheme(value:LayoutColors,defaults:LayoutColors):L
  const next:LayoutColors={...defaults,...EFFECT_DEFAULTS,...value,...themeColors(chosen)};
  for(const [key,,min,max] of DESIGN_RANGES){
   const n=next[key];const fallback=defaults[key]??EFFECT_DEFAULTS[key as keyof typeof EFFECT_DEFAULTS]??min;
-  const effectiveMin=key==='photoOverlay'&&validPexelsWallpaper(value.wallpaper)?0:min;
+  const effectiveMin=key==='photoOverlay'&&validRemoteWallpaper(value.wallpaper)?0:min;
   next[key]=Math.min(max,Math.max(effectiveMin,typeof n==='number'&&Number.isFinite(n)?n:fallback as number));
  }
+ next.wallpaperCredit=normalizeWallpaperCredit(next.wallpaperCredit,next.wallpaper);
  if(auditThemeContrast(next).length)Object.assign(next,themeColors(DEFAULT_DESIGN_THEME));
  return next;
 }
