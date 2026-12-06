@@ -1,11 +1,11 @@
 import {CORPORATE_WALLPAPERS} from '../utils/corporateWallpapers';
-import {validPexelsWallpaper} from '../utils/pexelsWallpapers';
+import {validRemoteWallpaper,normalizeWallpaperCredit,type WallpaperCredit} from '../utils/wallpaperProviders';
 import {WALLPAPER_DATA_LIMIT} from '../utils/wallpaperQuality';
 import React from 'react';
 import {normalizeDesignTheme} from '../utils/designStudioThemes';
 import {DesignStudio} from './DesignStudio';
 import type {ThemePreview} from '../utils/designStudioPreview';
-export type LayoutColors = { themeId?: string; cardBlur?: number; globeOpacity?: number; globeBrightness?: number; globeContrast?: number; globeSaturation?: number; globeSize?: number; globeRed?: number; globeGreen?: number; globeBlue?: number; sidebar: string; background: string; primary: string; accent: string; surface: string; wallpaper?: string; cardOpacity?: number; fontColor?: string; mutedColor?: string; headingColor?: string; linkColor?: string; inputTextColor?: string; inputBackground?: string; borderColor?: string; successColor?: string; warningColor?: string; dangerColor?: string; fontScale?: number; fontWeight?: number; contrast?: number; saturation?: number; radius?: number; photoOverlay?: number; navOpacity?: number; topbarOpacity?: number; lineHeight?: number; settingsTabBg?: string; settingsTabText?: string; settingsTabActiveText?: string; buttonText?: string; cardText?: string; sidebarText?: string; topbarText?: string; shadowStrength?: number; borderWidth?: number; letterSpacing?: number; navHoverOpacity?: number; buttonOpacity?: number; fieldOpacity?: number; focusWidth?: number; scrollbarWidth?: number; panelPadding?: number; transitionSpeed?: number; } ;
+export type LayoutColors = { themeId?: string; cardBlur?: number; globeOpacity?: number; globeBrightness?: number; globeContrast?: number; globeSaturation?: number; globeSize?: number; globeRed?: number; globeGreen?: number; globeBlue?: number; sidebar: string; background: string; primary: string; accent: string; surface: string; wallpaper?: string; wallpaperCredit?: WallpaperCredit; cardOpacity?: number; fontColor?: string; mutedColor?: string; headingColor?: string; linkColor?: string; inputTextColor?: string; inputBackground?: string; borderColor?: string; successColor?: string; warningColor?: string; dangerColor?: string; fontScale?: number; fontWeight?: number; contrast?: number; saturation?: number; radius?: number; photoOverlay?: number; navOpacity?: number; topbarOpacity?: number; lineHeight?: number; settingsTabBg?: string; settingsTabText?: string; settingsTabActiveText?: string; buttonText?: string; cardText?: string; sidebarText?: string; topbarText?: string; shadowStrength?: number; borderWidth?: number; letterSpacing?: number; navHoverOpacity?: number; buttonOpacity?: number; fieldOpacity?: number; focusWidth?: number; scrollbarWidth?: number; panelPadding?: number; transitionSpeed?: number; } ;
 export const DEFAULT_LAYOUT_COLORS: LayoutColors = { sidebar:'#101c30',background:'#0b1321',primary:'#3269df',accent:'#78b4ff',surface:'#1b293d',cardOpacity:92,fontColor:'#eef4ff',mutedColor:'#c1cfe3',headingColor:'#ffffff',linkColor:'#a6ccff',inputTextColor:'#f8fafc',inputBackground:'#172438',borderColor:'#70839d',successColor:'#65dfb3',warningColor:'#ffd27b',dangerColor:'#ff8d9b',fontScale:100,fontWeight:400,contrast:100,saturation:100,radius:14,photoOverlay:85,navOpacity:93,topbarOpacity:95,lineHeight:150,settingsTabBg:'#1b293d',settingsTabText:'#e8f0fc',settingsTabActiveText:'#ffffff',buttonText:'#ffffff',cardText:'#f8fafc',sidebarText:'#e5efff',topbarText:'#f8fafc',shadowStrength:35,borderWidth:1,letterSpacing:0,navHoverOpacity:22,buttonOpacity:100,fieldOpacity:100,focusWidth:2,scrollbarWidth:9,panelPadding:16,transitionSpeed:200 };
 export const LAYOUT_COLORS_KEY = 'flowtask_layout_colors_v1';
 export const WALLPAPERS = [
@@ -15,7 +15,7 @@ export const WALLPAPERS = [
 ] as const;
 export const CUSTOM_WALLPAPER_KEY='flowtask_custom_wallpapers_v1';
 export const validWallpaper=(url:unknown):url is string=>typeof url==='string'&&(
- validPexelsWallpaper(url)||CORPORATE_WALLPAPERS.some(item=>item.url===url)||WALLPAPERS.some(item=>item.url===url)||(/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)&&url.length<WALLPAPER_DATA_LIMIT)
+ validRemoteWallpaper(url)||CORPORATE_WALLPAPERS.some(item=>item.url===url)||WALLPAPERS.some(item=>item.url===url)||(/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)&&url.length<WALLPAPER_DATA_LIMIT)
 );
 export const loadCustomWallpapers=():string[]=>{
  try{const value=JSON.parse(localStorage.getItem(CUSTOM_WALLPAPER_KEY)||'[]');return Array.isArray(value)?value.filter(validWallpaper).filter(v=>v.startsWith('data:')).slice(0,3):[];}catch{return [];}
@@ -38,7 +38,7 @@ export function loadLayoutColors(): LayoutColors {
       }
     }
     // Preserve saved opacity, including 55%; no forced legacy reset.
-    return normalizeDesignTheme({...DEFAULT_LAYOUT_COLORS,...stored,wallpaper:validWallpaper(stored.wallpaper)?stored.wallpaper:undefined},DEFAULT_LAYOUT_COLORS);
+    return normalizeDesignTheme({...DEFAULT_LAYOUT_COLORS,...stored,wallpaper:validWallpaper(stored.wallpaper)?stored.wallpaper:undefined,wallpaperCredit:normalizeWallpaperCredit(stored.wallpaperCredit,stored.wallpaper)},DEFAULT_LAYOUT_COLORS);
   } catch { return normalizeDesignTheme(DEFAULT_LAYOUT_COLORS,DEFAULT_LAYOUT_COLORS); }
 }
 type RGB=[number,number,number];
