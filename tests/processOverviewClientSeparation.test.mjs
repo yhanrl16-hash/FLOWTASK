@@ -20,15 +20,17 @@ assert.match(overview,/<section className=\{detail\} aria-label="Descrição e i
 assert.match(overview,/<section className=\{detail\} aria-label="Responsáveis por função e equipe"/);
 assert.doesNotMatch(overview,/<details\b|<summary\b/,'Observações e equipe também ficam acessíveis diretamente');
 assert.ok(area.includes('ft-summary-command-center')&&area.includes('ft-summary-cadastral-body'),'Layout cadastral exclusivo do Resumo');
-assert.ok(overview.indexOf('{children}')<overview.indexOf('<section aria-label="Resumo financeiro"'),'Cadastro acima dos indicadores financeiros e operacionais');
+assert.ok(overview.indexOf('cadastro:children')<overview.indexOf('<section aria-label="Resumo financeiro"'),'Cadastro permanece disponível na composição inicial');
 assert.ok(overview.includes('ft-summary-identity')&&overview.includes('ft-summary-grid')&&overview.includes('ft-summary-actions'));
 const css=readFileSync('src/index.css','utf8');
 assert.ok(css.includes('grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))'),'Grade adapta ao espaço efetivo, sem duas colunas fixas');
 assert.ok(css.includes('.ft-summary-actions {position:static;z-index:auto;}'),'Rodapé não sobrepõe conteúdo do cadastro');
-assert.ok(overview.includes('ft-summary-columns')&&overview.includes('ft-summary-column-cadastral')&&overview.includes('ft-summary-column-operational'),'Cadastro e operação usam colunas independentes');
-assert.ok(overview.includes('ft-summary-details-row'),'Observações e equipe compartilham uma linha responsiva');
+const organizer=readFileSync('src/components/SummaryWindowOrganizer.tsx','utf8');
+assert.ok(overview.includes('<SummaryWindowOrganizer')&&organizer.includes('ft-summary-columns')&&organizer.includes("renderLane('left')")&&organizer.includes("renderLane('right')"),'Cadastro e operação podem ocupar colunas independentes');
+assert.ok(overview.includes('observacoes:')&&overview.includes('equipe:'),'Observações e equipe são janelas individuais');
 assert.match(css,/@container \(min-width:760px\)\s*\{\s*\.flowtask-app \[data-command-tab="resumo"\] \.ft-summary-columns\s*\{\s*grid-template-columns:minmax\(0,1\.08fr\) minmax\(0,1fr\)/,'Duas janelas lado a lado conforme a largura real do resumo');
-assert.ok(css.includes('.ft-summary-details-row > :only-child {grid-column:1/-1;}'),'Equipe ocupa toda a largura quando não há observações');
+assert.ok(css.includes('.ft-summary-organizer .ft-summary-columns > :only-child {grid-column:1/-1;}'),'Coluna única ocupa a largura disponível');
+assert.ok(area.includes('userId={currentUser.id}'),'Preferências individualizadas por usuário autenticado');
 assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
 assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 
@@ -40,7 +42,7 @@ for(const word of ['task.currentAssignee','task.priority','task.expectedEndAt','
  assert.ok(!client.includes(word),'Cadastro não deve conter informação operacional '+word);
 assert.ok(client.includes('grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2'),'Dados cadastrais permanecem em grade simples e responsiva, sem cartões desnecessários');
 assert.ok(client.includes('aria-label={\'Editar \'+item.title}'),'Edição individual do cadastro continua acessível');
-assert.ok(overview.includes('ft-process-compact-overview')&&overview.includes('grid-cols-[1.7fr_1fr]'),'Painel compacto, sem cartões individuais de indicadores');
+assert.ok(overview.includes('ft-process-compact-overview')&&overview.includes('ft-summary-financial'),'Painel compacto, sem cartões individuais de indicadores');
 assert.ok(!overview.includes("label:'Prioridade'"),'Prioridade não deve reaparecer na grade inferior');
 assert.ok(modal.includes('data-testid="process-sla-priority"'),'Prioridade deve constar no painel global de SLA');
 assert.ok(modal.includes('data-testid="process-priority-select"'),'Prioridade deve poder ser alterada dentro do SLA');
