@@ -488,3 +488,7 @@ Solicitação explícita: acrescentar ao cabeçalho global de SLA uma barra segm
 
 ## HOLO-PERSISTENT-VIDEO — continuidade do globo (06/12/2026)
 Por solicitação expressa do responsável, restaurar o WebM/MP4 original com loop nativo e SVG de contingência; manter uma única instância ambiental no App durante a navegação e abertura/fechamento do processo. O detalhe compartilha a camada de fundo, a página anterior fica invisível e inerte. Não reinicializar a mídia em mudanças de estado nem definir currentTime. Pausar quando documento oculto ou movimento reduzido; retomar o mesmo instante. A versão Canvas 2.0 permanece no código, não utilizada até existir mídia equivalente pré-renderizada e validada. Preservar opacidade, cores semânticas, tamanhos configuráveis e segurança. Testes: `tests/persistentHoloVideo.test.mjs`, `tests/holoGlobeVideo.test.mjs`, `tests/workspaceAmbientGlobe.test.mjs`.
+
+
+## HOLO-V2-VIDEO — modelo 2.0 pré-renderizado (06/12/2026)
+Ativar o modelo 2.0 fornecido pelo responsável somente com os dois arquivos de mídia presentes em `public/media/flowtask-globo-v2-loop.webm` e `.mp4`. Preferir WebM com canal alfa, MP4 com composição de luz e mídias originais/SVG como contingência. Preservar o player persistente da âncora HOLO-PERSISTENT-VIDEO; não montar Canvas nem reiniciar a posição. O loop não deve repetir o quadro de borda desnecessariamente. Sem alteração de dados ou regras operacionais. Teste: `tests/holoGlobeV2Media.test.mjs`.
