@@ -4388,3 +4388,15 @@ dialog.ft-identity-viewport-dialog::backdrop {
  .flowtask-app [data-command-tab="resumo"] .ft-summary-grid > .ft-summary-identity,
  .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral {padding:9px;}
 }
+
+
+/* Personal summary layout. Flow grid stays in normal document order; no absolute positioning. */
+.flowtask-app [data-command-tab="resumo"] .ft-summary-organizer {display:grid;gap:10px;min-width:0;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-organizer-bar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-window {min-width:0;display:grid;gap:4px;container-type:inline-size;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-window > section {min-width:0;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-window-controls {display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px;background:#111e30;border:1px solid #475569;border-radius:6px;color:#f8fafc;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-organizer[data-layout-locked="false"] .ft-summary-window-lane {border:1px dashed #64748b;border-radius:8px;padding:6px;min-height:48px;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-lane-label {font-size:11px;font-weight:700;color:#a5f3fc;padding:2px 4px;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-window .ft-summary-financial {grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-organizer .ft-summary-columns > :only-child {grid-column:1/-1;}
