@@ -14,7 +14,7 @@ import { optionalIptuPeriod, administrativeChargeSummary } from './administrativ
 import { getAdministrativeRefund } from './refundDeductions';
 import { drawReportHeader } from './reportBranding';
 import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import {reportAutoTable as autoTable} from './reportModelTable';
 import { ProcessTask, Stage } from '../types';
 import { formatBRL, validateInspectionPhotoDate, calculateJudicialAgreementComposition } from './processCalculations';
 import { formatDateTime, calculateProcessSLA, isStageAfterApproval } from './sla';
