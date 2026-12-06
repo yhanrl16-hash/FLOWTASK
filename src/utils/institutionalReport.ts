@@ -1,16 +1,22 @@
 import type {jsPDF} from 'jspdf';
+import {readReportModel,reportModelRGB} from './reportModelPreferences';
 export type InstitutionalMetadata={origin:string;destination:string;issuedAt:Date;protocol?:string};
 export function drawInstitutionalHeading(doc:jsPDF,title:string,metadata?:InstitutionalMetadata,details:string[]=[]){
  const w=doc.internal.pageSize.getWidth(),m=14;
- doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(22,101,52);
- doc.text('FIX URBANISMO',w/2,13,{align:'center'});
+ const model=readReportModel(title);
+ doc.setFont('helvetica','bold');doc.setFontSize(model.organizationSize);doc.setTextColor(...reportModelRGB(model.accent));
+ const organization=doc.splitTextToSize(model.organization,w-2*m) as string[];
+ doc.text(organization,w/2,13,{align:'center'});
+ const headingOffset=Math.max(0,organization.length-1)*7;
  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(71,85,105);
- doc.text('CONTROLE DE PROCESSOS',w/2,19,{align:'center'});
- doc.setDrawColor(203,213,225);doc.setLineWidth(.2);doc.line(m,24,w-m,24);
- doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(11);
- const titles=doc.splitTextToSize(title,w-2*m) as string[];
- doc.text(titles,w/2,32,{align:'center'});
- let y=32+titles.length*5+3;
+ const subtitles=doc.splitTextToSize(model.subtitle,w-2*m) as string[];
+ doc.text(subtitles,w/2,19+headingOffset,{align:'center'});
+ const extraOffset=headingOffset+Math.max(0,subtitles.length-1)*4;
+ doc.setDrawColor(203,213,225);doc.setLineWidth(.2);doc.line(m,24+extraOffset,w-m,24+extraOffset);
+ doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(model.titleSize);
+ const titles=doc.splitTextToSize(model.title,w-2*m) as string[];
+ doc.text(titles,w/2,32+extraOffset,{align:'center'});
+ let y=32+extraOffset+titles.length*Math.max(5,model.titleSize*.42)+3;
  if(metadata){
   const right=w/2+3, colWidth=w/2-m-6;
   const pair=(label:string,value:string,x:number,top:number)=>{
