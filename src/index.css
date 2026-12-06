@@ -4610,3 +4610,10 @@ dialog.ft-identity-viewport-dialog::backdrop {
 
 /* The selected Pexels photo uses its explicitly configured overlay, while other wallpapers keep the established protective floor. */
 .flowtask-app[data-pexels-wallpaper="true"] .ft-nav-shell{background-image:linear-gradient(115deg,rgb(10 12 20 / var(--ft-photo-overlay,.30)),rgb(13 20 29 / var(--ft-photo-overlay,.30))),var(--ft-wallpaper)!important;}
+
+/* Compact floating appearance palette: outside document flow, above the Dock. */
+dialog.ft-card-transparency-dialog[open]{position:fixed!important;inset:12px 12px auto auto!important;width:min(380px,calc(100vw - 24px))!important;min-width:0!important;max-width:calc(100vw - 24px)!important;height:auto!important;max-height:min(70dvh,560px,calc(100dvh - 96px))!important;margin:0!important;box-sizing:border-box!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;z-index:120!important;background:#101c30!important;color:#f8fafc!important;}
+dialog.ft-card-transparency-dialog input[type=range]{min-width:0;max-width:100%;}
+dialog.ft-card-transparency-dialog section{min-width:0;max-width:100%;box-sizing:border-box;}
+dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashboard"]>div.grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+@media(max-width:480px){dialog.ft-card-transparency-dialog[open]{inset:8px 8px auto auto!important;width:min(340px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;max-height:min(62dvh,calc(100dvh - 90px))!important;}}

@@ -21,3 +21,14 @@ assert.match(palette,/\bel\.show\(\)/);
 assert.doesNotMatch(palette,/\.showModal\(/);
 assert.ok(palette.includes('aria-modal={false}')&&palette.includes('overflow-y-auto')&&palette.includes('overscroll-contain'));
 assert.ok(palette.includes("e.key==='Escape'")&&palette.includes('preventScroll:true'));
+
+ // Both Dashboard and other screens use one non-modal floating panel, never an inline full-width editor.
+const operations=readFileSync('src/components/OperationsCenter.tsx','utf8');
+assert.ok(operations.includes('p.appearanceOpen&&<CardTransparencyDialog'));
+assert.ok(!operations.includes('{editColors&&p.appearanceControl}'));
+assert.ok(operations.includes('Temas específicos do Dashboard'));
+assert.ok(app.includes('appearanceOpen={cardPaletteOpen&&!selectedTask}'));
+assert.ok(app.includes("cardPaletteOpen&&(currentView!=='dashboard'||Boolean(selectedTask))"));
+assert.ok(palette.includes('createPortal(<dialog')&&palette.includes('</dialog>,document.body)'));
+assert.ok(css.includes('dialog.ft-card-transparency-dialog[open]')&&css.includes('width:min(380px,calc(100vw - 24px))')&&css.includes('max-height:min(70dvh,560px,calc(100dvh - 96px))'));
+console.log('Appearance panel stays compact, scrollable and shared across views.');

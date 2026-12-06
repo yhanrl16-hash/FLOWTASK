@@ -11,11 +11,12 @@ import {OPERATIONS_TYPES,OPERATIONS_PERIODS,operationsTrend,operationsStageVolum
 import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {DashboardView} from './DashboardView';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
+import {CardTransparencyDialog} from './CardTransparencyControl';
 import {loadDashboardCardColors,saveDashboardCardColors,bestCardTextColor,type DashboardCardId} from '../utils/dashboardCardColors';
 import './OperationsCenter.css';
 type Mode='overview'|'reports'|'intelligence'|'automation';
 type Tab='overview'|'flow'|'deadlines'|'productivity'|'risk'|'analytics'|'reports'|'automation';
-type Props={tasks:ProcessTask[];stages:Stage[];users:User[];now:Date;dataReady:boolean;clockReady:boolean;currentUserId:string;isAdmin:boolean;showMoveControls:boolean;mode:Mode;onMode:(m:Mode)=>void;onOpenTask:(t:ProcessTask)=>void;onNavigateToFilter:(type:string,value:string)=>void;onNewTask?:()=>void;onSheets?:()=>void;onSettings:()=>void;appearanceControl?:React.ReactNode;renderIntelligence:(section:'analytics'|'risk'|'rules',tasks:ProcessTask[])=>React.ReactNode;reports:React.ReactNode};
+type Props={tasks:ProcessTask[];stages:Stage[];users:User[];now:Date;dataReady:boolean;clockReady:boolean;currentUserId:string;isAdmin:boolean;showMoveControls:boolean;mode:Mode;onMode:(m:Mode)=>void;onOpenTask:(t:ProcessTask)=>void;onNavigateToFilter:(type:string,value:string)=>void;onNewTask?:()=>void;onSheets?:()=>void;onSettings:()=>void;appearanceControl?:React.ReactNode;appearanceOpen?:boolean;onOpenAppearance?:()=>void;onCloseAppearance?:()=>void;renderIntelligence:(section:'analytics'|'risk'|'rules',tasks:ProcessTask[])=>React.ReactNode;reports:React.ReactNode};
 const tabs=[{id:'overview',label:'Visão geral',Icon:Home},{id:'flow',label:'Fluxo operacional',Icon:Workflow},{id:'deadlines',label:'Prazos e prioridades',Icon:CalendarClock},{id:'productivity',label:'Produtividade',Icon:BarChart3},{id:'risk',label:'Flow Risk',Icon:ShieldAlert},{id:'analytics',label:'Analytics',Icon:LineChart}] as const;
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const pct=(n:number)=>n.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
@@ -53,9 +54,12 @@ export function OperationsCenter(p:Props){
  return <section className="ft-operations-center ft-glass-dashboard" aria-label="Central de Comando Operacional">
  <header className="ops-head"><div className="ops-heading"><span className="ops-icon"><BarChart3 size={26}/></span><div><h1>Central de Comando Operacional</h1><p>FLOWTASK · Operations Center — visão integrada e desempenho operacional</p></div></div><div className="ops-filters"><div><span className="ops-label">Tipo de processo</span><div className="ops-filter-group"><button type="button" aria-pressed={category==='all'} onClick={()=>{setCategory('all');setDrill(null);}}>Todos os processos</button>{OPERATIONS_TYPES.map(t=><button key={t.id} type="button" aria-pressed={category===t.id} onClick={()=>{setCategory(t.id);setDrill(null);}}>{t.label}</button>)}</div></div><div><span className="ops-label">Período · gráfico histórico</span><div className="ops-filter-group">{OPERATIONS_PERIODS.map(t=><button key={t.id} type="button" aria-pressed={period===t.id} onClick={()=>setPeriod(t.id)}>{t.label}</button>)}</div></div></div></header>
  <nav className="ops-tabs" aria-label="Atalhos da visão geral">{tabs.map(({id,label,Icon})=><button key={id} type="button" aria-current={selected===id?'page':undefined} onClick={()=>navigate(id)}><Icon size={18}/><span>{label}</span></button>)}</nav>
- <div className="ops-tools"><button onClick={()=>navigate('reports')}>Relatórios</button><button onClick={()=>navigate('automation')}>Automações</button>{p.onNewTask&&<button onClick={p.onNewTask}><Plus size={14}/> Novo processo</button>}{p.onSheets&&<button onClick={p.onSheets}>Planilhas</button>}<button aria-label="Editar cores" onClick={()=>setEditColors(v=>!v)}><Palette size={16}/></button>{p.isAdmin&&<button aria-label="Configurar dashboard" onClick={p.onSettings}><Settings2 size={16}/></button>}</div>
- {editColors&&p.appearanceControl}
- {editColors&&<DashboardCardColorEditor colors={colors} onChange={next=>{try{saveDashboardCardColors(next);setColors(next);setError('');}catch(e){setError(String(e));}}} onClose={()=>setEditColors(false)}/>}
+ <div className="ops-tools"><button onClick={()=>navigate('reports')}>Relatórios</button><button onClick={()=>navigate('automation')}>Automações</button>{p.onNewTask&&<button onClick={p.onNewTask}><Plus size={14}/> Novo processo</button>}{p.onSheets&&<button onClick={p.onSheets}>Planilhas</button>}<button type="button" aria-label="Editar cores" aria-expanded={Boolean(p.appearanceOpen)} onClick={()=>p.appearanceOpen?p.onCloseAppearance?.():p.onOpenAppearance?.()}><Palette size={16}/></button>{p.isAdmin&&<button aria-label="Configurar dashboard" onClick={p.onSettings}><Settings2 size={16}/></button>}</div>
+ {p.appearanceOpen&&<CardTransparencyDialog onClose={()=>{setEditColors(false);p.onCloseAppearance?.();}}>
+  {p.appearanceControl}
+  <button type="button" aria-expanded={editColors} onClick={()=>setEditColors(v=>!v)} className="mt-2 w-full rounded-lg border border-slate-500 px-3 py-2 text-left text-xs font-semibold text-white">{editColors?'▾':'▸'} Temas específicos do Dashboard</button>
+  {editColors&&<DashboardCardColorEditor colors={colors} onChange={next=>{try{saveDashboardCardColors(next);setColors(next);setError('');}catch(e){setError(String(e));}}} onClose={()=>setEditColors(false)}/>}
+ </CardTransparencyDialog>}
  {error&&<p role="alert" className="ops-notice">{error}</p>}
  {!dataReady&&<p role="status" className="ops-notice">Aguardando confirmação dos processos e etapas. Indicadores indisponíveis.</p>}
  {dataReady&&!clockReady&&<p role="status" className="ops-notice">Expediente SLA ainda não confirmado. Indicadores de prazo indisponíveis; riscos sem SLA são parciais.</p>}
