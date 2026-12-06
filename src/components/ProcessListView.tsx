@@ -1225,7 +1225,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           {(viewMode==='matrix'?['Baixa','Normal','Alta','Urgente','Sem prioridade ativa']:['SLA']).map(group=><section key={group}><h3>{group}</h3>{filteredTasks.filter(t=>viewMode==='timeline'||(isOpenPriorityProcess(t,stages)?String(resolveProcessPriority(t,stages,now).level).toLowerCase()===group.toLowerCase():group==='Sem prioridade ativa')).map(task=>{const sla=calculateProcessSLA(task,stages,now);return <div key={task.id} className="ft-hub-result"><button type="button" onClick={()=>onOpenTask(task)}>{task.taskName||task.processNumber}</button>{getPriorityBadge(task)}{viewMode==='timeline'&&<span>{isTaskSlaExempt(task,stages)?'Sem SLA':formatShortTimer(sla.remainingMs).text}</span>}<button type="button" title="Prévia" onClick={()=>setHubPeek(task.id)}><Eye className="h-4 w-4"/></button>{canSelect&&<input type="checkbox" aria-label={'Selecionar processo '+task.processNumber} checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/>}</div>})}</section>)}
         </div>
       ) : viewMode === 'table' ? (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="ft-table-glass-frame bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto" role="region" aria-label="Tabela de processos com rolagem horizontal" tabIndex={0}>
             <table className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
               <colgroup>{canSelect&&<col style={{width:48}}/>}{TABLE_COLS.map(c=><col key={c.id} style={{width:widths[c.id]}}/>)}</colgroup>

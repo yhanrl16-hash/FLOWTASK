@@ -659,6 +659,27 @@
         617
       ],
       "safety": "Somente mídia visual; sem mudança de dados, regras ou permissões."
+    },
+    {
+      "id": "LOGIC-045",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Transparência da paleta não se reflete na lista de processos e em alguns painéis.",
+      "rootCause": "Preenchimentos legados fixos e sobreposição de fundo no contêiner e linhas; alfa de linhas independente da paleta.",
+      "expected": "Usar alfa compartilhado, sem fundo duplicado na moldura e nas células da lista.",
+      "sources": [
+        "src/index.css",
+        "src/components/ProcessListView.tsx",
+        "src/components/ProcessPaymentEntries.tsx"
+      ],
+      "tests": [
+        "tests/globalSurfaceTransparency.test.mjs",
+        "tests/globalGlassPerformance.test.mjs"
+      ],
+      "relatedPRs": [
+        619
+      ],
+      "safety": "Preservar estados, conteúdo legível, controles, dados e reprodução do globo."
     }
   ]
 }

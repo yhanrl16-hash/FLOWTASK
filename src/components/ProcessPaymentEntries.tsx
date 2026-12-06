@@ -17,13 +17,13 @@ export function PaymentEntriesSummary({tasks,onOpen,stages=[],onBulkStageAdvance
  const total=groups.reduce((s,g)=>s+g.totalCents,0);
  const operational=paymentDisplayTotals(groups.flatMap(g=>g.entries));
  const visibleIds=[...new Set(groups.flatMap(g=>g.entries.map(e=>e.task.id)))];
- return <section className="rounded-xl border p-4 space-y-3">
+ return <section className="ft-payment-glass-panel rounded-xl border p-4 space-y-3">
  <h3 className="font-bold">Resumo dos pagamentos cadastrados por data prevista</h3>
  <p className="text-xs">Confirmação por data não substitui comprovante de quitação. Somente pagamentos com data e número registrados. Não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
  <div className="grid sm:grid-cols-4 gap-2 text-sm"><div>Total: <strong>{money(total)}</strong></div><div>Pago (baixas): <strong>{money(operational.paidCents)}</strong></div><div>Dos quais, por data: <strong>{money(operational.confirmedByDateCents)}</strong></div><div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div></div>
  {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedIds} visibleIds={visibleIds} onSelectAll={checked=>setSelectedIds(checked?visibleIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedIds(old=>old.filter(id=>!ids.includes(id)))}/>}
  {!groups.length&&<p>Nenhum pagamento cadastrado.</p>}
- {groups.map(g=><details key={g.date} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{day(g.date)} — {g.entries.length} registro(s) — {money(g.totalCents)} (aguardando: {money(summarizeOperationalPaymentEntries(g.entries).awaitingCents)})</summary>
+ {groups.map(g=><details key={g.date} className="ft-payment-glass-group rounded border p-2"><summary className="cursor-pointer font-semibold">{day(g.date)} — {g.entries.length} registro(s) — {money(g.totalCents)} (aguardando: {money(summarizeOperationalPaymentEntries(g.entries).awaitingCents)})</summary>
  <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Obra','Titular','Quadra','Lote','Parcela','Finalidade','Processo de pagamento','Valor','Situação','Data efetiva'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{g.entries.map(e=><tr key={e.task.id+':'+e.id} data-payment-row-state={paymentRowState(e)} className="border-t"><td className="p-2">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+e.task.processNumber} checked={selectedIds.includes(e.task.id)} onChange={()=>setSelectedIds(old=>old.includes(e.task.id)?old.filter(id=>id!==e.task.id):[...old,e.task.id])}/>} {e.task.enterprise}</td><td>{onOpen?<button type="button" className="underline" onClick={()=>onOpen(e.task)}>{e.task.clientName||'Não informado'}</button>:e.task.clientName}</td><td>{e.task.quadra}</td><td>{e.task.lote}</td><td>{e.parcel}</td><td>{e.purpose}{e.notes&&<p className="whitespace-pre-wrap break-words">Observações: {e.notes}</p>}</td><td>{e.processNumber}</td><td>{money(e.amountCents)}</td><td>{operationalPaymentStatus(e)}</td><td>{day(e.paidDate)}</td></tr>)}</tbody></table></div></details>)}
  </section>
 }
@@ -163,7 +163,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  {draft.status==='pago'&&<><label>Data efetiva<input className={field} type="date" value={draft.paidDate} onChange={e=>setDraft({...draft,paidDate:e.target.value})}/></label><label>Referência do comprovante<input className={field} value={draft.proof} onChange={e=>setDraft({...draft,proof:e.target.value})}/></label></>}
  <label className="sm:col-span-2">Observações do pagamento<textarea className={field} rows={3} maxLength={4000} value={draft.notes||''} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
  <button type="button" disabled={busy} className="rounded bg-sky-700 text-white p-2" onClick={()=>void save()}>{busy?'Salvando…':'Salvar pagamento'}</button><button type="button" disabled={busy} onClick={()=>{setDraft(null);setError('')}}>Cancelar edição</button></div></td></tr>:null;
- return <section className="rounded-xl border p-4 space-y-3">
+ return <section className="ft-payment-glass-panel rounded-xl border p-4 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2">
   <h3 className="font-bold">Controle de pagamentos</h3>
   {onSave&&<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!!draft||!!bulk||!eligible.length} className="rounded border border-sky-400 px-3 py-2 font-semibold" onClick={openBulk}>Replicar número</button><button type="button" disabled={busy||!!draft||!!bulk} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button></div>}

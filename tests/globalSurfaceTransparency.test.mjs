@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const css=readFileSync('src/index.css','utf8'),list=readFileSync('src/components/ProcessListView.tsx','utf8'),pay=readFileSync('src/components/ProcessPaymentEntries.tsx','utf8');
+const rules=css.slice(css.indexOf('/* GLOBAL-SURFACE-ALPHA'));
+assert.ok(list.includes('ft-table-glass-frame bg-white'));
+assert.ok(pay.includes('ft-payment-glass-group rounded border')&&pay.includes('ft-payment-glass-panel'));
+assert.ok(css.includes('--ft-live-glass-row:rgb(19 30 47 / var(--ft-live-glass-alpha))'));
+assert.ok(css.includes('--ft-live-glass-row-even:rgb(38 52 72 / var(--ft-live-glass-alpha))'));
+assert.ok(!css.includes('max(.78,var(--ft-card-opacity,.55))'));
+assert.match(rules,/\.ft-table-glass-frame\.bg-white[\s\S]*?background:transparent!important/);
+assert.match(rules,/\.ft-table-glass-frame \.ft-process-table[^\n]*tbody tr[^\n]*background:var\(--ft-live-glass-row\)!important/);
+assert.ok(rules.includes('thead th')&&rules.includes('tbody tr')&&rules.includes('.ft-payment-glass-group'));
+assert.ok(rules.includes(':not(.ft-judicial-comment-preview *)')&&rules.includes(':not([role="dialog"] *)')&&rules.includes(':not([data-payment-row-state])'));
+assert.ok(css.includes('rgba(34,197,94,.16)')&&css.includes('rgba(239,68,68,.13)'));
+assert.doesNotMatch(rules,/(^|[;{])\s*opacity:/m);
+assert.ok(rules.includes('prefers-reduced-transparency:reduce'));
+console.log('Paleta compartilhada por cartões e tabelas, sem fundos duplicados na lista.');
