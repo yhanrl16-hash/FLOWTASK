@@ -2166,6 +2166,7 @@ export function App() {
               clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
               currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
               appearanceControl={transparencyControl}
+              appearanceOpen={cardPaletteOpen&&!selectedTask} onOpenAppearance={()=>setCardPaletteOpen(true)} onCloseAppearance={()=>setCardPaletteOpen(false)}
               mode={dashboardTab} onMode={setDashboardTab}
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
@@ -2632,7 +2633,7 @@ export function App() {
         />
       )}
 
-      {cardPaletteOpen&&<CardTransparencyDialog onClose={()=>setCardPaletteOpen(false)}>{transparencyControl}</CardTransparencyDialog>}
+      {cardPaletteOpen&&(currentView!=='dashboard'||Boolean(selectedTask))&&<CardTransparencyDialog onClose={()=>setCardPaletteOpen(false)}>{transparencyControl}</CardTransparencyDialog>}
       {showBrandSettings&&<FlowtaskBrandSettings onClose={()=>setShowBrandSettings(false)}/>}
 
       {showGoogleSheetsModal && currentUser.role === 'Administrador' && (
