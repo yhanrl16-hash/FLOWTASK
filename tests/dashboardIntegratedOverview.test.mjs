@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const ops=readFileSync('src/components/OperationsCenter.tsx','utf8'),dash=readFileSync('src/components/DashboardView.tsx','utf8'),app=readFileSync('src/App.tsx','utf8');
+assert.equal((ops.match(/<DashboardView\b/g)||[]).length,1);
+assert.match(ops,/section="integrated"/);
+assert.doesNotMatch(ops,/selected===['"](?:overview|flow|deadlines|productivity|analytics|risk|reports|automation)['"]&&/);
+assert.match(ops,/scrollIntoView/);
+for(const id of ['overview','risk','reports','automation'])assert.ok(ops.includes('id="ops-section-'+id+'"'));
+for(const id of ['flow','deadlines','productivity','analytics'])assert.ok(dash.includes('id="ops-section-'+id+'"'));
+assert.ok(ops.includes("renderIntelligence('risk',tasks)")&&ops.includes("renderIntelligence('analytics',scope)")&&ops.includes("renderIntelligence('rules',tasks)"));
+assert.match(ops,/dataReady&&clockReady\?<DashboardView/);
+assert.equal((app.match(/<ReportsView\b/g)||[]).length,1);
+assert.match(app,/reports=\{<ReportsView/);
+assert.match(app,/onBulkStageAdvance=\{authorizeProcessAction\(currentUser,'approve'\)/);
+assert.ok(app.includes("if(view==='reports')"));
+assert.doesNotMatch(app,/reportsVisited/);
+console.log('Visão geral integral: conteúdo, atalhos, filtros e fontes existentes.');

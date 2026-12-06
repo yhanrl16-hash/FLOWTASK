@@ -506,3 +506,7 @@ Solicitação expressa: permitir transparência dos cartões entre 0 e 60%, incl
 
 ## GLOBAL-SURFACE-ALPHA — transparência das tabelas (06/12/2026)
 A paleta global controla fundos neutros de cards, tabelas e painéis expansíveis. Na lista de processos, a moldura e células não recebem preenchimento duplicado; a linha recebe o alfa da paleta. Preservar seleção, estados, formulários, documentos, contraste e preferência de redução de transparência. Não alterar dados ou o globo. Teste: tests/globalSurfaceTransparency.test.mjs.
+
+
+## DASHBOARD-INTEGRATED-OVERVIEW — conteúdo integral na Visão Geral (06/12/2026)
+Por solicitação expressa, integrar as seções da Central de Comando Operacional (Fluxo, Prazos, Produtividade, Flow Risk, Analytics, Relatórios e Automações) na mesma página rolável. Atalhos navegam até os blocos, sem desmontá-los. Reusar uma instância DashboardView com fragmentos agrupados, uma ReportsView e as seções existentes de Flow Intelligence, mantendo filtros, fontes, permissões, disponibilidade de dados e controles. Rotas antigas continuam acessíveis; relatórios e riscos mantêm escopo global. Não migrar dados, remover menus operacionais externos ou alterar cálculos/SLA. Teste: tests/dashboardIntegratedOverview.test.mjs.

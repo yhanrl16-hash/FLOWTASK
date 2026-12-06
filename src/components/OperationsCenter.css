@@ -110,3 +110,8 @@
 .flowtask-app[data-design-theme] .ft-operations-center .ops-filter-group button[aria-pressed=true] {background:var(--ft-primary,#2456b0);color:#fff}
 .flowtask-app[data-design-theme] .ft-operations-center .ops-tabs button[aria-current=page] {color:var(--ft-accent,#a6ccff);border-color:var(--ft-accent,#a6ccff)}
 @media(prefers-reduced-transparency:reduce){.flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-card{background:var(--ops-custom-bg,var(--ft-surface,#1b293d));backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* DASHBOARD-INTEGRATED-OVERVIEW — navigation jumps, not separate pages. */
+.ft-operations-center [id^="ops-section-"]{scroll-margin-top:18px;min-width:0;}
+.ft-operations-center .ops-integrated-group,.ft-operations-center .ops-integrated-unavailable{display:flex;flex-direction:column;gap:12px;min-width:0;}
+.ft-operations-center .ops-integrated-title{font-size:clamp(15px,1.2vw,20px);font-weight:800;color:var(--ft-heading-color,#f8fafc);padding:7px 0 3px;border-bottom:1px solid color-mix(in srgb,var(--ft-border-color,#8495aa) 45%,transparent);}
