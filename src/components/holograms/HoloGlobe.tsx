@@ -1,4 +1,5 @@
-import React, {useId,useState} from 'react';
+import React, {useId,useState,useCallback} from 'react';
+import {HoloGlobeV2} from './HoloGlobeV2';
 
 interface HoloGlobeProps {
   size?: number;
@@ -10,7 +11,10 @@ interface HoloGlobeProps {
 
 export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = '', isHovered = false, svgOnly = false }) => {
   // The original SVG is a real fallback while the optimized video loads or if media fails.
+  const [modelReady,setModelReady]=useState(false);
+  const [modelUnavailable,setModelUnavailable]=useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const handleModelFailure=useCallback(()=>{setModelReady(false);setVideoReady(false);setModelUnavailable(true);},[]);
   const [videoUnavailable, setVideoUnavailable] = useState(false);
   // Cada janela contém um SVG próprio: IDs repetidos fazem gradientes e filtros
   // de uma janela interferirem no globo de outras.
@@ -21,7 +25,8 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
       style={{ width: size, height: size, maxWidth: '100%', maxHeight: '100%' }}
       aria-label="Globo holográfico com rede neural em rotação contínua"
     >
-      {!svgOnly && !videoUnavailable && <video
+      {!svgOnly&&!modelUnavailable&&<HoloGlobeV2 ready={modelReady} onReady={setModelReady} onUnavailable={handleModelFailure}/>}
+      {!svgOnly && !modelReady && !videoUnavailable && <video
         aria-hidden="true"
         autoPlay
         loop
@@ -37,7 +42,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         <source src="/media/flowtask-globo-rede-neural-loop.webm" type="video/webm" />
         <source src="/media/flowtask-globo-rede-neural-loop.mp4" type="video/mp4" />
       </video>}
-      <div className={`absolute inset-0 ${videoReady && !svgOnly ? "invisible" : "visible"}`} aria-hidden="true">
+      <div className={`absolute inset-0 ${(modelReady || videoReady) && !svgOnly ? "invisible" : "visible"}`} aria-hidden="true">
       <svg
         viewBox="0 0 300 300"
         className="w-full h-full overflow-visible"
