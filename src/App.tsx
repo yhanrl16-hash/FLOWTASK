@@ -360,6 +360,7 @@ export function App() {
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
   const [dispatchDestination,setDispatchDestination]=useState<'archive'|'finance'>('archive');
+  const [archiveModelEditorOpen,setArchiveModelEditorOpen]=useState(false);
   const [archivePreviewId,setArchivePreviewId]=useState('');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
   // O listener global de participantes já fornece snapshots confirmados do servidor.
@@ -2348,7 +2349,7 @@ export function App() {
                 {preview?<><strong>{preview.clientName}</strong><p className="text-sm">{preview.enterprise} · QD {preview.quadra} LT {preview.lote}</p><p className="text-sm">{preview.category}</p><p className="text-xs">Arquivo: {archiveTab==='pending'?'Pendente de envio':preview.isArchived?'Arquivado':'Encaminhado'}</p><p className="text-xs">Financeiro: {financeBuckets.sent.some(t=>t.id===preview.id)?'Encaminhado':financeBuckets.pending.some(t=>t.id===preview.id)?'Pendente de envio':'Não aplicável'}</p>{(preview.remittances||[]).map(r=><p key={r.id} className="break-all border-t border-slate-400/30 pt-2 text-xs">{r.destination} · {r.sentBy} · {r.effectiveSentAt||r.sentAt}</p>)}<button type="button" className="rounded border border-slate-400/40 px-3 py-2 text-xs" onClick={()=>setSelectedTask(preview)}>Abrir processo</button></>:<p className="text-sm">Nenhum processo nesta etapa.</p>}
               </section>);
             return <>
-              <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p>
+              <header className="mb-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></div><button type="button" aria-expanded={archiveModelEditorOpen} onClick={()=>setArchiveModelEditorOpen(v=>!v)} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold">{archiveModelEditorOpen?"Fechar editor de relatórios":"Editar modelos de relatórios"}</button></div>
                 {currentUser.role==='Administrador'&&currentUser.active&&!stages.some(isArchiveFinanceStage)&&<div className="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" disabled={archiveFinanceStageBusy||!sharedStagesExists||!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0} onClick={()=>void activateArchiveFinanceStage()} className="rounded-lg border border-emerald-500 px-3 py-1.5 text-xs font-semibold disabled:opacity-50">{archiveFinanceStageBusy?'Publicando etapa…':'Criar etapa ARQUIVO/FINANCEIRO'}</button>
                   {archiveFinanceStageStatus&&<span role="status" className="text-xs">{archiveFinanceStageStatus}</span>}
@@ -2358,6 +2359,7 @@ export function App() {
                 <button type="button" aria-pressed={dispatchDestination==='archive'} onClick={()=>setDispatchDestination('archive')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='archive'?'border-emerald-500':'border-slate-400/30')}><strong>Arquivo</strong><span className="block text-xs">{archiveBuckets.pending.length} pendente(s) de envio</span></button>
                 <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
               </nav>
+              {archiveModelEditorOpen&&<div className="mb-4"><BlankReportTemplateSettings key={dispatchDestination} initialGroup={dispatchDestination} modelsOnly/></div>}
               {dispatchDestination==='finance'?<FinanceDispatchView tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onReturn={canEditProcess(currentUser)?expected=>handleFinanceQueueAction(expected,'return'):undefined} onOpen={task=>setSelectedTask(task)}/>:<>
               <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
                 {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
