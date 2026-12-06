@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync('src/App.tsx','utf8');
+const view=readFileSync('src/components/ProcessListView.tsx','utf8');
+const approval=app.slice(app.indexOf('<nav aria-label="Subguias de Aprovação"'),app.indexOf("{currentView === 'payments'"));
+assert.ok(approval.includes('ft-hub-subnav')&&approval.includes('processHub')&&approval.includes('hubUserName={currentUser.name}'));
+assert.ok(approval.includes('tasks={buckets[approvalTab]}')&&approval.includes("enableApprovalSummary={approvalTab==='pending'}"));
+assert.ok(approval.includes('onBulkApprovalDecision')&&approval.includes('onBulkApprovalForwarding'));
+assert.ok(!approval.includes('enableDuplicateReview')&&!approval.includes('enableProcessSpreadsheet'));
+assert.ok(view.includes('(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&'));
+console.log('Approval retains its own workflow and reuses Process Hub layout.');

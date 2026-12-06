@@ -960,7 +960,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
           </button>}
-          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+          {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
             onClick={()=>{setSettingsOpen(value=>!value);setHubActionsOpen(false);}}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
@@ -987,7 +987,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
           </button>}
-          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+          {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
             onClick={()=>setSettingsOpen(value=>!value)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
@@ -1015,7 +1015,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>
 
       {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
-      {(enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label="Configurações da aba Todos os Processos">
+      {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label={processHub?`Configurações da lista: ${title}`:"Configurações da aba Todos os Processos"}>
         {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
           <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
         <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
@@ -1030,7 +1030,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
       </section>}
       {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
-</details><details data-hub-audit className="ft-hub-settings-group"><summary>Auditoria cadastral e duplicidades</summary>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
+</details><details hidden={!enableDuplicateReview} data-hub-audit className="ft-hub-settings-group"><summary>Auditoria cadastral e duplicidades</summary>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
       {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>

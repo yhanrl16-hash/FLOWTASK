@@ -2251,15 +2251,17 @@ export function App() {
           {currentView === 'approvals' && sharedReady && sharedStagesReady && (()=>{
             const buckets=getApprovalNavigationBuckets(tasks,stages,now);
             return <>
-              <nav aria-label="Subguias de Aprovação" className="mb-5 flex flex-wrap gap-2">
+              <nav aria-label="Subguias de Aprovação" className="ft-hub-subnav mb-2 flex flex-wrap gap-2">
                 {APPROVAL_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={approvalTab===tab.id?'page':undefined}
                   onClick={()=>{setApprovalBatchSelection([]);setApprovalNavigationTab(tab.id);}}
                   className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(approvalTab===tab.id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>
                   {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{buckets[tab.id].length}</span>
                 </button>)}
               </nav>
-              <p className="mb-3 text-xs text-slate-400">1. Pendentes de envio: registre a data e hora do encaminhamento. 2. Enviados: informe a data e hora da aprovação efetiva. Aprovados: aprovação registrada ou etapa explicitamente aprovada, inclusive etapas posteriores ativas. Encerrados e arquivados ficam fora deste controle.</p>
+              <p className="mb-2 text-xs text-slate-400">1. Pendentes de envio: registre a data e hora do encaminhamento. 2. Enviados: informe a data e hora da aprovação efetiva. Aprovados: aprovação registrada ou etapa explicitamente aprovada, inclusive etapas posteriores ativas. Encerrados e arquivados ficam fora deste controle.</p>
             <ProcessListView key={approvalTab}
+              processHub
+              hubUserName={currentUser.name}
               initialSelectedIds={approvalTab==='sent'?approvalBatchSelection:undefined}
               onForwardingConfirmed={ids=>{setApprovalBatchSelection(ids);setApprovalNavigationTab('sent');}}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
