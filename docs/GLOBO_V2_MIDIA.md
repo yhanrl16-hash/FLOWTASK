@@ -7,3 +7,6 @@ Versões preparadas: 480 x 480, 24 FPS, 232 quadros (9,667 s), sem áudio. Recor
 Os dois arquivos precisam ser adicionados nesta branch antes de marcar a PR pronta. A compilação detecta os dois; caso não estejam presentes, o vídeo original é usado. Não renomear nem apagar os originais.
 ## Validação necessária
 Verificar a presença e tamanho de ambos, executar npm run check, observar vários ciclos no navegador, trocar menus e abrir/fechar processos sem reiniciar o player, verificar transparência e consumo. Nenhum dado operacional é alterado.
+
+## Geração automática — FT-20261206-HG06
+A mídia 2.0 agora pode ser recriada offline pelo mesmo mecanismo usado no globo original: Python/OpenCV + FFmpeg, 480×480, 24 FPS, 240 quadros, 10 segundos, com fase inicial/final idêntica. O desenho recria o conceito do vídeo fornecido (não é a cópia binária do MP4). O workflow específico grava os dois arquivos apenas na branch de trabalho. Se Actions estiver indisponível, o prebuild tenta gerar os arquivos antes da seleção estática do Vite. Dependências são instaladas em ambiente temporário apenas quando necessárias. Falhas são explicitadas no log e preservam o vídeo original. Não interpretar fallback como publicação do 2.0. Não há geração dentro do navegador. A PR deve permanecer em rascunho até verificar os arquivos ou a compilação de prévia.
