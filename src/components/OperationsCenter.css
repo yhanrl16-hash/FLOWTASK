@@ -97,7 +97,7 @@
 }
 
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-card{
- background:var(--ops-custom-bg,color-mix(in srgb,var(--ft-surface,#1b293d) calc(max(.90,var(--ft-card-opacity,.92))*100%),transparent));
+ background:var(--ops-custom-bg,color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha,.92)*100%),transparent));
  border-color:var(--ft-border-color,#8495aa);
  border-radius:var(--ft-radius,14px);
  backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);

@@ -12,7 +12,7 @@ for(const [id] of DESIGN_THEMES){
  const theme=normalizeDesignTheme({...defaults,themeId:id,surface:'#ffffff',cardText:'#ffffff',inputTextColor:'#ffffff',inputBackground:'#ffffff',cardOpacity:0},defaults);
  assert.equal(theme.themeId,id);
  assert.deepEqual(auditThemeContrast(theme),[]);
- assert.equal(theme.cardOpacity,40);
+ assert.equal(theme.cardOpacity,0);
  const bg=parseCssColor(theme.surface)!;
  const worst=compositeColor({...bg,a:.90},parseCssColor('#ffffff')!);
  for(const c of [theme.cardText,theme.mutedColor,theme.headingColor]){

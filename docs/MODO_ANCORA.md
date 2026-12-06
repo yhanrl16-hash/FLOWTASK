@@ -516,3 +516,7 @@ Preferências de regras e horas de inatividade das seções simultâneas devem c
 
 ## DASHBOARD-SEMANTIC-GLASS — contraste e cores dos indicadores (06/12/2026)
 Categorias, valores financeiros e indicadores de processos na Visão Geral usam pares de cor explícitos, etiquetas com fundo escuro legível e cores distintas por situação. Reforçar preenchimento em oito pontos percentuais sobre o alfa da paleta, limitado a 100%, sem mudar a preferência salva nem a opacidade dos textos. Preservar paleta personalizada como base, destaque semântico, links, valores, contagens, cálculos e vídeo. Não adicionar blur. Teste: tests/dashboardSemanticGlass.test.mjs.
+
+
+## FULL-SURFACE-ALPHA — intervalo integral (06/12/2026)
+Por solicitação expressa, substituir o limite anterior de 60% de transparência e a compensação de oito pontos dos indicadores pelo intervalo integral 0–100%. A configuração global da paleta afeta preenchimentos operacionais (cards, tabelas, linhas, indicadores, painéis); manter textos, bordas, marcadores semânticos, campos, etiquetas de contraste, documentos e preferência de redução de transparência. Não alterar globo, dados, permissões ou cálculos. Teste: tests/fullSurfaceTransparency.test.mjs.

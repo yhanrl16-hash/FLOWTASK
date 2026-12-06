@@ -2187,49 +2187,49 @@ body { margin: 0; }
  * Escopo reutilizável: classes ft-operational-table, nunca tabelas de todo o app.
  */
 .flowtask-app main .ft-operational-table {
-  background:#17263b !important;
-  background-color:#17263b !important;
+  background:var(--ft-live-glass-row) !important;
+  background-color:var(--ft-live-glass-row) !important;
   color:#f8fafc !important;
   border-color:#71849d !important;
   color-scheme:dark;
 }
 .flowtask-app main .ft-operational-table .ft-operational-table-title {
-  background:#e9eff8 !important;
-  background-color:#e9eff8 !important;
-  color:#101e35 !important;
-  -webkit-text-fill-color:#101e35 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
   border-color:#b6c5d8 !important;
 }
 .flowtask-app main .ft-operational-table table {
-  background:#17263b !important;
-  background-color:#17263b !important;
+  background:var(--ft-live-glass-row) !important;
+  background-color:var(--ft-live-glass-row) !important;
   color:#f8fafc !important;
   width:100%;
 }
 .flowtask-app main .ft-operational-table thead,
 .flowtask-app main .ft-operational-table thead tr {
-  background:#e9eff8 !important;
-  background-color:#e9eff8 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
 }
 .flowtask-app main .ft-operational-table th,
 .flowtask-app main .ft-operational-table thead :is(span,strong) {
-  color:#101e35 !important;
-  -webkit-text-fill-color:#101e35 !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
   font-weight:700;
   opacity:1 !important;
 }
 .flowtask-app main .ft-operational-table tbody tr {
-  background:#17263b !important;
-  background-color:#17263b !important;
+  background:var(--ft-live-glass-row) !important;
+  background-color:var(--ft-live-glass-row) !important;
   border-color:#60758e !important;
 }
 .flowtask-app main .ft-operational-table tbody tr:nth-child(even) {
-  background:#21344d !important;
-  background-color:#21344d !important;
+  background:var(--ft-live-glass-row-even) !important;
+  background-color:var(--ft-live-glass-row-even) !important;
 }
 .flowtask-app main .ft-operational-table tbody tr:hover {
-  background:#2d4766 !important;
-  background-color:#2d4766 !important;
+  background:var(--ft-live-glass-row-hover) !important;
+  background-color:var(--ft-live-glass-row-hover) !important;
 }
 .flowtask-app main .ft-operational-table tbody :is(td,span,strong,small,a) {
   color:#f8fafc !important;
@@ -2257,8 +2257,8 @@ body { margin: 0; }
  */
 .flowtask-app main .ft-reports-view .ft-report-subtotal-card,
 .flowtask-app main .ft-reports-view .ft-report-details > div.bg-white {
-  background:#1b2b40 !important;
-  background-color:#1b2b40 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
   border-color:#8294ac !important;
   color:#f8fafc !important;
 }
@@ -2278,8 +2278,8 @@ body { margin: 0; }
   border-color:#7890ab !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-methodology {
-  background:#1b2b40 !important;
-  background-color:#1b2b40 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
   color:#e2e8f0 !important;
   -webkit-text-fill-color:#e2e8f0 !important;
   border-color:#7890ab !important;
@@ -2290,8 +2290,8 @@ body { margin: 0; }
   -webkit-text-fill-color:#ffffff !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white {
-  background:#1b2b40 !important;
-  background-color:#1b2b40 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
   border-color:#8294ac !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white :is(.text-slate-500,.text-slate-400) {
@@ -2329,26 +2329,26 @@ body { margin: 0; }
   color:#f8fafc !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-archive-table thead tr {
-  background:#e9eff8 !important;
-  background-color:#e9eff8 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
   border-color:#a6b5c9 !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-archive-table thead th {
-  color:#18263e !important;
-  -webkit-text-fill-color:#18263e !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-archive-table tbody tr {
-  background:#1b2b40 !important;
-  background-color:#1b2b40 !important;
+  background:var(--ft-live-glass) !important;
+  background-color:var(--ft-live-glass) !important;
   border-color:#71849d !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-archive-table tbody tr:nth-child(even) {
-  background:#243750 !important;
-  background-color:#243750 !important;
+  background:var(--ft-live-glass-row-even) !important;
+  background-color:var(--ft-live-glass-row-even) !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-archive-table tbody tr:hover {
-  background:#304966 !important;
-  background-color:#304966 !important;
+  background:var(--ft-live-glass-row-hover) !important;
+  background-color:var(--ft-live-glass-row-hover) !important;
 }
 .flowtask-app main .ft-reports-view .ft-report-archive-table tbody td:is(.text-slate-900,.text-slate-700,.text-slate-600,.text-slate-500) {
   color:#e2e8f0 !important;
@@ -4434,16 +4434,16 @@ dialog.ft-identity-viewport-dialog::backdrop {
 }
 
 /* PAYMENT-ROW-STATE: color the entire financial row, not only its label. */
-.flowtask-app table tbody tr[data-payment-row-state="cleared"] > td {background:rgba(34,197,94,.16)!important;color:#f0fdf4;}
-.flowtask-app table tbody tr[data-payment-row-state="pending"] > td {background:rgba(239,68,68,.13)!important;color:#fff1f2;}
-.flowtask-app table tbody tr[data-payment-row-state="canceled"] > td {background:rgba(148,163,184,.09)!important;color:#e2e8f0;}
+.flowtask-app table tbody tr[data-payment-row-state="cleared"] > td {background:rgb(28 62 46 / var(--ft-live-glass-alpha,.92))!important;color:#f0fdf4;}
+.flowtask-app table tbody tr[data-payment-row-state="pending"] > td {background:rgb(65 36 42 / var(--ft-live-glass-alpha,.92))!important;color:#fff1f2;}
+.flowtask-app table tbody tr[data-payment-row-state="canceled"] > td {background:rgb(44 55 70 / var(--ft-live-glass-alpha,.92))!important;color:#e2e8f0;}
 
 
 /* GLOBAL-GLASS-V2 — neutral operational surfaces, using existing appearance preferences.
    The ambient globe is rendered only in the visible workspace or process.
    No full-panel backdrop sampling while the globe is moving. */
 .flowtask-app {
- --ft-live-glass-alpha:clamp(.40,var(--ft-card-opacity,.92),1);
+ --ft-live-glass-alpha:clamp(0,var(--ft-card-opacity,.92),1);
  --ft-live-glass:color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha)*100%),transparent);
  --ft-live-glass-row:rgb(19 30 47 / var(--ft-live-glass-alpha));
  --ft-live-glass-row-even:rgb(38 52 72 / var(--ft-live-glass-alpha));
@@ -4560,8 +4560,8 @@ dialog.ft-identity-viewport-dialog::backdrop {
 
 /* DASHBOARD-SEMANTIC-GLASS — localized indicator colors and readable paired chips.
    Fill only: retain the palette setting, custom colors and continuous globe. */
-.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators {--ft-indicator-alpha:clamp(.40,calc(var(--ft-live-glass-alpha,.92) + .08),1);color:#f1f5f9;}
-.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators .ft-indicator-group {background:rgb(15 23 42 / calc(var(--ft-live-glass-alpha,.92)*.20))!important;border-color:var(--ft-border-color,#8495aa)!important;border-width:1px!important;}
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators {--ft-indicator-alpha:var(--ft-live-glass-alpha,.92);color:#f1f5f9;}
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators .ft-indicator-group {background:rgb(15 23 42 / var(--ft-live-glass-alpha,.92))!important;border-color:var(--ft-border-color,#8495aa)!important;border-width:1px!important;}
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators [data-indicator-tone="amber"] {--ft-indicator-accent:#fcd34d;--ft-indicator-tone-bg:#513b19;}
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators [data-indicator-tone="green"] {--ft-indicator-accent:#86efac;--ft-indicator-tone-bg:#163d2d;}
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators [data-indicator-tone="blue"] {--ft-indicator-accent:#93c5fd;--ft-indicator-tone-bg:#183a58;}
@@ -4586,3 +4586,13 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators :is(.ft-indicator-group,.ft-indicator-card) .ft-indicator-chip {background:#142236!important;color:var(--ft-indicator-accent,#bfdbfe)!important;-webkit-text-fill-color:currentColor!important;border:1px solid color-mix(in srgb,var(--ft-indicator-accent,#bfdbfe) 55%,transparent)!important;filter:none!important;text-shadow:none;line-height:1.35;white-space:normal;}
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators .ft-indicator-card[data-customized="true"] :is(.ft-indicator-value,.ft-indicator-label) {text-shadow:0 1px 3px #000c;}
 @media(prefers-reduced-transparency:reduce){.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators{--ft-indicator-alpha:1;}.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-theme-dashboard .ft-dashboard-indicators .ft-indicator-group{background:#172338!important;}}
+
+/* FULL-SURFACE-ALPHA — 0 and 1 are genuine fill endpoints. Semantic text and borders remain visible. */
+.flowtask-app[data-design-theme] main .ft-operational-table,
+.flowtask-app[data-design-theme] main .ft-operational-table table,
+.flowtask-app[data-design-theme] main .ft-reports-view .ft-report-archive-table {background:transparent!important;background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+.flowtask-app[data-design-theme] main .ft-reports-view :is(.ft-report-volume-row,.ft-report-subtotal-card,.ft-report-methodology) {background:var(--ft-live-glass)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+.flowtask-app[data-design-theme] table tbody tr[data-payment-row-state="cleared"] > td:first-child {box-shadow:inset 3px 0 #4ade80;}
+.flowtask-app[data-design-theme] table tbody tr[data-payment-row-state="pending"] > td:first-child {box-shadow:inset 3px 0 #f87171;}
+.flowtask-app[data-design-theme] table tbody tr[data-payment-row-state="canceled"] > td:first-child {box-shadow:inset 3px 0 #94a3b8;}
+.flowtask-app[data-design-theme] .ft-nav-shell :is(.ft-fusion-bar,.ft-summary-window-controls,.ft-hub-results .ft-process-table thead) {background:var(--ft-live-glass)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}

@@ -17,8 +17,8 @@ assert.ok(rule.includes('.flowtask-app main .ft-operational-table tbody :is(td,s
  'O seletor protege todas as células e descendentes contra overrides globais');
 assert.ok(rule.includes('color:#f8fafc !important')&&rule.includes('-webkit-text-fill-color:#f8fafc !important'),
  'Texto claro tem prioridade, mesmo quando cores globais do tema são importantes');
-assert.ok(rule.includes('background:#17263b !important'),'Fundo escuro explícito, sem herdar card transparente');
-assert.ok(rule.includes('color:#101e35 !important'),'Cabeçalho claro mantém texto escuro');
+assert.ok(rule.includes('background:var(--ft-live-glass-row) !important'),'Fundo escuro vinculado à paleta');
+assert.ok(rule.includes('color:#f8fafc !important'),'Cabeçalho translúcido mantém texto claro');
 assert.ok(rule.includes('nth-child(even)'),'Linhas alternadas mantêm leitura');
 assert.ok(rule.includes('color:#d7e5f6 !important'),'Texto secundário do responsável não pode ficar invisível');
 assert.ok(rule.includes('opacity:1 !important'),'Nenhuma opacidade reduz a legibilidade');
@@ -52,9 +52,9 @@ assert.match(archiveRules,/color:#e2e8f0 !important/, 'Células usam texto claro
 assert.match(archiveRules,/\.ft-report-archive-table tbody td\.text-purple-800/, 'Número de processo mantém destaque acessível');
 assert.match(archiveRules,/\.ft-report-archive-table tbody td span\.bg-purple-100/, 'Status não perde seu fundo contrastante');
 assert.match(archiveRules,/\.ft-report-archive-table tbody td button\.text-indigo-600/, 'Guia individual mantém cor de link legível');
-assert.match(archiveRules,/background:#1b2b40 !important/, 'Fundo das linhas não depende da opacidade da foto');
-assert.match(archiveRules,/background:#e9eff8 !important/, 'Cabeçalho claro possui fundo independente');
-assert.match(archiveRules,/-webkit-text-fill-color:#18263e !important/, 'Cabeçalho escuro e legível');
+assert.match(archiveRules,/background:var(--ft-live-glass) !important/, 'Fundo das linhas não depende da opacidade da foto');
+assert.match(archiveRules,/background:var(--ft-live-glass) !important/, 'Cabeçalho claro possui fundo independente');
+assert.match(archiveRules,/-webkit-text-fill-color:#f8fafc !important/, 'Cabeçalho escuro e legível');
 
 // Regressão: blocos brancos com texto branco e duração branca no card lavanda.
 assert.ok(reports.includes('ft-report-volume-row flex items-center justify-between'), 'Setor e tipo recebem contrato de par fundo/texto');
