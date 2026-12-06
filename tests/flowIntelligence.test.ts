@@ -92,7 +92,11 @@ const past=task('payment-past',{currentStageId:payment.id,paymentDate:'2026-11-1
 const future=task('payment-future',{currentStageId:payment.id,paymentDate:'2026-11-26'});
 const reachedWithPending=task('payment-reached-pending',{currentStageId:payment.id,paymentDate:'2026-11-25',pendings:[pending]});
 const paymentRisks=buildFlowIntelligence([reached,past,future,reachedWithPending],stages,now);
-assert.deepEqual(paymentRisks.risks.filter(r=>r.kind==='payment').map(r=>r.taskId),[future.id]);
+assert.deepEqual(paymentRisks.risks.filter(r=>r.kind==='payment').map(r=>r.taskId),[],'Pagamentos com data registrada não geram alerta redundante, mesmo futuros');
+const scheduledAgreement=task('scheduled-agreement',{category:'Acordo Jurídico',agreementData:{firstDueDate:'2026-11-29'} as ProcessTask['agreementData'],pendings:[pending]});
+const scheduledModel=buildFlowIntelligence([scheduledAgreement],stages,now);
+assert.ok(!scheduledModel.risks.some(r=>r.kind==='payment'));
+assert.ok(scheduledModel.risks.some(r=>r.kind==='pending'),'Pendências independentes continuam visíveis');
 assert.ok(paymentRisks.risks.some(r=>r.taskId===reachedWithPending.id&&r.kind==='pending'),'Outras pendências permanecem');
 
 const reworked=task('reworked',{history:[{id:'c1',timestamp:'2026-11-24T12:00:00Z',user:'Teste',previousStageName:'Revisão',newStageName:'Em Correção',reason:'Teste'}]});
