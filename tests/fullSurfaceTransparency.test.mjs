@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const css=readFileSync('src/index.css','utf8'),control=readFileSync('src/components/CardTransparencyControl.tsx','utf8'),theme=readFileSync('src/utils/designStudioThemes.ts','utf8'),preview=readFileSync('src/components/AppearanceLivePreview.tsx','utf8');
+assert.match(control,/min=\{0\} max=\{100\}/);
+assert.ok(control.includes('[0,25,50,75,100]'));
+assert.ok(theme.includes("['cardOpacity','Opacidade dos cartões',0,100"));
+assert.ok(preview.includes('Math.max(0,(value.cardOpacity??92)/100)'));
+assert.ok(css.includes('--ft-live-glass-alpha:clamp(0,var(--ft-card-opacity,.92),1)'));
+assert.ok(css.includes('--ft-indicator-alpha:var(--ft-live-glass-alpha,.92)'));
+assert.ok(!css.includes('calc(var(--ft-live-glass-alpha,.92) + .08)'));
+for(const color of ['28 62 46','65 36 42','44 55 70'])assert.ok(css.includes('rgb('+color+' / var(--ft-live-glass-alpha,.92))'));
+assert.ok(css.includes('data-payment-row-state="cleared"] > td:first-child'));
+assert.ok(css.includes('prefers-reduced-transparency:reduce'));
+assert.ok(css.includes('/* FULL-SURFACE-ALPHA'));
+console.log('Intervalo 0–100% nos fundos operacionais e preservação de conteúdo.');

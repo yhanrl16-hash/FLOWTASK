@@ -8,13 +8,13 @@ export function CardTransparencyControl({value,savedOpacity,dirty,notice,onChang
  const hex='#'+rgb.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('');
  return <section aria-label="Paleta global de aparência" className="ft-keep-white rounded-xl border border-slate-500 p-4 space-y-3 text-white" style={{background:'#172438'}}>
   <h2 className="flex items-center gap-2 font-bold"><Palette size={18}/> Transparência dos cards</h2>
-  <p className="text-xs text-slate-200">Ajuste global de todos os menus. Apenas o fundo dos cards muda.</p>
+  <p className="text-xs text-slate-200">Ajuste global dos fundos de cards, tabelas e painéis de todos os menus. Textos, ícones, bordas e controles continuam visíveis.</p>
   <label className="block"><span className="flex justify-between text-sm font-semibold">Transparência <output>{transparency}%</output></span>
-   <input aria-label="Transparência dos cards" type="range" min={0} max={60} step={1} value={transparency} onChange={e=>onChange({cardOpacity:100-Number(e.target.value)})} className="w-full accent-cyan-400"/>
+   <input aria-label="Transparência dos cards" type="range" min={0} max={100} step={1} value={transparency} onChange={e=>onChange({cardOpacity:100-Number(e.target.value)})} className="w-full accent-cyan-400"/>
   </label>
-  <div className="flex justify-between text-xs"><span>Opaco</span><span>Mais transparente</span></div>
-  <div className="flex flex-wrap gap-2">{[0,25,45,60].map(n=><button type="button" key={n} aria-pressed={transparency===n} onClick={()=>onChange({cardOpacity:100-n})} className="rounded border border-slate-500 px-2 py-1 text-xs aria-pressed:bg-sky-800">{n}%</button>)}</div>
-  <p className="text-xs">Salvo: {100-savedOpacity}% de transparência. Confira a leitura sobre o cenário antes de aplicar.</p>
+  <div className="flex justify-between text-xs"><span>Opaco</span><span>Totalmente transparente</span></div>
+  <div className="flex flex-wrap gap-2">{[0,25,50,75,100].map(n=><button type="button" key={n} aria-pressed={transparency===n} onClick={()=>onChange({cardOpacity:100-n})} className="rounded border border-slate-500 px-2 py-1 text-xs aria-pressed:bg-sky-800">{n}%</button>)}</div>
+  <p className="text-xs">Salvo: {100-savedOpacity}% de transparência. Em 100%, os fundos operacionais desaparecem; campos, etiquetas e documentos protegidos mantêm contraste. Confira a leitura sobre o cenário antes de aplicar.</p>
   <button type="button" onClick={()=>onChange({cardOpacity:92})} className="rounded border px-3 py-2 text-xs">Restaurar transparência padrão</button>
   <div className="border-t border-slate-500 pt-3 space-y-2">
    <h3 className="font-bold">Cor RGB do globo ambiente</h3>

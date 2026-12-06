@@ -3,7 +3,7 @@ import type {LayoutColors} from './LayoutThemeSettings';
 
 export function AppearanceLivePreview({value}:{value:LayoutColors}) {
  const radius=value.radius??12;
- const opacity=Math.min(1,Math.max(.40,(value.cardOpacity??92)/100));
+ const opacity=Math.min(1,Math.max(0,(value.cardOpacity??92)/100));
  const image=value.wallpaper||'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=70';
  const foreground=value.fontColor||'#f8fafc';
  const muted=value.mutedColor||'#c0cbdc';
@@ -33,7 +33,7 @@ export function AppearanceLivePreview({value}:{value:LayoutColors}) {
        <span style={{background:active,color:value.settingsTabActiveText||'#fff',padding:7,borderRadius:radius/2}}>Aparência e cores</span>
        <span style={{background:value.settingsTabBg||'#202a3c',color:value.settingsTabText||'#e8f0fc',padding:7,borderRadius:radius/2}}>Configurações gerais</span>
       </div>
-      <div style={{background:cardBg,backdropFilter:`blur(${value.cardBlur??24}px)`,border:`${value.borderWidth??1}px solid ${border}`,borderRadius:radius,padding:value.panelPadding??16,color:value.cardText||foreground,boxShadow:`0 6px 18px rgba(0,0,0,${(value.shadowStrength??30)/100})`}}>
+      <div style={{background:cardBg,backdropFilter:opacity===0?'none':`blur(${value.cardBlur??24}px)`,border:`${value.borderWidth??1}px solid ${border}`,borderRadius:radius,padding:value.panelPadding??16,color:value.cardText||foreground,boxShadow:`0 6px 18px rgba(0,0,0,${(value.shadowStrength??30)/100})`}}>
        <strong style={{color:value.headingColor||'#fff'}}>Exemplo de cartão</strong>
        <p style={{color:muted,margin:'6px 0'}}>Acompanhe a cor, transparência e o contraste.</p>
        <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>

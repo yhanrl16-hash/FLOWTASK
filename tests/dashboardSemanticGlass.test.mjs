@@ -5,7 +5,7 @@ const css=readFileSync('src/index.css','utf8').split('/* DASHBOARD-SEMANTIC-GLAS
 const block=dash.slice(dash.indexOf('const dashboardBlock10='),dash.indexOf('const dashboardBlock11='));
 for(const tone of ['amber','green','blue','purple','teal','orange','slate','red']){assert.ok(block.includes('data-indicator-tone="'+tone+'"'));assert.ok(css.includes('[data-indicator-tone="'+tone+'"]'));}
 assert.equal((block.match(/className="ft-indicator-chip/g)||[]).length,4);
-assert.ok(css.includes('calc(var(--ft-live-glass-alpha,.92) + .08)'));
+assert.ok(css.includes('--ft-indicator-alpha:var(--ft-live-glass-alpha,.92)'));
 assert.ok(css.includes('var(--ft-dashboard-card-bg,#1b293d)'));
 assert.ok(css.includes('background:#142236!important'));
 assert.ok(css.includes('color:#fff!important;-webkit-text-fill-color:#fff!important'));

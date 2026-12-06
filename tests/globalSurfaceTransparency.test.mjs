@@ -11,7 +11,7 @@ assert.match(rules,/\.ft-table-glass-frame\.bg-white[\s\S]*?background:transpare
 assert.match(rules,/\.ft-table-glass-frame \.ft-process-table[^\n]*tbody tr[^\n]*background:var\(--ft-live-glass-row\)!important/);
 assert.ok(rules.includes('thead th')&&rules.includes('tbody tr')&&rules.includes('.ft-payment-glass-group'));
 assert.ok(rules.includes(':not(.ft-judicial-comment-preview *)')&&rules.includes(':not([role="dialog"] *)')&&rules.includes(':not([data-payment-row-state])'));
-assert.ok(css.includes('rgba(34,197,94,.16)')&&css.includes('rgba(239,68,68,.13)'));
+assert.ok(css.includes('rgb(28 62 46 / var(--ft-live-glass-alpha,.92))')&&css.includes('rgb(65 36 42 / var(--ft-live-glass-alpha,.92))'));
 assert.doesNotMatch(rules,/(^|[;{])\s*opacity:/m);
 assert.ok(rules.includes('prefers-reduced-transparency:reduce'));
 console.log('Paleta compartilhada por cartões e tabelas, sem fundos duplicados na lista.');
