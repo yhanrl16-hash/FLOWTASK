@@ -10,6 +10,16 @@ export const REPORT_MODEL_TITLES=[
  'FLOWTASK — RELATÓRIO COMPLETO — MODELO EM BRANCO',
  'FLOWTASK — RESUMO FINANCEIRO — MODELO EM BRANCO',
 ] as const;
+/** Canonical titles: exactly the keys used by the institutional PDF generators. */
+export const ARCHIVE_REPORT_MODEL_TITLES=REPORT_MODEL_TITLES.slice(3,5);
+export const FINANCE_REPORT_MODEL_TITLES=REPORT_MODEL_TITLES.slice(5,7);
+export const REPORT_MODEL_GROUPS=[
+ {id:'general',label:'Relatórios gerais',titles:REPORT_MODEL_TITLES.slice(0,3)},
+ {id:'archive',label:'Arquivo Geral',titles:ARCHIVE_REPORT_MODEL_TITLES},
+ {id:'finance',label:'Arquivo / Financeiro',titles:FINANCE_REPORT_MODEL_TITLES},
+ {id:'blank',label:'Formulários em branco',titles:REPORT_MODEL_TITLES.slice(7)},
+] as const;
+export type ReportModelGroup=typeof REPORT_MODEL_GROUPS[number]['id'];
 export type ReportModel={organization:string;subtitle:string;title:string;accent:string;titleSize:number;organizationSize:number;tableFontSize:number|null;tablePadding:number|null};
 const clean=(v:unknown,max:number,fallback:string)=>typeof v==='string'&&v.trim()?v.trim().replace(/[\r\n\t]+/g,' ').slice(0,max):fallback;
 const size=(v:unknown,fallback:number,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v))):fallback;
