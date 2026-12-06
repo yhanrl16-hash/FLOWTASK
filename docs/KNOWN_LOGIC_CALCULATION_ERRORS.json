@@ -680,6 +680,27 @@
         619
       ],
       "safety": "Preservar estados, conteúdo legível, controles, dados e reprodução do globo."
+    },
+    {
+      "id": "LOGIC-046",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Etiquetas com texto quase invisível e indicadores de processos sem distinção de cor na Visão Geral.",
+      "rootCause": "Estilos globais de fundos e texto sobrescreviam classes semânticas legadas; filtros de brilho agravavam os pares de contraste.",
+      "expected": "Cores e etiquetas legíveis por situação, fundo ligeiramente reforçado e translúcido, sem alterar dados.",
+      "sources": [
+        "src/components/DashboardView.tsx",
+        "src/index.css"
+      ],
+      "tests": [
+        "tests/dashboardSemanticGlass.test.mjs"
+      ],
+      "relatedPRs": [
+        619,
+        620,
+        621
+      ],
+      "safety": "Preservar dados, filtros, cálculos, status, transparência configurável e reprodução do globo."
     }
   ]
 }
