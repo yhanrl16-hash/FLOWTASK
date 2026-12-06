@@ -10,15 +10,15 @@ export const REPORT_MODEL_TITLES=[
  'FLOWTASK — RELATÓRIO COMPLETO — MODELO EM BRANCO',
  'FLOWTASK — RESUMO FINANCEIRO — MODELO EM BRANCO',
 ] as const;
-export type ReportModel={organization:string;subtitle:string;title:string;accent:string;titleSize:number;organizationSize:number};
+export type ReportModel={organization:string;subtitle:string;title:string;accent:string;titleSize:number;organizationSize:number;tableFontSize:number|null;tablePadding:number|null};
 const clean=(v:unknown,max:number,fallback:string)=>typeof v==='string'&&v.trim()?v.trim().replace(/[\r\n\t]+/g,' ').slice(0,max):fallback;
 const size=(v:unknown,fallback:number,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v))):fallback;
 export function defaultReportModel(title:string):ReportModel{
- return {organization:'FIX URBANISMO',subtitle:'CONTROLE DE PROCESSOS',title,accent:'#166534',titleSize:11,organizationSize:16};
+ return {organization:'FIX URBANISMO',subtitle:'CONTROLE DE PROCESSOS',title,accent:'#166534',titleSize:11,organizationSize:16,tableFontSize:null,tablePadding:null};
 }
 export function normalizeReportModel(value:unknown,title:string):ReportModel{
  const d=defaultReportModel(title),v=value&&typeof value==='object'?value as Partial<ReportModel>:{};
- return {organization:clean(v.organization,44,d.organization),subtitle:clean(v.subtitle,65,d.subtitle),title:clean(v.title,110,d.title),accent:typeof v.accent==='string'&&/^#[0-9a-f]{6}$/i.test(v.accent)?v.accent:d.accent,titleSize:size(v.titleSize,11,9,14),organizationSize:size(v.organizationSize,16,11,18)};
+ return {organization:clean(v.organization,44,d.organization),subtitle:clean(v.subtitle,65,d.subtitle),title:clean(v.title,110,d.title),accent:typeof v.accent==='string'&&/^#[0-9a-f]{6}$/i.test(v.accent)?v.accent:d.accent,titleSize:size(v.titleSize,11,9,14),organizationSize:size(v.organizationSize,16,11,18),tableFontSize:typeof v.tableFontSize==='number'&&Number.isFinite(v.tableFontSize)?Math.min(9,Math.max(6,v.tableFontSize)):null,tablePadding:typeof v.tablePadding==='number'&&Number.isFinite(v.tablePadding)?Math.min(3,Math.max(.7,v.tablePadding)):null};
 }
 const key=(title:string)=>'flowtask:report-model:v1:'+encodeURIComponent(title);
 export function readReportModel(title:string):ReportModel{
