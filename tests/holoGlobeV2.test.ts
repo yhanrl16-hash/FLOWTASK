@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {phase,project,spherePoint,dots,grid,links,hubs} from '../src/components/holograms/globeV2Geometry';
+assert.equal(phase(0),phase(10000));
+assert.ok(dots.length>500&&grid.length===35);
+assert.ok(links.every(pair=>pair.every(i=>i>=0&&i<hubs.length)));
+const p=project(spherePoint(0,0),0),q=project(spherePoint(0,0),Math.PI);
+assert.ok(p.z>0&&q.z<0);
+const src=readFileSync('src/components/holograms/HoloGlobeV2.tsx','utf8');
+assert.match(src,/getContext\('2d',\{alpha:true\}\)/);
+assert.match(src,/clearRect\(0,0,512,512\)/);
+assert.match(src,/prefers-reduced-motion/);
+assert.match(src,/cancelAnimationFrame/);
+assert.match(src,/IntersectionObserver/);
+const parent=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
+assert.ok(parent.includes('!svgOnly&&!modelUnavailable&&<HoloGlobeV2'));
+assert.ok(parent.includes('flowtask-globo-rede-neural-loop.webm')&&parent.includes('<svg'));
+console.log('Globo v2: geometria, loop, transparência e fallback.');
