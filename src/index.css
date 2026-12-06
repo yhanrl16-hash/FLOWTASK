@@ -4596,3 +4596,14 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app[data-design-theme] table tbody tr[data-payment-row-state="pending"] > td:first-child {box-shadow:inset 3px 0 #f87171;}
 .flowtask-app[data-design-theme] table tbody tr[data-payment-row-state="canceled"] > td:first-child {box-shadow:inset 3px 0 #94a3b8;}
 .flowtask-app[data-design-theme] .ft-nav-shell :is(.ft-fusion-bar,.ft-summary-window-controls,.ft-hub-results .ft-process-table thead) {background:var(--ft-live-glass)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+
+/* Fusion Bar: symmetric action wings and a centered, wrapping tab strip. */
+.flowtask-app .ft-fusion-header .ft-fusion-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);width:fit-content;max-width:100%;align-items:center;}
+.flowtask-app .ft-fusion-bar .ft-fusion-tools{min-width:0;flex-wrap:wrap;justify-content:flex-end;}
+.flowtask-app .ft-fusion-bar .ft-fusion-tools.ft-fusion-aux{justify-content:flex-start;}
+@media(max-width:1100px){
+ .flowtask-app .ft-fusion-header .ft-fusion-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%;}
+ .flowtask-app .ft-fusion-bar .ft-process-tabs{grid-column:1/-1;grid-row:2;justify-content:center;}
+ .flowtask-app .ft-fusion-bar .ft-fusion-tools{grid-column:1;grid-row:1;border:0;padding:0;}
+ .flowtask-app .ft-fusion-bar .ft-fusion-tools.ft-fusion-aux{grid-column:2;grid-row:1;border:0;padding:0;}
+}
