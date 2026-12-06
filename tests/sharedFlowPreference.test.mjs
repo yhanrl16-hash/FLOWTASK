@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const hook=readFileSync('src/hooks/useSharedFlowPreference.ts','utf8'),view=readFileSync('src/components/FlowIntelligenceView.tsx','utf8');
+assert.match(hook,/draftStorageKey\(uid,SCOPE,field\)/);
+assert.match(hook,/const SCOPE='flow-intelligence'/);
+assert.match(hook,/detail\?\.key!==key/);
+assert.match(hook,/writeSessionDraft\(uid,SCOPE,field,resolved\)/);
+assert.match(hook,/window\.dispatchEvent\(new CustomEvent/);
+assert.match(hook,/removeEventListener\(EVENT,receive\)/);
+assert.match(view,/useSharedFlowPreference<Rule\[\]>\(uid,'rules',\[\]\)/);
+assert.match(view,/useSharedFlowPreference<number>\(uid,'stalledHours',48\)/);
+assert.doesNotMatch(hook,/from ['"][^'"\n]*firebase|setDoc\(|updateDoc\(/i);
+console.log('Preferências compartilhadas por usuário e sessão; sem gravações de processos.');

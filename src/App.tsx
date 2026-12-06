@@ -371,14 +371,12 @@ export function App() {
   const [overdueTab,setOverdueTab]=useSessionDraftState<'list'|'risk'>(currentUser.id,'app-navigation','overdueTab','list');
   const [dashboardMoveControls,setDashboardMoveControls]=useSessionDraftState<boolean>(currentUser.id,'dashboard-layout','showMoveControls',true);
   const [dashboardSettingsOpen,setDashboardSettingsOpen]=useState(false);
-  const [reportsVisited,setReportsVisited]=useState(false);
   useEffect(()=>{
     if(currentView==='reports'){
       setDashboardTab('reports');
       setCurrentView('dashboard');
     }
   },[currentView]);
-  useEffect(()=>{if(dashboardTab==='reports')setReportsVisited(true);},[dashboardTab]);
   const [simulationTab,setSimulationTab]=useSessionDraftState<SimulationTab>(currentUser.id,'app-navigation','simulationTab','comments');
   useEffect(()=>{
     if(currentView==='comment_generator'||currentView==='installment_maintenance'){
@@ -2164,12 +2162,12 @@ export function App() {
               clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
               currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
               appearanceControl={transparencyControl}
-              mode={dashboardTab} onMode={tab=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
+              mode={dashboardTab} onMode={setDashboardTab}
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
               onSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setDashboardSettingsOpen(true);}}
               renderIntelligence={(section,scope)=>renderFlowSection(section,scope)}
-              reports={reportsVisited&&<ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>}
+              reports={<ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>}
             />}
  
           {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="ft-hub-subnav mb-2 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}{authorizeProcessAction(currentUser,'create')&&<button type="button" className="ft-hub-create" onClick={()=>setShowNewTaskModal(true)}>+ Novo processo</button>}</nav>}
