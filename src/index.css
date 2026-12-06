@@ -4501,3 +4501,10 @@ dialog.ft-identity-viewport-dialog::backdrop {
  background-attachment:fixed,fixed;
 }
 @media(max-width:767px){.flowtask-app .ft-nav-shell{background-attachment:scroll,scroll;}}
+
+/* GLOBE-V2-MEDIA — the supplied artwork is already green; keep its original colors.
+   Only the opaque MP4 compatibility format uses additive compositing. */
+.ft-hologram-instance video[data-globe-media="v2-webm"],
+.ft-hologram-instance video[data-globe-media="v2-mp4"] {filter:none!important;}
+.ft-hologram-instance:has(video[data-globe-media="v2-mp4"]),
+.ft-app-hologram-background > div:has(video[data-globe-media="v2-mp4"]) {mix-blend-mode:screen;}

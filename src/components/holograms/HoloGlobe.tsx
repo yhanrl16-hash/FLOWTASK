@@ -1,5 +1,8 @@
 import React, {useId,useState,useEffect,useRef} from 'react';
 
+declare const __FLOWTASK_GLOBE_V2_READY__:boolean;
+const globeV2Ready=typeof __FLOWTASK_GLOBE_V2_READY__!=='undefined'&&__FLOWTASK_GLOBE_V2_READY__;
+
 interface HoloGlobeProps {
   size?: number;
   className?: string;
@@ -11,6 +14,7 @@ interface HoloGlobeProps {
 export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = '', isHovered = false, svgOnly = false }) => {
   // The original SVG is a real fallback while the optimized video loads or if media fails.
   const [videoReady, setVideoReady] = useState(false);
+  const [mediaVariant,setMediaVariant]=useState<'original'|'v2-webm'|'v2-mp4'>('original');
   const [videoUnavailable, setVideoUnavailable] = useState(false);
   const videoRef=useRef<HTMLVideoElement>(null);
   // Native decoding and loop. Do not reload or seek when the UI re-renders.
@@ -45,12 +49,15 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         playsInline
         preload="auto"
         disablePictureInPicture
-        onLoadedData={() => setVideoReady(true)}
+        data-globe-media={mediaVariant}
+        onLoadedData={() => {const src=videoRef.current?.currentSrc||'';setMediaVariant(src.endsWith('/flowtask-globo-v2-loop.webm')?'v2-webm':src.endsWith('/flowtask-globo-v2-loop.mp4')?'v2-mp4':'original');setVideoReady(true);}}
         onCanPlay={() => {const video=videoRef.current;if(video&&(document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches))video.pause();}}
         onError={() => {setVideoUnavailable(true);setVideoReady(false);}}
         className="absolute inset-0 h-full w-full object-contain"
         style={{opacity: videoReady ? 1 : 0, transition: "opacity 250ms ease", pointerEvents: "none", filter: "grayscale(1) sepia(1) saturate(3) hue-rotate(75deg)"}}
       >
+        {globeV2Ready&&<source src="/media/flowtask-globo-v2-loop.webm" type="video/webm" />}
+        {globeV2Ready&&<source src="/media/flowtask-globo-v2-loop.mp4" type="video/mp4" />}
         <source src="/media/flowtask-globo-rede-neural-loop.webm" type="video/webm" />
         <source src="/media/flowtask-globo-rede-neural-loop.mp4" type="video/mp4" />
       </video>}

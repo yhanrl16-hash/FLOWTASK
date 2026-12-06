@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync,statSync} from 'node:fs';
+const globe=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
+const vite=readFileSync('vite.config.ts','utf8');
+const css=readFileSync('src/index.css','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+assert.ok(globe.includes('globeV2Ready&&<source src="/media/flowtask-globo-v2-loop.webm"'));
+assert.ok(globe.indexOf('/media/flowtask-globo-v2-loop.webm')<globe.indexOf('/media/flowtask-globo-v2-loop.mp4'));
+assert.ok(globe.indexOf('/media/flowtask-globo-v2-loop.mp4')<globe.indexOf('/media/flowtask-globo-rede-neural-loop.webm'));
+assert.match(vite,/\['webm','mp4'\]\.every/);
+assert.ok(vite.includes('existsSync(file)&&statSync(file).size>1024'));
+assert.doesNotMatch(globe,/<HoloGlobeV2|currentTime\s*=|\.load\(\)/);
+assert.equal((app.match(/<HoloGlobe\b/g)||[]).length,1);
+assert.match(css,/data-globe-media="v2-mp4"[\s\S]*?mix-blend-mode:screen/);
+const assets=['webm','mp4'].map(ext=>'public/media/flowtask-globo-v2-loop.'+ext);
+const ready=assets.every(p=>existsSync(p)&&statSync(p).size>1024);
+console.log(ready?'Mídias 2.0 presentes; revisar loop e transparência em navegador.':'Mídias 2.0 ainda ausentes: vídeo original permanece ativo.');
