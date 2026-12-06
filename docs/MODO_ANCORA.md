@@ -502,3 +502,7 @@ Continentes visíveis com máscara geográfica de domínio público Natural Eart
 
 ## PALETA-GLOBAL-RGB — transparência e cor ambiente (06/12/2026)
 Solicitação expressa: permitir transparência dos cartões entre 0 e 60%, incluindo cards de Operations Center com tema próprio, e disponibilizar a paleta nos cabeçalhos de todas as páginas e no detalhe do processo. Reutilizar rascunho e persistência local do Design Studio. Preservar conteúdo, cores de situação, campos, documentos e redução de transparência do sistema. Permitir RGB personalizado somente no globo ambiente, preservando o vídeo, o alfa, o ciclo e as cores dos indicadores. Verde original permanece padrão; não alterar SVG compactos nem reiniciar o player. Revisão visual de contraste necessária. Teste: tests/globalCardGlobePalette.test.ts.
+
+
+## GLOBAL-SURFACE-ALPHA — transparência das tabelas (06/12/2026)
+A paleta global controla fundos neutros de cards, tabelas e painéis expansíveis. Na lista de processos, a moldura e células não recebem preenchimento duplicado; a linha recebe o alfa da paleta. Preservar seleção, estados, formulários, documentos, contraste e preferência de redução de transparência. Não alterar dados ou o globo. Teste: tests/globalSurfaceTransparency.test.mjs.
