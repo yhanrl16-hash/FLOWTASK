@@ -1,5 +1,5 @@
 import {jsPDF} from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import {reportAutoTable as autoTable} from './reportModelTable';
 import type {ProcessTask,Stage} from '../types';
 import {financeDispatchPaymentState,financeDispatchBuckets,financeRemittances} from './financeDispatch';
 import {drawInstitutionalHeading,institutionalTableStyles,drawInstitutionalFooter,drawInstitutionalSignatures} from './institutionalReport';

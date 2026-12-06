@@ -5,9 +5,15 @@ import {
   BLANK_REPORT_CATEGORIES,BLANK_REPORT_TYPES,exportBlankReportPdf,
 } from '../utils/blankReportTemplate';
 import type {BlankReportCategory,BlankReportType} from '../utils/blankReportTemplate';
+import {REPORT_MODEL_TITLES,readReportModel,saveReportModel,resetReportModel,normalizeReportModel,type ReportModel} from '../utils/reportModelPreferences';
 
 /** Pure client-side blank forms: no Firestore/Sheets reads and no saved tasks. */
 export function BlankReportTemplateSettings(){
+ const [modelTitle,setModelTitle]=useState<string>(REPORT_MODEL_TITLES[0]);
+ const [model,setModel]=useState<ReportModel>(()=>readReportModel(REPORT_MODEL_TITLES[0]));
+ const [modelNotice,setModelNotice]=useState('');
+ const setModelField=<K extends keyof ReportModel,>(key:K,value:ReportModel[K])=>{setModel(previous=>({...previous,[key]:value}));setModelNotice('Alterações ainda não salvas.');};
+ const chooseModel=(title:string)=>{setModelTitle(title);setModel(readReportModel(title));setModelNotice('');};
  const [reportType,setReportType]=useState<BlankReportType>('completo');
  const [category,setCategory]=useState<BlankReportCategory>('geral');
  const [notice,setNotice]=useState('');
@@ -28,10 +34,43 @@ export function BlankReportTemplateSettings(){
   <header className="flex items-start gap-3">
    <div className="rounded-xl bg-indigo-50 p-2 text-indigo-700"><FileText aria-hidden="true" className="h-6 w-6"/></div>
    <div>
-    <h2 className="text-xl font-bold text-slate-900">Modelos de relatórios em branco</h2>
-    <p className="mt-1 text-sm leading-6 text-slate-600">Exporte formulários padronizados do FLOWTASK para impressão ou preenchimento manual, sem selecionar processo e sem utilizar dados de clientes.</p>
+    <h2 className="text-xl font-bold text-slate-900">Editor de modelos de relatórios</h2>
+    <p className="mt-1 text-sm leading-6 text-slate-600">Personalize separadamente os cabeçalhos e tabelas dos relatórios institucionais e exporte formulários em branco. Os dados, colunas obrigatórias e regras de cálculo são preservados.</p>
    </div>
   </header>
+  <section aria-label="Personalizar modelo de relatório" className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 text-slate-900">
+   <label className="block text-sm font-semibold">Relatório a personalizar
+    <SearchableSelect aria-label="Selecionar relatório para editar" value={modelTitle} onChange={e=>chooseModel(e.target.value)} className="mt-2 block w-full rounded-lg border p-2">
+     {REPORT_MODEL_TITLES.map(title=><option key={title} value={title}>{title}</option>)}
+    </SearchableSelect>
+   </label>
+   <div className="grid gap-3 sm:grid-cols-2">
+    <label className="text-sm font-semibold">Nome da organização<input value={model.organization} maxLength={44} onChange={e=>setModelField('organization',e.target.value)} className="mt-1 block w-full rounded border p-2"/></label>
+    <label className="text-sm font-semibold">Subtítulo institucional<input value={model.subtitle} maxLength={65} onChange={e=>setModelField('subtitle',e.target.value)} className="mt-1 block w-full rounded border p-2"/></label>
+    <label className="text-sm font-semibold sm:col-span-2">Título do relatório<input value={model.title} maxLength={110} onChange={e=>setModelField('title',e.target.value)} className="mt-1 block w-full rounded border p-2"/></label>
+    <label className="text-sm font-semibold">Cor institucional<input type="color" value={model.accent} onChange={e=>setModelField('accent',e.target.value)} className="mt-1 block h-10 w-full rounded border p-1"/></label>
+    <label className="text-sm font-semibold">Tamanho do nome da organização (pt)<input type="number" min={11} max={18} value={model.organizationSize} onChange={e=>setModelField('organizationSize',Number(e.target.value))} className="mt-1 block w-full rounded border p-2"/></label>
+    <label className="text-sm font-semibold">Tamanho do título (pt)<input type="number" min={9} max={14} value={model.titleSize} onChange={e=>setModelField('titleSize',Number(e.target.value))} className="mt-1 block w-full rounded border p-2"/></label>
+    <label className="text-sm font-semibold">Fonte das tabelas (pt)<select value={model.tableFontSize??''} onChange={e=>setModelField('tableFontSize',e.target.value===''?null:Number(e.target.value))} className="mt-1 block w-full rounded border p-2"><option value="">Original do relatório</option>{[6,7,7.5,8,8.5,9].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+    <label className="text-sm font-semibold">Espaçamento das células (mm)<select value={model.tablePadding??''} onChange={e=>setModelField('tablePadding',e.target.value===''?null:Number(e.target.value))} className="mt-1 block w-full rounded border p-2"><option value="">Original do relatório</option>{[.7,1,1.5,2,2.5,3].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+   </div>
+   <div className="space-y-2 rounded-lg border border-slate-300 bg-slate-50 p-4 text-center" aria-label="Prévia do cabeçalho do relatório">
+    <p className="text-xs font-semibold text-slate-500">Prévia do cabeçalho — sem dados de processos</p>
+    <div className="rounded border bg-white p-4 text-slate-900">
+     <p className="break-words font-bold" style={{color:model.accent,fontSize:model.organizationSize+'pt'}}>{model.organization}</p>
+     <p className="break-words text-xs text-slate-600">{model.subtitle}</p>
+     <hr className="my-3 border-slate-300"/>
+     <p className="break-words font-bold" style={{fontSize:model.titleSize+'pt'}}>{model.title}</p>
+    </div>
+   </div>
+   <div className="flex flex-wrap gap-2">
+    <button type="button" onClick={()=>{const next=normalizeReportModel(model,modelTitle);setModel(next);setModelNotice(saveReportModel(modelTitle,next)?'Modelo salvo neste navegador. Os próximos PDFs usarão este cabeçalho.':'Não foi possível salvar o modelo.');}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">Salvar modelo</button>
+    <button type="button" onClick={()=>{if(!resetReportModel(modelTitle)){setModelNotice('Não foi possível restaurar o modelo.');return;}setModel(readReportModel(modelTitle));setModelNotice('Modelo padrão restaurado.');}} className="rounded-lg border px-4 py-2 text-sm font-semibold">Restaurar padrão</button>
+   </div>
+   {modelNotice&&<p role="status" className="text-xs text-slate-700">{modelNotice}</p>}
+   <p className="text-xs text-slate-600">Preferências locais por modelo. A edição desta versão altera o cabeçalho e a apresentação das tabelas dos PDFs institucionais; não altera assinaturas, totalizadores, campos ou ordem das colunas.</p>
+  </section>
+  <h3 className="text-lg font-bold text-slate-900">Formulários em branco</h3>
   <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
    <label className="text-sm font-semibold text-slate-700">
     Modelo do relatório
