@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor } from 'lucide-react';
+import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor, Download } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
 import {GitHistoryView} from './GitHistoryView';
+import {AUTHORSHIP_DOCUMENTS,INPI_REGISTRATION_URL,SOFTWARE_LAW_URL,downloadAuthorshipDocument,type AuthorshipDocumentId} from '../utils/authorshipDocuments';
 
 /**
  * Tela institucional: política integral por seções expansíveis.
@@ -18,6 +19,8 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
     onConfirm();
   };
   const [error,setError]=useState('');
+  const [documentError,setDocumentError]=useState('');
+  const downloadDocument=(id:AuthorshipDocumentId)=>{setDocumentError('');try{downloadAuthorshipDocument(id);}catch(e){setDocumentError(e instanceof Error?e.message:'Não foi possível gerar o documento.');}};
   const decline=async()=>{
     if(busy)return;
     setBusy(true);setError('');
@@ -72,6 +75,25 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
         <p className="mt-2 text-xs leading-5 text-neutral-400">
           © 2026 Yhan Lopes, quanto aos elementos de sua titularidade, respeitados contratos, licenças de terceiros e direitos aplicáveis.
         </p>
+      </section>
+
+      <section aria-labelledby="institutional-documents-heading" className="mt-5 rounded-xl border border-neutral-700 bg-neutral-900/50 p-4 sm:p-5">
+        <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-indigo-300" aria-hidden="true"/><h2 id="institutional-documents-heading" className="text-base font-semibold text-white">Documentação de autoria e desenvolvimento</h2></div>
+        <p className="mt-2 text-sm leading-6 text-neutral-300">Documentos institucionais do FLOWTASK, com identificação de Yhan Lopes como idealizador e responsável pela concepção funcional.</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {AUTHORSHIP_DOCUMENTS.map(item=><article key={item.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-neutral-700 bg-neutral-950 p-4">
+            <h3 className="text-sm font-bold text-white">{item.title}</h3>
+            <p className="flex-1 text-xs leading-5 text-neutral-300">{item.description}</p>
+            <span className="text-xs text-neutral-400">PDF · {item.id==='authorship'?'Minuta para assinatura':'Memorial institucional'}</span>
+            <button type="button" onClick={()=>downloadDocument(item.id)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-400/60 bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600"><Download size={15} aria-hidden="true"/> Baixar PDF</button>
+          </article>)}
+        </div>
+        {documentError&&<p role="alert" className="mt-3 text-sm text-red-300">{documentError}</p>}
+        <div className="mt-4 rounded-lg border border-neutral-700 p-3">
+          <h3 className="text-sm font-semibold text-white">Registro oficial de programa de computador — INPI</h3>
+          <p className="mt-2 text-xs leading-5 text-neutral-300">Nenhum certificado oficial foi disponibilizado nesta seção. Os PDFs acima são documentos particulares, não assinados digitalmente, e não substituem o registro do INPI nem sua Declaração de Veracidade. Autoria e titularidade patrimonial são distintas; contratos, vínculos profissionais e licenças devem ser observados.</p>
+          <div className="mt-3 flex flex-wrap gap-3 text-xs"><a href={INPI_REGISTRATION_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-200 underline">Solicitar registro no INPI <ExternalLink size={12}/></a><a href={SOFTWARE_LAW_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-200 underline">Lei nº 9.609/1998 <ExternalLink size={12}/></a></div>
+        </div>
       </section>
 
       <section aria-labelledby="maintenance-modes-heading" className="mt-6 space-y-4">
