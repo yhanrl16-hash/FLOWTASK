@@ -570,6 +570,29 @@
       ],
       "relatedPRs": [],
       "safety": "Não abrir acesso público, inventar registros de sábado, alterar cálculo ou declarar a regra publicada sem evidência."
+    },
+    {
+      "id": "LOGIC-041",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Globo holográfico apresenta travamentos e fundos opacos ocultam cenário nos menus.",
+      "rootCause": "Hipótese sustentada por inspeção: dois Canvas ativos ao abrir processo, renderização de alta resolução e filtros de fundo em várias superfícies.",
+      "expected": "Uma animação ambiental ativa por vez; redução adaptativa de custo; superfícies neutras translúcidas e proteção de controles.",
+      "sources": [
+        "src/App.tsx",
+        "src/components/holograms/HoloGlobeV2.tsx",
+        "src/components/holograms/HoloGlobe.tsx",
+        "src/index.css"
+      ],
+      "tests": [
+        "tests/globalGlassPerformance.test.mjs",
+        "tests/holoGlobeV2.test.ts",
+        "tests/workspaceAmbientGlobe.test.mjs"
+      ],
+      "relatedPRs": [
+        613
+      ],
+      "safety": "Não alterar dados, cálculos, status de pagamentos ou permissões."
     }
   ]
 }

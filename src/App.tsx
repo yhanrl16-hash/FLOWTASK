@@ -2088,11 +2088,11 @@ export function App() {
 
       <div className="ft-nav-shell flex-1 flex w-full pl-16 lg:pl-56">
         {/* Ambient globe is outside the scrolling and filtered main element. */}
-        <div className="ft-app-hologram-background pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+        {!selectedTask&&<div className="ft-app-hologram-background pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
           <div style={{width:`min(${layoutColors.globeSize??620}px,75vw,75dvh)`}}>
             <HoloGlobe size={layoutColors.globeSize??620}/>
           </div>
-        </div>
+        </div>}
         <Sidebar minimizedProcesses={minimizedProcessIds.flatMap(id=>{const task=tasks.find(row=>row.id===id);return task?[task]:[];})} onRestoreProcess={id=>{if(selectedTask&&selectedTask.id!==id)setMinimizedProcessIds(ids=>ids.includes(selectedTask.id)?ids:[...ids,selectedTask.id]);restoreMinimizedProcess(id);}} onCloseMinimizedProcess={id=>setMinimizedProcessIds(ids=>ids.filter(value=>value!==id))} canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
           order={navigation.order} preferences={navigation} onPreferences={p=>{if(navigationPreview){setNavigationPreview(p);}else{try{localStorage.setItem(navigationKey(currentUser.id),JSON.stringify(p));setSavedNavigation(p);}catch{setNavigationNotice('Não foi possível memorizar grupos.');}}}} onToggle={toggleNavigation} onSettingsSection={openNavigationSettings} settingsSection={effectiveSettingsTab} dashboardTab={dashboardTab} clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
           currentView={currentView}

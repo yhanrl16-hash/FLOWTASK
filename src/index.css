@@ -4437,3 +4437,42 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app table tbody tr[data-payment-row-state="cleared"] > td {background:rgba(34,197,94,.16)!important;color:#f0fdf4;}
 .flowtask-app table tbody tr[data-payment-row-state="pending"] > td {background:rgba(239,68,68,.13)!important;color:#fff1f2;}
 .flowtask-app table tbody tr[data-payment-row-state="canceled"] > td {background:rgba(148,163,184,.09)!important;color:#e2e8f0;}
+
+
+/* GLOBAL-GLASS-V2 — neutral operational surfaces, using existing appearance preferences.
+   The ambient globe is rendered only in the visible workspace or process.
+   No full-panel backdrop sampling while the globe is moving. */
+.flowtask-app {
+ --ft-live-glass-alpha:clamp(.42,var(--ft-card-opacity,.55),.88);
+ --ft-live-glass:color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha)*100%),transparent);
+ --ft-live-glass-row:rgb(19 30 47 / .34);
+}
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,.ft-theme-panel):not(.ft-dashboard-color-card[data-customized="true"]),
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel,
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground :is(section,article,div,details):is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100,.bg-slate-950,.bg-slate-900,.bg-slate-800,.ft-theme-panel):not(.ft-dashboard-color-card[data-customized="true"]):not(.ft-dashboard-color-card[data-customized="true"] *):not(.ft-light-surface):not(.ft-light-surface *):not(.ft-keep-white):not(.ft-keep-white *):not(.ft-color-note):not(.ft-color-note *):not(.ft-judicial-comment-preview):not(.ft-judicial-comment-preview *):not([role="alert"]):not([role="status"]):not([role="dialog"]):not([role="dialog"] *),
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-process-hub :is(.ft-hub-side,.ft-hub-peek,.ft-hub-filter-panel) {
+ background:var(--ft-live-glass)!important;
+ background-image:none!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
+.flowtask-app[data-design-theme] .flowtask-process .ft-process-unified-surface {
+ --process-panel-bg:var(--ft-live-glass);
+}
+.flowtask-app[data-design-theme] .flowtask-process .ft-process-unified-surface :is(section,article,div,fieldset):is(.rounded-lg,.rounded-xl,.rounded-2xl):is(.border,.border-slate-200,.border-slate-300,[class*="border-slate-500/"]):not(.ft-light-surface):not(.ft-keep-white):not(.ft-color-note):not([role="dialog"]):not([role="dialog"] *) {
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.flowtask-app[data-design-theme] main.ft-unified-page .ft-process-table {background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+.flowtask-app[data-design-theme] main.ft-unified-page .ft-process-table tbody tr:not([data-payment-row-state]) {background:var(--ft-live-glass-row)!important;}
+.flowtask-app[data-design-theme] main.ft-unified-page .ft-process-table tbody tr:nth-child(even):not([data-payment-row-state]) {background:rgb(38 52 72 / .38)!important;}
+.flowtask-app[data-design-theme] main.ft-unified-page .ft-process-table tbody tr:hover:not([data-payment-row-state]) {background:rgb(56 81 112 / .58)!important;}
+.flowtask-app[data-design-theme] :is(.ft-app-hologram-background,.ft-process-ambient-globe) > div {
+ opacity:var(--ft-globe-opacity,.34)!important;
+}
+.flowtask-app .ft-window-globe .ft-hologram-instance :is(.anim-spin-slow,.anim-spin-reverse-slow,.anim-pulse-glow,.anim-float,.anim-float-delayed) {animation-duration:20s!important;}
+@media(prefers-reduced-transparency:reduce){
+ .flowtask-app {--ft-live-glass-alpha:1;--ft-live-glass-row:#19283a;}
+}
+@media(prefers-reduced-motion:reduce){
+ .flowtask-app .ft-hologram-instance svg * {animation:none!important;}
+}

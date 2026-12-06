@@ -21,12 +21,12 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
   const globeId=useId().replace(/:/g,'');
   return (
     <div 
-      className={`relative flex items-center justify-center select-none ${className}`}
+      className={`ft-hologram-instance relative flex items-center justify-center select-none ${className}`}
       style={{ width: size, height: size, maxWidth: '100%', maxHeight: '100%' }}
       aria-label="Globo holográfico com rede neural em rotação contínua"
     >
       {!svgOnly&&!modelUnavailable&&<HoloGlobeV2 ready={modelReady} onReady={setModelReady} onUnavailable={handleModelFailure}/>}
-      {!svgOnly && !modelReady && !videoUnavailable && <video
+      {!svgOnly && modelUnavailable && !videoUnavailable && <video
         aria-hidden="true"
         autoPlay
         loop
