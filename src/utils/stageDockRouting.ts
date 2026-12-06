@@ -22,6 +22,7 @@ export function defaultStageDestination(stage:Stage,stages:Stage[]):DockDestinat
  const name=norm(stage.name),groups=new Set([stage.sidebarGroup,...(stage.sidebarGroups||[])]);
  if(correctionStage(stage.name))return 'correction';
  if(stage.id==='stage-2'||/^(?:em conferencia|conferencia(?: tecnica)?|em revisao|revisao tecnica)$/.test(name))return 'conference';
+ if(stage.isFinal||groups.has('completed'))return 'all_tasks';
  if(isPaymentSchedulingStage(stage)||stage.isPaymentStage||groups.has('payments'))return 'payments';
  if(stage.isApprovalStage||groups.has('approvals')||['stage-5','stage-6'].includes(stage.id)||/^(?:processo )?aprovad[oa]s?$/.test(name))return 'approvals';
  return 'all_tasks';
