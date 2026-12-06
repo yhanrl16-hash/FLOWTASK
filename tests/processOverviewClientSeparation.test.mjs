@@ -25,6 +25,10 @@ assert.ok(overview.includes('ft-summary-identity')&&overview.includes('ft-summar
 const css=readFileSync('src/index.css','utf8');
 assert.ok(css.includes('grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))'),'Grade adapta ao espaço efetivo, sem duas colunas fixas');
 assert.ok(css.includes('.ft-summary-actions {position:static;z-index:auto;}'),'Rodapé não sobrepõe conteúdo do cadastro');
+assert.ok(overview.includes('ft-summary-columns')&&overview.includes('ft-summary-column-cadastral')&&overview.includes('ft-summary-column-operational'),'Cadastro e operação usam colunas independentes');
+assert.ok(overview.includes('ft-summary-details-row'),'Observações e equipe compartilham uma linha responsiva');
+assert.match(css,/@container \(min-width:760px\)\s*\{\s*\.flowtask-app \[data-command-tab="resumo"\] \.ft-summary-columns\s*\{\s*grid-template-columns:minmax\(0,1\.08fr\) minmax\(0,1fr\)/,'Duas janelas lado a lado conforme a largura real do resumo');
+assert.ok(css.includes('.ft-summary-details-row > :only-child {grid-column:1/-1;}'),'Equipe ocupa toda a largura quando não há observações');
 assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
 assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 

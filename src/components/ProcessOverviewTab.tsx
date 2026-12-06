@@ -97,7 +97,9 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
    {editAction}
   </div>
   {statusPresentation.conflict&&<p role="alert" className="rounded-md border border-amber-500/50 bg-amber-950/80 px-3 py-2 text-xs text-amber-100"><strong>Divergência no status importado:</strong> {statusPresentation.importedStatus}. A etapa atual permanece como referência.</p>}
-  {children}
+  <div className="ft-summary-columns">
+   <div className="ft-summary-column ft-summary-column-cadastral">{children}</div>
+   <div className="ft-summary-column ft-summary-column-operational">
   <section aria-label="Resumo financeiro" className={panel+' ft-summary-financial grid grid-cols-2 gap-y-3 p-2 sm:grid-cols-3 xl:grid-cols-5'}>
    {financeValues.map(item=><div key={item.label} className="min-w-0 border-l border-slate-500/35 px-3 first:border-l-0"><span className={field}>{item.label}</span><strong className={'mt-1 block break-words text-base font-bold tabular-nums '+item.tone}>{money(item.value)}</strong></div>)}
    {legacy&&<p className="col-span-full px-3 text-[10px] text-slate-300">Valores importados preservados; traço indica ausência de informação. <button type="button" onClick={()=>onNavigate('admin')} className={link}>Conferir origem</button></p>}
@@ -135,8 +137,12 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
     </div>
    </section>
   </div>
+   </div>
+  </div>
+  <div className="ft-summary-details-row">
   {(task.description?.trim()||task.notes?.trim()||lastMovement?.reason)&&<section className={detail} aria-label="Descrição e instruções / observações"><h3 className="text-xs font-semibold">Descrição e instruções / observações</h3><div className="mt-2 space-y-2 text-xs leading-relaxed"><p className="whitespace-pre-wrap">{task.description}</p>{task.notes&&<p className="whitespace-pre-wrap">{task.notes}</p>}{lastMovement?.reason&&<p className="whitespace-pre-wrap">Última movimentação: {lastMovement.reason}</p>}</div></section>}
   <section className={detail} aria-label="Responsáveis por função e equipe"><h3 className="text-xs font-semibold"><UserRoundCheck className="mr-1 inline h-4 w-4"/>Responsáveis por função e equipe</h3><div className="mt-2"><WorkflowParticipantAssignments task={task}/></div></section>
+  </div>
   <footer className="ft-summary-actions flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500/40 bg-slate-950 px-3 py-2 text-xs text-slate-300">
    <span><Clock className="mr-1 inline h-3 w-3"/>{copyStatus||'Resumo do processo'}</span>
    <div className="flex flex-wrap items-center gap-2"><span role="status" className="sr-only">{copyStatus}</span><button type="button" onClick={()=>void copySummary()} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Copiar resumo</button>{onExportCosts&&<button type="button" onClick={onExportCosts} className="rounded border border-slate-500 px-2 py-1.5 font-semibold text-slate-100">Baixa de custas</button>}<button type="button" disabled={isExportingPdf} onClick={onExportFullPDF} className="inline-flex items-center gap-1 rounded border border-emerald-400 bg-emerald-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50"><FileDown className="h-3.5 w-3.5"/>{isExportingPdf?'Gerando PDF…':'Gerar relatório'}</button></div>
