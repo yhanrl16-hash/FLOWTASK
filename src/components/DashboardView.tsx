@@ -439,20 +439,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {pendingInspections.length>0&&<button type="button" className="text-left rounded border p-3" onClick={()=>onNavigateToFilter('stage','__vistoria_pendente')}>{pendingInspections.length} processos com data de vistoria ausente ou inválida — conferir</button>}</>;
-  const dashboardBlock10=()=> <>      <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
+  const dashboardBlock10=()=> <>      <div data-dashboard-window="section-categories-status" className="ft-dashboard-indicators flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
-      <div data-dashboard-window="section-categories" data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div data-dashboard-window="section-categories" data-dashboard-group="categories" className="ft-indicator-group border rounded-2xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-              <Building className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+              <Building className="w-4 h-4" />
               Categorias Obrigatórias de Processo & Indicadores Financeiros
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs mt-0.5">
               Classificação por Distrato Unilateral, Bilateral ou Acordo Jurídico com cálculo consolidado.
             </p>
           </div>
-          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span></div>
+          <div className="flex items-center gap-2"><span className="ft-indicator-chip px-2.5 py-1 rounded-lg font-bold text-xs">3 Categorias Regulamentadas</span></div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -460,19 +460,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div
             onClick={() => onNavigateToFilter('category', 'Distrato Unilateral')}
             {...cardColorProps('category-unilateral')}
-          className="ft-dashboard-color-card p-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-orange-50/40 hover:border-amber-400 hover:shadow-md transition cursor-pointer group"
+          data-indicator-tone="amber" className="ft-indicator-card ft-dashboard-color-card p-4 rounded-xl border transition cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-amber-800 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-amber-600" />
+              <span className="ft-indicator-label font-bold flex items-center gap-1.5">
+                <Camera className="w-4 h-4" />
                 Distrato Unilateral
               </span>
-              <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-amber-200 text-amber-900">
+              <span className="ft-indicator-chip text-[10px] uppercase font-bold px-1.5 py-0.5 rounded">
                 Cartório & Vistoria
               </span>
             </div>
-            <div className="text-2xl font-black text-amber-900 mt-1">{unilateralCount}</div>
-            <div className="text-[11px] text-amber-700 mt-1 flex items-center justify-between">
+            <div className="ft-indicator-value text-2xl font-black mt-1">{unilateralCount}</div>
+            <div className="text-[11px] mt-1 flex items-center justify-between">
               <span>Cancelamento Administrativo</span>
               <span className="font-bold group-hover:translate-x-1 transition">&rarr;</span>
             </div>
@@ -482,19 +482,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div
             onClick={() => onNavigateToFilter('category', 'Distrato Bilateral')}
             {...cardColorProps('category-bilateral')}
-          className="ft-dashboard-color-card p-4 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-teal-50/40 hover:border-emerald-400 hover:shadow-md transition cursor-pointer group"
+          data-indicator-tone="green" className="ft-indicator-card ft-dashboard-color-card p-4 rounded-xl border transition cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-emerald-800 flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-emerald-600" />
+              <span className="ft-indicator-label font-bold flex items-center gap-1.5">
+                <FileText className="w-4 h-4" />
                 Distrato Bilateral
               </span>
-              <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-emerald-200 text-emerald-900">
+              <span className="ft-indicator-chip text-[10px] uppercase font-bold px-1.5 py-0.5 rounded">
                 Consensual
               </span>
             </div>
-            <div className="text-2xl font-black text-emerald-900 mt-1">{bilateralCount}</div>
-            <div className="text-[11px] text-emerald-700 mt-1 flex items-center justify-between">
+            <div className="ft-indicator-value text-2xl font-black mt-1">{bilateralCount}</div>
+            <div className="text-[11px] mt-1 flex items-center justify-between">
               <span>Restituição c/ Retenção</span>
               <span className="font-bold group-hover:translate-x-1 transition">&rarr;</span>
             </div>
@@ -504,19 +504,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div
             onClick={() => onNavigateToFilter('category', 'Acordo Jurídico')}
             {...cardColorProps('category-legal')}
-          className="ft-dashboard-color-card p-4 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-indigo-50/40 hover:border-blue-400 hover:shadow-md transition cursor-pointer group"
+          data-indicator-tone="blue" className="ft-indicator-card ft-dashboard-color-card p-4 rounded-xl border transition cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-blue-800 flex items-center gap-1.5">
-                <Gavel className="w-4 h-4 text-blue-600" />
+              <span className="ft-indicator-label font-bold flex items-center gap-1.5">
+                <Gavel className="w-4 h-4" />
                 Acordo Jurídico
               </span>
-              <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-blue-200 text-blue-900">
+              <span className="ft-indicator-chip text-[10px] uppercase font-bold px-1.5 py-0.5 rounded">
                 Judicial
               </span>
             </div>
-            <div className="text-2xl font-black text-blue-900 mt-1">{acordoCount}</div>
-            <div className="text-[11px] text-blue-700 mt-1 flex items-center justify-between">
+            <div className="ft-indicator-value text-2xl font-black mt-1">{acordoCount}</div>
+            <div className="text-[11px] mt-1 flex items-center justify-between">
               <span>Parcelas & Honorários</span>
               <span className="font-bold group-hover:translate-x-1 transition">&rarr;</span>
             </div>
@@ -527,102 +527,102 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Resumo Financeiro Consolidado */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           <div {...cardColorProps('finance-agreements')}
-            className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block">Total Acordos Judiciais</span>
-            <strong className="text-sm font-mono text-blue-800 font-extrabold">{showMoney(finance.agreements)}</strong>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Valor bruto acordado</span>
+            data-indicator-tone="blue" className="ft-indicator-card ft-dashboard-color-card border p-3 rounded-xl">
+            <span className="ft-indicator-label text-[10px] font-bold uppercase block">Total Acordos Judiciais</span>
+            <strong className="ft-indicator-value text-sm font-mono font-extrabold">{showMoney(finance.agreements)}</strong>
+            <span className="text-[10px] block mt-0.5">Valor bruto acordado</span>
           </div>
           <div {...cardColorProps('finance-refunds')}
-            className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block">Restituição Líquida (Distratos)</span>
-            <strong className="text-sm font-mono text-emerald-800 font-extrabold">{showMoney(finance.refunds)}</strong>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Provisionado final calculado</span>
+            data-indicator-tone="green" className="ft-indicator-card ft-dashboard-color-card border p-3 rounded-xl">
+            <span className="ft-indicator-label text-[10px] font-bold uppercase block">Restituição Líquida (Distratos)</span>
+            <strong className="ft-indicator-value text-sm font-mono font-extrabold">{showMoney(finance.refunds)}</strong>
+            <span className="text-[10px] block mt-0.5">Provisionado final calculado</span>
           </div>
           <div {...cardColorProps('finance-iptu')}
-            className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block">IPTU administrativo calculado</span>
-            <strong className="text-sm font-mono text-amber-800 font-extrabold">{showMoney(finance.iptu)}</strong>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Sem somar retenção judicial</span>
+            data-indicator-tone="amber" className="ft-indicator-card ft-dashboard-color-card border p-3 rounded-xl">
+            <span className="ft-indicator-label text-[10px] font-bold uppercase block">IPTU administrativo calculado</span>
+            <strong className="ft-indicator-value text-sm font-mono font-extrabold">{showMoney(finance.iptu)}</strong>
+            <span className="text-[10px] block mt-0.5">Sem somar retenção judicial</span>
           </div>
-          {([['IPTU retido em acordos',finance.withheld],['Custas administrativas',finance.costs],['Honorários registrados',finance.lawyer],['Pagamento registrado pendente',finance.planned],['Pagamento registrado com comprovação',finance.paid]] as const).map(([label,value])=><div key={label} className="ft-theme-panel rounded border p-3"><span className="text-xs block">{label}</span><strong>{showMoney(value)}</strong><p className="text-xs">{value.samples} registros válidos</p></div>)}
+          {([['IPTU retido em acordos',finance.withheld],['Custas administrativas',finance.costs],['Honorários registrados',finance.lawyer],['Pagamento registrado pendente',finance.planned],['Pagamento registrado com comprovação',finance.paid]] as const).map(([label,value])=><div key={label} className="ft-indicator-card rounded-xl border p-3" data-indicator-tone={label==='Pagamento registrado pendente'?'amber':label==='Pagamento registrado com comprovação'?'green':'slate'}><span className="ft-indicator-label text-xs block">{label}</span><strong className="ft-indicator-value">{showMoney(value)}</strong><p className="text-xs">{value.samples} registros válidos</p></div>)}
         </div>
         {(finance.unverified>0||finance.invalidPayments>0)&&<p className="text-xs font-semibold">Ocorrências financeiras sem fonte confirmada: {finance.unverified} · Registros de pagamento inválidos/duplicados: {finance.invalidPayments}. Excluídos dos respectivos totais.</p>}
       </div>
 
-      <section data-dashboard-window="section-status" data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <section data-dashboard-window="section-status" data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('stage', '__sem_etapa')}
           {...cardColorProps('status-total')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
+          data-indicator-tone="amber" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-slate-500 font-medium">Etapa não localizada</div>
-          <div className="text-xl font-bold text-slate-800 mt-1">{snapshot.missingStage}</div>
-          <div className="text-[10px] text-slate-400 mt-0.5">Requer conferência</div>
+          <div className="ft-indicator-label text-xs font-semibold">Etapa não localizada</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{snapshot.missingStage}</div>
+          <div className="text-[10px] mt-0.5">Requer conferência</div>
         </div>
 
         <div
           onClick={() => onNavigateToFilter('stage', '__conferencia')}
           {...cardColorProps('status-review')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-blue-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-blue-400 transition"
+          data-indicator-tone="blue" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-blue-700 font-medium">Em Conferência</div>
-          <div className="text-xl font-bold text-blue-800 mt-1">{emConferenciaCount}</div>
-          <div className="text-[10px] text-blue-600/70 mt-0.5">Análise técnica</div>
+          <div className="ft-indicator-label text-xs font-semibold">Em Conferência</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{emConferenciaCount}</div>
+          <div className="text-[10px] mt-0.5">Análise técnica</div>
         </div>
 
         <div
           onClick={() => onNavigateToFilter('group', 'approvals')}
           {...cardColorProps('status-approval')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
+          data-indicator-tone="purple" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-purple-700 font-medium">Aprovação</div>
-          <div className="text-xl font-bold text-purple-800 mt-1">{emAprovacaoCount}</div>
-          <div className="text-[10px] text-purple-600/70 mt-0.5">Pendentes, enviados e aprovados ativos</div>
+          <div className="ft-indicator-label text-xs font-semibold">Aprovação</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{emAprovacaoCount}</div>
+          <div className="text-[10px] mt-0.5">Pendentes, enviados e aprovados ativos</div>
         </div>
 
         <div
           onClick={() => onNavigateToFilter('group', 'payments')}
           {...cardColorProps('status-awaiting-payment')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-sky-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-400 transition"
+          data-indicator-tone="teal" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-sky-700 font-medium">Controle de Pagamento</div>
-          <div className="text-xl font-bold text-sky-800 mt-1">{aguardandoPagamentoCount}</div>
-          <div className="text-[10px] text-sky-600/70 mt-0.5">Na aba de pagamentos</div>
+          <div className="ft-indicator-label text-xs font-semibold">Controle de Pagamento</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{aguardandoPagamentoCount}</div>
+          <div className="text-[10px] mt-0.5">Na aba de pagamentos</div>
         </div>
 
         <div
           onClick={() => onNavigateToFilter('stage', '__pagamento_andamento')}
           {...cardColorProps('status-payment')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-sky-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-500 transition"
+          data-indicator-tone="orange" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-sky-800 font-medium">Em Pagamento</div>
-          <div className="text-xl font-bold text-sky-900 mt-1">{pagamentoEmAndamentoCount}</div>
-          <div className="text-[10px] text-sky-600 mt-0.5">Remessa bancária</div>
+          <div className="ft-indicator-label text-xs font-semibold">Em Pagamento</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{pagamentoEmAndamentoCount}</div>
+          <div className="text-[10px] mt-0.5">Remessa bancária</div>
         </div>
 
-        <div onClick={() => onNavigateToFilter('group', 'completed')} className="ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer">
-          <div className="text-xs text-emerald-700 font-medium">Finalizados</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{finalizadosCount}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">Antes da remessa ao Arquivo</div>
+        <div onClick={() => onNavigateToFilter('group', 'completed')} data-indicator-tone="green" className="ft-indicator-card border rounded-xl p-3.5 shadow-xs cursor-pointer">
+          <div className="ft-indicator-label text-xs font-semibold">Finalizados</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{finalizadosCount}</div>
+          <div className="text-[10px] mt-0.5">Antes da remessa ao Arquivo</div>
         </div>
         <div
           onClick={() => onNavigateToFilter('group', 'archive')}
           {...cardColorProps('status-done')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
+          data-indicator-tone="slate" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{snapshot.archiveCount}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">Pendentes de envio e enviados</div>
+          <div className="ft-indicator-label text-xs font-semibold">Arquivo</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{snapshot.archiveCount}</div>
+          <div className="text-[10px] mt-0.5">Pendentes de envio e enviados</div>
         </div>
 
         <div
           onClick={() => onNavigateToFilter('stage', '__cancelados')}
           {...cardColorProps('status-canceled')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-slate-400 transition"
+          data-indicator-tone="red" className="ft-indicator-card ft-dashboard-color-card border rounded-xl p-3.5 shadow-xs cursor-pointer transition"
         >
-          <div className="text-xs text-slate-600 font-medium">Cancelados</div>
-          <div className="text-xl font-bold text-slate-700 mt-1">{canceladosCount}</div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Encerrados</div>
+          <div className="ft-indicator-label text-xs font-semibold">Cancelados</div>
+          <div className="ft-indicator-value text-xl font-bold mt-1">{canceladosCount}</div>
+          <div className="text-[10px] mt-0.5">Encerrados</div>
         </div>
       </div></section>
       </div></>;
