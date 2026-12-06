@@ -53,6 +53,7 @@ import { NewBadge, useNewFeatures } from './NewBadge';
 
 import React, { useState } from 'react';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
+import {PROCESS_TOOL_LABELS,PROCESS_TAB_LABELS,normalizeProcessToolbar,readProcessToolbar,saveProcessToolbar,moveToolbarItem,splitToolbar} from '../utils/processToolbarOrder';
 import {
   X,
   Clock,
@@ -97,6 +98,7 @@ import {
   Maximize2,
   Minus,
   Palette,
+  Settings2,
 } from 'lucide-react';
 import {
   ProcessTask,
@@ -291,7 +293,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(initialTab)setActiveTab(initialTab);
   },[task.id,initialTab]);
 
-  const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|null>(null);
+  const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|'layout'|null>(null);
   const fusionRef=React.useRef<HTMLDivElement>(null);
   const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
   const [fusionScrolled,setFusionScrolled]=useState(false);
@@ -304,7 +306,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
   },[]);
   React.useEffect(()=>{setFusionPopup(null);setFusionScrolled(false);},[task.id]);
-  const toggleFusion=(next:'info'|'actions'|'identity')=>setFusionPopup(old=>old===next?null:next);
+  const toggleFusion=(next:'info'|'actions'|'identity'|'layout')=>setFusionPopup(old=>old===next?null:next);
+  const [toolbarPreference,setToolbarPreference]=useState(()=>({uid:currentUser.id,order:readProcessToolbar(currentUser.id)}));
+  const toolbarOrder=toolbarPreference.uid===currentUser.id?toolbarPreference.order:readProcessToolbar(currentUser.id);
+  const [toolbarNotice,setToolbarNotice]=useState('');
+  const changeToolbarOrder=(order:typeof toolbarOrder)=>{
+    setToolbarPreference({uid:currentUser.id,order});
+    setToolbarNotice(saveProcessToolbar(currentUser.id,order)?'Ordem salva neste navegador.':'Ordem aplicada; armazenamento local indisponível.');
+  };
   const [commentText, setCommentText] = useSessionDraftState(currentUser.id,draftScope,'commentText','');
   const [commentMention, setCommentMention] = useSessionDraftState(currentUser.id,draftScope,'commentMention','');
   const [createAsPending, setCreateAsPending] = useSessionDraftState(currentUser.id,draftScope,'createAsPending',false);
@@ -1185,6 +1194,22 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         priorityOverride||'Automática',effective.reason),...task.auditLogs]});
   };
 
+  const toolbarButtons:Record<string,React.ReactNode>={
+    identity:<button type="button" title="Editar nome e número" aria-label="Editar nome e número" aria-expanded={fusionPopup==='identity'} onClick={()=>toggleFusion('identity')}><Pencil/></button>,
+    export:<button type="button" title="Exportar relatório completo" aria-label="Exportar relatório completo" disabled={isExportingPdf} onClick={handleExportFullPDF}><FileDown/></button>,
+    archive:<button type="button" title="Gerenciar arquivamento" aria-label="Gerenciar arquivamento" onClick={()=>setShowArchiveModal(true)}><Archive/></button>,
+    info:<button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>,
+    actions:<button type="button" title="Funções auxiliares" aria-label="Funções auxiliares" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>,
+    appearance:onOpenAppearance?<button type="button" title="Aparência e transparência" aria-label="Paleta de aparência e transparência" onClick={onOpenAppearance}><Palette/></button>:null,
+    layout:<button type="button" title="Organizar botões e abas" aria-label="Organizar botões e abas" aria-expanded={fusionPopup==='layout'} onClick={()=>toggleFusion('layout')}><Settings2/></button>,
+    immersion:<button type="button" title="Modo de imersão" aria-label="Modo de imersão" aria-pressed={fusionImmersive} onClick={()=>{setFusionImmersive(v=>!v);setFusionScrolled(false);}}><Maximize2/></button>,
+    minimize:onMinimize?<button type="button" title="Minimizar processo" aria-label="Minimizar processo" onClick={onMinimize}><Minus/></button>:null,
+    close:<button type="button" title="Fechar processo" aria-label="Fechar processo" onClick={onClose}><X/></button>,
+  };
+  const [leftTools,rightTools]=splitToolbar(toolbarOrder.tools.filter(id=>toolbarButtons[id]!=null));
+  const toolbarTitle=fusionPopup==='layout'?'Organizar botões e abas':fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares';
+  const renderToolbarOrder=(group:'tools'|'tabs',labels:Readonly<Record<string,string>>)=><ol className="space-y-1">{toolbarOrder[group].map((id,index)=><li key={id} className="flex items-center gap-2 rounded border border-slate-600 px-2 py-1 text-xs"><span className="min-w-0 flex-1">{labels[id]}</span>{group==='tools'&&<span className="text-[10px] text-slate-300">{toolbarButtons[id]==null?'Indisponível':leftTools.includes(id)?'Esquerda':'Direita'}</span>}<button type="button" aria-label={'Mover '+labels[id]+' para cima'} disabled={index===0} onClick={()=>changeToolbarOrder({...toolbarOrder,[group]:moveToolbarItem(toolbarOrder[group],id,-1)})} className="rounded border px-2 py-1 disabled:opacity-30">↑</button><button type="button" aria-label={'Mover '+labels[id]+' para baixo'} disabled={index===toolbarOrder[group].length-1} onClick={()=>changeToolbarOrder({...toolbarOrder,[group]:moveToolbarItem(toolbarOrder[group],id,1)})} className="rounded border px-2 py-1 disabled:opacity-30">↓</button></li>)}</ol>;
+
   return (
     <div className="flowtask-process ft-process-fullscreen fixed inset-0 z-20 flex bg-[#f5f7fb]">
 
@@ -1237,11 +1262,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           </div>
         <div ref={fusionRef} className="ft-fusion-bar">
-          <div className="ft-fusion-tools" aria-label="Ações do processo">
-            <button type="button" title="Editar nome e número" aria-label="Editar nome e número" aria-expanded={fusionPopup==='identity'} onClick={()=>toggleFusion('identity')}><Pencil/></button>
-            <button type="button" title="Exportar relatório completo" aria-label="Exportar relatório completo" disabled={isExportingPdf} onClick={handleExportFullPDF}><FileDown/></button>
-            <button type="button" title="Gerenciar arquivamento" aria-label="Gerenciar arquivamento" onClick={()=>setShowArchiveModal(true)}><Archive/></button>
-          </div>
+          <div className="ft-fusion-tools" aria-label="Controles à esquerda">{leftTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
         <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-center shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
           {[
             ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
@@ -1290,7 +1311,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               label: 'Controle de pagamento',
               icon: CreditCard,
             },
-          ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
+          ].sort((a,b)=>toolbarOrder.tabs.indexOf(a.id)-toolbarOrder.tabs.indexOf(b.id)).map((tab: any) => {
             const Icon = tab.icon;
             const isActive = visibleTab === tab.id;
             return (
@@ -1321,16 +1342,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             );
           })}
         </div>
-          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles auxiliares">
-            <button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>
-            <button type="button" title="Funções auxiliares" aria-label="Funções auxiliares" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>
-            {onOpenAppearance&&<button type="button" title="Aparência e transparência" aria-label="Paleta de aparência e transparência" onClick={onOpenAppearance}><Palette/></button>}
-            <button type="button" title="Modo de imersão" aria-label="Modo de imersão" aria-pressed={fusionImmersive} onClick={()=>{setFusionImmersive(v=>!v);setFusionScrolled(false);}}><Maximize2/></button>
-            {onMinimize&&<button type="button" title="Minimizar processo" aria-label="Minimizar processo" onClick={onMinimize}><Minus/></button>}
-            <button type="button" title="Fechar processo" aria-label="Fechar processo" onClick={onClose}><X/></button>
-          </div>
-          {fusionPopup&&<section className="ft-fusion-popover" aria-label={fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}>
-            <div className="ft-fusion-popover-title"><strong>{fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
+          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles à direita">{rightTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
+          {fusionPopup&&<section className="ft-fusion-popover" aria-label={toolbarTitle}>
+            <div className="ft-fusion-popover-title"><strong>{toolbarTitle}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
+            {fusionPopup==='layout'&&<div className="space-y-3 text-xs"><p>Altere a ordem com as setas. Os controles visíveis são divididos igualmente nos dois lados (diferença máxima de um botão). As abas centrais mantêm a ordem escolhida.</p><details open><summary className="cursor-pointer font-bold mb-2">Botões laterais</summary>{renderToolbarOrder('tools',PROCESS_TOOL_LABELS)}</details><details><summary className="cursor-pointer font-bold mb-2">Abas centrais</summary>{renderToolbarOrder('tabs',PROCESS_TAB_LABELS)}</details><button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>changeToolbarOrder(normalizeProcessToolbar(null))}>Restaurar ordem padrão</button>{toolbarNotice&&<p role="status">{toolbarNotice}</p>}</div>}
             {fusionPopup==='identity'&&<ProcessIdentityEditor task={task}/>}
             {fusionPopup==='info'&&<><dl className="ft-fusion-info">
               <dt>Responsável</dt><dd>{currentResponsible?.name||task.currentAssignee||'Não informado'}</dd><dt>Cargo</dt><dd>{currentResponsible?.jobTitle||'Não informado'}</dd><dt>Departamento</dt><dd>{currentResponsible?.department||task.department||'Não informado'}</dd>
