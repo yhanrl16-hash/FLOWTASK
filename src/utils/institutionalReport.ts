@@ -1,9 +1,11 @@
 import type {jsPDF} from 'jspdf';
 import {readReportModel,reportModelRGB} from './reportModelPreferences';
+import {attachReportModel} from './reportModelTable';
 export type InstitutionalMetadata={origin:string;destination:string;issuedAt:Date;protocol?:string};
 export function drawInstitutionalHeading(doc:jsPDF,title:string,metadata?:InstitutionalMetadata,details:string[]=[]){
  const w=doc.internal.pageSize.getWidth(),m=14;
  const model=readReportModel(title);
+ attachReportModel(doc,model);
  doc.setFont('helvetica','bold');doc.setFontSize(model.organizationSize);doc.setTextColor(...reportModelRGB(model.accent));
  const organization=doc.splitTextToSize(model.organization,w-2*m) as string[];
  doc.text(organization,w/2,13,{align:'center'});
