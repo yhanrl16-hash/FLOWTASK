@@ -498,3 +498,7 @@ Gerar mídia do modelo 2.0 fora do navegador por script Python/FFmpeg, com fecha
 
 ## HOLO-V2-CONTINENTS — preservar definição visual (06/12/2026)
 Continentes visíveis com máscara geográfica de domínio público Natural Earth e pontos com raio subpixel positivo; manter malha, órbitas, brilho e pedestal. Gerar apenas offline, com 240 quadros e ciclo periódico. Assinatura SHA-256 do gerador invalida mídias antigas para que o build não publique o desenho anterior por engano. Preservar player único e transparência, sem Canvas ativo. Teste: tests/globeV2OfflineGeneration.test.mjs.
+
+
+## PALETA-GLOBAL-RGB — transparência e cor ambiente (06/12/2026)
+Solicitação expressa: permitir transparência dos cartões entre 0 e 60%, incluindo cards de Operations Center com tema próprio, e disponibilizar a paleta nos cabeçalhos de todas as páginas e no detalhe do processo. Reutilizar rascunho e persistência local do Design Studio. Preservar conteúdo, cores de situação, campos, documentos e redução de transparência do sistema. Permitir RGB personalizado somente no globo ambiente, preservando o vídeo, o alfa, o ciclo e as cores dos indicadores. Verde original permanece padrão; não alterar SVG compactos nem reiniciar o player. Revisão visual de contraste necessária. Teste: tests/globalCardGlobePalette.test.ts.

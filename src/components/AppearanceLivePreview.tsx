@@ -3,7 +3,7 @@ import type {LayoutColors} from './LayoutThemeSettings';
 
 export function AppearanceLivePreview({value}:{value:LayoutColors}) {
  const radius=value.radius??12;
- const opacity=Math.max(.90,(value.cardOpacity??92)/100);
+ const opacity=Math.min(1,Math.max(.40,(value.cardOpacity??92)/100));
  const image=value.wallpaper||'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=70';
  const foreground=value.fontColor||'#f8fafc';
  const muted=value.mutedColor||'#c0cbdc';

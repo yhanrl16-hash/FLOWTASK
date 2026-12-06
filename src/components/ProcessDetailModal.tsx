@@ -96,6 +96,7 @@ import {
   MoreHorizontal,
   Maximize2,
   Minus,
+  Palette,
 } from 'lucide-react';
 import {
   ProcessTask,
@@ -163,6 +164,7 @@ interface ProcessDetailModalProps {
   currentUser: UserType;
   now: Date;
   onClose: () => void;
+  onOpenAppearance?:()=>void;
   onMinimize?:()=>void;
   onOpenStageChange: (task: ProcessTask) => void;
   onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
@@ -194,6 +196,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   currentUser,
   now,
   onClose,
+  onOpenAppearance,
   onMinimize,
   onOpenStageChange,
   onForwardSavedReview,
@@ -1321,6 +1324,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles auxiliares">
             <button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>
             <button type="button" title="Funções auxiliares" aria-label="Funções auxiliares" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>
+            {onOpenAppearance&&<button type="button" title="Aparência e transparência" aria-label="Paleta de aparência e transparência" onClick={onOpenAppearance}><Palette/></button>}
             <button type="button" title="Modo de imersão" aria-label="Modo de imersão" aria-pressed={fusionImmersive} onClick={()=>{setFusionImmersive(v=>!v);setFusionScrolled(false);}}><Maximize2/></button>
             {onMinimize&&<button type="button" title="Minimizar processo" aria-label="Minimizar processo" onClick={onMinimize}><Minus/></button>}
             <button type="button" title="Fechar processo" aria-label="Fechar processo" onClick={onClose}><X/></button>

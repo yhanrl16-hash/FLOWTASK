@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const css=readFileSync('src/index.css','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 const rules=css.slice(css.indexOf('/* GLOBAL-GLASS-V2'));
-assert.ok(rules.includes('--ft-live-glass-alpha:clamp(.42,var(--ft-card-opacity,.55),.88)'));
+assert.ok(rules.includes('--ft-live-glass-alpha:clamp(.40,var(--ft-card-opacity,.92),1)'));
 assert.ok(rules.includes('.ft-glass-dashboard')&&rules.includes('.ft-intelligence-panel')&&rules.includes('.ft-process-hub')&&rules.includes('.ft-process-unified-surface'));
 assert.ok(rules.includes('backdrop-filter:none!important')&&rules.includes('prefers-reduced-transparency'));
 assert.ok(rules.includes(':not(.ft-dashboard-color-card[data-customized="true"])')&&rules.includes(':not([role="alert"])')&&rules.includes(':not([data-payment-row-state])'));

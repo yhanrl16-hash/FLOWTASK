@@ -58,7 +58,7 @@ assert.doesNotMatch(detail,/<HoloGlobe\b/,'Processo não recria o player ambient
 assert.ok(detail.includes('O fundo do App permanece montado'),'Processo compartilha fundo contínuo');
 const app=readFileSync('src/App.tsx','utf8');
 assert.ok(app.includes('ft-app-hologram-background pointer-events-none fixed'),'Restaurar globo central grande atrás das janelas, sem interceptar campos');
-assert.ok(app.includes('<HoloGlobe size={layoutColors.globeSize??620}/>'),'A posição original utiliza o globo animado de 620px');
+assert.ok(app.includes('<HoloGlobe size={layoutColors.globeSize??620} rgb={'),'A posição original utiliza o globo animado de 620px');
 assert.ok(app.indexOf('ft-app-hologram-background')<app.indexOf('ft-app-foreground'),'Plano de fundo precede todas as janelas');
 assert.ok(app.includes('<NavigationPageHeader'),'Cabeçalho global é mantido, sem globo pequeno na Dashboard');
 

@@ -3295,7 +3295,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app[data-design-theme] main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel,
 .flowtask-app[data-design-theme] main.ft-unified-dashboard .ft-reports-view :is(section,article,div,details).bg-white,
 .flowtask-app[data-design-theme] main.ft-unified-page .ft-app-foreground :is(section,article,div).bg-white:not(.ft-color-note):not(.ft-judicial-comment-preview):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
- background:color-mix(in srgb,var(--ft-surface,#1b293d) calc(max(.90,var(--ft-card-opacity,.92))*100%),transparent) !important;
+ background:color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha,var(--ft-card-opacity,.92))*100%),transparent) !important;
  border-color:var(--ft-border-color,#8495aa) !important;
  backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);
  -webkit-backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);
@@ -4405,7 +4405,7 @@ dialog.ft-identity-viewport-dialog::backdrop {
 /* PROCESS-DETAIL-GLASS: same visual language as Controle de pagamentos.
    Scope to the active process panel (including Distrato); no global theme or modal changes. */
 .flowtask-app .flowtask-process .ft-process-unified-surface {
- --process-panel-bg:rgb(20 28 42 / max(.76,var(--ft-card-opacity,.55)));
+ --process-panel-bg:rgb(20 28 42 / var(--ft-live-glass-alpha,var(--ft-card-opacity,.92)));
  --process-panel-border:#a1afc3;
  --process-table-header:#1b293d;
  --process-table-line:#64748b;
@@ -4443,7 +4443,7 @@ dialog.ft-identity-viewport-dialog::backdrop {
    The ambient globe is rendered only in the visible workspace or process.
    No full-panel backdrop sampling while the globe is moving. */
 .flowtask-app {
- --ft-live-glass-alpha:clamp(.42,var(--ft-card-opacity,.55),.88);
+ --ft-live-glass-alpha:clamp(.40,var(--ft-card-opacity,.92),1);
  --ft-live-glass:color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha)*100%),transparent);
  --ft-live-glass-row:rgb(19 30 47 / .34);
 }
@@ -4508,3 +4508,18 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .ft-hologram-instance video[data-globe-media="v2-mp4"] {filter:none!important;}
 .ft-hologram-instance:has(video[data-globe-media="v2-mp4"]),
 .ft-app-hologram-background > div:has(video[data-globe-media="v2-mp4"]) {mix-blend-mode:screen;}
+
+/* CARD-TRANSPARENCY: adjust background only, never the opacity of text. */
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] {
+ background:color-mix(in srgb,var(--ft-dashboard-card-bg,var(--ft-surface)) calc(var(--ft-live-glass-alpha)*100%),transparent)!important;
+ background-color:color-mix(in srgb,var(--ft-dashboard-card-bg,var(--ft-surface)) calc(var(--ft-live-glass-alpha)*100%),transparent)!important;
+}
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-card,
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-kpi {
+ background:color-mix(in srgb,var(--ops-custom-bg,var(--ft-surface,#1b293d)) calc(var(--ft-live-glass-alpha)*100%),transparent)!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.flowtask-app[data-design-theme] .ft-page-location-header {
+ background:var(--ft-live-glass)!important;
+}
+.ft-card-transparency-dialog::backdrop{background:transparent;}
