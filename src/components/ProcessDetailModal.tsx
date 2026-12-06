@@ -1466,7 +1466,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
 
 
-        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} data-command-tab={visibleTab==='distrato'?undefined:visibleTab} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
+        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} data-command-tab={visibleTab==='distrato'?undefined:visibleTab} className="ft-process-unified-surface min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
             <div className="ft-command-client-sheet ft-summary-command-center" aria-label="Resumo e dados do cliente">
               <ProcessOverviewTab task={task} userId={currentUser.id} stages={stages} now={now} sla={sla} isSlaActive={isSlaActive}

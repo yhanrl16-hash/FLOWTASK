@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const css=readFileSync('src/index.css','utf8');
+const ui=readFileSync('src/components/ProcessPaymentEntries.tsx','utf8');
+assert.match(modal,/id="flowtask-process-active-panel"[^\n]+ft-process-unified-surface/);
+const rules=css.slice(css.indexOf('/* PROCESS-DETAIL-GLASS:'));
+assert.ok(rules.includes('.flowtask-app .flowtask-process .ft-process-unified-surface'));
+assert.ok(rules.includes('--process-panel-bg')&&rules.includes('--process-table-header'));
+assert.ok(rules.includes(':not(.ft-light-surface)')&&rules.includes(':not([role="alert"])'));
+assert.ok(ui.includes('Replicar número nas parcelas selecionadas')&&ui.includes('planSelectedPaymentReferences'));
+console.log('Aparência compartilhada no detalhe do processo e replicação explícita.');

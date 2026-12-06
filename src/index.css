@@ -4400,3 +4400,36 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app [data-command-tab="resumo"] .ft-summary-lane-label {font-size:11px;font-weight:700;color:#a5f3fc;padding:2px 4px;}
 .flowtask-app [data-command-tab="resumo"] .ft-summary-window .ft-summary-financial {grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));}
 .flowtask-app [data-command-tab="resumo"] .ft-summary-organizer .ft-summary-columns > :only-child {grid-column:1/-1;}
+
+
+/* PROCESS-DETAIL-GLASS: same visual language as Controle de pagamentos.
+   Scope to the active process panel (including Distrato); no global theme or modal changes. */
+.flowtask-app .flowtask-process .ft-process-unified-surface {
+ --process-panel-bg:rgb(20 28 42 / max(.76,var(--ft-card-opacity,.55)));
+ --process-panel-border:#a1afc3;
+ --process-table-header:#1b293d;
+ --process-table-line:#64748b;
+ width:100%;max-width:none;color:#f1f5f9;
+}
+.flowtask-app .flowtask-process .ft-process-unified-surface
+ :is(section,article,div,fieldset):is(.rounded-lg,.rounded-xl,.rounded-2xl):is(.border,.border-slate-200,.border-slate-300,[class*="border-slate-500/"])
+ :not(.ft-keep-white):not(.ft-light-surface):not(.ft-color-note):not([role="alert"]):not([role="status"]):not([role="dialog"]):not([role="dialog"] *):not(.ft-light-surface *):not(.ft-keep-white *):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-green"]):not([class*="bg-indigo"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-blue"]):not([class*="bg-sky"]):not([class*="bg-violet"]):not([class*="bg-purple"]):not(.ft-command-feed-entry):not(.ft-command-pending-row):not(.ft-command-document-row) {
+ background:var(--process-panel-bg)!important;
+ border-color:var(--process-panel-border)!important;
+ border-radius:12px;
+ box-shadow:none!important;
+ color:#f1f5f9;
+}
+.flowtask-app .flowtask-process .ft-process-unified-surface table {
+ border-collapse:collapse;font-variant-numeric:tabular-nums;
+}
+.flowtask-app .flowtask-process .ft-process-unified-surface table:not([role="presentation"]) thead th:not([class*="bg-"]):not([role="alert"]):not(.ft-light-surface *):not(.ft-keep-white *) {
+ background:var(--process-table-header)!important;color:#f8fafc!important;
+ -webkit-text-fill-color:#f8fafc!important;font-weight:700;
+}
+.flowtask-app .flowtask-process .ft-process-unified-surface table:not([role="presentation"]) tbody td:not(.ft-light-surface *):not(.ft-keep-white *) {
+ border-bottom:1px solid var(--process-table-line);
+}
+.flowtask-app .flowtask-process .ft-process-unified-surface :is(.ft-command-feed-entry,.ft-command-pending-row,.ft-command-document-row):not([role="alert"]):not([role="status"]) {
+ border-bottom-color:var(--process-table-line)!important;box-shadow:none!important;
+}
