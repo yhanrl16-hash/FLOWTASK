@@ -4349,13 +4349,39 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] > label {color:#e2e8f0!important;-webkit-text-fill-color:#e2e8f0!important;}
 .flowtask-app [data-command-tab="resumo"] .ft-summary-financial {padding:12px 6px;}
 .flowtask-app [data-command-tab="resumo"] .ft-summary-actions {position:static;z-index:auto;}
-@container (min-width:680px) {
+/* Two independent columns avoid empty rows when the cadastral panel is taller. */
+.flowtask-app [data-command-tab="resumo"] .ft-summary-columns,
+.flowtask-app [data-command-tab="resumo"] .ft-summary-details-row {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-column {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;align-content:start;container-type:inline-size;
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-column > *,
+.flowtask-app [data-command-tab="resumo"] .ft-summary-details-row > * {min-width:0;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-details-row > :only-child {grid-column:1/-1;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-column-operational .ft-summary-financial {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-column-operational :is(.ft-summary-operational,.ft-summary-checks) {
+ grid-template-columns:minmax(0,1fr);
+}
+@container (min-width:760px) {
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-columns {
+  grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+ }
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-details-row {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@container (min-width:500px) {
  .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] {
-  grid-template-columns:minmax(180px,1fr) minmax(220px,1fr);align-items:center;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;
  }
  .flowtask-app [data-command-tab="resumo"] .ft-summary-cadastral-body [aria-label="Modalidade da venda"] > p {grid-column:1/-1;}
- .flowtask-app [data-command-tab="resumo"] .ft-summary-operational,
- .flowtask-app [data-command-tab="resumo"] .ft-summary-checks {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);}
+}
+@container (min-width:620px) {
+ .flowtask-app [data-command-tab="resumo"] .ft-summary-column-operational :is(.ft-summary-operational,.ft-summary-checks) {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+ }
 }
 @media(max-width:600px){
  .flowtask-app [data-command-tab="resumo"] .ft-summary-grid {gap:8px;}
