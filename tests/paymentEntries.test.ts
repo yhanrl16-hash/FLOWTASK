@@ -68,3 +68,17 @@ assert.deepEqual(summarizeOperationalPaymentEntries([operationalRow,row({id:'fut
 assert.equal(operationalRow.status,'programado');
 assert.equal(operationalRow.proof,'');
 assert.equal(operationalRow.paidDate,'');
+
+import {paymentRowState,paymentSourceRowState,paymentDisplayTotals} from '../src/utils/paymentEntries';
+const displayRows=[row(),row({id:'future',plannedDate:'2026-12-11',amountCents:200}),row({id:'paid',status:'pago',amountCents:500}),row({id:'cancelled',status:'cancelado'})];
+assert.deepEqual(paymentDisplayTotals(displayRows,onDate),{paidCents:601,settledCents:500,confirmedByDateCents:101,awaitingCents:200});
+assert.equal(paymentRowState(displayRows[0],beforeMidnight),'pending');
+assert.equal(paymentRowState(displayRows[0],onDate),'cleared');
+assert.equal(paymentRowState(displayRows[1],onDate),'pending');
+assert.equal(paymentRowState(displayRows[2],onDate),'cleared');
+assert.equal(paymentRowState(displayRows[3],onDate),'canceled');
+assert.equal(paymentSourceRowState([displayRows[0]],0,onDate),'cleared');
+assert.equal(paymentSourceRowState([displayRows[0]],100,onDate),'pending');
+assert.equal(paymentSourceRowState([displayRows[0],displayRows[1]],0,onDate),'pending');
+assert.equal(paymentSourceRowState([],0,onDate),'pending');
+assert.equal(displayRows[0].status,'programado');
