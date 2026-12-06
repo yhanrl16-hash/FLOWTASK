@@ -5,12 +5,14 @@ import {
   BLANK_REPORT_CATEGORIES,BLANK_REPORT_TYPES,exportBlankReportPdf,
 } from '../utils/blankReportTemplate';
 import type {BlankReportCategory,BlankReportType} from '../utils/blankReportTemplate';
-import {REPORT_MODEL_TITLES,readReportModel,saveReportModel,resetReportModel,normalizeReportModel,type ReportModel} from '../utils/reportModelPreferences';
+import {REPORT_MODEL_TITLES,REPORT_MODEL_GROUPS,type ReportModelGroup,readReportModel,saveReportModel,resetReportModel,normalizeReportModel,type ReportModel} from '../utils/reportModelPreferences';
 
 /** Pure client-side blank forms: no Firestore/Sheets reads and no saved tasks. */
-export function BlankReportTemplateSettings(){
- const [modelTitle,setModelTitle]=useState<string>(REPORT_MODEL_TITLES[0]);
- const [model,setModel]=useState<ReportModel>(()=>readReportModel(REPORT_MODEL_TITLES[0]));
+export function BlankReportTemplateSettings({initialGroup='general',modelsOnly=false}:{initialGroup?:ReportModelGroup;modelsOnly?:boolean}={}){
+ const initialTitle=REPORT_MODEL_GROUPS.find(g=>g.id===initialGroup)?.titles[0]??REPORT_MODEL_TITLES[0];
+ const [modelGroup,setModelGroup]=useState<ReportModelGroup>(initialGroup);
+ const [modelTitle,setModelTitle]=useState<string>(initialTitle);
+ const [model,setModel]=useState<ReportModel>(()=>readReportModel(initialTitle));
  const [modelNotice,setModelNotice]=useState('');
  const setModelField=<K extends keyof ReportModel,>(key:K,value:ReportModel[K])=>{setModel(previous=>({...previous,[key]:value}));setModelNotice('Alterações ainda não salvas.');};
  const chooseModel=(title:string)=>{setModelTitle(title);setModel(readReportModel(title));setModelNotice('');};
@@ -39,9 +41,10 @@ export function BlankReportTemplateSettings(){
    </div>
   </header>
   <section aria-label="Personalizar modelo de relatório" className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 text-slate-900">
+   <nav aria-label="Categorias de modelos de relatórios" className="grid grid-cols-2 gap-2 md:grid-cols-4">{REPORT_MODEL_GROUPS.map(group=><button key={group.id} type="button" aria-pressed={modelGroup===group.id} onClick={()=>{if(modelGroup!==group.id){if(modelNotice==='Alterações ainda não salvas.'&&!window.confirm('Descartar as alterações não salvas deste modelo?'))return;setModelGroup(group.id);chooseModel(group.titles[0]);}}} className={'rounded-lg border p-2 text-left text-sm font-semibold '+(modelGroup===group.id?'border-indigo-500 bg-indigo-700 text-white':'border-slate-400')}><span>{group.label}</span><small className="block">{group.titles.length} modelos</small></button>)}</nav>
    <label className="block text-sm font-semibold">Relatório a personalizar
-    <SearchableSelect aria-label="Selecionar relatório para editar" value={modelTitle} onChange={e=>chooseModel(e.target.value)} className="mt-2 block w-full rounded-lg border p-2">
-     {REPORT_MODEL_TITLES.map(title=><option key={title} value={title}>{title}</option>)}
+    <SearchableSelect aria-label="Selecionar relatório para editar" value={modelTitle} onChange={e=>{if(modelNotice==='Alterações ainda não salvas.'&&!window.confirm('Descartar as alterações não salvas deste modelo?'))return;chooseModel(e.target.value);}} className="mt-2 block w-full rounded-lg border p-2">
+     {REPORT_MODEL_GROUPS.find(group=>group.id===modelGroup)?.titles.map(title=><option key={title} value={title}>{title}</option>)}
     </SearchableSelect>
    </label>
    <div className="grid gap-3 sm:grid-cols-2">
@@ -70,6 +73,7 @@ export function BlankReportTemplateSettings(){
    {modelNotice&&<p role="status" className="text-xs text-slate-700">{modelNotice}</p>}
    <p className="text-xs text-slate-600">Preferências locais por modelo. A edição desta versão altera o cabeçalho e a apresentação das tabelas dos PDFs institucionais; não altera assinaturas, totalizadores, campos ou ordem das colunas.</p>
   </section>
+  {!modelsOnly&&<>
   <h3 className="text-lg font-bold text-slate-900">Formulários em branco</h3>
   <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
    <label className="text-sm font-semibold text-slate-700">
@@ -103,5 +107,6 @@ export function BlankReportTemplateSettings(){
   <p className="border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
    O PDF mantém a organização dos relatórios do FLOWTASK: identificação, memória financeira, receitas e custas, subtotais, IPTU, pagamentos individuais do IPTU e custas, provisionado e conferência. Os espaços ficam em branco. O arquivo não modifica processos nem as configurações financeiras do sistema.
   </p>
+  </>}
  </section>;
 }
