@@ -152,7 +152,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
 
   const showMoney=(m:{cents:number;samples:number})=>m.samples?formatBRL(m.cents/100):'Sem registros';
-  const dashboardBlock0=<>      <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
+  const dashboardBlock0=()=> <>      <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Últimos 7/30 dias ou 12 meses de calendário</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
                   {chartMode==='bars'?<div className="ft-glass-bars overflow-x-auto" role="group" aria-label="Barras do gráfico de processos">
@@ -168,7 +168,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </section>
         
       </section></>;
-  const dashboardBlock1=<>      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
+  const dashboardBlock1=()=> <>      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-bold flex items-center gap-2"><Clock size={18}/> Tempo médio de revisão</h2><p className="text-xs">Tempo ativo registrado na guia Revisão · usuário atual, neste navegador.</p></div>
           <button type="button" aria-expanded={showReviewDetails} onClick={()=>setShowReviewDetails(v=>!v)} className="rounded border px-3 py-1 text-xs font-semibold">{showReviewDetails?'Ocultar detalhes':'Ver processos'}</button>
@@ -183,7 +183,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {showReviewDetails&&reviewWork.visits>0&&<div className="mt-3 overflow-auto max-h-80"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">Processo</th><th>Revisões registradas</th><th>Tempo acumulado</th><th>Média por revisão</th></tr></thead><tbody>{reviewWork.rows.map(row=>{const task=tasks.find(t=>t.id===row.processId);return <tr key={row.processId} className="border-t"><td className="p-2">{task&&<button type="button" className="text-left underline" onClick={()=>onOpenTask(task)}>{task.processNumber} — {task.clientName||task.taskName}</button>}</td><td className="text-center">{row.visits}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs)}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs/row.visits)}</td></tr>;})}</tbody></table></div>}
         <p className="mt-2 text-xs opacity-70">Inclui revisões em andamento com tempo medido e passagens anteriores; não contabiliza edição ADM nem SLA.</p>
       </section></>;
-  const dashboardBlock2=<>      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+  const dashboardBlock2=()=> <>      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {(['heatmap','stalled','rework'] as const).map((key)=>(
           <article key={key} data-dashboard-window={'operational-'+key} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -224,7 +224,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </article>
         ))}
       </section></>;
-  const dashboardBlock3=<>      <div style={{order:-190}} className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
+  const dashboardBlock3=()=> <>      <div style={{order:-190}} className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
 <div className="ft-glass-actions">
           <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
           <button type="button" aria-expanded={showCardColorEditor}
@@ -241,7 +241,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
       {colorSaveError&&<p style={{order:-170}} role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}</>;
-  const dashboardBlock4=<>      <div data-dashboard-window="section-sla">
+  const dashboardBlock4=()=> <>      <div data-dashboard-window="section-sla">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Clock className="w-4 h-4 text-indigo-600" />
@@ -332,7 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div></>;
-  const dashboardBlock5=<>      <div data-dashboard-window="section-kpis" className="ft-glass-kpis">
+  const dashboardBlock5=()=> <>      <div data-dashboard-window="section-kpis" className="ft-glass-kpis">
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
@@ -340,20 +340,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {id:'kpi-overdue' as const,label:'Ativos sem SLA em curso',value:Math.max(0,activeCount-slaCount),color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div></>;
-  const dashboardBlock6=<>      <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
+  const dashboardBlock6=()=> <>      <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades operacionais</h2><p>Vistoria, primeira parcela e ajuste manual</p></div><Clock size={19}/></div>
           {priorityTasks.length===0?<p className="ft-glass-empty">Nenhum processo com prioridade alta ou urgente.</p>:priorityTasks.slice(0,4).map(({task,priority})=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {priority.level.toUpperCase()} · {priority.reason}</small></span><ArrowRight size={15}/></button>)}
         </section>
       </div></>;
-  const dashboardBlock7=<>      <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
+  const dashboardBlock7=()=> <>      <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
         <section {...cardColorProps('panel-gauge')} className="ft-glass-card ft-glass-gauge ft-dashboard-color-card" aria-label="Indicador semicircular de SLA">
           <h2>Saúde dos prazos</h2>
           <SlaSpeedometer percent={slaCount?100*(slaCount-vencidos)/slaCount:null}/><p>{vencidos} processo(s) com SLA vencido</p>
         </section>
         <section {...cardColorProps('panel-stages')} className="ft-glass-card ft-glass-stages ft-dashboard-color-card"><h2>5 etapas com maior volume</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
       </div></>;
-  const dashboardBlock8=<>      {totalTasks === 0 && (
+  const dashboardBlock8=()=> <>      {totalTasks === 0 && (
         <div style={{order:-160}} className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 mb-3">
@@ -405,7 +405,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 </>;
-  const dashboardBlock9=<>      {/* ALERTA DE VISTORIAS VENCIDAS (>= 30 DIAS) */}
+  const dashboardBlock9=()=> <>      {/* ALERTA DE VISTORIAS VENCIDAS (>= 30 DIAS) */}
       {expiredInspections.length > 0 && (
         <div data-dashboard-window="inspection-alert" className="bg-gradient-to-r from-red-600 via-rose-700 to-red-800 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-red-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -439,7 +439,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {pendingInspections.length>0&&<button type="button" className="text-left rounded border p-3" onClick={()=>onNavigateToFilter('stage','__vistoria_pendente')}>{pendingInspections.length} processos com data de vistoria ausente ou inválida — conferir</button>}</>;
-  const dashboardBlock10=<>      <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
+  const dashboardBlock10=()=> <>      <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
       <div data-dashboard-window="section-categories" data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -626,7 +626,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div></section>
       </div></>;
-  const dashboardBlock11=<>      <div data-dashboard-window="section-risk-volume" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  const dashboardBlock11=()=> <>      <div data-dashboard-window="section-risk-volume" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div data-dashboard-window="attention" className="ft-theme-panel lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -750,7 +750,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div></>;
-  const dashboardBlock12=<>      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
+  const dashboardBlock12=()=> <>      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -837,24 +837,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
       <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
       {section==='integrated'?<>
-<section id="ops-section-flow" className="ops-integrated-group" aria-label="Fluxo operacional"><h2 className="ops-integrated-title">Fluxo operacional</h2>{dashboardBlock10}{dashboardBlock11}</section>
-<section id="ops-section-deadlines" className="ops-integrated-group" aria-label="Prazos e prioridades"><h2 className="ops-integrated-title">Prazos e prioridades</h2>{dashboardBlock4}{dashboardBlock6}{dashboardBlock9}</section>
-<section id="ops-section-productivity" className="ops-integrated-group" aria-label="Produtividade"><h2 className="ops-integrated-title">Produtividade</h2>{dashboardBlock1}{dashboardBlock12}</section>
-<section id="ops-section-analytics" className="ops-integrated-group" aria-label="Analytics"><h2 className="ops-integrated-title">Analytics</h2>{dashboardBlock2}</section>
+<section id="ops-section-flow" className="ops-integrated-group" aria-label="Fluxo operacional"><h2 className="ops-integrated-title">Fluxo operacional</h2>{dashboardBlock10()}{dashboardBlock11()}</section>
+<section id="ops-section-deadlines" className="ops-integrated-group" aria-label="Prazos e prioridades"><h2 className="ops-integrated-title">Prazos e prioridades</h2>{dashboardBlock4()}{dashboardBlock6()}{dashboardBlock9()}</section>
+<section id="ops-section-productivity" className="ops-integrated-group" aria-label="Produtividade"><h2 className="ops-integrated-title">Produtividade</h2>{dashboardBlock1()}{dashboardBlock12()}</section>
+<section id="ops-section-analytics" className="ops-integrated-group" aria-label="Analytics"><h2 className="ops-integrated-title">Analytics</h2>{dashboardBlock2()}</section>
       </>:<>
-      {(section==='all')&&dashboardBlock0}
-      {(section==='all'||section==='productivity')&&dashboardBlock1}
-      {(section==='all'||section==='analytics')&&dashboardBlock2}
-      {(section==='all')&&dashboardBlock3}
-      {(section==='all'||section==='deadlines')&&dashboardBlock4}
-      {(section==='all')&&dashboardBlock5}
-      {(section==='all'||section==='deadlines')&&dashboardBlock6}
-      {(section==='all')&&dashboardBlock7}
-      {(section==='all')&&dashboardBlock8}
-      {(section==='all'||section==='deadlines')&&dashboardBlock9}
-      {(section==='all'||section==='flow')&&dashboardBlock10}
-      {(section==='all'||section==='flow')&&dashboardBlock11}
-      {(section==='all'||section==='productivity')&&dashboardBlock12}
+      {(section==='all')&&dashboardBlock0()}
+      {(section==='all'||section==='productivity')&&dashboardBlock1()}
+      {(section==='all'||section==='analytics')&&dashboardBlock2()}
+      {(section==='all')&&dashboardBlock3()}
+      {(section==='all'||section==='deadlines')&&dashboardBlock4()}
+      {(section==='all')&&dashboardBlock5()}
+      {(section==='all'||section==='deadlines')&&dashboardBlock6()}
+      {(section==='all')&&dashboardBlock7()}
+      {(section==='all')&&dashboardBlock8()}
+      {(section==='all'||section==='deadlines')&&dashboardBlock9()}
+      {(section==='all'||section==='flow')&&dashboardBlock10()}
+      {(section==='all'||section==='flow')&&dashboardBlock11()}
+      {(section==='all'||section==='productivity')&&dashboardBlock12()}
       </>}
     </div>
   );

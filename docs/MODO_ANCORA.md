@@ -510,3 +510,5 @@ A paleta global controla fundos neutros de cards, tabelas e painéis expansívei
 
 ## DASHBOARD-INTEGRATED-OVERVIEW — conteúdo integral na Visão Geral (06/12/2026)
 Por solicitação expressa, integrar as seções da Central de Comando Operacional (Fluxo, Prazos, Produtividade, Flow Risk, Analytics, Relatórios e Automações) na mesma página rolável. Atalhos navegam até os blocos, sem desmontá-los. Reusar uma instância DashboardView com fragmentos agrupados, uma ReportsView e as seções existentes de Flow Intelligence, mantendo filtros, fontes, permissões, disponibilidade de dados e controles. Rotas antigas continuam acessíveis; relatórios e riscos mantêm escopo global. Não migrar dados, remover menus operacionais externos ou alterar cálculos/SLA. Teste: tests/dashboardIntegratedOverview.test.mjs.
+
+Preferências de regras e horas de inatividade das seções simultâneas devem compartilhar a mesma chave de sessão por usuário, com atualização imediata na mesma aba; não executar regras nem gravar processos automaticamente. Relatórios permanecem montados, porém ocultos enquanto os dados não estiverem confirmados.

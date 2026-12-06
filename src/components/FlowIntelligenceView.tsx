@@ -5,6 +5,7 @@ import type {ProcessTask,Stage} from '../types';
 import {buildFlowIntelligence,buildAdvancedFlowAnalytics,RISK_LABELS,type RiskKind,type RiskLevel} from '../utils/flowIntelligence';
 import {formatReportElapsed} from '../utils/reportOperationalMetrics';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
+import {useSharedFlowPreference} from '../hooks/useSharedFlowPreference';
 
 export type FlowIntelligenceSection='queue'|'risk'|'analytics'|'rules';
 type Rule={id:string;kind:RiskKind;min:RiskLevel;action:'alert'|'queue';enabled:boolean};
@@ -31,8 +32,8 @@ export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onO
  const [ruleKind,setRuleKind]=useState<RiskKind>('sla');
  const [ruleLevel,setRuleLevel]=useState<RiskLevel>('high');
  const [ruleAction,setRuleAction]=useState<Rule['action']>('alert');
- const [rules,setRules]=useSessionDraftState<Rule[]>(uid,'flow-intelligence','rules',[]);
- const [stalledHours,setStalledHours]=useSessionDraftState<number>(uid,'flow-intelligence','stalledHours',48);
+ const [rules,setRules]=useSharedFlowPreference<Rule[]>(uid,'rules',[]);
+ const [stalledHours,setStalledHours]=useSharedFlowPreference<number>(uid,'stalledHours',48);
  const [onlyAutomated,setOnlyAutomated]=useState(false);
  // Minute precision avoids rerunning expensive duplicate and financial checks every tick.
  const {dataReady:ready,clockReady}=flowAvailability(sync);
