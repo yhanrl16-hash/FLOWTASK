@@ -1,6 +1,7 @@
 import {collection,doc,onSnapshot,runTransaction,query,orderBy,limit,getDocsFromServer} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {Stage} from '../types';
+import {validDockDestination} from '../utils/stageDockRouting';
 
 const stagesRef=doc(accessDb,'flowtaskSettings','stages');
 export function watchSharedStages(
@@ -26,6 +27,7 @@ export async function saveSharedStages(stages:Stage[],userId:string,expectedStag
   throw new Error('A opção de SLA da etapa deve ser verdadeira ou falsa.');
  if(stages.some(stage=>stage.commentSuggestionTemplate!==undefined&&(typeof stage.commentSuggestionTemplate!=='string'||stage.commentSuggestionTemplate.length>4000)))
   throw new Error('Modelo de comentário de etapa inválido ou acima de 4.000 caracteres.');
+ if(stages.some(stage=>stage.dockDestination!==undefined&&!validDockDestination(stage.dockDestination)))throw Error('Destino do contador inválido.');
  const versionRef=doc(collection(stagesRef,'versions'));
  const updatedAt=new Date().toISOString();
  await runTransaction(accessDb,async transaction=>{

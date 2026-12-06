@@ -1,5 +1,4 @@
 import {effectiveInspectionPendings} from './utils/reviewPendings';
-import {matchesDashboardStage} from './utils/dashboardMetrics';
 import {validateRemittanceDay} from './utils/processRemittance';
 import type {ArchiveDispatchExpectation} from './utils/archiveDispatchReversal';
 import type {FinanceDispatchExpectation,FinanceQueueAction} from './utils/financeDispatchActions';
@@ -89,6 +88,8 @@ import {readNavigation,saveNavigation,normalizeNavigation,navigationKey,primaryN
 import {correctionProcesses,correctionHistory,type CorrectionTab} from './utils/correctionNavigation';
 import { readSidebarOrder } from './utils/sidebarOrder';
 import {navigationProcessLists,navigationGroupCount} from './utils/navigationGroupCounts';
+import {stageDockLists,DOCK_DESTINATIONS,type DockRoute} from './utils/stageDockRouting';
+import {StageDockRoutingSettings,StageDockQueue} from './components/StageDockRoutingSettings';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { OperationsCenter } from './components/OperationsCenter';
@@ -1923,9 +1924,11 @@ export function App() {
   const primaryView=primaryNavigationId(currentView);
   const internalNavigationReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
   const internalNavigationClockReady=slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError;
+  const dockQueues=stageDockLists(internalNavigationReady?tasks:[],stages);
+  const activeDockRoute=DOCK_DESTINATIONS.some(([id])=>id!=='none'&&id===currentView)?currentView as DockRoute:null;
   const internalNavigationLists=internalNavigationReady&&navigation.showCounts&&['all_tasks','approvals'].includes(primaryView)?navigationProcessLists(tasks,stages,currentUser.name,now,internalNavigationClockReady):{};
   const processInternalTabs=getSidebarItems(stages).filter(item=>item.id!=='workspace'&&primaryNavigationId(item.id)==='all_tasks');
-  const activeCorrectionCount=internalNavigationReady?correctionProcesses(tasks,stages).length:0;
+  const activeCorrectionCount=internalNavigationReady?dockQueues.correction.length:0;
   const renderInternalTabs=(label:string,items:readonly {id:string;label:string}[])=><nav aria-label={label} className="mb-5 flex flex-wrap items-center gap-2">{items.map(item=>{
     const selected=currentView===item.id;
     const count=navigationGroupCount([item.id],internalNavigationLists);
@@ -2028,7 +2031,7 @@ export function App() {
                 </div>
               </div>}
               {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
-              {effectiveSettingsTab==='navigation'&&<NavigationStudio value={navigation} uid={currentUser.id} stages={stages} isAdmin={currentUser.role==='Administrador'} dirty={navigationPreview!==null} onPreview={previewNavigation} onApply={applyNavigation} onDiscard={discardNavigation}/>}
+              {effectiveSettingsTab==='navigation'&&<><NavigationStudio value={navigation} uid={currentUser.id} stages={stages} isAdmin={currentUser.role==='Administrador'} dirty={navigationPreview!==null} onPreview={previewNavigation} onApply={applyNavigation} onDiscard={discardNavigation}/><StageDockRoutingSettings stages={stages} tasks={tasks} ready={internalNavigationReady&&sharedStagesExists} isAdmin={currentUser.role==='Administrador'&&currentUser.active} onPublish={handleUpdateStages}/></>}
               {effectiveSettingsTab === 'appearance' && <>
                 <LayoutThemeSettings value={savedLayoutColors} preview={themePreview} onPreview={previewLayoutColors} onApply={applyThemePreview} onDiscard={discardThemePreview} compareSaved={compareSavedTheme} onCompare={()=>setCompareSavedTheme(v=>!v)}
                   
@@ -2142,6 +2145,7 @@ export function App() {
             }}/>
 
           {primaryView==='all_tasks'&&renderInternalTabs('Gestão de processos',processInternalTabs)}
+          {activeDockRoute&&activeDockRoute!=='conference'&&<StageDockQueue key={activeDockRoute} route={activeDockRoute} rows={dockQueues[activeDockRoute]} stages={stages} ready={internalNavigationReady} onOpen={task=>setSelectedTask(task)}/>}
           {primaryView==='advanced_settings'&&<nav aria-label="Configurações e informações" className="mb-5 flex flex-wrap items-center gap-2">
             <button type="button" aria-current={currentView!=='about'&&currentView!=='audit'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView!=='about'&&currentView!=='audit'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('advanced_settings')}>Configurações</button>
             {currentUser.role==='Administrador'&&<button type="button" className="ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold" onClick={()=>setShowGoogleSheetsModal(true)}>Google Sheets</button>}
@@ -2208,7 +2212,7 @@ export function App() {
             />
           )}
 
-          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now))} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name}/>)}
+          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={dockQueues.conference} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name}/>)}
           {currentView === 'my_tasks' && (
             <ProcessListView
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}

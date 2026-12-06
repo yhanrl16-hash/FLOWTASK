@@ -31,6 +31,8 @@ export interface Stage {
   /** Aba do menu lateral que reúne esta etapa (apenas organização visual). */
   sidebarGroup?: string;
   sidebarGroups?: string[];
+  /** Destino exclusivo da fila e do contador do Dock; não altera a etapa real. */
+  dockDestination?: 'all_tasks'|'conference'|'correction'|'approvals'|'payments'|'archive'|'none';
   isFinal?: boolean;
   isCanceled?: boolean;
 }

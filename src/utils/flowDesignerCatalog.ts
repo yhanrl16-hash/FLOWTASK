@@ -2,7 +2,7 @@ import type {Stage} from '../types';
 export const STANDARD_STAGE_GROUPS=[
  {id:'processes',label:'Processos'},{id:'approvals',label:'Aprovação'},{id:'payments',label:'Controle de Pagamento & Liquidação'},{id:'archive',label:'Arquivo'},{id:'completed',label:'Finalizados'}
 ] as const;
-export const STAGE_FIELD_LABELS:Partial<Record<keyof Stage,string>>={name:'Nome',order:'Posição',color:'Cor',sidebarGroup:'Categoria principal',sidebarGroups:'Categorias adicionais',isInitial:'Etapa inicial',isApprovalStage:'Aprovação',isPaymentStage:'Pagamento',isFinal:'Finalização',isCanceled:'Cancelamento',countsSla:'Contagem de SLA',commentSuggestionTemplate:'Comentário sugerido',badgeBg:'Aparência do indicador',badgeText:'Texto do indicador'};
+export const STAGE_FIELD_LABELS:Partial<Record<keyof Stage,string>>={name:'Nome',order:'Posição',color:'Cor',sidebarGroup:'Categoria principal',sidebarGroups:'Categorias adicionais',dockDestination:'Destino do contador do Dock',isInitial:'Etapa inicial',isApprovalStage:'Aprovação',isPaymentStage:'Pagamento',isFinal:'Finalização',isCanceled:'Cancelamento',countsSla:'Contagem de SLA',commentSuggestionTemplate:'Comentário sugerido',badgeBg:'Aparência do indicador',badgeText:'Texto do indicador'};
 export const stageGroup=(s:Stage)=>s.sidebarGroup??(s.isPaymentStage?'payments':s.isApprovalStage?'approvals':s.isFinal?'completed':'processes');
 export const stageGroups=(s:Stage)=>Array.from(new Set([stageGroup(s),...(s.sidebarGroups||[])]));
 export const groupLabel=(id:string)=>STANDARD_STAGE_GROUPS.find(g=>g.id===id)?.label??id;
