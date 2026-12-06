@@ -4432,3 +4432,8 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app .flowtask-process .ft-process-unified-surface :is(.ft-command-feed-entry,.ft-command-pending-row,.ft-command-document-row):not([role="alert"]):not([role="status"]) {
  border-bottom-color:var(--process-table-line)!important;box-shadow:none!important;
 }
+
+/* PAYMENT-ROW-STATE: color the entire financial row, not only its label. */
+.flowtask-app table tbody tr[data-payment-row-state="cleared"] > td {background:rgba(20,83,45,.72)!important;color:#f0fdf4;}
+.flowtask-app table tbody tr[data-payment-row-state="pending"] > td {background:rgba(127,29,29,.62)!important;color:#fff1f2;}
+.flowtask-app table tbody tr[data-payment-row-state="canceled"] > td {background:rgba(51,65,85,.72)!important;color:#e2e8f0;}

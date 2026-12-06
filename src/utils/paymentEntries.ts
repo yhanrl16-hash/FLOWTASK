@@ -78,3 +78,20 @@ export function summarizePaymentEntries<T extends ProcessPaymentEntry>(entries:T
  }
  return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
+
+/** Visual and operational totals share the same date-based classification.
+ * The persisted paid status and proof of settlement are unchanged. */
+export function paymentRowState(entry:ProcessPaymentEntry,now:Date=new Date()):'cleared'|'pending'|'canceled'{
+ if(entry.status==='cancelado')return 'canceled';
+ return entry.status==='pago'||isPaymentConfirmedByDate(entry,now)?'cleared':'pending';
+}
+export function paymentSourceRowState(entries:readonly ProcessPaymentEntry[],remainingCents:number,now:Date=new Date()):'cleared'|'pending'|'canceled'{
+ const active=entries.filter(e=>e.status!=='cancelado');
+ return remainingCents===0&&active.length>0&&active.every(e=>paymentRowState(e,now)==='cleared')?'cleared':'pending';
+}
+export function paymentDisplayTotals(entries:readonly ProcessPaymentEntry[],now:Date=new Date()){
+ const valid=entries.filter(e=>e.status!=='cancelado'&&Number.isSafeInteger(e.amountCents)&&e.amountCents>0);
+ const settledCents=valid.filter(e=>e.status==='pago').reduce((sum,e)=>sum+e.amountCents,0);
+ const {confirmedByDateCents,awaitingCents}=summarizeOperationalPaymentEntries(valid,now);
+ return {paidCents:settledCents+confirmedByDateCents,settledCents,confirmedByDateCents,awaitingCents};
+}
