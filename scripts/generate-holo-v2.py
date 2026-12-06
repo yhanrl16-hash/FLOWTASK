@@ -2,6 +2,9 @@
 """Offline periodic globe v2 renderer; no runtime Canvas or user data."""
 import argparse
 import math
+import base64
+import zlib
+import hashlib
 import os
 import shutil
 import subprocess
@@ -13,24 +16,18 @@ W = H = 480
 FPS, FRAMES = 24, 240
 CX, CY, R = 240, 201, 158
 TAU = math.tau
-LAND = [
-[[-168,66],[-145,72],[-125,71],[-100,77],[-73,71],[-55,53],[-64,43],[-83,24],[-98,18],[-113,32],[-123,48],[-146,57]],
-[[-82,12],[-63,11],[-48,-1],[-35,-7],[-43,-24],[-54,-38],[-68,-55],[-75,-40],[-80,-14]],
-[[-72,60],[-50,60],[-18,75],[-30,83],[-55,82]],
-[[-17,36],[5,37],[32,31],[43,12],[51,11],[42,-17],[31,-34],[18,-35],[5,-16],[-10,2],[-17,15]],
-[[-11,37],[-10,58],[10,72],[45,70],[58,58],[50,42],[30,36],[15,37],[5,44]],
-[[30,71],[70,77],[115,74],[179,66],[179,49],[145,43],[139,34],[121,22],[106,7],[97,20],[81,8],[68,24],[51,30],[37,43]],
-[[113,-22],[125,-13],[144,-12],[153,-27],[145,-39],[119,-35],[113,-30]],[[47,-13],[50,-15],[47,-26],[44,-22]],
-[[166,-34],[179,-38],[174,-47],[166,-44]],[[95,5],[104,1],[115,-7],[141,-9],[135,-3],[120,6],[109,8]]]
-POLYS = [np.asarray(p, np.float32) for p in LAND]
+# Natural Earth low-resolution public-domain land geometry, sampled at 1.5 degrees.
+# Embedded compressed bit mask keeps rendering offline and reproducible.
+LAND_MASK = np.unpackbits(np.frombuffer(zlib.decompress(base64.b64decode("eNrVlr1vHEUUwN/cXrwHHLeRKHAki7WgcBuUhsLKXJU+XSRQPqqkR0JQcLNJJFrTU5A/IXQ05NZRpNA5/4HXpDBVWAdB9uRlh/l4M/PmdjlRITGSfbv3uzfz3pv3JeSmJeT5BppA9s+wAsjx8aAHWwBI7WM5AtEXHVvaAKvTNVoDMPvUAczFwM6IS4BkgGqlr0QquNVpCm/BTGxL6AsXBsMM2G/6057cEqVxLcz/rYX6QSu8zm59hp8skx2eHyBs+ydRMGeFX1v+aar+xhPYJRAY/P/W7kZab4Ks3ESTzTTcFoz6tNkoO6TV3Gs1JBtOawY8cHmD7O0QEawb2Hnsn4aojxcmy74VQbZH0wYmgb6IjlJZT/UU9iWtnGd5S6l9SdFnCaago1Zpt1/qUhCpTYy8/Tc0G6Q8yNJzuTWYqwqGsjFt7EfqaNOnQiYFWlSPKG0pVQ9VpJWhUj4svB4ha6WjL+118DNyLQnaJ2Rtv81OikFqI5Gd0NtEyr0y1wnNsAIRVSeTiBaEjibJ5SCbr9Hax4E9z9ES61P6a0Q7a29lY/VR/iDaGUu5obP9pzfHES0tNYE13S9pBOd2Y4YXt7MoILLXUePu/UUc+Z4ap9z7YI1qmYvOZT+na1RrIQ7Q7O24smTmS6zpGn1C6acSAn0bPiT5p7R5+LtvayXswEdR3WRF4bpVs6voXmRuWoDvdMpa4AWVzQM9LQ2dk41bCLSGBZNAaNaOJ+7coxaEqk+E8imUjh50IO53c5pEs6nf+XvJxEvaA+EqPAYnq6iaQWgCLnzIS8lNC6VbS+sa4ytRrbXXdwnt5BHt6mq9I1W5xc7eqoPj7vu+XM19VMtlj+ILV9mLE8EhDfUaIxPvWMr7JO/RvqzzFF74yu2Lk3Azh/xmp0dzuJOjRdfGoSog5fAet2NYNx0Raktm/oBnKPuEUusb/svpSWa90UXUGHxpdVzlOOgdFoT+aW1bngmkZ1S2Qe3PuT1XrpBeMPTLtfHrL39Far3eDTOepUWoRlI+0oG17MtqemSqyZVjIoxBuzRUm/QxOfgP3bonxu8q0kyZGh2SOVXPonNzgZbORnc8bUBZMSp1gJbZK9NBpzWZNVX632pNiUyfYRskg3KGgSZLlcA6eLIzovR3NctxsLzHNE1X0ag62bOmHzVqlrmqhgNJ5uRuYV869kppfVNbR+f423bnr5+1tp5x+VpI70/lxnP5/NsfnleJiR5d1T53dKkHB9XsT2WFVbYJd2EbQyruqjDPXN7tJD/pIPXzQXX3ixv6piqcX/RdbCe+lj09rrRbLFUtlisHZD9iLhxuval5yEpVYTLSjLYusAbV+Mp+czEqz8KUEqXHymjGqojuyTeSTBisiEdRRYQs/7ux+W+8U2lo")),dtype=np.uint8))[:117*240].reshape(117,240)
 
 def sphere(lon, lat):
     a,b=np.radians([lon,lat]);return (math.cos(b)*math.sin(a),math.sin(b),math.cos(b)*math.cos(a))
 
 dots=[]
-for lat in np.arange(-58,83,1.8):
-    for lon in np.arange(-180,180,1.8/max(.35,math.cos(math.radians(lat)))):
-        if any(cv2.pointPolygonTest(p,(float(lon),float(lat)),False)>=0 for p in POLYS): dots.append(sphere(lon,lat))
+for row,lat in enumerate(np.arange(-87,88,1.5)):
+    stride=max(1,round(1/max(.2,math.cos(math.radians(lat)))))
+    for col in range(0,240,stride):
+        if LAND_MASK[row,col]:dots.append(sphere(-180+col*1.5,lat))
 DOTS=np.asarray(dots)
 GRID=[np.asarray([sphere(lon,lat) for lon in range(0,361,4)]) for lat in range(-75,76,15)]+[np.asarray([sphere(lon,lat) for lat in range(-90,91,4)]) for lon in range(0,360,15)]
 HUBS=np.asarray([sphere(lon,lat) for lon,lat in [(-74,41),(-122,37),(-47,-15),(-58,-34),(-99,19),(-1,51),(15,49),(30,-26),(55,25),(77,20),(104,1),(139,36),(151,-33)]])
@@ -63,7 +60,7 @@ def paint(theta):
             line(im,p,q,(31,124,18) if front else (8,28,5))
     for p in project(DOTS,a):
         if p[2]>0:
-            v=int(100+135*p[2]); dot(im,p,0,(int(v*.37),v,int(v*.23)))
+            v=int(145+110*p[2]); cv2.circle(im,tuple(np.rint(p[:2]*16).astype(int)),11,(int(v*.50),v,int(v*.35)),-1,cv2.LINE_AA,shift=4)
     ring(im,(CX,CY),(R,R),0,0,360,(65,255,36),2)
     ring(glow,(CX,CY),(R,R),0,0,360,(53,230,24),3)
     ring(im,(CX,CY),(R+4,R+4),0,0,360,(16,91,8))
@@ -123,6 +120,8 @@ def main():
         if any(codes):raise RuntimeError('Encoding failed: '+str(codes))
         if not all(p.stat().st_size>1024 for p in temp):raise RuntimeError('Incomplete video')
         for source,destination in zip(temp,paths):os.replace(source,destination)
+        stamp=out/'flowtask-globo-v2-loop.sha256'
+        stamp.write_text(hashlib.sha256(Path(__file__).read_bytes()).hexdigest()+'\n',encoding='ascii')
     finally:
         for p in processes:
             if not p.stdin.closed:p.stdin.close()

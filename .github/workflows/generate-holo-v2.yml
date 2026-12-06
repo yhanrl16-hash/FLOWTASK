@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/globo-v2-render-offline-20261206
+      - feat/globo-v2-render-offline-continent-detail-20261206
     paths:
       - scripts/generate-holo-v2.py
       - .github/workflows/generate-holo-v2.yml
@@ -41,7 +42,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add public/media/flowtask-globo-v2-loop.mp4 public/media/flowtask-globo-v2-loop.webm
+          git add public/media/flowtask-globo-v2-loop.mp4 public/media/flowtask-globo-v2-loop.webm public/media/flowtask-globo-v2-loop.sha256
           if ! git diff --cached --quiet; then
             git commit -m "assets(hologram): render seamless globe v2"
             git push origin "HEAD:$GITHUB_REF_NAME"

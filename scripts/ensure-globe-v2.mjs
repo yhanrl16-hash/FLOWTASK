@@ -1,10 +1,13 @@
 // Build-only fallback for installations where GitHub Actions did not commit the videos.
-import {existsSync,statSync,mkdtempSync,rmSync} from 'node:fs';
+import {existsSync,statSync,mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 const files=['webm','mp4'].map(ext=>'public/media/flowtask-globo-v2-loop.'+ext);
-const ready=()=>files.every(p=>existsSync(p)&&statSync(p).size>1024);
+const stamp='public/media/flowtask-globo-v2-loop.sha256';
+const sourceHash=createHash('sha256').update(readFileSync('scripts/generate-holo-v2.py')).digest('hex');
+const ready=()=>files.every(p=>existsSync(p)&&statSync(p).size>1024)&&existsSync(stamp)&&readFileSync(stamp,'utf8').trim()===sourceHash;
 const run=(command,args,timeout=180000,quiet=false)=>spawnSync(command,args,{stdio:quiet?'ignore':'inherit',timeout}).status===0;
 if(ready()){console.log('[Globo 2.0] Mídias já presentes.');process.exit(0);}
 if(process.env.FLOWTASK_SKIP_GLOBE_RENDER==='1'){console.warn('[Globo 2.0] Renderização de build desativada explicitamente. Mantendo mídia original.');process.exit(0);}

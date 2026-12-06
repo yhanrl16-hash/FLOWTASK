@@ -495,3 +495,6 @@ Ativar o modelo 2.0 fornecido pelo responsável somente com os dois arquivos de 
 
 ## HOLO-V2-OFFLINE — geração automática (06/12/2026)
 Gerar mídia do modelo 2.0 fora do navegador por script Python/FFmpeg, com fechamento periódico exato, WebM alfa e MP4. Reutilizar player persistente e detecção de ambos os arquivos. Workflow só grava na branch de trabalho; prebuild condicional é alternativa quando arquivos ausentes. Se falhar, registrar aviso e preservar mídia original. Não alterar dados, permissões ou o globo original de contingência. Teste: tests/globeV2OfflineGeneration.test.mjs.
+
+## HOLO-V2-CONTINENTS — preservar definição visual (06/12/2026)
+Continentes visíveis com máscara geográfica de domínio público Natural Earth e pontos com raio subpixel positivo; manter malha, órbitas, brilho e pedestal. Gerar apenas offline, com 240 quadros e ciclo periódico. Assinatura SHA-256 do gerador invalida mídias antigas para que o build não publique o desenho anterior por engano. Preservar player único e transparência, sem Canvas ativo. Teste: tests/globeV2OfflineGeneration.test.mjs.
