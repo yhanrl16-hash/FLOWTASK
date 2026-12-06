@@ -21,7 +21,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import {reportAutoTable as autoTable} from '../utils/reportModelTable';
 import { ProcessTask, Stage, User } from '../types';
 import { isStageAfterApproval, calculateProcessSLA, formatDateTime, formatDuration, isTaskClosed } from '../utils/sla';
 import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
