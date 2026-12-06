@@ -1,4 +1,5 @@
 import type {LayoutColors} from '../components/LayoutThemeSettings';
+import {validPexelsWallpaper} from './pexelsWallpapers';
 import {auditThemeContrast} from './themeContrastAudit';
 
 export const DESIGN_THEMES=[
@@ -48,7 +49,8 @@ export function normalizeDesignTheme(value:LayoutColors,defaults:LayoutColors):L
  const next:LayoutColors={...defaults,...EFFECT_DEFAULTS,...value,...themeColors(chosen)};
  for(const [key,,min,max] of DESIGN_RANGES){
   const n=next[key];const fallback=defaults[key]??EFFECT_DEFAULTS[key as keyof typeof EFFECT_DEFAULTS]??min;
-  next[key]=Math.min(max,Math.max(min,typeof n==='number'&&Number.isFinite(n)?n:fallback as number));
+  const effectiveMin=key==='photoOverlay'&&validPexelsWallpaper(value.wallpaper)?0:min;
+  next[key]=Math.min(max,Math.max(effectiveMin,typeof n==='number'&&Number.isFinite(n)?n:fallback as number));
  }
  if(auditThemeContrast(next).length)Object.assign(next,themeColors(DEFAULT_DESIGN_THEME));
  return next;
