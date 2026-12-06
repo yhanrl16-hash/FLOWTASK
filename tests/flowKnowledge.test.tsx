@@ -23,6 +23,9 @@ assert.match(markup,/Fones de ouvido no ambiente de trabalho/);
 assert.match(markup,/Pesquisar conteúdo/);
 assert.match(markup,/https:\/\/doi\.org\/10\.3389\/fbuil\.2022\.962462/);
 assert.match(markup,/rel="noopener noreferrer"/);
+assert.doesNotMatch(markup,/<details\b|<summary\b|\bhidden(?:=|\s|>)/,'As fichas não podem ocultar informações em controles expansíveis');
+for(const label of ['Resumo e evidências','Aplicação no trabalho','Limitações','Referências'])assert.ok(markup.includes(label),label+' deve estar visível');
+for(const article of knowledgeArticles){assert.ok(markup.includes(article.application));assert.ok(markup.includes(article.limitations));}
 const app=readFileSync('src/App.tsx','utf8');
 assert.ok(app.includes("['knowledge','FlowKnowledge']"));
 assert.ok(app.includes("navigateWorkspace('knowledge')"));
