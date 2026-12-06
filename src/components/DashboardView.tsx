@@ -600,7 +600,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[10px] mt-0.5">Remessa bancária</div>
         </div>
 
-        <div onClick={() => onNavigateToFilter('group', 'completed')} data-indicator-tone="green" className="ft-indicator-card border rounded-xl p-3.5 shadow-xs cursor-pointer">
+        <div data-dashboard-window="status-finalized" onClick={() => onNavigateToFilter('group', 'completed')} data-indicator-tone="green" className="ft-indicator-card border rounded-xl p-3.5 shadow-xs cursor-pointer">
           <div className="ft-indicator-label text-xs font-semibold">Finalizados</div>
           <div className="ft-indicator-value text-xl font-bold mt-1">{finalizadosCount}</div>
           <div className="text-[10px] mt-0.5">Antes da remessa ao Arquivo</div>
@@ -835,7 +835,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div></>;
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
-      <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
+      {section!=='integrated'&&<DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>}
       {section==='integrated'?<>
 <section id="ops-section-flow" className="ops-integrated-group" aria-label="Fluxo operacional"><h2 className="ops-integrated-title">Fluxo operacional</h2>{dashboardBlock10()}{dashboardBlock11()}</section>
 <section id="ops-section-deadlines" className="ops-integrated-group" aria-label="Prazos e prioridades"><h2 className="ops-integrated-title">Prazos e prioridades</h2>{dashboardBlock4()}{dashboardBlock6()}{dashboardBlock9()}</section>
