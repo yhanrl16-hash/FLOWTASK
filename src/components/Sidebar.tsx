@@ -3,7 +3,8 @@ import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import React from 'react';
 import {DEFAULT_NAV,DEFAULT_DOCK,primaryNavigationId,primaryNavigationOrder,type PrimaryNavId,type NavigationPrefs} from '../utils/navigationStudio';
 import {FilePenLine,FileText,Star,PanelLeftClose,PanelLeftOpen} from 'lucide-react';
-import {navigationProcessLists,navigationGroupCount} from '../utils/navigationGroupCounts';
+import {navigationGroupCount} from '../utils/navigationGroupCounts';
+import {stageDockLists} from '../utils/stageDockRouting';
 import {
   Plus, Search,
   LayoutDashboard,
@@ -229,8 +230,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const active=primaryNavigationId(currentView);
   const catalog=getPrimaryNavigationItems();
   const ordered=primaryNavigationOrder(preferences.order.main??order.main).map(id=>catalog.find(i=>i.id===id)!);
-  const processLists=React.useMemo(()=>processDataReady&&preferences.showCounts?navigationProcessLists(tasks,stages,currentUser.name,now,clockReady):{},[processDataReady,preferences.showCounts,tasks,stages,currentUser.name,now,clockReady]);
-  const correctionAlert=processDataReady&&navigationGroupCount(['correction'],navigationProcessLists(tasks,stages,currentUser.name,now,clockReady))!>0;
+  const processLists=React.useMemo(()=>processDataReady?stageDockLists(tasks,stages):{},[processDataReady,tasks,stages]);
+  const correctionAlert=processDataReady&&(navigationGroupCount(['correction'],processLists)??0)>0;
   const items=ordered.map(item=>{
     const count=item.countIds?navigationGroupCount(item.countIds,processLists):undefined;
     const hasCount=processDataReady&&preferences.showCounts&&count!==undefined&&(!preferences.hideZero||count>0);
