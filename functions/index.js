@@ -325,3 +325,5 @@ Object.assign(exports, require("./googleCalendarOAuth"));
 
 // Gemini: callable exclusivo do assistente; sem acesso aos processos.
 Object.assign(exports, require("./assistantGemini"));
+
+Object.assign(exports, require('./pexelsWallpapers'));
