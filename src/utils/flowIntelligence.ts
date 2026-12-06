@@ -8,6 +8,7 @@ import {approvalNavigationBucket} from './approvalNavigation';
 import {findDuplicateReviewPairs} from './processDuplicateReview';
 import {auditRefundOrigin} from './financialSourceReconciliation';
 import {buildReportOperationalMetrics} from './reportOperationalMetrics';
+import {hasScheduledPaymentDate} from './paymentEntries';
 
 export type RiskKind='sla'|'inspection'|'payment'|'pending'|'stalled'|'integrity'|'financial'|'duplicate';
 export type RiskLevel='critical'|'high'|'moderate';
@@ -33,7 +34,7 @@ export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[
   else if(inspection==='ausente'||inspection==='invalida')add(task.id,'inspection','high','Data de vistoria ausente ou inválida.');
   const deadline=resolveAutomaticProcessPriority(task,stages,now);
   if(deadline.daysRemaining!==null&&deadline.daysRemaining<=7){
-   if(deadline.source==='pagamento')add(task.id,'payment',deadline.daysRemaining<=0?'critical':'high',deadline.reason);
+   if(deadline.source==='pagamento'&&!hasScheduledPaymentDate(task))add(task.id,'payment',deadline.daysRemaining<=0?'critical':'high',deadline.reason);
    if(deadline.source==='vistoria'&&inspection==='valida')add(task.id,'inspection','high',deadline.reason);
   }
   const pending=activePending(task,stages);

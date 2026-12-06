@@ -1,9 +1,10 @@
 import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
 import {InlinePaymentNumber} from './InlinePaymentNumber';
 import {processPaymentSources,type PaymentSourceRow} from '../utils/processPaymentSources';
+import {planPaymentReferenceSave} from '../utils/paymentReferenceReplication';
 import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
-import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries} from '../utils/paymentEntries';
+import {summarizePaymentEntries,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries} from '../utils/paymentEntries';
 import {formatBRL} from '../utils/processCalculations';
 const money=(c:number)=>formatBRL(c/100);
 const day=(d:string)=>d?d.split('-').reverse().join('/'):'Não informada';
@@ -89,10 +90,10 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   const entry:ProcessPaymentEntry=current
    ?{...current,processNumber:number,updatedAt:new Date().toISOString(),updatedBy:actor}
    :{id:crypto.randomUUID(),sourceId:source!.id,parcel:source!.parcel,purpose:source!.purpose,amountCents:source!.amountCents,plannedDate:source!.dueDate,processNumber:number,status:'programado',paidDate:'',proof:'',updatedAt:new Date().toISOString(),updatedBy:actor};
-  const issue=validatePaymentEntry(entry,records);
-  if(issue){setError(issue);return false;}
+  const plan=planPaymentReferenceSave(records,sources,entry,!existing,()=>crypto.randomUUID());
+  if(plan.error){setError(plan.error);return false;}
   setBusy(true);setError('');setNotice('');
-  try{const ok=await onSave([...records.filter(r=>r.id!==entry.id),entry]);if(ok)setNotice('Número do processo salvo.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
+  try{const ok=await onSave(plan.entries);if(ok)setNotice(plan.replicated?'Número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Número do processo salvo somente nesta parcela.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
  };
  const save=async()=>{
  if(!draft||!onSave||busy)return;
@@ -101,9 +102,9 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const entry={...draft,...(sourceId?{sourceId}:{}),amountCents:/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN,paidDate:draft.status==='pago'?draft.paidDate:'',proof:draft.status==='pago'?draft.proof.trim():'',updatedBy:actor,updatedAt:new Date().toISOString()};
  const source=sources.find(s=>s.id===sourceId);
  if(sourceId&&(!source||entry.status!=='cancelado'&&allocated(sourceId,entry.id)+entry.amountCents>source.amountCents)){setError('O valor ultrapassa o saldo da parcela de origem ou o cronograma mudou.');return;}
- const issue=validatePaymentEntry(entry,records);if(issue){setError(issue);return;}
+ const plan=planPaymentReferenceSave(records,sources,entry,!records.some(r=>r.id===entry.id)&&Boolean(sourceId),()=>crypto.randomUUID());if(plan.error){setError(plan.error);return;}
  setBusy(true);setError('');
- try{if(await onSave([...records.filter(r=>r.id!==entry.id),entry])){setDraft(null);setNotice('Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
+ try{if(await onSave(plan.entries)){setDraft(null);setNotice(plan.replicated?'Registro salvo e número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
  };
  const groups=summarizePaymentEntries(records);
  const total=groups.reduce((sum,g)=>sum+g.totalCents,0),paid=groups.reduce((sum,g)=>sum+g.paidCents,0);
@@ -173,7 +174,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <td className="p-2">{recordNumber(r)}</td><td className="p-2">{recordStatus(r)}</td><td className="p-2">{actions(undefined,r)}</td>
  </tr>)}
  </tbody></table></div>}
- {onSave&&!!sources.length&&<p className="text-xs">Clique no número ou em + Informar número para editar diretamente, mesmo sem vencimento. O vínculo integral não confirma pagamento nem cria uma data prevista. Use o menu de ações para vínculos parciais.</p>}
+ {onSave&&!!sources.length&&<p className="text-xs">Ao informar o primeiro número em uma parcela sem vínculo, ele é replicado nas demais parcelas ainda sem vínculo ou número cadastrado. Alterações posteriores são individuais. Datas e valores de cada parcela são preservados; confirmação por data não substitui quitação. Use o menu de ações para vínculos parciais.</p>}
  {draft&&onSave&&<div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
  {([['Parcela','parcel'],['Finalidade','purpose'],['Número do processo de pagamento','processNumber'],['Data prevista','plannedDate']] as const).map(([label,key])=><label key={key}>{label}<input className={field} type={key==='plannedDate'?'date':'text'} value={draft[key]} readOnly={!!sourceId&&key==='parcel'} list={key==='purpose'?'payment-purpose-options':undefined} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
  <datalist id="payment-purpose-options">{['Provisionado','Aditivo','Indenização','Honorários','IPTU','Custas','Restituição do requerente'].map(p=><option key={p} value={p}/>)}</datalist>

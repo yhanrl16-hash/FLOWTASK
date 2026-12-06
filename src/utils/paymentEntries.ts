@@ -22,6 +22,24 @@ export function summarizeOperationalPaymentEntries(entries:readonly ProcessPayme
  }
  return {confirmedByDateCents,awaitingCents};
 }
+/** Data válida já programada: retirar somente alerta redundante da Central.
+ * Não comprova liquidação nem substitui número/comprovante; prioridade de entrega permanece independente. */
+export function hasScheduledPaymentDate(task:ProcessTask):boolean{
+ const entries=task.paymentEntries||[];
+ if(entries.some(e=>e.status!=='cancelado'&&(validPaymentDay(e.plannedDate)||e.status==='pago'&&validPaymentDay(e.paidDate))))return true;
+ const allocations=resolvePaymentAllocations(task);
+ if((['iptu','costs','provisioned'] as const).some(key=>{
+  const linked=entries.some(e=>key==='provisioned'?/^refund:\d+$/.test(e.sourceId||''):e.sourceId===key);
+  return !linked&&validPaymentDay(allocations[key]?.paymentDate||'');
+ }))return true;
+ if(task.category==='Acordo Jurídico'){
+  const agreement=task.agreementData;
+  const first=agreement?.applicantInstallments?.find(r=>r.number===1)||agreement?.applicantInstallments?.[0];
+  return !entries.some(e=>e.sourceId==='applicant:1')&&validPaymentDay(agreement?.firstDueDate||first?.dueDate||'');
+ }
+ return !entries.some(e=>e.sourceId==='refund:1')&&validPaymentDay(task.adminCancellationData?.refundFirstDueDate||'');
+}
+
 /** A process qualifies only with both data points on the same saved payment.
  * A financial routing, stage, computed due date or hasPayment flag is not evidence.
  * Existing linked records take precedence over their legacy projected allocation. */
