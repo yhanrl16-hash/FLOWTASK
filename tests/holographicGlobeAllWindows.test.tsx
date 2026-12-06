@@ -12,11 +12,13 @@ assert.match(compact,/class="ft-window-globe /,'O globo usa espaço próprio no 
 assert.match(compact,/<svg/,'Janelas comuns usam globo SVG');
 assert.doesNotMatch(compact,/<video/,'Não carregar vídeo por janela');
 assert.match(prominent,/ft-window-globe-prominent/,'Processo possui globo em destaque');
-assert.match(prominent,/<video/,'Animação original é mantida na visualização');
-assert.match(prominent,/flowtask-globo-rede-neural-loop\.webm/);
-assert.match(prominent,/flowtask-globo-rede-neural-loop\.mp4/);
-assert.match(prominent,/muted=""/);
-assert.match(prominent,/loop=""/);
+assert.match(prominent,/<canvas/,'Globo detalhado é renderizado primeiro');
+assert.doesNotMatch(prominent,/<video/,'Não decodificar vídeo junto com Canvas');
+const fallback=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
+assert.match(fallback,/modelUnavailable && !videoUnavailable && <video/);
+assert.match(fallback,/flowtask-globo-rede-neural-loop\.webm/);
+assert.match(fallback,/flowtask-globo-rede-neural-loop\.mp4/);
+assert.match(fallback,/autoPlay[\s\S]*?loop[\s\S]*?muted[\s\S]*?playsInline/);
 
 const multiple=renderToStaticMarkup(<><HoloGlobe svgOnly size={80}/><HoloGlobe svgOnly size={80}/></>);
 const gradients=Array.from(multiple.matchAll(/<radialGradient id="([^"]+-globeAtmosphere)"/g),m=>m[1]);
