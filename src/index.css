@@ -4412,8 +4412,7 @@ dialog.ft-identity-viewport-dialog::backdrop {
  width:100%;max-width:none;color:#f1f5f9;
 }
 .flowtask-app .flowtask-process .ft-process-unified-surface
- :is(section,article,div,fieldset):is(.rounded-lg,.rounded-xl,.rounded-2xl):is(.border,.border-slate-200,.border-slate-300,[class*="border-slate-500/"])
- :not(.ft-keep-white):not(.ft-light-surface):not(.ft-color-note):not([role="alert"]):not([role="status"]):not([role="dialog"]):not([role="dialog"] *):not(.ft-light-surface *):not(.ft-keep-white *):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-green"]):not([class*="bg-indigo"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-blue"]):not([class*="bg-sky"]):not([class*="bg-violet"]):not([class*="bg-purple"]):not(.ft-command-feed-entry):not(.ft-command-pending-row):not(.ft-command-document-row) {
+ :is(section,article,div,fieldset):is(.rounded-lg,.rounded-xl,.rounded-2xl):is(.border,.border-slate-200,.border-slate-300,[class*="border-slate-500/"]):not(.ft-keep-white):not(.ft-light-surface):not(.ft-color-note):not([role="alert"]):not([role="status"]):not([role="dialog"]):not([role="dialog"] *):not(.ft-light-surface *):not(.ft-keep-white *):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-green"]):not([class*="bg-indigo"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-blue"]):not([class*="bg-sky"]):not([class*="bg-violet"]):not([class*="bg-purple"]):not(.ft-command-feed-entry):not(.ft-command-pending-row):not(.ft-command-document-row) {
  background:var(--process-panel-bg)!important;
  border-color:var(--process-panel-border)!important;
  border-radius:12px;

@@ -1717,7 +1717,9 @@ export function App() {
     try{
       const committed=await saveSharedProcess(updatedTask,true,currentUser.name,baseline,{stages});
       if(!committed)return false;
+      remoteBaseline.current.set(committed.id,JSON.stringify(committed));
       setTasks(previous=>previous.map(item=>item.id===committed.id?committed:item));
+      setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
       return JSON.stringify(committed.paymentEntries||[])===JSON.stringify(updatedTask.paymentEntries||[]);
     }catch(error){console.error('Falha no salvamento de pagamentos',error);return false;}
   };
