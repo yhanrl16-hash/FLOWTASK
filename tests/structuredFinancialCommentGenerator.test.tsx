@@ -155,3 +155,34 @@ const selector=renderToStaticMarkup(<CommentGeneratorView userId="test-struct" t
 assert.match(selector,/Sem processo — preenchimento independente/);
 assert.match(selector,/Formulário estruturado do comentário/,'O modo independente deve aparecer por padrão para usuários novos');
 console.log('11 modelos RTF + IPTU/LIXO: campos isolados, sem vínculo, extenso, datas, parcelas, soma e segurança OK.');
+
+ // A base de R$ 477,53 é integralmente destinada a encargos.
+ // Custas de origem são R$ 980,26, mas somente R$ 183,88 estão programados.
+ const zeroRefundTask={...grossTask,id:'zero-refund-fixture',
+ clientName:'CLIENTE FICTÍCIO',quadra:'15',lote:'57',loteamento:'EMPREENDIMENTO EXEMPLO',
+ distratoData:{paidPrincipalAmount:955.06,contractInterestAmount:0,monetaryCorrectionAmount:0,additionAmount:0,discountAmount:0,assignmentOfRightsAmount:0,totalPaidAmount:955.06,retentionPercentage:50,calculatedRetentionAmount:477.53,outstandingIptuAmount:293.65,outstandingSaleCostsAmount:980.26,totalToReceive:0},
+ adminCancellationData:{refundBaseAmount:477.53,iptuPendingAmount:293.65,legacyIptuConfirmed:true,cartorioCostsAmount:980.26,refundInstallmentsCount:3,refundInstallmentAmount:100,refundFirstDueDate:'2027-03-05'},
+ paymentAllocations:{iptu:{amount:293.65,paymentDate:'2026-12-09',paymentProcessNumber:''},costs:{amount:183.88,paymentDate:'2027-01-11',paymentProcessNumber:''},provisioned:{amount:0,paymentDate:'',paymentProcessNumber:''}}
+ } as unknown as ProcessTask;
+ const zeroBefore=JSON.stringify(zeroRefundTask);
+ const zeroDistribution=structuredProcessCommentValues(zeroRefundTask,'unilateral_with');
+ assert.equal(zeroDistribution.admZeroRefund,true);
+ assert.equal(zeroDistribution.fields['VALOR TOTAL'],'477,53');
+ assert.equal(zeroDistribution.fields['QUANTIDADE'],'2');
+ assert.equal(zeroDistribution.fields['QUANTIDADE POR EXTENSO'],'DOIS');
+ assert.equal(zeroDistribution.fields['DESCRIÇÃO DAS PARCELAS'],'PARC. 1: 09/12/2026 DE R$ 293,65 - PARC. 2: 11/01/2027 DE R$ 183,88');
+ assert.equal(zeroDistribution.fields['PARCELAS DESTINADAS AO TITULAR'],'R$ 0,00');
+ assert.match(zeroDistribution.fields['PARCELAS DESTINADAS AO IPTU/TAXAS'],/CUSTAS: R\$ 183,88/);
+ assert.deepEqual(zeroDistribution.installments?.map(p=>[p.purpose,p.amount]),[['IPTU / Taxas','293,65'],['Custas','183,88']]);
+ const zeroPreview=buildCompactStructuredComment({template:structuredCommentTemplate('unilateral_with'),automatic:{...zeroDistribution.fields,'ANO/PERÍODO':'2026'},installments:zeroDistribution.installments});
+ assert.equal(zeroPreview.issues.length,0);
+ assert.ok(!zeroPreview.missing.includes('PARCELAS DESTINADAS AO TITULAR'));
+ assert.match(zeroPreview.text,/SEM RESTITUIÇÃO AO TITULAR/);
+ assert.doesNotMatch(zeroPreview.text,/A SER RESTITUÍDO APÓS SOLICITAÇÃO DO CLIENTE/);
+ const zeroBank=buildStructuredComment({template:structuredCommentTemplate('refund_with'),automatic:{...zeroDistribution.fields,'ANO/PERÍODO':'2026'},installments:zeroDistribution.installments});
+ assert.ok(!zeroBank.missing.includes('DADOS BANCÁRIOS'));
+ assert.doesNotMatch(zeroBank.text,/ATRAVÉS DE TRANSFERÊNCIA BANCÁRIA/);
+ const zeroHtml=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="unilateral_with" modelLabel="TESTE" userId="test-zero" task={zeroRefundTask}/>);
+ assert.match(zeroHtml,/Parcelas sincronizadas com o Cancelamento ADM/);
+ assert.doesNotMatch(zeroHtml,/>\+ Adicionar parcela<\/button>/);
+ assert.equal(JSON.stringify(zeroRefundTask),zeroBefore);

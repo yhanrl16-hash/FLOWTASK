@@ -33,11 +33,14 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
  const allKeys=groups.flatMap(group=>group.keys);
  const automatic:ReturnType<typeof structuredProcessCommentValues>=task?structuredProcessCommentValues(task,model):{fields:{}};
  const processValues=automatic.fields;
+ const admLocked=automatic.admZeroRefund===true;
+ const admFields=['VALOR TOTAL','VALOR POR EXTENSO','QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','PARCELAS DESTINADAS AO IPTU/TAXAS','PARCELAS DESTINADAS AO TITULAR'];
+ const effectiveEdits=admLocked?Object.fromEntries(Object.entries(edits).filter(([key])=>!admFields.includes(key))):edits;
  const usesInstallments=allKeys.includes('DESCRIÇÃO DAS PARCELAS');
- const rows=usesInstallments?(manualRows||installments.length?installments:automatic.installments||[]).map((row,index)=>({...row,number:row.number??index+1})):[];
- const effectiveAutomatic=manualRows&&!rows.length?{...processValues,'QUANTIDADE':'','QUANTIDADE POR EXTENSO':'','DESCRIÇÃO DAS PARCELAS':''}:processValues;
- const preview=buildCompactStructuredComment({template,automatic:effectiveAutomatic,edits,installments:rows});
- const complete=Boolean(preview.text.trim()&&preview.missing.length===0&&preview.issues.length===0);
+ const rows=usesInstallments?(admLocked?automatic.installments||[]:manualRows||installments.length?installments:automatic.installments||[]).map((row,index)=>({...row,number:row.number??index+1})):[];
+ const effectiveAutomatic=!admLocked&&manualRows&&!rows.length?{...processValues,'QUANTIDADE':'','QUANTIDADE POR EXTENSO':'','DESCRIÇÃO DAS PARCELAS':''}:processValues;
+ const preview=buildCompactStructuredComment({template,automatic:effectiveAutomatic,edits:effectiveEdits,installments:rows});
+ const complete=Boolean((!admLocked||rows.length>0)&&preview.text.trim()&&preview.missing.length===0&&preview.issues.length===0);
  const clearFeedback=()=>{setFeedback('');setError('');};
  const change=(key:string,value:string)=>{setEdits(old=>({...old,[key]:value}));clearFeedback();};
  const updateRows=(next:StructuredInstallment[])=>{setManualRows(true);setInstallments(next);clearFeedback();};
@@ -68,10 +71,11 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
   }catch(e){setError('Falha ao salvar: '+(e instanceof Error?e.message:String(e)));}
  };
  const computed=(key:string)=>
+  (admLocked&&admFields.includes(key))||
   (key==='VALOR POR EXTENSO'&&allKeys.includes('VALOR TOTAL'))||
   (key==='QUANTIDADE POR EXTENSO'&&(allKeys.includes('QUANTIDADE')||rows.length>0))||
   (rows.length>0&&['DESCRIÇÃO DAS PARCELAS','QUANTIDADE'].includes(key));
- const fieldValue=(key:string)=>computed(key)?preview.fields[key]||'':Object.hasOwn(edits,key)?edits[key]:key==='paymentDate'?effectiveAutomatic[key]||'':preview.fields[key]||'';
+ const fieldValue=(key:string)=>computed(key)?preview.fields[key]||'':Object.hasOwn(effectiveEdits,key)?effectiveEdits[key]:key==='paymentDate'?effectiveAutomatic[key]||'':preview.fields[key]||'';
  const field=(key:string,groupIndex:number,index:number)=>{
   const id='ft-structured-'+groupIndex+'-'+index;
   const label=structuredCommentFieldLabel(key);
@@ -123,17 +127,18 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
       {group.name==='Parcelas e destinações'&&usesInstallments&&<section aria-label="Parcelas individuais do comentário" className="min-w-0 space-y-1.5">
        <div className="flex flex-wrap items-center justify-between gap-1">
         <h4 className="text-xs font-bold">Parcelas individuais — valor e vencimento</h4>
-        <button type="button" onClick={addInstallment} className={action+' bg-indigo-700 text-white'}>+ Adicionar parcela</button>
+        {!admLocked&&<button type="button" onClick={addInstallment} className={action+' bg-indigo-700 text-white'}>+ Adicionar parcela</button>}
        </div>
+       {admLocked&&<p className="text-xs font-semibold">Parcelas sincronizadas com o Cancelamento ADM. Restituição ao titular: R$ 0,00. Altere valores e datas na origem.</p>}
        {rows.length>0&&<div className="overflow-x-auto rounded-md border border-slate-300">
         <table className="w-full min-w-[370px] text-left text-xs">
          <thead><tr className="border-b border-slate-300 text-[10px] uppercase"><th scope="col" className="p-1.5">Nº</th><th scope="col" className="p-1.5">Destinação</th><th scope="col" className="p-1.5">Vencimento</th><th scope="col" className="p-1.5 text-right">Valor (R$)</th><th scope="col" className="p-1"><span className="sr-only">Ações</span></th></tr></thead>
          <tbody>{rows.map((row,index)=><tr key={row.id} className="border-b border-slate-200 last:border-0">
           <td className="p-1.5 tabular-nums">{String(row.number??index+1).padStart(2,'0')}</td>
           <td className="p-1.5 text-[11px]">{row.purpose||'—'}</td>
-          <td className="min-w-[112px] p-1"><input aria-label={'Vencimento da parcela '+(row.number??index+1)} type="date" value={row.dueDate} onChange={event=>changeInstallment(row.id,'dueDate',event.target.value)} className={inputClass}/></td>
-          <td className="min-w-[90px] p-1"><input aria-label={'Valor da parcela '+(row.number??index+1)} inputMode="decimal" value={row.amount} onChange={event=>changeInstallment(row.id,'amount',event.target.value)} className={inputClass+' text-right tabular-nums'}/></td>
-          <td className="p-1"><button type="button" aria-label={'Remover parcela '+(row.number??index+1)} title="Remover parcela" onClick={()=>removeInstallment(row.id)} className="rounded border border-slate-400 px-2 py-1 text-xs text-rose-600">×</button></td>
+          <td className="min-w-[112px] p-1"><input aria-label={'Vencimento da parcela '+(row.number??index+1)} type="date" readOnly={admLocked} value={row.dueDate} onChange={event=>changeInstallment(row.id,'dueDate',event.target.value)} className={inputClass}/></td>
+          <td className="min-w-[90px] p-1"><input aria-label={'Valor da parcela '+(row.number??index+1)} inputMode="decimal" readOnly={admLocked} value={row.amount} onChange={event=>changeInstallment(row.id,'amount',event.target.value)} className={inputClass+' text-right tabular-nums'}/></td>
+          <td className="p-1"><button type="button" aria-label={'Remover parcela '+(row.number??index+1)} title="Remover parcela" disabled={admLocked} onClick={()=>removeInstallment(row.id)} className="rounded border border-slate-400 px-2 py-1 text-xs text-rose-600">×</button></td>
          </tr>)}</tbody>
         </table>
        </div>}
