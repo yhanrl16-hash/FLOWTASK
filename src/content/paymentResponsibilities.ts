@@ -64,3 +64,26 @@ export function groupPaymentResponsibilities(rows:readonly PaymentResponsibility
  }
  return [...groups.values()];
 }
+
+/** Case/accent-insensitive substring search. * and % match any number of
+ * characters; ? and _ match exactly one. DP avoids interpreting user input
+ * as a regular expression or suffering regex backtracking on repeated stars. */
+export function matchesFinanceSearch(value:string,query:string):boolean{
+ const normalized=normalizeFinanceSearch(query);
+ const text=normalizeFinanceSearch(value);
+ if(!normalized)return true;
+ if(!/[*%?_]/.test(normalized))return text.includes(normalized);
+ const pattern=Array.from(('*'+normalized+'*').replace(/[*%]+/g,'*').replace(/_/g,'?'));
+ let previous=new Uint8Array(pattern.length+1);
+ previous[0]=1;
+ for(let j=1;j<=pattern.length;j++)previous[j]=pattern[j-1]==='*'?previous[j-1]:0;
+ for(const character of text){
+  const next=new Uint8Array(pattern.length+1);
+  for(let j=1;j<=pattern.length;j++){
+   const token=pattern[j-1];
+   next[j]=token==='*'?(next[j-1]||previous[j]):(token==='?'||token===character)?previous[j-1]:0;
+  }
+  previous=next;
+ }
+ return previous[pattern.length]===1;
+}
