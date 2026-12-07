@@ -8,6 +8,7 @@ import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
 import {summarizePaymentEntries,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries,paymentRowState,paymentSourceRowState,paymentDisplayTotals} from '../utils/paymentEntries';
 import {formatBRL} from '../utils/processCalculations';
+import {paymentBudget,paymentBudgetIssue,paymentDeletionIssue} from '../utils/paymentBudget';
 const money=(c:number)=>formatBRL(c/100);
 const day=(d:string)=>d?d.split('-').reverse().join('/'):'Não informada';
 const field='w-full rounded border border-slate-400 p-2 text-sm';
@@ -78,6 +79,8 @@ function PaymentCommentSelector({task}:{task:ProcessTask}){
 export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;actor:string;onSave?:(entries:ProcessPaymentEntry[])=>Promise<boolean>}){
  const records=task.paymentEntries||[];
  const sources=processPaymentSources(task);
+ const budget=paymentBudget(sources,records);
+ const checkedSave=async(entries:ProcessPaymentEntry[])=>{const issue=paymentDeletionIssue(records,entries)||paymentBudgetIssue(sources,records,entries);if(issue){setError(issue);return false;}return onSave?onSave(entries):false;};
  const agreement=task.agreementData;
  const [sourceId,setSourceId]=useState('');
  const [cascadeDates,setCascadeDates]=useState(true);
@@ -99,7 +102,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   const plan=planPaymentReferenceSave(records,sources,entry,true,()=>crypto.randomUUID());
   if(plan.error){setError(plan.error);return false;}
   setBusy(true);setError('');setNotice('');
-  try{const ok=await onSave(plan.entries);if(ok)setNotice(plan.replicated?'Número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Número do processo salvo somente nesta parcela.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
+  try{const ok=await checkedSave(plan.entries);if(ok)setNotice(plan.replicated?'Número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Número do processo salvo somente nesta parcela.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
  };
  const saveInlineField=async(r:ProcessPaymentEntry,value:string,kind:'date'|'notes')=>{
   if(!onSave||busy||draft||bulk)return false;
@@ -110,13 +113,13 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   if(plan.error){setError(plan.error);return false;}
   if(!plan.changed)return true;
   setBusy(true);setError('');setNotice('');
-  try{const ok=await onSave(plan.entries);if(ok)setNotice(kind==='date'?'Data atualizada em '+plan.changed+' pagamento(s).':'Observação salva.');else setError('Salvamento não confirmado.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
+  try{const ok=await checkedSave(plan.entries);if(ok)setNotice(kind==='date'?'Data atualizada em '+plan.changed+' pagamento(s).':'Observação salva.');else setError(old=>old||'Salvamento não confirmado.');return ok;}catch{setError('Falha ao salvar.');return false;}finally{setBusy(false);}
  };
  const save=async()=>{
  if(!draft||!onSave||busy)return;
  if(baseline!==JSON.stringify(records)){setError('Registros alterados em outra sessão. Reabra a edição.');return;}
  const raw=amount.trim().replace(',','.');
- const entry={...draft,...(sourceId?{sourceId}:{}),amountCents:/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN,paidDate:draft.status==='pago'?draft.paidDate:'',proof:draft.status==='pago'?draft.proof.trim():'',updatedBy:actor,updatedAt:new Date().toISOString()};
+ const entry={...draft,sourceId:sourceId||undefined,amountCents:/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN,paidDate:draft.status==='pago'?draft.paidDate:'',proof:draft.status==='pago'?draft.proof.trim():'',updatedBy:actor,updatedAt:new Date().toISOString()};
  const source=sources.find(s=>s.id===sourceId);
  if(sourceId&&(!source||entry.status!=='cancelado'&&allocated(sourceId,entry.id)+entry.amountCents>source.amountCents)){setError('O valor ultrapassa o saldo da parcela de origem ou o cronograma mudou.');return;}
  const plan=planPaymentReferenceSave(records,sources,entry,Boolean(sourceId),()=>crypto.randomUUID());if(plan.error){setError(plan.error);return;}
@@ -125,7 +128,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const datePlan=dateChanged?planPaymentDateChange(plan.entries,sources,entry.id,entry.plannedDate,cascadeDates,actor,entry.updatedAt):null;
  if(datePlan?.error){setError(datePlan.error);return;}
  setBusy(true);setError('');
- try{if(await onSave(datePlan?.entries||plan.entries)){setDraft(null);setNotice(plan.replicated?'Registro salvo e número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
+ try{if(await checkedSave(datePlan?.entries||plan.entries)){setDraft(null);setNotice(plan.replicated?'Registro salvo e número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
  };
  const applyBulk=async()=>{
   if(!bulk||!onSave||busy||draft)return;
@@ -134,7 +137,13 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   if(plan.error){setError(plan.error);return;}
   if(!plan.replicated){setBulk(null);setNotice('Os números selecionados já estão atualizados.');return;}
   setBusy(true);setError('');setNotice('');
-  try{if(await onSave(plan.entries)){setBulk(null);setNotice('Número replicado em '+plan.replicated+' parcela(s).');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
+  try{if(await checkedSave(plan.entries)){setBulk(null);setNotice('Número replicado em '+plan.replicated+' parcela(s).');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
+ };
+ const remove=async(r:ProcessPaymentEntry)=>{
+  if(!onSave||busy||draft||bulk||r.status==='pago')return;
+  if(!window.confirm('Excluir o registro da parcela '+r.parcel+' — '+r.purpose+' ('+money(r.amountCents)+')? O lançamento de origem será preservado. A exclusão ficará registrada na auditoria.'))return;
+  setBusy(true);setError('');setNotice('');
+  try{if(await checkedSave(records.filter(e=>e.id!==r.id)))setNotice('Registro excluído. Saldo recalculado.');else setError(old=>old||'Exclusão não confirmada. Confira a conexão e os dados do processo.');}catch(e){setError(e instanceof Error?e.message:'Falha ao excluir.');}finally{setBusy(false);}
  };
  const groups=summarizePaymentEntries(records);
  const total=groups.reduce((sum,g)=>sum+g.totalCents,0);
@@ -152,7 +161,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   {s&&r.plannedDate!==s.dueDate&&<div className="text-xs">Vencimento original: {day(s.dueDate)}</div>}
  </>;
  const recordNotes=(r:ProcessPaymentEntry)=>onSave&&r.status!=='cancelado'?<InlinePaymentField key={r.id+':notes'} kind="notes" label={'Observações do pagamento — parcela '+r.parcel} value={r.notes||''} disabled={busy||!!draft||!!bulk} onSave={v=>saveInlineField(r,v,'notes')}/>:<span className="whitespace-pre-wrap break-words">{r.notes||'—'}</span>;
- const editStatus=(r:ProcessPaymentEntry)=><>{recordStatus(r)}{onSave&&<button type="button" className="mt-1 block text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(r)}>Editar registro</button>}</>;
+ const editStatus=(r:ProcessPaymentEntry)=><>{recordStatus(r)}{onSave&&<button type="button" className="mt-1 block text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(r)}>Editar registro</button>}{onSave&&r.status!=='pago'&&<button type="button" className="mt-1 block text-xs text-rose-400 underline" disabled={busy||!!draft||!!bulk} onClick={()=>void remove(r)}>Excluir parcela</button>}</>;
  const partialLink=(s:PaymentSourceRow)=>onSave&&allocated(s.id)<s.amountCents?<button type="button" className="mt-1 block text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(undefined,s)}>Vincular parcial</button>:null;
  const sourceNumber=(s:PaymentSourceRow)=>(onSave?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft||!!bulk} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
  const advancedEditor=draft&&onSave?<tr className="border-t"><td colSpan={8}><div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
@@ -174,6 +183,8 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <div>Dos quais, por data: <strong>{money(operational.confirmedByDateCents)}</strong></div>
   <div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div>
  </div>
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded border border-slate-500 p-2 text-xs"><div>Limite financeiro das parcelas de origem: <strong>{money(budget.limitCents)}</strong></div><div>Saldo disponível para vincular: <strong>{money(budget.remainingCents)}</strong></div><div>Excedente: <strong className={budget.excessCents?'text-rose-400':''}>{money(budget.excessCents)}</strong></div></div>
+ {budget.excessCents>0&&<p role="alert" className="text-rose-400 text-xs font-semibold">A soma excede o valor do processo. Reduza ou exclua lançamentos antes de adicionar valores. Os registros atuais não foram alterados automaticamente.</p>}
  <p className="text-xs">Pago (baixas) inclui quitações registradas e confirmações automáticas por data, sem dupla contagem. Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
  <PaymentCommentSelector key={task.id} task={task}/>
  {bulk&&onSave&&<section aria-label="Replicação de número de pagamento" className="rounded-xl border p-3 space-y-2">
