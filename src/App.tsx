@@ -1882,7 +1882,7 @@ export function App() {
     if(excess.increased&&!window.confirm('O lançamento aumenta o excedente financeiro. Excedente total: '+(excess.totalExcessCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+'. Confirmar salvamento dos textos e do pagamento?'))return false;
     const batch=appendGeneratedCommentBatch(current,entries,currentUser,at,batchId);
     const candidate={...batch,paymentEntries:plan.entries,auditLogs:[{id:'audit-payment-'+batchId,taskId,processNumber:current.processNumber,timestamp:at,user:currentUser.name,action:plan.created?'Pagamento registrado pelo gerador de comentários':'Pagamento existente conferido pelo gerador de comentários',details:'Registro: '+plan.entryId+'; valor e referência preservados em caso de coincidência.'},...(batch.auditLogs||[])]};
-    const committed=await saveSharedProcess(candidate,true,currentUser.name,current,{stages});
+    const committed=await saveSharedProcess(candidate,true,currentUser.name,current,{stages,requireUnchangedPaymentEntries:true});
     if(!committed)throw Error('Salvamento não confirmado.');
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
     setTasks(previous=>previous.map(t=>t.id===committed.id&&!pendingProcessWrites.current.has(t.id)?committed:t));
