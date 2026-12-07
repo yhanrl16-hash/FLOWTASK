@@ -86,7 +86,7 @@ const cleanDate=(date:string)=>{
 
 /** Na Simulação, o total dos modelos de distrato é o saldo após retenção,
  * antes das destinações. Não mudar o conceito de provisionado nos demais consumidores. */
-export function structuredProcessCommentValues(task:ProcessTask,model:string):{fields:Record<string,string>;notice?:string;installments?:StructuredInstallment[]}{
+export function structuredProcessCommentValues(task:ProcessTask,model:string):{fields:Record<string,string>;notice?:string;installments?:StructuredInstallment[];admZeroRefund?:boolean}{
  const fields=financialCommentValues(task);
  if(!['unilateral_with','unilateral_without','refund_with','refund_without','amort_with','amort_without'].includes(model)||
   !['Distrato Unilateral','Distrato Bilateral'].includes(task.category))return {fields};
@@ -116,14 +116,30 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  const sources=processPaymentSources(task);
  const rows=summary.allocationRows;
  const parcels:{number:number;amountCents:number;date:string}[]=[];
+ // Valores programados no ADM são a distribuição do saldo, não os débitos brutos.
+ // Em saldo zero, aceitar a programação somente se fechar com o saldo e a prioridade IPTU/custas.
+ const iptuDebt=canonical?.iptu??d?.outstandingIptuAmount??rows.find(row=>row.number===1)?.amount;
+ const costsDebt=canonical?.costs??d?.outstandingSaleCostsAmount??rows.find(row=>row.number===2)?.amount;
+ const available=cents(gross);
+ const expectedIptu=finite(iptuDebt)?Math.min(available,cents(iptuDebt)):undefined;
+ const expectedCosts=expectedIptu!==undefined&&finite(costsDebt)?Math.min(available-expectedIptu,cents(costsDebt)):undefined;
+ const zeroRefund=summary.provisioned===0&&available>0&&expectedIptu!==undefined&&expectedCosts!==undefined&&expectedIptu+expectedCosts===available;
+ const admIptu=allocations.iptu?.amount,admCosts=allocations.costs?.amount;
+ const admAmountsMatch=zeroRefund&&(finite(admIptu)?cents(admIptu)===expectedIptu:expectedIptu===0)&&(finite(admCosts)?cents(admCosts)===expectedCosts:expectedCosts===0);
+ const admZeroRefund=zeroRefund&&(Boolean(canonical)||admAmountsMatch);
+ if(zeroRefund&&!admZeroRefund){
+  fields['QUANTIDADE']='';fields['QUANTIDADE POR EXTENSO']='';fields['DESCRIÇÃO DAS PARCELAS']='';
+  fields['PARCELAS DESTINADAS AO TITULAR']='R$ 0,00';
+  return {fields,notice:'Confira a distribuição do saldo no Cancelamento ADM. O IPTU deve ser priorizado e as custas limitadas ao restante; não há restituição ao titular.'};
+ }
  for(const [key,number] of [['iptu',1],['costs',2]] as const){
-  const amount=verified?verified[key]:rows.find(row=>row.number===number)?.amount;
+  const amount=admZeroRefund?(key==='iptu'?expectedIptu!:expectedCosts!)/100:verified?verified[key]:rows.find(row=>row.number===number)?.amount;
   if(finite(amount)&&cents(amount)>0)parcels.push({number,amountCents:cents(amount),date:allocations[key]?.paymentDate||''});
  }
  const refundSources=sources.filter(source=>source.id.startsWith('refund:'));
  const schedule=deriveProcessCommentSchedule(task);
  const grossMaintenance=schedule.allocationBreakdown&&schedule.source==='maintenance'&&schedule.totalCents===cents(gross)?task.installmentMaintenance:undefined;
- const savedRefunds=grossMaintenance?.rows?.filter(row=>row.number>=3)||[];
+ const savedRefunds=admZeroRefund?[]:grossMaintenance?.rows?.filter(row=>row.number>=3)||[];
  // Preservar a divisão da manutenção bruta quando ela fecha com a origem.
  // Vencimento só pode ser associado quando a parcela de pagamento coincide.
  if(savedRefunds.length){
@@ -136,7 +152,7 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
    const date=matches?(links.length?(dates.length===1?dates[0]:''):source.dueDate):'';
    parcels.push({number:row.number,amountCents:row.amountCents,date});
   }
- }else for(const [index,source] of refundSources.entries()){
+ }else if(!admZeroRefund)for(const [index,source] of refundSources.entries()){
   const links=(task.paymentEntries||[]).filter(entry=>entry.sourceId===source.id&&entry.status!=='cancelado');
   const dates=[...new Set(links.map(entry=>entry.plannedDate))];
   const date=links.length?(dates.length===1?dates[0]:''):source.dueDate;
@@ -151,6 +167,10 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  // Quando não há IPTU ou custas, a numeração começa em 1; quando há
  // destinações, conservar a identidade 1=IPTU, 2=custas e 3+=titular.
  const noCharges=!parcels.some(row=>row.number<=2);
+ if(admZeroRefund){
+  fields['PARCELAS DESTINADAS AO IPTU/TAXAS']=parcels.map(row=>(row.number===1?'IPTU/TAXAS':'CUSTAS')+': R$ '+money(row.amountCents/100)+(validPaymentDay(row.date)?' - DATA '+cleanDate(row.date):'')).join('; ');
+  fields['PARCELAS DESTINADAS AO TITULAR']='R$ 0,00';
+ }
  // O saldo destinado ao titular só é apresentado quando a distribuição
  // completa fecha; não reutilizar o bruto como restituição.
  if(!noCharges&&!fields['PARCELAS DESTINADAS AO TITULAR']){
@@ -166,7 +186,7 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
   purpose:noCharges?'Restituição':row.number===1?'IPTU / Taxas':row.number===2?'Custas':'Restituição',
   dueDate:validPaymentDay(row.date)?row.date:'',amount:money(row.amountCents/100)
  }));
- return {fields,installments,...(parcels.some(row=>!validPaymentDay(row.date))?{notice:'Há parcelas sem data cadastrada ou com datas de vínculos diferentes. Confira ou complete os vencimentos antes de utilizar o texto.'}:{})};
+ return {fields,installments,admZeroRefund,...(parcels.some(row=>!validPaymentDay(row.date))?{notice:'Há parcelas sem data cadastrada ou com datas de vínculos diferentes. Confira ou complete os vencimentos antes de utilizar o texto.'}:{})};
 }
 
 export function buildStructuredComment(input:{
@@ -223,7 +243,13 @@ export function buildStructuredComment(input:{
   if(formatted)values.paymentDate=formatted;
   else issues.push('Data de pagamento inválida: informe uma data no calendário.');
  }
- const result=renderFinancialComment(template,values);
+ // A restituição explicitamente zerada não pode prometer transferência ou
+ // exigir dados bancários de um pagamento que não existirá.
+ const zeroHolder=values['PARCELAS DESTINADAS AO TITULAR']?.trim()==='R$ 0,00';
+ const prepared=zeroHolder?template
+  .replace(/(SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\]),\s*A SER RESTITUÍDO APÓS SOLICITAÇÃO DO CLIENTE\./gi,'$1 (SEM RESTITUIÇÃO AO TITULAR).')
+  .replace(/(SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\]),\s*ATRAVÉS DE TRANSFERÊNCIA BANCÁRIA PARA \[DADOS BANCÁRIOS\] EM NOME DE \[NOME DO BENEFICIÁRIO\], INSCRITO NO CPF\/MF SOB O Nº \[CPF DO BENEFICIÁRIO\]\./gi,'$1 (SEM RESTITUIÇÃO AO TITULAR).'):template;
+ const result=renderFinancialComment(prepared,values);
  return {text:result.text,fields:values,missing:result.missing,issues};
 }
 
