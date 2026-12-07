@@ -49,8 +49,8 @@ console.log('Planilha integral: fontes reais, horários explícitos, etapas, dad
 
 const template=buildAllProcessesSpreadsheet([task,closed],stages,now);
 assert.deepEqual(template.headers,[...ADMIN_EXPORT_HEADERS]);
-assert.equal(template.headers.length,37);
-assert.ok(template.rows.every(row=>row.length===37));
+assert.equal(template.headers.length,39);
+assert.ok(template.rows.every(row=>row.length===39));
 const cell=(i:number,label:typeof ADMIN_EXPORT_HEADERS[number])=>template.rows[i][template.headers.indexOf(label)];
 assert.equal(cell(0,'CÓD. CLIENTE'),'0000123');
 assert.equal(cell(0,'VENDA'),'0004');
@@ -79,7 +79,7 @@ assert.equal(mapped.rows[0][mapped.headers.indexOf('CHAVE')],'OB0004');
 const reordered=buildAllProcessesSpreadsheet([task],stages,now,['VENDA','CÓD. CLIENTE','VENDA','desconhecido']);
 assert.deepEqual(reordered.headers.slice(0,2),['VENDA','CÓD. CLIENTE']);
 assert.deepEqual(reordered.rows[0].slice(0,2),['0004','0000123']);
-assert.equal(new Set(reordered.headers).size,37);
+assert.equal(new Set(reordered.headers).size,39);
 
 const legacyOrder=ADMIN_EXPORT_HEADERS.filter(header=>header!=='CCI');
 const migrated=buildAllProcessesSpreadsheet([task],stages,now,legacyOrder);
@@ -92,3 +92,22 @@ const municipalCci=buildAllProcessesSpreadsheet([{...task,customFields:{'Inscri�
 assert.equal(municipalCci.rows[0][8],'001234');
 const customOrder=buildAllProcessesSpreadsheet([task],stages,now,['CPF/CNPJ DO CLIENTE','VENDA']);
 assert.deepEqual(customOrder.headers.slice(0,3),['CPF/CNPJ DO CLIENTE','CCI','VENDA']);
+
+const refsTask={...task,processNumber:'00073744',paymentEntries:[
+ {id:'p1',processNumber:'006364',status:'programado',sourceId:'iptu'},
+ {id:'p2',processNumber:'006364',status:'pago',sourceId:'costs'},
+ {id:'p3',processNumber:'6447',status:'programado',sourceId:'refund:1'},
+ {id:'p4',processNumber:'9999',status:'cancelado',sourceId:'refund:2'}
+] as ProcessTask['paymentEntries'],paymentProcessNumber:'9999'};
+const refs=buildAllProcessesSpreadsheet([refsTask],stages,now,['PROCESSOS DE PGTO','Nº DO PROCESSO','VENDA']);
+assert.deepEqual(refs.headers.slice(0,3),['PROCESSOS DE PGTO','Nº DO PROCESSO','VENDA']);
+assert.deepEqual(refs.rows[0].slice(0,3),['006364 / 6447','00073744','0004']);
+assert.equal(cell(0,'PROCESSOS DE PGTO'),'');
+const tech=buildTechnicalProcessesSpreadsheet([refsTask],stages,now);
+assert.equal(tech.rows[0][tech.headers.indexOf('Número do processo')],'00073744');
+assert.equal(tech.rows[0][tech.headers.indexOf('Números dos processos de pagamento')],'006364 / 6447');
+const legacyRefs=buildAllProcessesSpreadsheet([{...task,paymentProcessNumber:'005473'}],stages,now);
+assert.equal(legacyRefs.rows[0][legacyRefs.headers.indexOf('PROCESSOS DE PGTO')],'005473');
+const oldHeaders=ADMIN_EXPORT_HEADERS.filter(h=>h!=='Nº DO PROCESSO'&&h!=='PROCESSOS DE PGTO');
+const oldOrder=buildAllProcessesSpreadsheet([task],stages,now,oldHeaders);
+assert.deepEqual(oldOrder.headers,[...oldHeaders,'Nº DO PROCESSO','PROCESSOS DE PGTO']);
