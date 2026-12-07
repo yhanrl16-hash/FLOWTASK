@@ -1,5 +1,6 @@
 import {readAdministrativeCsv} from '../utils/administrativeCsv';
 import {repairTextEncoding} from '../utils/textEncoding';
+import {exportedPaymentReferences} from '../utils/exportedPaymentReferences';
 import { ProcessTask, Stage, Priority, PaymentMethod } from '../types';
 import { calculateSLA, SLA_MS, isTaskClosed } from '../utils/sla';
 
@@ -67,11 +68,13 @@ export const SHEETS_COLUMNS = [
   'Forma de Pagamento',
   'Vencimento Pagamento',
   'Status do Pagamento',
+  'Processos de PGTO',
 ];
 
-// A partir da coluna Z, cada processo é armazenado integralmente em partes
-// menores que o limite de 50.000 caracteres por célula do Google Sheets.
-const FULL_DATA_COLUMN = 25;
+// Formato antigo: JSON em Z. Novo: referência de pagamento em Z e JSON em AA.
+const LEGACY_FULL_DATA_COLUMN = 25;
+const FULL_DATA_COLUMN = SHEETS_COLUMNS.length;
+const fullDataColumn=(header:readonly string[])=>repairTextEncoding(String(header[LEGACY_FULL_DATA_COLUMN]||'')).trim()===SHEETS_COLUMNS[LEGACY_FULL_DATA_COLUMN]?FULL_DATA_COLUMN:LEGACY_FULL_DATA_COLUMN;
 const JSON_CHUNK_SIZE = 30000;
 const MAX_JSON_PARTS = 675; // A:ZZ comporta 702 colunas.
 const FULL_DATA_HEADER = 'Dados completos JSON (parte 1)';
@@ -97,11 +100,11 @@ function exportRows(tasks: ProcessTask[], stages: Stage[]): (string | number)[][
   return [header, ...rows];
 }
 
-function importRows(rows: string[][], stages: Stage[], defaultAssignee: string): ProcessTask[] {
+function importRows(rows: string[][], stages: Stage[], defaultAssignee: string, header:readonly string[]=[]): ProcessTask[] {
   const ids = new Set<string>();
   const numbers = new Set<string>();
   return rows.filter(r => r.length > 0 && Boolean(r[0] || r[1])).map((row, index) => {
-    const pieces = row.slice(FULL_DATA_COLUMN).filter(Boolean);
+    const pieces = row.slice(fullDataColumn(header)).filter(Boolean);
     let task: ProcessTask;
     if (pieces.length) {
       try {
@@ -124,8 +127,8 @@ function importRows(rows: string[][], stages: Stage[], defaultAssignee: string):
 /** CSV de backup do próprio FLOWTASK; preserva as partes JSON completas. */
 export function importProcessCsv(text:string,stages:Stage[],assignee:string,separator:'auto'|','|';'='auto'):ProcessTask[]{
  const [header,...rows]=readAdministrativeCsv(text,separator);
- if(!header||SHEETS_COLUMNS.some((name,i)=>repairTextEncoding(header[i]||'').trim()!==name))throw Error('Formato CSV não reconhecido. Use o modelo administrativo com cabeçalhos ou o CSV exportado pelo FLOWTASK.');
- return importRows(rows,stages,assignee);
+ if(!header||SHEETS_COLUMNS.slice(0,LEGACY_FULL_DATA_COLUMN).some((name,i)=>repairTextEncoding(header[i]||'').trim()!==name))throw Error('Formato CSV não reconhecido. Use o modelo administrativo com cabeçalhos ou o CSV exportado pelo FLOWTASK.');
+ return importRows(rows,stages,assignee,header);
 }
 
 export function extractSpreadsheetId(input: string): string {
@@ -168,6 +171,7 @@ export function taskToRow(task: ProcessTask, stages: Stage[]): (string | number)
     task.payment?.paymentType || '',
     task.payment?.dueDate || '',
     task.payment?.status ? task.payment.status.toUpperCase() : '',
+    exportedPaymentReferences(task),
   ];
 }
 
@@ -401,6 +405,8 @@ export async function syncAllTasksToSpreadsheet(
     throw new Error('A aba Processos não foi encontrada. Envio cancelado para não modificar outras abas.');
   }
 
+  // Prepare the complete payload before changing the remote sheet.
+  const values = exportRows(tasks, stages);
   // Clear existing content from row 1 onwards
   const clearRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1:ZZ:clear`,
@@ -416,10 +422,9 @@ export async function syncAllTasksToSpreadsheet(
   }
 
   // Write headers + data
-  const values = exportRows(tasks, stages);
 
   const updateRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1?valueInputOption=RAW`,
     {
       method: 'PUT',
       headers: {
@@ -456,10 +461,16 @@ export async function appendTaskToSpreadsheet(
     if (firstSheet) sheetTabName = firstSheet;
   }
 
-  const row = [...taskToRow(task, stages), ...completeTaskCells(task)];
+  // Append with the schema currently present, without shifting legacy JSON cells.
+  const headerRes=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1:ZZ1`,{headers:{Authorization:`Bearer ${accessToken}`}});
+  if(!headerRes.ok)throw Error('Não foi possível confirmar o cabeçalho da planilha. Inclusão cancelada.');
+  const header:string[]=(await headerRes.json()).values?.[0]||[];
+  if(SHEETS_COLUMNS.slice(0,LEGACY_FULL_DATA_COLUMN).some((name,i)=>repairTextEncoding(String(header[i]||'')).trim()!==name))throw Error('Cabeçalho incompatível. Sincronize a planilha antes de incluir registros.');
+  const offset=fullDataColumn(header);
+  const row = [...taskToRow(task, stages).slice(0,offset), ...completeTaskCells(task)];
 
   const appendRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1:append?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1:append?valueInputOption=RAW`,
     {
       method: 'POST',
       headers: {
@@ -499,7 +510,7 @@ export async function fetchTasksFromSpreadsheet(
   }
 
   const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A2:ZZ`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(sheetTabName)}'!A1:ZZ`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }
@@ -513,7 +524,7 @@ export async function fetchTasksFromSpreadsheet(
   const data = await res.json();
   const rows: string[][] = data.values || [];
 
-  return importRows(rows, stages, defaultAssignee);
+  return importRows(rows.slice(1), stages, defaultAssignee, rows[0]||[]);
 }
 
 /**
@@ -607,7 +618,7 @@ export async function fetchTasksFromPublicSpreadsheet(
   }
 
   // Linha 0 = Cabeçalho; Linha 1+ = Registros
-  return importRows(rows.slice(1), stages, defaultAssignee);
+  return importRows(rows.slice(1), stages, defaultAssignee, rows[0]||[]);
 }
 
 /**
