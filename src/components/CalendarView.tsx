@@ -158,7 +158,7 @@ export function CalendarView({ tasks, stages=[], onOpenTask, slaWorkSchedule, ca
   const outstanding = visible.filter(event => !event.paid && event.kind === 'parcela');
   const overdue = outstanding.filter(event => event.date < today);
   const displayMonth = new Date(year, month, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const todayEvents=useMemo(()=>buildTodayEvents(today,all,manualEvents,googleEvents,stages),[today,all,manualEvents,googleEvents,stages]);
+  const todayEvents=useMemo(()=>buildTodayEvents(today,all,manualEvents,googleEvents,stages,manualProcessDetails),[today,all,manualEvents,googleEvents,stages,manualProcessDetails]);
   return <>
     <TodayEventsNote key={userId} day={today} userId={userId} events={todayEvents} tasks={tasks} onOpenTask={onOpenTask}/>
     <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} processEvents={processEvents} manualProcessDetails={manualProcessDetails} active={calendarVisible} today={today} refreshTarget={googleRefreshTarget} settingsOpen={settingsOpen} onCloseSettings={onCloseSettings}>
