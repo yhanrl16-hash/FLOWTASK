@@ -26,6 +26,29 @@ export function OperationsCenter(p:Props){
  const [tab,setTab]=useState<Tab>('overview'),[category,setCategory]=useState<OperationsCategory>('all'),[period,setPeriod]=useState<OperationsPeriod>('month');
  const [drill,setDrill]=useState<{title:string;ids:string[]}|null>(null),[editColors,setEditColors]=useState(false),[colors,setColors]=useState(loadDashboardCardColors),[error,setError]=useState('');
  const root=useRef<HTMLDivElement>(null);
+ const mosaic=useRef<HTMLDivElement>(null);
+ // Pack natural-height cards using 4px tracks and a 12px vertical gap.
+ useEffect(()=>{
+  const grid=mosaic.current;
+  if(!grid||typeof ResizeObserver==='undefined')return;
+  const panels=Array.from(grid.children).filter((child):child is HTMLElement=>child instanceof HTMLElement);
+  const measure=(panel:HTMLElement)=>{
+   const height=panel.getBoundingClientRect().height;
+   if(height<=0)return;
+   const span='span '+Math.ceil((height+12)/4);
+   if(panel.style.gridRowEnd!==span)panel.style.gridRowEnd=span;
+  };
+  const observer=new ResizeObserver(entries=>{
+   for(const entry of entries)measure(entry.target as HTMLElement);
+  });
+  for(const panel of panels){measure(panel);observer.observe(panel,{box:'border-box'});}
+  grid.dataset.mosaicReady='true';
+  return ()=>{
+   observer.disconnect();
+   delete grid.dataset.mosaicReady;
+   for(const panel of panels)panel.style.gridRowEnd='';
+  };
+ },[dataReady]);
  const scope=useMemo(()=>tasks.filter(t=>category==='all'||t.category===category),[tasks,category]);
  const snap=useMemo(()=>dataReady?dashboardSnapshot(scope,stages,users,now):null,[scope,stages,users,now,dataReady]);
  const health=useMemo(()=>dataReady&&clockReady?operationsSlaHealth(scope,stages,now):null,[scope,stages,now,dataReady,clockReady]);
@@ -66,18 +89,17 @@ export function OperationsCenter(p:Props){
  <div ref={root} id="ops-section-overview" className="ops-body">
  <DashboardWindowLayout rootRef={root} isAdmin={p.isAdmin} userId={p.currentUserId} showControls={p.showMoveControls} compact/>
  <div className="ops-kpi-grid">{cards.map(({id,label,value,Icon,tone,items})=><article key={label} data-dashboard-window={'ops-'+id} className={'ops-card ops-kpi ops-tone-'+tone} style={style(id)}><button disabled={!dataReady||(label==='Vencidos'&&!health)||(label==='Saúde do SLA'&&!health)} onClick={()=>label==='Saúde do SLA'?navigate('deadlines'):show(label,[...items])}><span className="ops-icon"><Icon size={25}/></span><span><span className="ops-kpi-label">{label}</span><strong>{value}</strong><small>Posição atual da base</small></span></button></article>)}</div>
- <div className="ops-mid-grid">
+ <div ref={mosaic} className="ops-mosaic-grid">
  <article data-dashboard-window="ops-entries" className="ops-card" style={style('panel-chart')}><Heading Icon={BarChart3} title="Entradas × Conclusões" subtitle="Volume registrado no período selecionado"/>{dataReady?<TrendChart rows={trend}/>:<p>Aguardando dados confirmados.</p>}</article>
  <article data-dashboard-window="ops-gauge" className="ops-card" style={style('panel-gauge')}><Heading Icon={ShieldCheck} title="Saúde operacional" subtitle="Cumprimento de prazos · posição atual"/><SlaSpeedometer className="ops-gauge" percent={health?.percent}/><div className="ops-health"><button disabled={!health} onClick={()=>show('SLA no prazo',scope.filter(t=>['dentro_do_prazo','proximo_do_vencimento','vencendo'].includes(dashboardSlaBucket(t,stages,now))))}>No prazo<strong>{health?fmt(health.onTime):'—'}</strong></button><button disabled={!health} onClick={()=>show('SLA vencido',overdue)}>Vencidos<strong>{health?fmt(health.overdue):'—'}</strong></button></div></article>
  <article data-dashboard-window="ops-attention" className="ops-card"><Heading Icon={Bell} title="Central de atenção" subtitle="Processos de maior criticidade"><button className="ops-link" onClick={()=>navigate('risk')}>Ver todos <ArrowRight size={14}/></button></Heading><div className="ops-list">{dataReady?(riskRows.length?riskRows.slice(0,3).map(({task,risk})=><button className="ops-alert-row" key={task.id} onClick={()=>onOpenTask(task)}><span><strong>{task.processNumber}</strong><small>{processTypeLabel(task.category)}</small><small>{risk.detail}</small></span><span className={'ops-status '+(risk.level==='critical'?'critical':'high')}>{risk.level==='critical'?'Crítico':'Alto risco'}</span></button>):<p>Sem riscos altos ou críticos identificados.</p>):<p>Dados indisponíveis.</p>}</div></article>
- </div>
- <div className="ops-bottom-grid">
+ 
  <article data-dashboard-window="ops-stage-volume" className="ops-card" style={style('panel-stages')}><Heading Icon={Layers} title="Etapas com maior volume" subtitle="Processos ativos por etapa"/>{dataReady?(top.length?top.map(({stage,count})=><button key={stage.id} className="ops-stage-row" onClick={()=>show(stage.name,active.filter(t=>t.currentStageId===stage.id))}><span>{stage.name}</span><span className="ops-bar"><i style={{width:count/max*100+'%',background:stage.color||'#579bff'}}/></span><strong>{fmt(count)} ({pct(count/Math.max(1,active.length)*100)})</strong></button>):<p>Sem processos ativos nesta seleção.</p>):<p>Dados indisponíveis.</p>}</article>
  <article data-dashboard-window="ops-priority" className="ops-card" style={style('panel-today')}><Heading Icon={Zap} title="Prioridades operacionais" subtitle="Alertas e ações que exigem atenção"/><div className="ops-list">{[{label:'processos vencidos',value:health?health.overdue:null,detail:'SLA atual',rows:overdue,tone:'red'},{label:'processos em etapa final',value:snap?snap.emEtapaFinalCount:null,detail:'Conferir situação de finalização',rows:final,tone:'amber'},{label:'processos com prioridade alta ou urgente',value:dataReady?priority.length:null,detail:'Vistoria, pagamento ou ajuste manual',rows:priority.map(r=>r.task),tone:'blue'}].map(r=><button key={r.label} disabled={r.value===null} className={'ops-alert-row ops-tone-'+r.tone} onClick={()=>show(r.label,r.rows)}><span><strong>{r.value===null?'—':fmt(r.value)} {r.label}</strong><small>{r.detail}</small></span><ArrowRight size={15}/></button>)}</div></article>
  <article data-dashboard-window="ops-analytics" className="ops-card"><Heading Icon={BarChart3} title="Analytics" subtitle="Mapa de calor e análises avançadas"/><div className="ops-analytics-preview"><p>Visualize concentrações de volume, risco e SLA por etapa, equipe e tipo de processo.</p><HeatPreview {...historyProps} ready={dataReady}/></div><button className="ops-primary" onClick={()=>navigate('analytics')}>Acessar mapa de calor e Analytics <ArrowRight size={16}/></button></article>
+ {dataReady&&<section data-dashboard-window="ops-workflow" className="ops-card"><Heading Icon={Workflow} title="Esteira operacional" subtitle="Etapas reais do catálogo · processos em andamento"/>{volume.length?volume.map(({stage,count})=><button key={stage.id} className="ops-stage-row" onClick={()=>show(stage.name,active.filter(t=>t.currentStageId===stage.id))}><span>{stage.name}</span><span className="ops-bar"><i style={{width:count/Math.max(1,...volume.map(r=>r.count))*100+'%',background:stage.color||'#579bff'}}/></span><strong>{fmt(count)}</strong></button>):<p>Nenhum processo ativo.</p>}</section>}
  </div></div>
  {drill&&dataReady&&<section className="ops-card"><Heading Icon={Layers} title={drill.title} subtitle="Processos correspondentes ao indicador selecionado"><button className="ops-link" onClick={()=>setDrill(null)}>Fechar</button></Heading><div className="ops-drill">{drill.ids.map(id=>byId.get(id)).filter((t):t is ProcessTask=>Boolean(t)).map(t=><button key={t.id} className="ops-alert-row" onClick={()=>onOpenTask(t)}><span><strong>{t.processNumber} · {t.clientName||t.taskName}</strong><small>{stages.find(s=>s.id===t.currentStageId)?.name||'Etapa não localizada'}</small></span><ArrowRight size={16}/></button>)}{!drill.ids.length&&<p>Nenhum processo nesta seleção.</p>}</div></section>}
- {dataReady&&<section className="ops-card"><Heading Icon={Workflow} title="Esteira operacional" subtitle="Etapas reais do catálogo · processos em andamento"/>{volume.length?volume.map(({stage,count})=><button key={stage.id} className="ops-stage-row" onClick={()=>show(stage.name,active.filter(t=>t.currentStageId===stage.id))}><span>{stage.name}</span><span className="ops-bar"><i style={{width:count/Math.max(1,...volume.map(r=>r.count))*100+'%',background:stage.color||'#579bff'}}/></span><strong>{fmt(count)}</strong></button>):<p>Nenhum processo ativo.</p>}</section>}
  {dataReady&&clockReady?<DashboardView {...legacy} section="integrated"/>:<div className="ops-integrated-unavailable">{([{id:'flow',label:'Fluxo operacional'},{id:'deadlines',label:'Prazos e prioridades'},{id:'productivity',label:'Produtividade'},{id:'analytics',label:'Analytics'}] as const).map(({id,label})=><section key={id} id={'ops-section-'+id} className="ops-card"><h2>{label}</h2><p role="status">Aguardando dados e expediente SLA confirmados.</p></section>)}</div>}
  <section className="ops-integrated-group" aria-label="Analytics avançado">{p.renderIntelligence('analytics',scope)}</section>
  <section id="ops-section-risk" className="ops-integrated-group" aria-label="Flow Risk"><h2 className="ops-integrated-title">Flow Risk</h2><p className="text-xs">Análise global de riscos, inclusive duplicidades entre categorias; os filtros da visão geral não restringem esta auditoria.</p>{p.renderIntelligence('risk',tasks)}</section>
