@@ -13,7 +13,7 @@ export function contextualSettingsForView(
   if(view==='dashboard')return options.dashboardTab==='reports'
     ? ['report_templates','preferences','appearance']
     : ['appearance','preferences','report_templates'];
-  if(view==='calendar'&&options.calendarTab==='knowledge')return [];
+  if(view==='calendar'&&(options.calendarTab==='knowledge'||options.calendarTab==='finance'))return [];
   if(view==='calendar')return options.calendarTab==='notes'
     ? ['advanced','preferences']
     : ['preferences','advanced'];
