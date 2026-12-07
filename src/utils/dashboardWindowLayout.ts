@@ -2,7 +2,7 @@
  * Grade compartilhada: ordem global, largura, altura e bloqueio por janela.
  * Coordenadas livres legadas são ignoradas para impedir sobreposição.
  */
-export type DashboardWindowPosition={order?:number;locked:boolean;columns?:number;rows?:number};
+export type DashboardWindowPosition={order?:number;locked:boolean;columns?:number;rows?:number;groupOrder?:number};
 export type DashboardWindowLayout=Record<string,DashboardWindowPosition>;
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
 
@@ -17,7 +17,8 @@ export function normalizeDashboardWindowLayout(value:unknown):DashboardWindowLay
   const order=typeof item.order==='number'&&Number.isInteger(item.order)&&item.order>=0&&item.order<100?item.order:undefined;
   const columns=typeof item.columns==='number'&&Number.isInteger(item.columns)&&item.columns>=1&&item.columns<=12?item.columns:undefined;
   const rows=typeof item.rows==='number'&&Number.isInteger(item.rows)&&item.rows>=3&&item.rows<=60?item.rows:undefined;
-  result[id]={locked:item.locked,...(order===undefined?{}:{order}),...(columns===undefined?{}:{columns}),...(rows===undefined?{}:{rows})};
+  const groupOrder=typeof item.groupOrder==='number'&&Number.isInteger(item.groupOrder)&&item.groupOrder>=0&&item.groupOrder<100?item.groupOrder:undefined;
+  result[id]={locked:item.locked,...(groupOrder===undefined?{}:{groupOrder}),...(order===undefined?{}:{order}),...(columns===undefined?{}:{columns}),...(rows===undefined?{}:{rows})};
  }
  return result;
 }
@@ -27,7 +28,7 @@ export function setDashboardWindowPosition(layout:DashboardWindowLayout,id:strin
  return normalizeDashboardWindowLayout({...layout,[id]:{...current,...patch}});
 }
 
-/** Ordena todas as janelas visíveis da grade compartilhada. */
+/** Ordena as janelas da grade ou grupo fornecido. */
 export function sortedDashboardSiblings(ids:string[],layout:DashboardWindowLayout):string[]{
  return ids.map((id,i)=>({id,i,order:layout[id]?.order??i}))
   .sort((a,b)=>a.order-b.order||a.i-b.i)
@@ -59,4 +60,9 @@ export function placeDashboardWindow(layout:DashboardWindowLayout,ids:string[],i
 export function resizeDashboardWindow(layout:DashboardWindowLayout,id:string,columns:number,rows:number):DashboardWindowLayout{
  if(layout[id]?.locked||!Number.isFinite(columns)||!Number.isFinite(rows))return layout;
  return setDashboardWindowPosition(layout,id,{columns:Math.max(1,Math.min(12,Math.round(columns))),rows:Math.max(3,Math.min(60,Math.round(rows)))});
+}
+
+/** Global grid preferences from PRs 635/637 must not override restored native groups. Keep locks; use only explicitly saved group orders. */
+export function groupedDashboardLayout(layout:DashboardWindowLayout):DashboardWindowLayout{
+ return Object.fromEntries(Object.entries(normalizeDashboardWindowLayout(layout)).map(([id,v])=>[id,{locked:v.locked,...(v.groupOrder===undefined?{}:{order:v.groupOrder,groupOrder:v.groupOrder})}]));
 }
