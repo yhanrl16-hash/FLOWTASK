@@ -130,3 +130,28 @@
 /* Bound each long content area rather than stretching the surrounding group. */
 .ft-operations-center .ops-integrated-group > :is(.ft-theme-panel,.ops-card,.ft-glass-card){width:100%;max-height:min(520px,72dvh)}
 .ft-operations-center .ops-integrated-group[aria-label="Relatórios"]>div:not([hidden]),.ft-operations-center .ops-integrated-group[aria-label="Flow Risk"]>div,.ft-operations-center .ops-integrated-group[aria-label="Automações"]>div,.ft-operations-center .ops-integrated-group[aria-label="Analytics avançado"]>div{min-height:0;height:auto;max-height:min(600px,78dvh);overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+
+/* DASHBOARD-MOSAIC: one compact group of operational cards, not a global
+   flattened dashboard. Preserve intrinsic heights and all existing scroll caps.
+   Without ResizeObserver, ordinary responsive grid is the safe fallback. */
+.ft-operations-center .ops-body{container-type:inline-size}
+.ft-operations-center .ops-mosaic-grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
+ align-items:start;min-width:0;
+}
+.ft-operations-center .ops-mosaic-grid[data-mosaic-ready="true"]{
+ grid-auto-flow:row dense;grid-auto-rows:4px;row-gap:0;
+}
+.ft-operations-center .ops-mosaic-grid>.ops-card{
+ min-width:0;width:100%;height:auto!important;align-self:start!important;
+}
+@container (max-width:950px){
+ .ft-operations-center .ops-mosaic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:630px){
+ .ft-operations-center .ops-mosaic-grid{grid-template-columns:minmax(0,1fr)}
+}
+@supports not (container-type:inline-size){
+ @media(max-width:1000px){.ft-operations-center .ops-mosaic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:680px){.ft-operations-center .ops-mosaic-grid{grid-template-columns:minmax(0,1fr)}}
+}

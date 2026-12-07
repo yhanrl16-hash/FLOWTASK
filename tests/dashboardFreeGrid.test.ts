@@ -13,6 +13,13 @@ assert.ok(css.includes('height:auto!important;min-height:0!important;align-self:
 assert.ok(css.includes('max-height:min(520px,72dvh);overflow:auto'));
 assert.ok(!css.includes('data-dashboard-global-grid'));
 const view=readFileSync('src/components/OperationsCenter.tsx','utf8');
-assert.ok(view.includes('ops-mid-grid')&&view.includes('ops-bottom-grid'));
+assert.ok(view.includes('className="ops-mosaic-grid"'));
+assert.ok(!view.includes('className="ops-mid-grid"')&&!view.includes('className="ops-bottom-grid"'));
+assert.ok(view.includes('new ResizeObserver'));
+assert.ok(view.includes('Math.ceil((height+12)/4)'));
+assert.ok(view.includes('observer.disconnect()'));
+assert.ok(view.indexOf('data-dashboard-window="ops-workflow"')<view.indexOf('{drill&&dataReady'));
+assert.ok(css.includes('grid-auto-flow:row dense;grid-auto-rows:4px;row-gap:0'));
+assert.ok(css.includes('@container (max-width:950px)')&&css.includes('@container (max-width:630px)'));
 assert.ok(view.includes('ops-section-reports'));
 console.log('Restored dashboard: native groups, natural heights, bounded scrolling.');
