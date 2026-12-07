@@ -164,7 +164,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const reviewSaved=!stageChanged&&mergedTask.comments.some(comment=>comment.id.startsWith('review-saved-')&&
      !(current.comments||[]).some(saved=>saved.id===comment.id));
    const paymentSynced=synchronizeAdminPaymentRecords(current,financialTask,payload.updatedAt,actor);
-   if(JSON.stringify(current.paymentEntries||[])!==JSON.stringify(paymentSynced.paymentEntries||[])||financialChanged)assertProcessPaymentBudget(current,paymentSynced);
+   if(JSON.stringify(current.paymentEntries||[])!==JSON.stringify(paymentSynced.paymentEntries||[])||financialChanged||JSON.stringify(current.agreementData)!==JSON.stringify(paymentSynced.agreementData)||JSON.stringify(current.paymentAllocations)!==JSON.stringify(paymentSynced.paymentAllocations)||JSON.stringify(current.adminCancellationData)!==JSON.stringify(paymentSynced.adminCancellationData))assertProcessPaymentBudget(current,paymentSynced);
    const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
      ?preserveSavedReviewPendingStateOnStageChange(paymentSynced):paymentSynced);
    let result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
