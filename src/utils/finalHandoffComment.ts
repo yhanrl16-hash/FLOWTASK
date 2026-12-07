@@ -157,7 +157,7 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto
  // A obra aparece somente uma vez, na identificação ou em linha própria.
  const identityTokens=norm(identification).split(/[^A-Z0-9]+/).filter(Boolean).join(' ');
  const workTokens=norm(work).split(/[^A-Z0-9]+/).filter(Boolean).join(' ');
- lines.push('');
+ if(needsPayment||schedule.length)lines.push('');
  if(workTokens&&!(' '+identityTokens+' ').includes(' '+workTokens+' '))lines.push('OBRA: '+work);
  lines.push(identification);
  lines.push('',outcome==='finalizado'?'PROCESSO FINALIZADO':outcome==='pagamento'?'PROCESSO ENCAMINHADO PARA PAGAMENTO':needsPayment?'PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO':refundKnown&&taxKnown&&costsKnown?'PROCESSO ENCAMINHADO PARA ARQUIVO':'ENCAMINHAMENTO AO ARQUIVO — DADOS FINANCEIROS A CONFERIR');
