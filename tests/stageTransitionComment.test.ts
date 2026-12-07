@@ -88,9 +88,9 @@ const finalText=stageTransitionSuggestion({name:'Finalizado',isFinal:true},fisca
 assert.ok(finalText.endsWith('PROCESSO FINALIZADO'));
 assert.doesNotMatch(finalText,/PROCESSO ENCAMINHADO PARA PAGAMENTO/);
 assert.doesNotMatch(finalText,/TRIBUTOS E DEMAIS ENCARGOS:/,'Tributos já discriminados não aparecem duas vezes');
-const groupedPayment=finalText.split('\n').find(line=>line.includes('PREVISÃO DE PAGAMENTO PARA 04/03/2027'));
-assert.equal(groupedPayment,'IPTU (2021 A 2023), LIXO (2022), NOTIFICAÇÃO VIA CARTÓRIO — PREVISÃO DE PAGAMENTO PARA 04/03/2027');
-assert.match(finalText,/PROC'S DE PGTO PG-123/);
+const groupedPayment=finalText.split('\n').find(line=>line.startsWith('04/03/2027:'));
+assert.equal(groupedPayment,'04/03/2027: PROC. PG-123 — IPTU (2021 A 2023), LIXO (2022), NOTIFICAÇÃO VIA CARTÓRIO');
+assert.match(finalText,/PROC\. PG-123/);
 assert.equal(JSON.stringify(fiscalTask),originalFiscal);
 assert.ok(buildFinalHandoffComment(fiscalTask).endsWith('PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO'),'Remessa mantém seu comportamento');
 assert.ok(appendStageTransitionComment(fiscalTask,'final-1','Finalizado',actor,timestamp)[0].content.endsWith('PROCESSO FINALIZADO'));
@@ -101,14 +101,15 @@ const nonContinuous={...fiscalTask,adminCancellationData:{...fiscalTask.adminCan
 assert.match(buildFinalHandoffComment(nonContinuous),/IPTU \(2021, 2023\)/,'Não inventar exercício intermediário');
 const sameReference={...fiscalTask,paymentAllocations:{...fiscalTask.paymentAllocations,provisioned:{paymentDate:'2027-04-10',paymentProcessNumber:'PG-123'}}};
 const common=buildFinalHandoffComment(sameReference);
-assert.equal((common.match(/PROC'S DE PGTO PG-123/g)||[]).length,1);
-assert.match(common,/PREVISÃO DE PAGAMENTO PARA 04\/03\/2027/);
-assert.match(common,/PREVISÃO DE PAGAMENTO PARA 10\/04\/2027/);
+assert.equal((common.match(/PAGAMENTOS PREVISTOS:/g)||[]).length,1);
+assert.equal((common.match(/PROC\. PG-123/g)||[]).length,2,'A referência aparece somente nas datas às quais pertence');
+assert.match(common,/04\/03\/2027:/);
+assert.match(common,/10\/04\/2027:/);
 assert.ok(buildFinalHandoffComment(sameReference,'pagamento').endsWith('PROCESSO ENCAMINHADO PARA PAGAMENTO'));
 const separateDates={...fiscalTask,paymentAllocations:{...fiscalTask.paymentAllocations,costs:{paymentDate:'2027-03-05',paymentProcessNumber:'PG-999'}}};
 const separate=buildFinalHandoffComment(separateDates);
-assert.match(separate,/PREVISÃO DE PAGAMENTO PARA 04\/03\/2027/);
-assert.match(separate,/PREVISÃO DE PAGAMENTO PARA 05\/03\/2027/);
+assert.match(separate,/04\/03\/2027:/);
+assert.match(separate,/05\/03\/2027:/);
 
 assert.equal(finalStageCommentText({name:'Finalizado'},'OBSERVAÇÃO MANUAL\n\nPROCESSO ENCAMINHADO PARA PAGAMENTO'),'OBSERVAÇÃO MANUAL\n\nPROCESSO FINALIZADO');
 assert.equal(finalStageCommentText({name:'Arquivo'},'PROCESSO ENCAMINHADO PARA PAGAMENTO'),'PROCESSO ENCAMINHADO PARA PAGAMENTO');
@@ -134,3 +135,18 @@ assert.ok(bulk.includes('comments:appendStageTransitionComment(task,change.id,de
 assert.ok(modal.includes('if (!comment.trim())'), 'Não confirma encaminhamento com comentário vazio');
 assert.match(bulk,/if\(task\.currentStageId===destination\.id\)throw/,'Não comentar sem mudança efetiva de etapa');
 console.log('Comentários de transição: destino real, edição manual, integridade, idempotência e lote OK.');
+
+const multiReference={id:'compact-test',taskName:'ID: 999 - TITULAR TESTE - CAMPO BELLO (ICONE)',enterprise:'ICONE',paymentEntries:[
+ {id:'a',purpose:'IPTU',processNumber:'6364',plannedDate:'2026-12-09',amountCents:22931,status:'programado'},
+ {id:'b',purpose:'IPTU',processNumber:'6447',plannedDate:'2026-12-09',amountCents:20138,status:'programado'},
+ {id:'c',purpose:'CUSTAS',processNumber:'6364',plannedDate:'2027-01-11',amountCents:79205,status:'programado'},
+ {id:'d',purpose:'Restituição ao titular',processNumber:'6364',plannedDate:'2029-01-10',amountCents:142788,status:'programado'},
+ {id:'e',purpose:'IPTU',processNumber:'6364',plannedDate:'2026-12-09',amountCents:100,status:'programado'}
+]} as unknown as ProcessTask;
+const compact=buildFinalHandoffComment(multiReference,'finalizado');
+assert.equal((compact.match(/09\/12\/2026/g)||[]).length,1);
+assert.match(compact,/09\/12\/2026: PROC\. 6364 — IPTU; PROC\. 6447 — IPTU/);
+assert.equal((compact.match(/ICONE/g)||[]).length,1);
+assert.match(compact,/11\/01\/2027: PROC\. 6364 — CUSTAS/);
+assert.match(compact,/10\/01\/2029: PROC\. 6364 — RESTITUIÇÃO AO TITULAR/);
+assert.ok(compact.endsWith('PROCESSO FINALIZADO'));

@@ -31,7 +31,7 @@ assert.equal(isArchiveDestination('Aguardando Aprovação'),false);
 const archive=archiveStageComment(task);
 assert.match(archive,/^VALOR A RECEBER: R\$/);
 assert.match(archive,/18\/12\/2026/);
-assert.match(archive,/PROC'S DE PGTO PROC-TESTE-040 - EMPREEN TESTE/);
+assert.match(archive,/PROC\. PROC-TESTE-040/);
 assert.ok(archive.endsWith('PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO'));
 assert.equal(stageTransitionSuggestion({name:'Arquivo Geral'},task),archive);
 assert.ok(stageTransitionSuggestion({name:'Finalizado'},task).endsWith('PROCESSO FINALIZADO'));
@@ -41,7 +41,7 @@ const comment=appendStageTransitionComment(task,'history-archive-1','Arquivo Ger
 assert.equal(comment[0].content,archive);
 assert.equal(appendStageTransitionComment({...task,comments:comment},'history-archive-1','Arquivo Geral',actor,'2026-11-23T13:00:00Z').length,1);
 const zero={...task,taskName:'ID: 12345 - PESSOA FICTÍCIA',adminCancellationData:{refundBaseAmount:0,iptuPendingAmount:0,hasIptuPayment:false},distratoData:undefined,paymentAllocations:undefined} as unknown as ProcessTask;
-assert.equal(archiveStageComment(zero),'TITULAR SEM VALORES A RECEBER\nNÃO HÁ TRIBUTOS PENDENTES\nID: 12345 - PESSOA FICTÍCIA\n\nPROCESSO ENCAMINHADO PARA ARQUIVO');
+assert.equal(archiveStageComment(zero),'TITULAR SEM VALORES A RECEBER\nNÃO HÁ TRIBUTOS PENDENTES\nOBRA: EMPREEN TESTE\nID: 12345 - PESSOA FICTÍCIA\n\nPROCESSO ENCAMINHADO PARA ARQUIVO');
 assert.doesNotMatch(archiveStageComment({...zero,adminCancellationData:undefined}),/TITULAR SEM VALORES A RECEBER|NÃO HÁ TRIBUTOS PENDENTES/);
 const split={...task,paymentAllocations:{...task.paymentAllocations,costs:{amount:174.65,paymentDate:'2026-12-19',paymentProcessNumber:'PROC-TESTE-041'}}} as ProcessTask;
 assert.match(archiveStageComment(split),/19\/12\/2026/);

@@ -126,26 +126,40 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto
  if(unscheduledLabels.length)lines.push('TRIBUTOS E DEMAIS ENCARGOS: '+renderLabels(unscheduledLabels));
  else if(!labels.length&&taxKnown&&costsKnown&&!needsPayment)lines.push('NÃO HÁ TRIBUTOS PENDENTES');
  else if(!labels.length&&(!taxKnown||!costsKnown))lines.push('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA');
- if(costs>0&&!identifiedFiscalItems.length)lines.push('CUSTAS: '+formatBRL(costs/100));
+ if(costs>0&&!identifiedFiscalItems.length)lines.push('TOTAL DE CUSTAS: '+formatBRL(costs/100));
  const work=clean(task.enterprise)||clean(Object.entries(task.customFields||{}).find(([k])=>norm(k.trim())==='OBRA')?.[1]);
- // Agrupar somente data e processo iguais, mantendo finalidades distintas.
- const grouped=new Map<string,{day:string;number:string;paid:boolean;kinds:RevenueLabel[]}>();
- for(const s of schedule){const k=JSON.stringify([s.day,s.number,s.paid]);const previous=grouped.get(k);if(previous)previous.kinds=mergeLabels([...previous.kinds,...s.kinds]);else grouped.set(k,{...s,kinds:mergeLabels(s.kinds)});}
- // Uma referência comum cobre todas as suas datas, sem repetir o número.
- // Referências diferentes (ou não informadas) não são fundidas.
- const byReference=new Map<string,Schedule[]>();
- for(const [key,row] of grouped){
-  const reference=row.number?'ref:'+norm(row.number):'missing:'+key;
-  const block=byReference.get(reference);
-  if(block)block.push(row);else byReference.set(reference,[row]);
+ // Um cabeçalho por situação e uma linha por data. Cada referência mantém
+ // suas próprias finalidades e exercícios; nunca atribuir um período a outro pagamento.
+ const byStatus=new Map<boolean,Map<string,Map<string,Schedule>>>();
+ for(const row of schedule){
+  const dates=byStatus.get(row.paid)||new Map<string,Map<string,Schedule>>();
+  const references=dates.get(row.day)||new Map<string,Schedule>();
+  const key=norm(row.number),previous=references.get(key);
+  if(previous)previous.kinds=mergeLabels([...previous.kinds,...row.kinds]);
+  else references.set(key,{...row,kinds:mergeLabels(row.kinds)});
+  dates.set(row.day,references);byStatus.set(row.paid,dates);
  }
- for(const block of byReference.values()){
-  for(const row of block)lines.push(renderLabels(row.kinds)+' — '+(row.paid?'DATA DO PAGAMENTO: ':'PREVISÃO DE PAGAMENTO PARA ')+(row.day||'NÃO INFORMADA'));
-  lines.push("PROC'S DE PGTO "+(block[0].number||'NÃO INFORMADOS')+(work?' - '+work:' - OBRA NÃO INFORMADA'));
+ const dateKey=(day:string)=>day?day.split('/').reverse().join('-'):'9999-99-99';
+ for(const paid of [false,true]){
+  const dates=byStatus.get(paid);
+  if(!dates?.size)continue;
+  lines.push('',paid?'PAGAMENTOS COMPROVADOS:':'PAGAMENTOS PREVISTOS:');
+  for(const [day,references] of [...dates].sort(([a],[b])=>dateKey(a).localeCompare(dateKey(b)))){
+   const details=[...references.values()].map(row=>
+    (row.number?'PROC. '+row.number:'PROC. NÃO INFORMADO')+' — '+renderLabels(row.kinds)
+   );
+   lines.push((day||'DATA NÃO INFORMADA')+': '+details.join('; '));
+  }
  }
- if(needsPayment&&!schedule.length){lines.push('PREVISÃO DE PAGAMENTO: NÃO INFORMADA',"PROC'S DE PGTO NÃO INFORMADOS"+(work?' - '+work:''));}
+ if(needsPayment&&!schedule.length)lines.push('','PAGAMENTOS PREVISTOS:','DATA NÃO INFORMADA: PROC. NÃO INFORMADO');
  const identity=clean(task.taskName)?taskNameWithSale(task as ProcessTask):standardTaskName(task as ProcessTask);
- lines.push(identity||clean(task.processNumber)||clean(task.id)||'IDENTIFICAÇÃO DA TAREFA NÃO INFORMADA');
+ const identification=identity||clean(task.processNumber)||clean(task.id)||'IDENTIFICAÇÃO DA TAREFA NÃO INFORMADA';
+ // A obra aparece somente uma vez, na identificação ou em linha própria.
+ const identityTokens=norm(identification).split(/[^A-Z0-9]+/).filter(Boolean).join(' ');
+ const workTokens=norm(work).split(/[^A-Z0-9]+/).filter(Boolean).join(' ');
+ if(needsPayment||schedule.length)lines.push('');
+ if(workTokens&&!(' '+identityTokens+' ').includes(' '+workTokens+' '))lines.push('OBRA: '+work);
+ lines.push(identification);
  lines.push('',outcome==='finalizado'?'PROCESSO FINALIZADO':outcome==='pagamento'?'PROCESSO ENCAMINHADO PARA PAGAMENTO':needsPayment?'PROCESSO ENCAMINHADO PARA ARQUIVO E PAGAMENTO':refundKnown&&taxKnown&&costsKnown?'PROCESSO ENCAMINHADO PARA ARQUIVO':'ENCAMINHAMENTO AO ARQUIVO — DADOS FINANCEIROS A CONFERIR');
  return lines.join('\n').toLocaleUpperCase('pt-BR');
 }

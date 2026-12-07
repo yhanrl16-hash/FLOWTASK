@@ -16,12 +16,12 @@ const refund={...base,enterprise:'A4',adminCancellationData:{...base.adminCancel
 const planned=buildCapysFinalizationComment(refund);
 assert.ok(planned.includes('VALOR A RECEBER:'));
 assert.ok(planned.includes('459,95'));
-assert.ok(planned.includes('PREVISÃO DE PAGAMENTO PARA 15/12/2026'));
-assert.ok(planned.includes("PROC'S DE PGTO 123 - A4"));
+assert.ok(planned.includes('15/12/2026: PROC. 123'));
+assert.ok(planned.includes('OBRA: A4'));
 const paid=buildCapysFinalizationComment({...refund,paymentEntries:[{...entry,status:'pago',paidDate:'2026-12-16',proof:'Recibo'}]});
-assert.ok(paid.includes('DATA DO PAGAMENTO: 16/12/2026'));
+assert.ok(paid.includes('PAGAMENTOS COMPROVADOS:\n16/12/2026: PROC. 123'));
 const unknown=buildCapysFinalizationComment({...base,adminCancellationData:undefined});
 assert.ok(unknown.includes('VALOR A RECEBER: NÃO CONFIRMADO'));
 assert.ok(unknown.includes('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA'));
-assert.ok(!buildCapysFinalizationComment({...refund,paymentEntries:[{...entry,status:'cancelado'}]}).includes("PROC'S DE PGTO 123"));
+assert.ok(!buildCapysFinalizationComment({...refund,paymentEntries:[{...entry,status:'cancelado'}]}).includes('PROC. 123'));
 console.log('Comentário de finalização CAPYS: OK');
