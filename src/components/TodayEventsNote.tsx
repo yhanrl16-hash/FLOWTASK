@@ -13,11 +13,11 @@ export function unlinkedGoogleEvents(manual:PersonalCalendarEvent[],google:Googl
  const processIds=new Set(processes.map(e=>e.id));
  return google.filter(e=>(!e.manualId||!ids.has(e.manualId))&&(!e.processEventId||!processIds.has(e.processEventId)));
 }
-export function buildTodayEvents(day:string,processes:ProcessEvent[],manual:PersonalCalendarEvent[],google:GoogleCalendarEntry[],stages:Stage[]=[]):TodayEvent[]{
+export function buildTodayEvents(day:string,processes:ProcessEvent[],manual:PersonalCalendarEvent[],google:GoogleCalendarEntry[],stages:Stage[]=[],manualProcessDetails:Record<string,string>={}):TodayEvent[]{
  const local=manual.filter(e=>e.date===day);
  const entries:TodayEvent[]=[
   ...processes.filter(e=>e.date===day).map(e=>({id:'process-'+e.id,title:e.label,time:'',detail:processCalendarDescription(e.task,stages,e),processId:e.task.id,source:'Processo' as const})),
-  ...local.map(e=>({id:'manual-'+e.id,title:e.title,time:e.time,detail:e.description,processId:e.processId,source:'Manual' as const})),
+  ...local.map(e=>({id:'manual-'+e.id,title:e.title,time:e.time,detail:combineCalendarDescription(e.description,manualProcessDetails[e.id]),processId:e.processId,source:'Manual' as const})),
   ...unlinkedGoogleEvents(manual,google,processes).filter(e=>e.date===day).map(e=>({id:'google-'+e.id,title:e.title,time:e.time,detail:e.description,source:e.holiday?'Feriado' as const:'Google Calendar' as const})),
  ];
  return [...new Map(entries.map(e=>[e.id,e])).values()].sort((a,b)=>a.time.localeCompare(b.time)||a.title.localeCompare(b.title,'pt-BR'));
