@@ -1,5 +1,6 @@
 import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import {CheckCircle2,AlertCircle,Maximize2,Settings2,Wallet,MapPin,FileText,SlidersHorizontal,X} from 'lucide-react';
+import {PaymentReferenceFilter} from './PaymentReferenceFilter';
 import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
 import {SearchableSelect} from './SearchableSelect';
 import {MoneyHistoryInput} from './MoneyHistoryInput';
@@ -26,7 +27,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts}:{onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
+export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts,baseReady,onOpenTask}:{baseReady?:boolean;onOpenTask?:(task:ProcessTask)=>void;onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
@@ -267,6 +268,7 @@ field.key==='fornecedor'
        const field=MUNICIPAL_FEE_FIELDS.find(item=>item.key===key);
        return field?<div key={key} data-payment-field={key}>{renderField(field)}</div>:null;
       })}</div>
+      {group.id==='document'&&<PaymentReferenceFilter value={values.numeroProcessoPagamento} tasks={tasks} baseReady={baseReady} onChange={value=>change('numeroProcessoPagamento',value)} onOpenTask={onOpenTask}/>}
      </section>)}
      </div>
      {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
