@@ -249,7 +249,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
         :<button type="button" onClick={()=>enableManual('comment',output)} className="rounded-lg border border-indigo-500 px-3 py-2 text-xs font-bold text-indigo-700">Editar informações manualmente</button>)}
       </div>
       {manualMode('comment')&&selected?
-       <textarea aria-label="Texto manual do comentário selecionado"
+       <textarea data-auto-comment-height="true" aria-label="Texto manual do comentário selecionado"
         value={effectiveText('comment',output)} onChange={event=>updateManual('comment',event.target.value)}
         rows={12} maxLength={30000} placeholder="Digite o comentário com valores, datas, parcelas e observações próprias, sem modificar o processo."
         className={`block min-h-40 w-full rounded-xl border border-indigo-300 bg-white p-4 font-mono text-sm leading-6 text-slate-950 ${model==='official'?'ft-official-comment-spacing':''}`}/>:
@@ -264,7 +264,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
         className="ft-payment-comment-card min-w-0 space-y-2 rounded-xl p-4">
        <h4 className="ft-payment-comment-heading text-sm font-bold">{item.label}</h4>
        {manualMode(item.id)?
-        <textarea aria-label={`Texto manual — ${item.label}`} value={item.text}
+        <textarea data-auto-comment-height="true" aria-label={`Texto manual — ${item.label}`} value={item.text}
          onChange={event=>updateManual(item.id,event.target.value)}
          rows={6} maxLength={16000}
          className="block w-full rounded-lg border border-indigo-300 bg-white p-3 font-mono text-xs leading-6 text-slate-950"/>:
