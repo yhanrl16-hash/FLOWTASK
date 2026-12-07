@@ -1,0 +1,27 @@
+
+/* FlowCalendar 2.0: presentation only, shared source of events. */
+.flow-calendar{container-type:inline-size;--fc-surface:color-mix(in srgb,var(--ft-surface,#182538) var(--fc-opacity,85%),transparent);color:var(--ft-font-color,#e2e8f0);font-size:var(--fc-font,12px);min-width:0}
+.flow-calendar .fc-panel,.flow-calendar .fc-toolbar,.flow-calendar .fc-stat{background:var(--fc-surface)!important;border:1px solid var(--ft-border-color,#64748b);border-radius:var(--ft-radius,12px);min-width:0;color:inherit}
+.flow-calendar .fc-panel{padding:10px}
+.flow-calendar .fc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px}
+.flow-calendar .fc-toolbar button,.flow-calendar .fc-action,.flow-calendar .fc-filter{border:1px solid var(--ft-border-color,#64748b);border-radius:7px;padding:5px 9px;font-weight:600;color:inherit;max-width:100%}
+.flow-calendar button[aria-pressed=true].fc-filter,.flow-calendar button[aria-pressed=true].fc-action{outline:2px solid var(--ft-accent,#38bdf8);outline-offset:-2px;background:color-mix(in srgb,var(--ft-primary,#2563eb) 35%,transparent)}
+.flow-calendar .fc-workspace{display:grid;grid-template-columns:minmax(0,var(--fc-left,19fr)) minmax(0,1fr) minmax(0,var(--fc-right,27fr));gap:10px;align-items:start}
+.flow-calendar .fc-workspace{grid-template-columns:var(--fc-columns,19% minmax(0,1fr) 27%)}
+.flow-calendar .fc-calendar{min-width:0;overflow:hidden}
+.flow-calendar .fc-agenda{min-width:0;max-height:75dvh;overflow:auto;overscroll-behavior:contain}
+.flow-calendar .fc-agenda article,.flow-calendar .fc-agenda .ft-calendar-event-card{padding:10px!important;min-width:0;overflow-wrap:anywhere}
+.flow-calendar .fc-agenda .ft-calendar-event-card>div{min-width:0}
+.flow-calendar .fc-stat{padding:8px;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.flow-calendar .fc-stat strong{font-size:19px;font-variant-numeric:tabular-nums}
+.flow-calendar .fc-day-cell{min-height:var(--fc-day-height,80px)!important;overflow:hidden;min-width:0}
+.flow-calendar .fc-day-preview{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:3px solid var(--fc-event-color);padding:1px 3px;font-size:10px;background:color-mix(in srgb,var(--fc-event-color) 15%,transparent)}
+.flow-calendar .fc-mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.flow-calendar .fc-mini button{padding:3px 0;border-radius:4px;min-width:0}
+.flow-calendar .fc-mini button[aria-pressed=true]{background:var(--ft-primary,#2563eb);color:white}
+.flow-calendar .fc-muted{opacity:.8}
+.flow-calendar .fc-studio{max-height:72dvh;overflow:auto;width:min(390px,calc(100vw - 24px));position:fixed;right:12px;top:75px;z-index:90;background:#111d30!important;color:#f1f5f9!important;border:1px solid #64748b;border-radius:12px;padding:14px;box-shadow:0 15px 40px #0006}
+.flow-calendar .fc-studio input,.flow-calendar .fc-studio select,.flow-calendar .fc-studio textarea{color:#f1f5f9!important;background:#17263d!important;border:1px solid #64748b;border-radius:6px}
+.flow-calendar .fc-studio textarea{width:100%}
+@container (max-width:1050px){.flow-calendar .fc-workspace{grid-template-columns:minmax(0,1fr)!important}.flow-calendar .fc-agenda{max-height:none}.flow-calendar .fc-sidebar{display:flex;flex-wrap:wrap;gap:8px}.flow-calendar .fc-sidebar>section{flex:1;min-width:155px}}
+@container (max-width:520px){.flow-calendar .fc-day-preview{font-size:9px}.flow-calendar .fc-day-cell{min-height:56px!important}.flow-calendar .fc-stat strong{font-size:15px}}
