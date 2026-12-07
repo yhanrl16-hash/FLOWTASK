@@ -1,7 +1,8 @@
 import React,{useState} from 'react';
 import {CalendarDays,X,ChevronDown,ChevronUp} from 'lucide-react';
 import {createPortal} from 'react-dom';
-import type {ProcessTask} from '../types';
+import type {ProcessTask,Stage} from '../types';
+import {processCalendarDescription,combineCalendarDescription} from '../utils/processCalendarDescription';
 import type {PersonalCalendarEvent,buildProcessCalendarEvents} from './CalendarView';
 import type {GoogleCalendarEntry} from './GoogleCalendarConnection';
 
@@ -12,10 +13,10 @@ export function unlinkedGoogleEvents(manual:PersonalCalendarEvent[],google:Googl
  const processIds=new Set(processes.map(e=>e.id));
  return google.filter(e=>(!e.manualId||!ids.has(e.manualId))&&(!e.processEventId||!processIds.has(e.processEventId)));
 }
-export function buildTodayEvents(day:string,processes:ProcessEvent[],manual:PersonalCalendarEvent[],google:GoogleCalendarEntry[]):TodayEvent[]{
+export function buildTodayEvents(day:string,processes:ProcessEvent[],manual:PersonalCalendarEvent[],google:GoogleCalendarEntry[],stages:Stage[]=[]):TodayEvent[]{
  const local=manual.filter(e=>e.date===day);
  const entries:TodayEvent[]=[
-  ...processes.filter(e=>e.date===day).map(e=>({id:'process-'+e.id,title:e.label,time:'',detail:e.task.processNumber+' · '+e.task.clientName,processId:e.task.id,source:'Processo' as const})),
+  ...processes.filter(e=>e.date===day).map(e=>({id:'process-'+e.id,title:e.label,time:'',detail:processCalendarDescription(e.task,stages,e),processId:e.task.id,source:'Processo' as const})),
   ...local.map(e=>({id:'manual-'+e.id,title:e.title,time:e.time,detail:e.description,processId:e.processId,source:'Manual' as const})),
   ...unlinkedGoogleEvents(manual,google,processes).filter(e=>e.date===day).map(e=>({id:'google-'+e.id,title:e.title,time:e.time,detail:e.description,source:e.holiday?'Feriado' as const:'Google Calendar' as const})),
  ];
