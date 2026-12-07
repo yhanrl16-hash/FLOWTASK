@@ -129,3 +129,14 @@
 .ft-dashboard-window-tools .ft-dashboard-resize-handle{cursor:nwse-resize;touch-action:none}
 @container(max-width:800px){[data-dashboard-global-grid="true"] [data-dashboard-grid-item="true"]{grid-column:auto / span max(4,var(--dashboard-columns,4))!important}}
 @container(max-width:480px){[data-dashboard-global-grid="true"] [data-dashboard-grid-item="true"]{grid-column:1/-1!important}}
+
+/* Full-dashboard editing: group headings no longer create full-width barriers.
+   Keep their accessible text, without reserving a grid cell. */
+.ft-operations-center [data-dashboard-global-grid="true"] [data-dashboard-grid-flatten="heading"]{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;border:0!important}
+.ft-operations-center [data-dashboard-global-grid="true"] [data-dashboard-grid-flatten="true"]{display:contents!important}
+.ft-operations-center [data-dashboard-global-grid="true"]{grid-auto-flow:row dense!important;grid-template-columns:repeat(12,minmax(0,1fr))!important}
+.ft-operations-center [data-dashboard-grid-item="true"][data-dashboard-drop-target="true"]{outline:2px dashed #67e8f9!important;outline-offset:-3px}
+[data-dashboard-global-grid="true"]>.ft-dashboard-grid-toolbar{grid-row:span 4;position:relative;min-width:0}
+[data-dashboard-global-grid="true"]>.ft-dashboard-grid-toolbar button{border:1px solid #8495aa;border-radius:5px;padding:3px 7px}
+[data-dashboard-global-grid="true"]>.ft-dashboard-grid-toolbar select,[data-dashboard-global-grid="true"]>.ft-dashboard-grid-toolbar input{max-width:100%}
+@media(max-width:760px){[data-dashboard-global-grid="true"]>.ft-dashboard-grid-toolbar{grid-row:span 7}}
