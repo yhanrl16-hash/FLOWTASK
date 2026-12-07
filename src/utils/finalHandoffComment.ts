@@ -1,5 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {getAdministrativeRefund} from './refundDeductions';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {processPaymentSources} from './processPaymentSources';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {taskNameWithSale,standardTaskName} from './processIdentity';
@@ -108,7 +109,8 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto
  for(const p of entries){const paid=p.status==='pago'&&validPaymentDay(p.paidDate)&&validPaymentReference(p.processNumber)&&Boolean(clean(p.proof));add(label(p.purpose,p.sourceId),paid?p.paidDate:p.plannedDate,p.processNumber,paid)}
  for(const s of sources){if((task.paymentEntries||[]).some(p=>p.sourceId===s.id))continue;add(label(s.purpose,s.id),s.dueDate,s.processNumber)}
  const allocations=resolvePaymentAllocations(task);
- const groups=[['iptu',iptu>0],['costs',costs>0],['provisioned',refund>0]] as const;
+ const split=canonicalDistratoAllocation(task);
+ const groups=[['iptu',split?split.iptu>0:iptu>0],['costs',split?split.costs>0:costs>0],['provisioned',refund>0]] as const;
  for(const [key,positive] of groups){
   if(!positive)continue;
   const matches=(id:string|undefined)=>key==='provisioned'?Boolean(id?.startsWith('refund:')||id?.startsWith('applicant:')):id===key;

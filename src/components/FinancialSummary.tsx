@@ -235,6 +235,7 @@ export function FinancialSummary({source,paymentAllocations,readOnlyPaymentKeys=
  {installmentTable}
  {onPaymentAllocationsChange&&readOnlyPaymentKeys.length>0&&<p className="text-xs font-semibold">Pagamentos liquidados ou divididos em múltiplos vínculos/parcelas: referências e datas são exibidas aqui; edite os registros individuais na aba Pagamento para preservar valores e comprovantes.</p>}
  {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">O agendamento é confirmado automaticamente quando a data e o número do processo de pagamento são válidos. Salve o processo no botão principal. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
+ {canonical&&summary.uncoveredCharges&&summary.uncoveredCharges.total>0&&<p role="status" className="rounded border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">Saldo após retenção insuficiente. IPTU priorizado; saldo de custas limitado ao restante. Não coberto: IPTU {formatBRL(summary.uncoveredCharges.iptu)} · Custas {formatBRL(summary.uncoveredCharges.costs)} · Total {formatBRL(summary.uncoveredCharges.total)}. Débitos originais preservados.</p>}
  {summary.accountingBalance<0&&<p role="status" className="text-xs text-slate-600">Provisionado limitado a R$ 0,00 porque os abatimentos superam a base disponível. A diferença permanece separada para conferência contábil.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
  </section>;

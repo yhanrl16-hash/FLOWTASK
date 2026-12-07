@@ -60,6 +60,9 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
     // uma vez o IPTU e as custas declarados. Essa distribuição prevalece
     // sobre valores históricos do CSV e rascunhos da Manutenção; o snapshot
     // original continua em admin.importedFinancials para auditoria.
+    const originalIptu=cents(task.distratoData?.outstandingIptuAmount),originalCosts=cents(task.distratoData?.outstandingSaleCostsAmount);
+    const uncoveredIptu=Math.max(0,originalIptu-cents(canonical.iptu)),uncoveredCosts=Math.max(0,originalCosts-cents(canonical.costs));
+    const accountingBalance=(cents(task.distratoData?.totalPaidAmount)-cents(task.distratoData?.calculatedRetentionAmount)-originalIptu-originalCosts)/100;
     return {
       base:canonical.base,chargeItems,effectiveDeductions,
       allocationRows:[
@@ -73,7 +76,8 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
       chargesAlreadyIncluded:(cents(canonical.iptu)+cents(canonical.costs))/100,
       automaticCharges:0,
       deductionsTotal:(cents(canonical.iptu)+cents(canonical.costs))/100,
-      accountingBalance:canonical.provisioned,finalAmount:canonical.provisioned,
+      accountingBalance,finalAmount:canonical.provisioned,
+      uncoveredCharges:{iptu:uncoveredIptu/100,costs:uncoveredCosts/100,total:(uncoveredIptu+uncoveredCosts)/100},
       importedFinancials:activeImportedFinancials(admin),
     };
   }

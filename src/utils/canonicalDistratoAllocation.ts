@@ -92,8 +92,10 @@ export function canonicalDistratoAllocation(
    // IPTU ou outros descontos administrativos ainda existentes.
    if(d.outstandingSaleCostsSource!=='calculated'||!admin||administrativeChargeSummary(admin).iptuAmount>0||administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],source.category!)},source.category).length||additionalRevenueTotal(admin.additionalRevenues,true,admin.saleDate)>0||(admin.refundDeductions||[]).some(item=>!item.includedInCharges&&item.amount>0))return undefined;
   }
-  const final=base-iptu-costs;
-  if(base<0||final<0)return undefined;
+  const available=Math.max(0,base);
+  const allocatedIptu=Math.min(available,iptu);
+  const allocatedCosts=Math.min(available-allocatedIptu,costs);
+  const final=available-allocatedIptu-allocatedCosts;
   // Não aceitar divergências arbitrárias nem fórmulas personalizadas que
   // não correspondam à distribuição em três destinos.
   if(cents(totals.outstandingDebtAmount)!==iptu+costs||cents(totals.totalToReceive)!==final)return undefined;
@@ -102,7 +104,7 @@ export function canonicalDistratoAllocation(
     d.additionAmount,d.discountAmount,d.assignmentOfRightsAmount,d.retentionPercentage].every(finiteNonnegative);
   if(saved!==final&&!(saved===base&&hasInputs&&
     (d.outstandingDebtAmount===undefined||cents(d.outstandingDebtAmount)===iptu+costs)))return undefined;
-  return {base:base/100,iptu:iptu/100,costs:costs/100,provisioned:final/100};
+  return {base:available/100,iptu:allocatedIptu/100,costs:allocatedCosts/100,provisioned:final/100};
  }catch{return undefined;}
 }
 
@@ -152,5 +154,5 @@ export function synchronizeDistratoToAdministrative(
  // Espelho anterior da Manutenção não pode sobrepor um Distrato alterado.
  if(admin.maintenanceFinancialAllocation)delete admin.maintenanceFinancialAllocation;
  const planned=alignPaymentsWithDistrato(resolvePaymentAllocations(task),split);
- return {...updated,distratoData:{...distratoData,totalToReceive:split.provisioned,outstandingDebtAmount:(cents(split.iptu)+cents(split.costs))/100},adminCancellationData:admin,paymentAllocations:planned};
+ return {...updated,distratoData:{...distratoData,totalToReceive:split.provisioned,outstandingDebtAmount:(cents(distratoData.outstandingIptuAmount)+cents(distratoData.outstandingSaleCostsAmount))/100,balanceDueAmount:Math.max(0,cents(distratoData.calculatedRetentionAmount)+cents(distratoData.outstandingIptuAmount)+cents(distratoData.outstandingSaleCostsAmount)-cents(distratoData.totalPaidAmount))/100},adminCancellationData:admin,paymentAllocations:planned};
 }
