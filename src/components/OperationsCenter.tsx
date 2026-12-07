@@ -10,6 +10,7 @@ import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPrio
 import {OPERATIONS_TYPES,OPERATIONS_PERIODS,operationsTrend,operationsStageVolume,operationsSlaHealth,processTypeLabel,type OperationsPeriod,type OperationsCategory} from '../utils/operationsCenter';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {TechnicalLogsPanel} from './TechnicalLogsPanel';
+import {downloadDashboardDataAudit} from '../utils/dashboardDataAudit';
 import {recordTechnicalFailure} from '../utils/technicalLogs';
 import {DashboardView} from './DashboardView';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
@@ -28,6 +29,14 @@ export function OperationsCenter(p:Props){
  const [tab,setTab]=useState<Tab>('overview'),[category,setCategory]=useState<OperationsCategory>('all'),[period,setPeriod]=useState<OperationsPeriod>('month');
  const [drill,setDrill]=useState<{title:string;ids:string[]}|null>(null),[editColors,setEditColors]=useState(false),[colors,setColors]=useState(loadDashboardCardColors),[error,setError]=useState('');
  const [logsOpen,setLogsOpen]=useState(false);
+ const [auditMessage,setAuditMessage]=useState('');
+ const exportDataAudit=()=>{
+  if(!p.isAdmin||!dataReady)return;
+  try{
+   const report=downloadDashboardDataAudit({tasks,stages,users,now,category,period,dataReady,clockReady});
+   setAuditMessage('Arquivo gerado: '+report.processRows.length+' processos, '+report.checks.filter(c=>c.status==='divergente').length+' divergências de conciliação. Confira também as suspeitas de duplicidade.');
+  }catch(e){recordTechnicalFailure(p.currentUserId,'dashboard','data-audit-export',e);setAuditMessage('Não foi possível gerar a auditoria de dados.');}
+ };
  const root=useRef<HTMLDivElement>(null);
  const mosaic=useRef<HTMLDivElement>(null);
  // Pack natural-height cards using 4px tracks and a 12px vertical gap.
@@ -90,7 +99,9 @@ export function OperationsCenter(p:Props){
  return <section className="ft-operations-center ft-glass-dashboard" aria-label="Central de Comando Operacional">
  <header className="ops-head"><div className="ops-heading"><span className="ops-icon"><BarChart3 size={26}/></span><div><h1>Central de Comando Operacional</h1><p>FLOWTASK · Operations Center — visão integrada e desempenho operacional</p></div></div><div className="ops-filters"><div><span className="ops-label">Tipo de processo</span><div className="ops-filter-group"><button type="button" aria-pressed={category==='all'} onClick={()=>{setCategory('all');setDrill(null);}}>Todos os processos</button>{OPERATIONS_TYPES.map(t=><button key={t.id} type="button" aria-pressed={category===t.id} onClick={()=>{setCategory(t.id);setDrill(null);}}>{t.label}</button>)}</div></div><div><span className="ops-label">Período · gráfico histórico</span><div className="ops-filter-group">{OPERATIONS_PERIODS.map(t=><button key={t.id} type="button" aria-pressed={period===t.id} onClick={()=>setPeriod(t.id)}>{t.label}</button>)}</div></div></div></header>
  <nav className="ops-tabs" aria-label="Atalhos da visão geral">{tabs.map(({id,label,Icon})=><button key={id} type="button" aria-current={selected===id?'page':undefined} onClick={()=>navigate(id)}><Icon size={18}/><span>{label}</span></button>)}</nav>
- <div className="ops-tools"><button type="button" aria-expanded={logsOpen} aria-controls="ops-dashboard-logs" onClick={()=>setLogsOpen(v=>!v)}><FileText size={14}/> Logs da Dashboard</button><button onClick={()=>navigate('reports')}>Relatórios</button><button onClick={()=>navigate('automation')}>Automações</button>{p.onNewTask&&<button onClick={p.onNewTask}><Plus size={14}/> Novo processo</button>}{p.onSheets&&<button onClick={p.onSheets}>Planilhas</button>}<button type="button" aria-label="Editar cores" aria-expanded={Boolean(p.appearanceOpen)} onClick={()=>p.appearanceOpen?p.onCloseAppearance?.():p.onOpenAppearance?.()}><Palette size={16}/></button>{p.isAdmin&&<button aria-label="Configurar dashboard" onClick={p.onSettings}><Settings2 size={16}/></button>}</div>
+ <div className="ops-tools">{p.isAdmin&&<button type="button" disabled={!dataReady} title={!dataReady?"Aguardando base confirmada":"Exportar indicadores, cálculos, fontes e duplicidades"} onClick={exportDataAudit}><FileText size={14}/> Baixar auditoria da Dashboard (JSON)</button>}<button type="button" aria-expanded={logsOpen} aria-controls="ops-dashboard-logs" onClick={()=>setLogsOpen(v=>!v)}><FileText size={14}/> Logs técnicos</button><button onClick={()=>navigate('reports')}>Relatórios</button><button onClick={()=>navigate('automation')}>Automações</button>{p.onNewTask&&<button onClick={p.onNewTask}><Plus size={14}/> Novo processo</button>}{p.onSheets&&<button onClick={p.onSheets}>Planilhas</button>}<button type="button" aria-label="Editar cores" aria-expanded={Boolean(p.appearanceOpen)} onClick={()=>p.appearanceOpen?p.onCloseAppearance?.():p.onOpenAppearance?.()}><Palette size={16}/></button>{p.isAdmin&&<button aria-label="Configurar dashboard" onClick={p.onSettings}><Settings2 size={16}/></button>}</div>
+ {auditMessage&&<p role="status" className="ops-notice">{auditMessage}</p>}
+ {p.isAdmin&&!dataReady&&<p className="text-xs">Auditoria de dados disponível após a confirmação da base.</p>}
  {logsOpen&&<div id="ops-dashboard-logs"><TechnicalLogsPanel uid={p.currentUserId} initialScope="dashboard" fixedScope diagnostics={dashboardDiagnostics} health={[{label:'Base compartilhada',state:dataReady?'confirmado':'pendente'},{label:'Expediente SLA',state:clockReady?'confirmado':'pendente'}]}/></div>}
  {p.appearanceOpen&&<CardTransparencyDialog onClose={()=>{setEditColors(false);p.onCloseAppearance?.();}}>
   {p.appearanceControl}
