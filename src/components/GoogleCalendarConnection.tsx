@@ -91,7 +91,8 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,proce
   return token.current;
  },[]);
  const fetchEvents=useCallback(async(accessToken:string,id:string,y:number,m:number,holiday=false)=>{
-  const begin=new Date(y,m,1).toISOString(),end=new Date(y,m+1,1).toISOString();
+  // Include the adjacent days needed for a Sunday–Saturday week crossing a month boundary.
+  const begin=new Date(y,m,1-6).toISOString(),end=new Date(y,m+1,1+6).toISOString();
   const entries:GoogleCalendarEntry[]=[];
   let page='';
   for(let pageCount=0;pageCount<10;pageCount++){
