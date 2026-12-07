@@ -251,7 +251,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // inclusive quando estiver ausente. Em processos apenas com Tela de
  // Distrato, usar a fonte confirmada somente quando não houver alocação.
  const secondInstallmentCosts=financial?.allocationRows.find(row=>row.number===2)?.amount;
- const costs=canonical?.costs??(maintenanceLinked?maintenanceLinked.costsCents/100:undefined)??importedDistrato?.costs??(imported?imported.costs:
+ const costs=(canonical?task.distratoData?.outstandingSaleCostsAmount:undefined)??canonical?.costs??(maintenanceLinked?maintenanceLinked.costsCents/100:undefined)??importedDistrato?.costs??(imported?imported.costs:
   amount(secondInstallmentCosts)?secondInstallmentCosts:distratoValues?.costs);
  // O valor "Custas de IPTU" lançado na ficha tributária não comprova
  // IPTU em aberto, portanto segue separado da verificação do principal.
@@ -270,7 +270,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // legado a houver incluído indevidamente na primeira alocação.
  const confirmedTaxPrincipalCents=Math.max(0,
   Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents);
- const openIptu=canonical?.iptu??(maintenanceLinked?maintenanceLinked.iptuCents/100:undefined)??importedDistrato?.iptu??(amount(firstInstallmentIptu)
+ const openIptu=(canonical?task.distratoData?.outstandingIptuAmount:undefined)??canonical?.iptu??(maintenanceLinked?maintenanceLinked.iptuCents/100:undefined)??importedDistrato?.iptu??(amount(firstInstallmentIptu)
   ?confirmedTaxPrincipalCents>0?Math.max(0,Math.round(firstInstallmentIptu*100))/100:0
   :distratoValues?.iptu??confirmedTaxPrincipalCents/100);
  // Uma primeira parcela administrativa igual a zero não prova inexistência
@@ -288,6 +288,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
    sourceIptuNeedsReview?`IPTU INFORMADO NA TELA DE DISTRATO: ${money(distratoValues!.iptu)} (PENDENTE DE CONFERÊNCIA FINANCEIRA)`:
    'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
+  canonical&&financial?.uncoveredCharges&&financial.uncoveredCharges.total>0?'ABATIMENTOS LIMITADOS AO SALDO: IPTU '+money(canonical.iptu)+'; CUSTAS '+money(canonical.costs)+'; NÃO COBERTO '+money(financial.uncoveredCharges.total):'',
   amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
@@ -305,7 +306,7 @@ export function resolveOfficialProcessComment(task:ProcessTask,generated:string)
 export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text:string):string {
  if(task.category!=='Distrato Unilateral'||!text.trim())return text;
  const official=generateOfficialAdministrativeComment(task);
- const isMoneyLine=(line:string)=>/^(?:(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|PROVISIONADO)\s*:|PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\.?$)/i.test(line.trim());
+ const isMoneyLine=(line:string)=>/^(?:(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|ABATIMENTOS LIMITADOS AO SALDO|PROVISIONADO)\s*:|PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\.?$)/i.test(line.trim());
  const moneyLines=official.split('\n').filter(isMoneyLine);
  const oldLines=text.split('\n').filter(line=>!isMoneyLine(line));
  if(!moneyLines.length)return oldLines.join('\n').trimEnd();
