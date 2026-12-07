@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_RESPONSIBILITY_ROWS,PAYMENT_COORDINATOR,normalizeFinanceSearch,groupPaymentResponsibilities} from '../src/content/paymentResponsibilities';
+import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_RESPONSIBILITY_ROWS,PAYMENT_COORDINATOR,normalizeFinanceSearch,matchesFinanceSearch,groupPaymentResponsibilities} from '../src/content/paymentResponsibilities';
 import {resolveNavigationHeading} from '../src/utils/navigationHeader';
 import {contextualSettingsForView} from '../src/utils/contextualSettings';
 assert.equal(PAYMENT_RESPONSIBILITY_COMPANIES.length,29);
@@ -61,3 +61,16 @@ const service=readFileSync('src/services/paymentResponsibilities.ts','utf8');
 assert.ok(service.includes('runTransaction(accessDb'));
 assert.ok(service.includes('Os vínculos mudaram em outra sessão'));
 assert.ok(service.includes('for(const ref of docs)tx.set'));
+
+assert.equal(matchesFinanceSearch('CONDOMÍNIO ARAGUAÍNA II - GRUPO A´S','condo*araguaina'),true);
+assert.equal(matchesFinanceSearch('A3 EMPREENDIMENTOS IMOBILIARIOS LTDA','a? empreendimentos'),true);
+assert.equal(matchesFinanceSearch('SPE G6 EMPREENDIMENTO IMOBILIARIO LTDA','g_ empreend%ltda'),true);
+assert.equal(matchesFinanceSearch('Mharyellen','mha%llen'),true);
+assert.equal(matchesFinanceSearch('ICONE EMPREENDIMENTOS','lag*'),false);
+assert.equal(matchesFinanceSearch('A&E PARTICIPACOES','a&e'),true);
+assert.equal(matchesFinanceSearch('A&E PARTICIPACOES','a.e'),false);
+assert.equal(matchesFinanceSearch('Araguaína','ARAGUAINA'),true);
+assert.equal(matchesFinanceSearch('A3',''),true);
+assert.equal(matchesFinanceSearch('A3','***%%%'),true);
+assert.equal(matchesFinanceSearch('A3','a??'),false);
+assert.ok(view.includes('searchable.some(value=>matchesFinanceSearch(value,query))'));
