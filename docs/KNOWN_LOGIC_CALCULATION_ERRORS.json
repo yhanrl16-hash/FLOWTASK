@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
-  "lastReviewed": "2026-12-06",
+  "lastReviewed": "2026-12-07",
   "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
   "statuses": [
     "observado",
@@ -758,6 +758,25 @@
         635
       ],
       "safety": "Preservar cadeados, permissões de administrador, métricas, dados e persistência compartilhada."
+    },
+    {
+      "id": "LOGIC-050",
+      "domain": "exportacao",
+      "status": "correcao_proposta",
+      "symptom": "Exportação administrativa de todos os processos não contém número do processo cadastrado nem referências de pagamento; planilha técnica e Google Sheets não exibem referências de pagamento em coluna própria.",
+      "rootCause": "Cabeçalhos administrativos omitiam os dois campos; exportação técnica e integração Google exibiam somente o identificador cadastral, e referências detalhadas ficavam no JSON.",
+      "expected": "Exportar número cadastrado real e referências únicas de pagamentos ativos, respeitar ordem personalizada e compatibilidade de backups antigos.",
+      "sources": [
+        "src/utils/processSpreadsheet.ts",
+        "src/utils/exportedPaymentReferences.ts",
+        "src/services/googleSheets.ts"
+      ],
+      "tests": [
+        "tests/processSpreadsheet.test.ts",
+        "tests/paymentReferencesExport.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não inferir números de venda, comentários ou valores; não reativar vínculos cancelados; preservar dados, identificadores, ordem personalizada e JSON integral."
     }
   ]
 }
