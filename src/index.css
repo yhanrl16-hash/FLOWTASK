@@ -4617,3 +4617,22 @@ dialog.ft-card-transparency-dialog input[type=range]{min-width:0;max-width:100%;
 dialog.ft-card-transparency-dialog section{min-width:0;max-width:100%;box-sizing:border-box;}
 dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashboard"]>div.grid{grid-template-columns:repeat(2,minmax(0,1fr));}
 @media(max-width:480px){dialog.ft-card-transparency-dialog[open]{inset:8px 8px auto auto!important;width:min(340px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;max-height:min(62dvh,calc(100dvh - 90px))!important;}}
+
+/* Controle de pagamentos: leitura compacta, sem quebras nas linhas.
+   O formulário de edição continua multilinha e pode acomodar observações completas. */
+.ft-payment-centered-table{width:100%;min-width:max-content}
+.ft-payment-centered-table>thead>tr>th,
+.ft-payment-centered-table>tbody>tr:not([data-payment-editor])>td{
+ text-align:center;vertical-align:middle;white-space:nowrap;
+}
+.ft-payment-centered-table>tbody>tr:not([data-payment-editor])>td>button,
+.ft-payment-centered-table>tbody>tr:not([data-payment-editor])>td>span,
+.ft-payment-centered-table>tbody>tr:not([data-payment-editor])>td>span>button{
+ text-align:center;white-space:nowrap;overflow-wrap:normal;word-break:normal;
+}
+.ft-payment-centered-table>tbody>tr:not([data-payment-editor])>td>button{
+ max-width:360px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;
+}
+.ft-payment-centered-table>tbody>tr[data-payment-editor]>td{
+ white-space:normal;text-align:left;vertical-align:top;
+}
