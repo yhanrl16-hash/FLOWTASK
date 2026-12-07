@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {recordTechnicalFailure} from '../utils/technicalLogs';
 import {ArrowUp,ArrowDown,LockKeyhole,LockKeyholeOpen} from 'lucide-react';
 import {
  moveDashboardWindowInGrid,normalizeDashboardWindowLayout,
@@ -58,8 +59,9 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
   setError('');
  },err=>{
   setReady(false);
+  recordTechnicalFailure(userId,'dashboard/layout','layout-load',err);
   setError('Não foi possível carregar o layout compartilhado: '+err.message);
- }),[]);
+ }),[userId]);
 
  useEffect(()=>{
   const root=rootRef.current;
@@ -97,6 +99,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
   const grouped=groupedDashboardLayout(normalized);
   windowsRef.current=grouped;setWindows(grouped);setError('');
   void saveSharedDashboardWindowLayout(normalized,userId).catch(err=>{
+   recordTechnicalFailure(userId,'dashboard/layout','layout-save',err);
    setError('Não foi possível salvar o layout no Firebase: '+(err instanceof Error?err.message:String(err)));
   });
  },[isAdmin,ready,userId]);
