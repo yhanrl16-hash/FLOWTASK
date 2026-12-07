@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowUp,ArrowDown,LockKeyhole,LockKeyholeOpen,GripVertical,MoveDiagonal2} from 'lucide-react';
 import {
- moveDashboardWindowInGrid,normalizeDashboardWindowLayout,
+ normalizeDashboardWindowLayout,
  setDashboardWindowPosition,sortedDashboardSiblings,placeDashboardWindow,resizeDashboardWindow,type DashboardWindowLayout
 } from '../utils/dashboardWindowLayout';
 import {watchSharedDashboardWindowLayout,saveSharedDashboardWindowLayout} from '../services/sharedDashboardWindowLayout';
@@ -46,6 +46,10 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
  const [windows,setWindows]=useState<DashboardWindowLayout>({});
  const latest=useRef<DashboardWindowLayout>({});
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[panels,setPanels]=useState<Panel[]>([]),[selected,setSelected]=useState('');
+ const [localEditing,setLocalEditing]=useState(showControls);
+ const [targetId,setTargetId]=useState('');
+ const [dropTarget,setDropTarget]=useState('');
+ useEffect(()=>setLocalEditing(showControls),[showControls]);
  const [preview,setPreview]=useState<{id:string;columns:number;rows:number}|null>(null);
  const defaults=useRef(new Map<string,{columns:number;rows:number}>());
  const extras=useRef<HTMLElement[]>([]);
@@ -75,6 +79,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
    const targets=new Set(next.map(p=>p.element)),other:HTMLElement[]=[];
    const walk=(parent:HTMLElement)=>{for(const child of Array.from(parent.children)){
     if(!(child instanceof HTMLElement)||child.hasAttribute('data-dashboard-grid-ui'))continue;
+    if(child.matches('h2.ops-integrated-title,h2,h3')&&parent!==root&&next.some(p=>parent.contains(p.element))){child.setAttribute('data-dashboard-grid-flatten','heading');continue;}
     if(targets.has(child)){child.setAttribute('data-dashboard-grid-item','true');continue;}
     if(next.some(p=>child.contains(p.element))){child.setAttribute('data-dashboard-grid-flatten','true');walk(child);}
     else {child.setAttribute('data-dashboard-grid-accessory','true');other.push(child);}
@@ -110,26 +115,50 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
   saveQueue.current=operation;
   void operation.catch(e=>setError('Não foi possível salvar o layout: '+String(e))).finally(()=>{pending.current--;});
  },[isAdmin,ready,userId]);
- const move=(id:string,target:string)=>{if(isAdmin&&showControls&&ready&&target)persist(placeDashboardWindow(latest.current,ids,id,target));};
- const resize=(id:string,columns:number,rows:number)=>{if(isAdmin&&showControls&&ready&&!latest.current[id]?.locked)persist(resizeDashboardWindow(latest.current,id,columns,rows));};
+ const move=(id:string,target:string)=>{if(isAdmin&&localEditing&&ready&&target)persist(placeDashboardWindow(latest.current,ids,id,target));};
+ const resize=(id:string,columns:number,rows:number)=>{if(isAdmin&&localEditing&&ready&&!latest.current[id]?.locked)persist(resizeDashboardWindow(latest.current,id,columns,rows));};
  const start=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!ready||latest.current[id]?.locked)return;e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);gesture.current={id,x:e.clientX,y:e.clientY,...size(id),cell:Math.max(1,((rootRef.current?.clientWidth||1200)+8)/12)};};
  const moveSize=(e:React.PointerEvent<HTMLButtonElement>)=>{const g=gesture.current;if(g)setPreview({id:g.id,columns:clamp(g.columns+(e.clientX-g.x)/g.cell,1,12),rows:clamp(g.rows+(e.clientY-g.y)/32,3,60)});};
  const finish=(e:React.PointerEvent<HTMLButtonElement>,commit:boolean)=>{const g=gesture.current;gesture.current=null;setPreview(null);if(g&&commit)resize(g.id,g.columns+(e.clientX-g.x)/g.cell,g.rows+(e.clientY-g.y)/32);};
- const switchWindow=(id:string)=>{setSelected(id);panels.find(p=>p.id===id)?.element.scrollIntoView({block:'start',behavior:'smooth'});};
- const editing=isAdmin&&showControls;
+ const switchWindow=(id:string)=>{setSelected(id);setTargetId('');if(!localEditing)panels.find(p=>p.id===id)?.element.scrollIntoView({block:'start',behavior:'smooth'});};
+ const editing=isAdmin&&localEditing;
+ const movable=ordered.filter(id=>!windows[id]?.locked);
+ const chosen=ids.includes(selected)?selected:'';
+ const chosenSize=chosen?size(chosen):null;
+ const canEdit=editing&&ready&&!!chosen&&!windows[chosen]?.locked;
+ // Full-card drop zones, including cards in other groups. Scrolling occurs in the actual scroll container.
+ useEffect(()=>{
+  const root=rootRef.current;if(!root||!editing||!ready)return;
+  const card=(event:DragEvent)=>{const target=event.target;return target instanceof Element?target.closest<HTMLElement>('[data-dashboard-grid-item="true"]'):null;};
+  const hover=(event:DragEvent)=>{if(!drag.current)return;const el=card(event),id=el?.dataset.dashboardWindow||'';
+   event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+   setDropTarget(id&&id!==drag.current&&!latest.current[id]?.locked?id:'');
+   let scroller:HTMLElement|null=root.parentElement;while(scroller&&scroller!==document.body){const style=getComputedStyle(scroller);if(/auto|scroll/.test(style.overflowY)&&scroller.scrollHeight>scroller.clientHeight)break;scroller=scroller.parentElement;}
+   if(scroller&&scroller!==document.body){const r=scroller.getBoundingClientRect();if(event.clientY<r.top+60)scroller.scrollBy(0,-24);else if(event.clientY>r.bottom-60)scroller.scrollBy(0,24);}
+   else if(event.clientY<60)window.scrollBy(0,-24);else if(event.clientY>window.innerHeight-60)window.scrollBy(0,24);
+  };
+  const drop=(event:DragEvent)=>{if(!drag.current)return;event.preventDefault();const id=card(event)?.dataset.dashboardWindow||'';const source=drag.current;drag.current='';setDropTarget('');if(id&&source!==id&&!latest.current[id]?.locked)persist(placeDashboardWindow(latest.current,ids,source,id));};
+  const end=()=>{drag.current='';setDropTarget('');};
+  root.addEventListener('dragover',hover);root.addEventListener('drop',drop,true);root.addEventListener('dragend',end);
+  return ()=>{root.removeEventListener('dragover',hover);root.removeEventListener('drop',drop,true);root.removeEventListener('dragend',end);};
+ },[rootRef,editing,ready,panels,persist]);
+ useEffect(()=>{for(const p of panels){if(p.id===dropTarget)p.element.setAttribute('data-dashboard-drop-target','true');else p.element.removeAttribute('data-dashboard-drop-target');}return ()=>{for(const p of panels)p.element.removeAttribute('data-dashboard-drop-target');};},[panels,dropTarget]);
  return <>
- {(!compact||showControls)&&<nav data-dashboard-grid-ui="true" className="ft-dashboard-grid-toolbar flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs" aria-label="Alternar entre janelas da Dashboard">
- <strong>Organizar janelas</strong><select aria-label="Ir para janela" value={selected} onChange={e=>switchWindow(e.target.value)} className="min-w-0 flex-1 rounded border p-1"><option value="">Selecione uma janela</option>{ordered.map(id=><option key={id} value={id}>{LABELS[id]||id.replace(/-/g,' ')}</option>)}</select>
- {editing&&<><span>Arraste ou use as setas. Ajuste largura e altura.</span><button type="button" disabled={!ready} onClick={()=>persist(Object.fromEntries(Object.entries(latest.current).map(([id,v])=>[id,{...v,locked:false}])))} className="rounded border px-2 py-1">Desbloquear janelas</button><button type="button" disabled={!ready} onClick={()=>{if(window.confirm('Restaurar a grade automática?'))persist({});}} className="rounded border px-2 py-1">Restaurar grade</button></>}
+ {(!compact||isAdmin||showControls)&&<nav data-dashboard-grid-ui="true" className="ft-dashboard-grid-toolbar flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs" aria-label="Alternar entre janelas da Dashboard">
+ <strong>Organizar janelas</strong>{isAdmin&&<button type="button" aria-pressed={editing} onClick={()=>setLocalEditing(v=>!v)} className="rounded border px-2 py-1">{editing?'Concluir organização':'Editar layout'}</button>}<select aria-label="Ir para janela" value={selected} onChange={e=>switchWindow(e.target.value)} className="min-w-0 flex-1 rounded border p-1"><option value="">Selecione uma janela</option>{ordered.map(id=><option key={id} value={id}>{LABELS[id]||id.replace(/-/g,' ')}</option>)}</select>
+ {editing&&<><span>{ready?'Arraste pelo ícone e solte em qualquer card. Ou selecione uma janela para mover diretamente.':'Aguardando confirmação do layout compartilhado.'}</span><button type="button" disabled={!ready} onClick={()=>persist(Object.fromEntries(Object.entries(latest.current).map(([id,v])=>[id,{...v,locked:false}])))} className="rounded border px-2 py-1">Desbloquear janelas</button><button type="button" disabled={!ready} onClick={()=>{if(window.confirm('Restaurar a grade automática?'))persist({});}} className="rounded border px-2 py-1">Restaurar grade</button></>}
+ {editing&&chosen&&<div className="flex w-full flex-wrap items-center gap-2 border-t pt-2"><strong>{LABELS[chosen]||chosen}</strong><button type="button" disabled={!canEdit||movable[0]===chosen} onClick={()=>move(chosen,movable[0])}>↑ Início</button><button type="button" disabled={!canEdit||movable[movable.length-1]===chosen} onClick={()=>move(chosen,movable[movable.length-1])}>↓ Final</button><select aria-label="Posicionar em outra janela" value={targetId} onChange={e=>setTargetId(e.target.value)} className="min-w-0 flex-1 rounded border p-1"><option value="">Escolha uma posição</option>{movable.filter(id=>id!==chosen).map(id=><option key={id} value={id}>{LABELS[id]||id}</option>)}</select><button type="button" disabled={!canEdit||!targetId||!movable.includes(targetId)||targetId===chosen} onClick={()=>{move(chosen,targetId);setTargetId('');}}>Mover</button>{chosenSize&&<><label>Largura <select aria-label="Largura da janela" disabled={!canEdit} value={chosenSize.columns} onChange={e=>resize(chosen,Number(e.target.value),chosenSize.rows)}>{Array.from({length:12},(_,i)=><option key={i+1} value={i+1}>{i+1}/12</option>)}</select></label><label>Altura <input aria-label="Altura da janela" type="number" min={3} max={60} value={chosenSize.rows} disabled={!canEdit} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=3&&n<=60)resize(chosen,chosenSize.columns,n);}} className="w-16 rounded border p-1"/></label></>}<button type="button" disabled={!ready} onClick={()=>persist(setDashboardWindowPosition(latest.current,chosen,{locked:!windows[chosen]?.locked}))}>{windows[chosen]?.locked?'Desbloquear':'Bloquear'}</button></div>}
  </nav>}
  {error&&<p data-dashboard-grid-ui="true" role="alert" className="ft-dashboard-grid-toolbar rounded border p-2 text-xs">{error}</p>}
  {editing&&panels.map(({id,element})=>{
   const locked=Boolean(windows[id]?.locked),d=preview?.id===id?preview:size(id),label=LABELS[id]||id.replace(/-/g,' '),movable=ordered.filter(key=>!windows[key]?.locked),i=movable.indexOf(id);
   const disabled=!ready||locked;
   return createPortal(<div data-dashboard-movement-controls="true" className="ft-dashboard-window-tools" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onDragOver={e=>{if(!disabled){e.preventDefault();e.dataTransfer.dropEffect='move';}}} onDrop={e=>{e.preventDefault();e.stopPropagation();const source=drag.current;drag.current='';if(!disabled&&source)move(source,id);}}>
-   <button type="button" title="Arrastar janela" aria-label={'Arrastar '+label} draggable={!disabled} disabled={disabled} onDragStart={e=>{drag.current=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>{drag.current='';}}><GripVertical size={13}/></button>
+   <button type="button" title="Arrastar janela" aria-label={'Arrastar '+label} draggable={!disabled} disabled={disabled} onDragStart={e=>{drag.current=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>{drag.current='';setDropTarget('');}}><GripVertical size={13}/></button>
+   <button type="button" title="Mover diretamente ao início" aria-label={'Mover '+label+' ao início'} disabled={disabled||i<=0} onClick={()=>move(id,movable[0])}>⇈</button>
    <button type="button" title="Mover para cima" aria-label={'Mover '+label+' para cima'} disabled={disabled||i<=0} onClick={()=>move(id,movable[i-1])}><ArrowUp size={13}/></button>
    <button type="button" title="Mover para baixo" aria-label={'Mover '+label+' para baixo'} disabled={disabled||i>=movable.length-1} onClick={()=>move(id,movable[i+1])}><ArrowDown size={13}/></button>
+   <button type="button" title="Mover diretamente ao final" aria-label={'Mover '+label+' ao final'} disabled={disabled||i>=movable.length-1} onClick={()=>move(id,movable[movable.length-1])}>⇊</button>
    <button type="button" title="Reduzir largura" disabled={disabled||d.columns<=1} onClick={()=>resize(id,d.columns-1,d.rows)}>−L</button><button type="button" title="Aumentar largura" disabled={disabled||d.columns>=12} onClick={()=>resize(id,d.columns+1,d.rows)}>+L</button>
    <button type="button" title="Reduzir altura" disabled={disabled||d.rows<=3} onClick={()=>resize(id,d.columns,d.rows-1)}>−A</button><button type="button" title="Aumentar altura" disabled={disabled||d.rows>=60} onClick={()=>resize(id,d.columns,d.rows+1)}>+A</button>
    <button type="button" title={locked?'Desbloquear':'Bloquear'} aria-label={(locked?'Desbloquear ':'Bloquear ')+label} aria-pressed={locked} disabled={!ready} onClick={()=>persist(setDashboardWindowPosition(latest.current,id,{locked:!locked}))}>{locked?<LockKeyhole size={13}/>:<LockKeyholeOpen size={13}/>}</button>

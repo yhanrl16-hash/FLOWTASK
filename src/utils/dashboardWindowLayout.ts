@@ -27,7 +27,7 @@ export function setDashboardWindowPosition(layout:DashboardWindowLayout,id:strin
  return normalizeDashboardWindowLayout({...layout,[id]:{...current,...patch}});
 }
 
-/** A ordem é relativa apenas às janelas irmãs da mesma linha/grade de layout. */
+/** Ordena todas as janelas visíveis da grade compartilhada. */
 export function sortedDashboardSiblings(ids:string[],layout:DashboardWindowLayout):string[]{
  return ids.map((id,i)=>({id,i,order:layout[id]?.order??i}))
   .sort((a,b)=>a.order-b.order||a.i-b.i)
@@ -57,6 +57,6 @@ export function placeDashboardWindow(layout:DashboardWindowLayout,ids:string[],i
  return normalizeDashboardWindowLayout(next);
 }
 export function resizeDashboardWindow(layout:DashboardWindowLayout,id:string,columns:number,rows:number):DashboardWindowLayout{
- if(layout[id]?.locked)return layout;
+ if(layout[id]?.locked||!Number.isFinite(columns)||!Number.isFinite(rows))return layout;
  return setDashboardWindowPosition(layout,id,{columns:Math.max(1,Math.min(12,Math.round(columns))),rows:Math.max(3,Math.min(60,Math.round(rows)))});
 }

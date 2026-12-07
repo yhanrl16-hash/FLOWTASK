@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {placeDashboardWindow,resizeDashboardWindow,sortedDashboardSiblings,type DashboardWindowLayout} from '../src/utils/dashboardWindowLayout';
+
+const ids=['top','middle','bottom','reports'];
+const initial:DashboardWindowLayout={top:{order:0,locked:false,columns:6,rows:8},middle:{order:1,locked:false,columns:6,rows:8},bottom:{order:2,locked:false,columns:12,rows:12},reports:{order:3,locked:false,columns:12,rows:18}};
+const moved=placeDashboardWindow(initial,ids,'reports','top');
+assert.deepEqual(sortedDashboardSiblings(ids,moved),['reports','top','middle','bottom']);
+const resized=resizeDashboardWindow(moved,'reports',6,8);
+assert.equal(resized.reports.columns+resized.top.columns,12);
+assert.equal(resized.reports.rows,resized.top.rows);
+assert.equal(resizeDashboardWindow(resized,'reports',NaN,8),resized);
+const locked={...resized,top:{...resized.top,locked:true}};
+assert.equal(placeDashboardWindow(locked,ids,'top','bottom'),locked);
+const src=readFileSync('src/components/DashboardWindowLayout.tsx','utf8');
+assert.ok(src.includes("root.addEventListener('drop',drop,true)"));
+assert.ok(src.includes('Mover diretamente ao início')&&src.includes('Posicionar em outra janela'));
+assert.ok(src.includes('setLocalEditing')&&src.includes('Desbloquear janelas'));
+const css=readFileSync('src/components/OperationsCenter.css','utf8');
+assert.ok(css.includes('grid-auto-flow:row dense!important'));
+assert.ok(css.includes('data-dashboard-grid-flatten="heading"'));
+console.log('Global dashboard movement, direct positioning and dimension validation.');
