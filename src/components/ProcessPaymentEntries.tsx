@@ -8,7 +8,7 @@ import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
 import {summarizePaymentEntries,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries,paymentRowState,paymentSourceRowState,paymentDisplayTotals} from '../utils/paymentEntries';
 import {formatBRL} from '../utils/processCalculations';
-import {paymentBudget,paymentBudgetIssue,paymentDeletionIssue} from '../utils/paymentBudget';
+import {paymentBudget,paymentBudgetIssue,paymentDeletionIssue,paymentExcessIncrease} from '../utils/paymentBudget';
 const money=(c:number)=>formatBRL(c/100);
 const day=(d:string)=>d?d.split('-').reverse().join('/'):'Não informada';
 const field='w-full rounded border border-slate-400 p-2 text-sm';
@@ -80,7 +80,10 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const records=task.paymentEntries||[];
  const sources=processPaymentSources(task);
  const budget=paymentBudget(sources,records);
- const checkedSave=async(entries:ProcessPaymentEntry[])=>{const issue=paymentDeletionIssue(records,entries)||paymentBudgetIssue(sources,records,entries);if(issue){setError(issue);return false;}return onSave?onSave(entries):false;};
+ const checkedSave=async(entries:ProcessPaymentEntry[])=>{const issue=paymentDeletionIssue(records,entries)||paymentBudgetIssue(sources,records,entries);if(issue){setError(issue);return false;}const excess=paymentExcessIncrease(sources,records,entries);if(excess.increased){
+  const details=excess.sourceExcesses.map(s=>'Parcela '+s.parcel+': excedente de '+money(s.excessCents)).join('\n');
+  if(!window.confirm('O lançamento aumenta o excedente financeiro. Excedente total após salvar: '+money(excess.totalExcessCents)+(details?'\n'+details:'')+'\nO valor original do processo não será alterado. Deseja confirmar?')){setNotice('Lançamento não confirmado.');return false;}
+ }return onSave?onSave(entries):false;};
  const agreement=task.agreementData;
  const [sourceId,setSourceId]=useState('');
  const [cascadeDates,setCascadeDates]=useState(true);
@@ -121,14 +124,14 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const raw=amount.trim().replace(',','.');
  const entry={...draft,sourceId:sourceId||undefined,amountCents:/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN,paidDate:draft.status==='pago'?draft.paidDate:'',proof:draft.status==='pago'?draft.proof.trim():'',updatedBy:actor,updatedAt:new Date().toISOString()};
  const source=sources.find(s=>s.id===sourceId);
- if(sourceId&&(!source||entry.status!=='cancelado'&&allocated(sourceId,entry.id)+entry.amountCents>source.amountCents)){setError('O valor ultrapassa o saldo da parcela de origem ou o cronograma mudou.');return;}
+ if(sourceId&&!source){setError('A parcela de origem não está mais disponível. Confira o vínculo.');return;}
  const plan=planPaymentReferenceSave(records,sources,entry,Boolean(sourceId),()=>crypto.randomUUID());if(plan.error){setError(plan.error);return;}
  const previous=records.find(r=>r.id===entry.id);
  const dateChanged=entry.status==='programado'&&Boolean(entry.plannedDate)&&(previous?previous.plannedDate!==entry.plannedDate:source?.dueDate!==entry.plannedDate);
  const datePlan=dateChanged?planPaymentDateChange(plan.entries,sources,entry.id,entry.plannedDate,cascadeDates,actor,entry.updatedAt):null;
  if(datePlan?.error){setError(datePlan.error);return;}
  setBusy(true);setError('');
- try{if(await checkedSave(datePlan?.entries||plan.entries)){setDraft(null);setNotice(plan.replicated?'Registro salvo e número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
+ try{if(await checkedSave(datePlan?.entries||plan.entries)){setDraft(null);setNotice(plan.replicated?'Registro salvo e número replicado em '+plan.replicated+' parcela(s) adicional(is).':'Registro salvo.');}else setError(old=>old||'Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
  };
  const applyBulk=async()=>{
   if(!bulk||!onSave||busy||draft)return;
@@ -183,8 +186,8 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <div>Dos quais, por data: <strong>{money(operational.confirmedByDateCents)}</strong></div>
   <div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div>
  </div>
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded border border-slate-500 p-2 text-xs"><div>Limite financeiro das parcelas de origem: <strong>{money(budget.limitCents)}</strong></div><div>Saldo disponível para vincular: <strong>{money(budget.remainingCents)}</strong></div><div>Excedente: <strong className={budget.excessCents?'text-rose-400':''}>{money(budget.excessCents)}</strong></div></div>
- {budget.excessCents>0&&<p role="alert" className="text-rose-400 text-xs font-semibold">A soma excede o valor do processo. Reduza ou exclua lançamentos antes de adicionar valores. Os registros atuais não foram alterados automaticamente.</p>}
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded border border-slate-500 p-2 text-xs"><div>Valor original das parcelas de origem: <strong>{money(budget.limitCents)}</strong></div><div>Saldo disponível para vincular: <strong>{money(budget.remainingCents)}</strong></div><div>Excedente: <strong className={budget.excessCents?'text-rose-400':''}>{money(budget.excessCents)}</strong></div></div>
+ {budget.excessCents>0&&<p role="alert" className="text-rose-400 text-xs font-semibold">A soma dos pagamentos excede o valor original do processo. O excedente é permitido mediante confirmação e não modifica o valor original.</p>}
  <p className="text-xs">Pago (baixas) inclui quitações registradas e confirmações automáticas por data, sem dupla contagem. Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
  <PaymentCommentSelector key={task.id} task={task}/>
  {bulk&&onSave&&<section aria-label="Replicação de número de pagamento" className="rounded-xl border p-3 space-y-2">
@@ -209,7 +212,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
     <td className="p-2">{s.parcel}</td><td className="p-2">{s.purpose}{single&&single.purpose!==s.purpose&&<div>{single.purpose}</div>}</td>
     <td className="p-2">{single?recordDate(single,s):day(s.dueDate)}</td>
     <td className="p-2 font-semibold whitespace-nowrap">{money(s.amountCents)}{single&&single.amountCents!==s.amountCents&&<div className="font-normal">Vinculado: {money(single.amountCents)}</div>}</td>
-    <td className="p-2 whitespace-nowrap">{money(balance)}{partialLink(s)}</td>
+    <td className="p-2 whitespace-nowrap">{balance<0?<span className="text-amber-400 font-semibold">Excedente: {money(-balance)}</span>:money(balance)}{partialLink(s)}</td>
     <td className="p-2 min-w-[150px]">{single?recordNumber(single,s):active.length===0?sourceNumber(s):<span>{active.length} vínculo(s) abaixo</span>}</td>
     <td className="p-2">{single?editStatus(single):active.length===0?'Não vinculado':'Ver vínculos'}</td>
     <td className="p-2 min-w-[160px]">{single?recordNotes(single):active.length===0?'Informe o número para editar':'Ver vínculos'}</td>
