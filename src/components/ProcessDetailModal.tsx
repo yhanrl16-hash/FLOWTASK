@@ -167,6 +167,7 @@ interface ProcessDetailModalProps {
   now: Date;
   onClose: () => void;
   onOpenAppearance?:()=>void;
+  onAppearanceTabChange?:(value:{taskId:string;tab:string})=>void;
   onMinimize?:()=>void;
   onOpenStageChange: (task: ProcessTask) => void;
   onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
@@ -199,6 +200,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   now,
   onClose,
   onOpenAppearance,
+  onAppearanceTabChange,
   onMinimize,
   onOpenStageChange,
   onForwardSavedReview,
@@ -249,6 +251,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
     activeTab==='comentario-padrao'?'comentarios':activeTab;
   useProcessTechnicalScope(visibleTab);
+  React.useLayoutEffect(()=>{onAppearanceTabChange?.({taskId:task.id,tab:visibleTab});},[task.id,visibleTab,onAppearanceTabChange]);
   // A navegação deve responder imediatamente e reposicionar o conteúdo,
   // mesmo após o usuário ter rolado até o fim de outra janela.
   const processTabsRef=React.useRef<HTMLDivElement>(null);
