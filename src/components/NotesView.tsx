@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {processNoteCategories} from '../services/formCatalog';
 import {useAccess} from './AccessGate';
-import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole} from 'lucide-react';
+import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole,Search,LayoutGrid,List,Archive,ArchiveRestore,Users,NotebookPen} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
 import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import {
@@ -11,6 +11,9 @@ import {
 import type {NotePatch,NoteVisibility,UserNote} from '../services/sharedNotes';
 
 const colors=NOTE_COLORS;
+const centralCategories=['Lembretes','Procedimentos','Pendências','Anotações gerais','Ideias','Checklists'];
+const normalizeSearch=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+type NotesScope='all'|'private'|'public'|'system'|'archived'|'pinned';
 const visibilityOf=(note:UserNote):NoteVisibility=>note.visibility??'public';
 const noteKey=(note:UserNote)=>visibilityOf(note)+':'+note.id;
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
@@ -206,6 +209,10 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
   <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2.5">
 
+  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-800">
+   <span>{visibilityOf(note)==="private"?"Pessoal":"Equipe"}</span><span>·</span><span>{note.category||"Sem categoria"}</span>
+   {note.archived?<span>· Arquivada</span>:<button type="button" title={note.priority?"Desfixar":"Fixar"} aria-label={note.priority?"Desfixar nota":"Fixar nota"} aria-pressed={note.priority===true} onClick={()=>onChange({priority:!note.priority})} className="ml-auto rounded p-1"><Pin size={16} fill={note.priority?"currentColor":"none"}/></button>}
+  </div>
   <div className="flex min-w-0 items-center justify-between gap-2">
    <NoteTitle title={note.title} onChange={title=>onChange({title})}/>
    <button type="button" aria-label="Configurações da nota" title="Configurações da nota"
@@ -228,6 +235,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
      className="ft-note-print inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold">
      <Printer size={18}/>Imprimir
     </button>
+    <button type="button" onClick={()=>{if(visibilityOf(note)==="private"||window.confirm(note.archived?"Restaurar esta nota para toda a equipe?":"Arquivar esta nota para toda a equipe?"))onChange({archived:!note.archived});}} className="inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold">{note.archived?<ArchiveRestore size={17}/>:<Archive size={17}/>} {note.archived?"Restaurar":"Arquivar"}</button>
     <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
      className="ft-note-delete inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold">
      <Trash2 size={18}/>Excluir
@@ -238,7 +246,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
     <select className="ft-light-input min-h-9 min-w-0 rounded-lg border px-3 py-2" value={note.category||''}
      onChange={event=>onChange({category:event.target.value,color:defaultNoteCategoryColor(event.target.value)})}>
      <option value="">Sem categoria</option>
-     {[...new Set([...processNoteCategories(),...(note.category?[note.category]:[])])].map(category=>
+     {[...new Set([...centralCategories,...processNoteCategories(),...(note.category?[note.category]:[])])].map(category=>
       <option key={category} value={category}>{category}</option>)}
     </select>
    </label>
@@ -352,7 +360,17 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  const systemNotes=processDataReady?buildSystemApprovalNotes(tasks,stages):[];
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
- const visiblePrintNotes:readonly (UserNote|SystemApprovalNote)[]=[...systemNotes,...notes];
+ const [scope,setScope]=useState<NotesScope>('all');
+ const [query,setQuery]=useState('');
+ const [layout,setLayout]=useState<'grid'|'list'>('grid');
+ const activeNotes=notes.filter(note=>!note.archived);
+ const archivedNotes=notes.filter(note=>note.archived);
+ const matches=(note:UserNote|SystemApprovalNote)=>normalizeSearch([note.title,note.content,'category' in note?note.category||'':''].join(' ')).includes(normalizeSearch(query.trim()));
+ const shownNotes=(scope==='archived'?archivedNotes:scope==='system'?[]:activeNotes).filter(note=>(scope!=='private'&&scope!=='public'||visibilityOf(note)===scope)&&(scope!=='pinned'||note.priority)&&(!categoryFilter||note.category===categoryFilter)&&matches(note));
+ const shownSystem=(scope==='all'||scope==='system')&&!categoryFilter?systemNotes.filter(matches):[];
+ const pinnedNotes=shownNotes.filter(note=>note.priority&&!note.archived);
+ const recentNotes=shownNotes.filter(note=>!note.priority||note.archived);
+ const visiblePrintNotes:readonly (UserNote|SystemApprovalNote)[]=[...shownSystem,...shownNotes];
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [online,setOnline]=useState(false);
@@ -411,6 +429,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  const add=(visibility:NoteVisibility)=>{
   if(!ready)return;
   if(notesRef.current.length>=200){setError('Limite de 200 notas atingido.');return;}
+  setScope(visibility);setQuery('');setCategoryFilter('');
   const note=newUserNote(visibility),owner=currentUid.current;
   const id=noteKey(note);
   creating.current.add(id);
@@ -515,19 +534,19 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
   finally{if(active.current)setImporting(false);}
  };
  return <section className="ft-nexus-notes-content space-y-2" aria-label="Blocos de notas">
-  <div className="flex flex-wrap justify-center items-center gap-2">
+  <div className="flex flex-wrap justify-between items-center gap-3">
    <div>
-    <h2 className="text-xl font-bold">Blocos de notas</h2>
-    <p className="text-xs opacity-75">Notas públicas da equipe e notas privadas da sua conta.</p>
+    <h2 className="flex items-center gap-2 text-xl font-bold"><NotebookPen size={22}/> FlowNotes · Central de notas</h2>
+    <p className="text-xs opacity-75">Anotações pessoais, da equipe e resumos automáticos.</p>
    </div>
    <div className="flex flex-wrap items-center gap-2">
     <button type="button" disabled={!visiblePrintNotes.length} onClick={()=>printUserNotes(visiblePrintNotes,true)}
-     aria-label="Imprimir todas as notas" title="Imprimir todas as notas em um único documento"
+     aria-label="Imprimir notas da seleção" title="Imprimir notas da seleção em um único documento"
      className="flex items-center gap-2 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-900 hover:bg-indigo-50 disabled:opacity-50">
-     <Printer size={16}/>Imprimir todas ({visiblePrintNotes.length})
+     <Printer size={16}/>Imprimir seleção ({visiblePrintNotes.length})
     </button>
     <button type="button" disabled={!ready||!online} onClick={()=>add('public')}
-     className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+     className="flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
      <Plus size={16}/>Nova nota pública
     </button>
     <button type="button" disabled={!ready||!online} onClick={()=>add('private')}
@@ -536,13 +555,24 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
     </button>
    </div>
   </div>
-  <label className="flex items-center gap-2 text-sm font-semibold">Filtrar categoria
-   <select className="ft-light-input rounded-lg border px-3 py-2" value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
-    <option value="">Todas</option>
-    {[...new Set([...processNoteCategories(),...notes.flatMap(note=>note.category?[note.category]:[])])].map(category=>
-     <option key={category} value={category}>{category}</option>)}
+  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+   {([{label:'Notas ativas',value:activeNotes.length,scope:'all',Icon:StickyNote},{label:'Fixadas',value:activeNotes.filter(n=>n.priority).length,scope:'pinned',Icon:Pin},{label:'Da equipe',value:activeNotes.filter(n=>visibilityOf(n)==='public').length,scope:'public',Icon:Users},{label:'Arquivadas',value:archivedNotes.length,scope:'archived',Icon:Archive}] as const).map(({label,value,scope:target,Icon})=>
+    <button key={label} type="button" onClick={()=>{setScope(target);setQuery('');setCategoryFilter('');}} className="flex min-w-0 items-center gap-2 rounded-xl border border-current/20 px-3 py-2 text-left"><Icon size={18} className="shrink-0 opacity-70"/><span className="min-w-0"><span className="block text-xs opacity-75">{label}</span><strong className="block text-lg tabular-nums">{online?value:'—'}</strong></span></button>)}
+  </div>
+  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-current/20 p-2">
+   <label className="flex min-w-0 flex-1 items-center gap-2"><Search size={17}/><input aria-label="Pesquisar notas" placeholder="Pesquisar notas..." value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm"/></label>
+   <select aria-label="Filtrar categoria" className="ft-light-input max-w-full rounded-lg border px-3 py-2 text-sm" value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
+    <option value="">Todas as categorias</option>
+    {[...new Set([...centralCategories,...processNoteCategories(),...notes.flatMap(note=>note.category?[note.category]:[])])].map(category=><option key={category} value={category}>{category}</option>)}
    </select>
-  </label>
+   <div role="group" aria-label="Visualização" className="flex gap-1">
+    <button type="button" title="Mosaico" aria-label="Mosaico" aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')} className={'rounded-lg border p-2 '+(layout==='grid'?'ring-2 ring-emerald-500':'')}><LayoutGrid size={17}/></button>
+    <button type="button" title="Lista" aria-label="Lista" aria-pressed={layout==='list'} onClick={()=>setLayout('list')} className={'rounded-lg border p-2 '+(layout==='list'?'ring-2 ring-emerald-500':'')}><List size={17}/></button>
+   </div>
+  </div>
+  <nav aria-label="Visibilidade das notas" className="flex flex-wrap gap-1 border-b border-current/20">
+   {([['all','Todas'],['pinned','Fixadas'],['private','Pessoais'],['public','Compartilhadas'],['system','Automáticas'],['archived','Arquivadas']] as const).map(([id,label])=><button key={id} type="button" aria-pressed={scope===id} onClick={()=>{setScope(id);if(id==='system')setCategoryFilter('');}} className={'rounded-t-lg border-b-2 px-3 py-2 text-sm font-semibold '+(scope===id?'border-emerald-500':'border-transparent opacity-75')}>{label}</button>)}
+  </nav>
   <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 text-xs">
    {online?<span className="inline-flex items-center gap-1 text-emerald-700"><Cloud size={15}/>Sincronização ativa</span>:
     <span className="inline-flex items-center gap-1 text-amber-700"><CloudOff size={15}/>{ready?'Sincronização indisponível':'Carregando notas da conta...'}</span>}
@@ -558,27 +588,20 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
     {importing?'Importando...':'Compartilhar notas antigas deste navegador'}
    </button>
   </aside>}
-  {ready&&!notes.length&&!error&&!systemNotes.length&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
-  <div className="ft-notes-board space-y-3 rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
-   <div className="flex flex-wrap items-center justify-between gap-2 text-white">
-    <h3 className="flex items-center gap-2 text-sm font-bold">
-     <LockKeyhole size={16}/> Notas automáticas de conferência e aprovação
-    </h3>
-    <span className="text-xs text-slate-200">Somente leitura · geradas pelos processos</span>
-   </div>
-   {!processDataReady&&(
-    <p role="status" className="rounded-lg border border-amber-400/50 bg-slate-950/80 p-3 text-xs text-amber-100">
-     Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.
-    </p>
-   )}
-   {/* Um único mosaico compacta notas automáticas e manuais em colunas.
-       Cartões de tamanhos diferentes não reservam altura para vizinhos. */}
-   <div className="ft-notes-mosaic" aria-label="Mosaico único de notas automáticas e manuais">
-    {systemNotes.map(note=><SystemNoteTile key={note.id} note={note}/>)}
-    {notes.filter(note=>!categoryFilter||note.category===categoryFilter).map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
-     onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
-     onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
-   </div>
+  <div className="ft-notes-board space-y-4 rounded-2xl border border-current/20 p-3 sm:p-4" aria-label="Quadro de notas">
+   {(scope==='all'||scope==='system')&&(!processDataReady||shownSystem.length>0)&&<section className="space-y-2">
+    <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Notas automáticas de conferência e aprovação</h3>
+    {!processDataReady?<p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.</p>:
+     <div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas">{shownSystem.map(note=>layout==='grid'?<SystemNoteTile key={note.id} note={note}/>:<SystemApprovalNoteCard key={note.id} note={note}/>)}</div>}
+   </section>}
+   {([{label:'Notas fixadas',items:pinnedNotes},{label:scope==='archived'?'Notas arquivadas':'Notas recentes',items:recentNotes}]).filter(group=>group.items.length>0).map(group=>
+    <section key={group.label} className="space-y-2">
+     <h3 className="flex items-center gap-2 text-sm font-bold">{group.label==='Notas fixadas'?<Pin size={16}/>:scope==='archived'?<Archive size={16}/>:<StickyNote size={16}/>} {group.label} <span className="font-normal opacity-70">({group.items.length})</span></h3>
+     <div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label={group.label}>
+      {group.items.map(note=>{const props={note,busy:movingNote===noteKey(note),onChange:(patch:NotePatch)=>edit(noteKey(note),patch),onDelete:()=>remove(noteKey(note)),onVisibilityChange:online?(visibility:NoteVisibility)=>void changeVisibility(note,visibility):undefined};return layout==='grid'?<NoteTile key={noteKey(note)} {...props}/>:<NoteCard key={noteKey(note)} {...props}/>;})}
+     </div>
+    </section>)}
+   {ready&&!error&&!visiblePrintNotes.length&&<p className="rounded-xl border border-dashed p-6 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>{query||categoryFilter?'Nenhuma nota corresponde aos filtros.':'Nenhuma nota nesta visualização.'}</p>}
   </div>
   <p className="text-xs opacity-70">Notas manuais públicas podem ser editadas e excluídas pelos usuários ativos; notas privadas pertencem à sua conta. Os dois resumos automáticos são somente leitura e não podem ser editados ou excluídos.</p>
  </section>;
