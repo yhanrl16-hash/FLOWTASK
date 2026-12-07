@@ -1,3 +1,4 @@
+import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import {CheckCircle2,AlertCircle,Maximize2,Settings2,Wallet,MapPin,FileText,SlidersHorizontal,X} from 'lucide-react';
 import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
 import {SearchableSelect} from './SearchableSelect';
@@ -25,7 +26,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
+export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts}:{onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
@@ -47,6 +48,8 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
   if(!expandedResult&&dialog?.open)dialog.close();
  },[expandedResult]);
  const [feedback,setFeedback]=useState('');
+ const [savingPayment,setSavingPayment]=useState(false);
+ const savingPaymentRef=useRef(false);
  const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
  const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
  // The process holder is a valid temporary supplier for this payment draft.
@@ -131,9 +134,10 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
   setFeedback('');
   setSaveFeedback(null);
  };
- const saveAll=()=>{
+ const saveAll=async()=>{
+  if(savingPaymentRef.current)return;
   setSaveFeedback(null);
-  if(!task||!onSaveAllGeneratedComments){
+  if(!task||!onSaveMunicipalPaymentTexts){
    setSaveFeedback({type:'error',message:'Selecione um processo para salvar todos os textos gerados.'});
    return;
   }
@@ -144,15 +148,16 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
    return;
   }
   const entries=savedEntries;
+  savingPaymentRef.current=true;setSavingPayment(true);
   try{
-   const success=onSaveAllGeneratedComments(task.id,entries);
+   const success=await onSaveMunicipalPaymentTexts(task.id,entries,values);
    setFeedback('');
    setSaveFeedback(success
-    ?{type:'success',message:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Os comentários anteriores foram preservados. A sincronização com o Firestore ocorre separadamente.`}
-    :{type:'error',message:'Não foi possível salvar todos os textos no processo. Nenhum salvamento parcial foi realizado.'});
+    ?{type:'success',message:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Dados de pagamento registrados ou conferidos no Controle de Pagamentos. Salvamento confirmado no Firestore; comentários anteriores preservados.`}
+    :{type:'error',message:'O salvamento dos textos e do pagamento não foi confirmado. Confira o processo antes de tentar novamente.'});
   }catch(error){
-   setSaveFeedback({type:'error',message:'Erro ao salvar todos os comentários: '+(error instanceof Error?error.message:String(error))});
-  }
+   setSaveFeedback({type:'error',message:'Erro ao salvar textos e pagamento: '+(error instanceof Error?error.message:String(error))});
+  }finally{savingPaymentRef.current=false;setSavingPayment(false);}
  };
  const copy=async(label:string,text:string)=>{
   if(!text.trim()){setFeedback('Ainda não há texto para copiar. Preencha as informações que deseja incluir.');return;}
@@ -302,7 +307,7 @@ field.key==='fornecedor'
    <div className="flex flex-wrap items-center gap-2">
     <span className="sr-only">Salvar todos os comentários. Um único salvamento inclui os quatro textos e a mesma observação.</span>
     <button type="button" onClick={copyAll} disabled={!savedEntries.some(e=>e.content.trim())} className="rounded border px-3 py-2 text-xs font-semibold">Copiar tudo</button>
-    <button type="button" onClick={saveAll} disabled={!task||!onSaveAllGeneratedComments||saveBlocked} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">Salvar todos os {savedEntries.length} textos no processo</button>
+    <button type="button" onClick={saveAll} disabled={!task||!onSaveMunicipalPaymentTexts||saveBlocked||savingPayment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{savingPayment?'Salvando textos e pagamento…':<>Salvar todos os {savedEntries.length} textos no processo</>}</button>
    </div>
   </div>
   <dialog ref={dialogRef} onClose={()=>setExpandedResult(null)} className="ft-payment-result-dialog rounded-xl border p-4" aria-label="Visualização completa do resultado">
@@ -314,7 +319,7 @@ field.key==='fornecedor'
     <button type="button" disabled={!selectedResult.text.trim()} onClick={()=>void copy(selectedResult.label,selectedResult.text)} className="rounded border px-3 py-2 text-xs font-bold">Copiar texto completo</button>
    </div>}
   </dialog>
-  <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. Gerar um comentário não registra quitação.</p>
+  <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. Salvar todos os textos também registra os dados no Controle de Pagamentos, sem registrar quitação.</p>
   {feedback&&<p role="status" className="rounded-lg border p-2 text-xs">{feedback}</p>}
   <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
  </div>;
