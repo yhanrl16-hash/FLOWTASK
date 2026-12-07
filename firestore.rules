@@ -654,18 +654,19 @@ service cloud.firestore {
     && validSharedNote(request.resource.data)
     && request.resource.data.createdAt==resource.data.createdAt
     && request.resource.data.updatedAt==request.time
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','priority','category','updatedAt','updatedById','updatedByName']);
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','priority','category','archived','updatedAt','updatedById','updatedByName']);
    allow delete: if active() && uid==request.auth.uid;
   }
   // Notas de equipe: todos os usuários autenticados, ativos e com políticas aceitas.
   // A coleção antiga flowtaskUserNotes mantém isolamento por UID.
   // O carimbo de edição deve ser vinculado à identidade autorizada, nunca a nome enviado arbitrariamente.
   function validSharedNote(d) {
-   return d.keys().hasOnly(['title','content','color','priority','category','createdAt','updatedAt','updatedById','updatedByName'])
+   return d.keys().hasOnly(['title','content','color','priority','category','archived','createdAt','updatedAt','updatedById','updatedByName'])
     && d.keys().hasAll(['title','content','color','createdAt','updatedAt'])
     && d.title is string && d.title.size()<=100
     && d.content is string && d.content.size()<=10000
     && (!('priority' in d) || d.priority is bool)
+    && (!('archived' in d) || d.archived is bool)
     && (!('category' in d) || (d.category is string && d.category.size()<=100))
     && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa','#bae6fd','#99f6e4','#d9f99d','#fef08a','#f5d0fe','#fecdd3','#bbf7d0','#cbd5e1','#fed7c3','#c4b5fd','#a5f3fc','#e7e5e4']
     && d.createdAt is timestamp && d.updatedAt is timestamp
@@ -687,7 +688,7 @@ service cloud.firestore {
     && request.resource.data.updatedAt==request.time
     && request.resource.data.updatedById==request.auth.uid
     && request.resource.data.updatedByName==member().name
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','priority','category','updatedAt','updatedById','updatedByName']);
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','priority','category','archived','updatedAt','updatedById','updatedByName']);
    allow delete: if active();
   }
   match /{document=**} {allow read,write: if false;}
