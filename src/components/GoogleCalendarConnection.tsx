@@ -76,7 +76,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,proce
  const processEnabled=!!lastUid&&processSharing[processSharingKey]===true;
  const updateProcessSharing=(checked:boolean)=>{if(!lastUid)return;const next={...processSharing,[processSharingKey]:checked};setProcessSharing(next);try{localStorage.setItem('flowtask_google_process_sharing_v1',JSON.stringify(next));}catch{}};
  const [detailConsent,setDetailConsent]=useState<string|null>(null);
- const detailsEnabled=processEnabled&&detailConsent===processSharingKey;
+ const detailsEnabled=connected&&processEnabled&&detailConsent===processSharingKey;
  const updateDetails=(checked:boolean)=>{if(!lastUid||!processEnabled)return;if(checked&&!window.confirm('Confirma que esta agenda Google está autorizada a receber nome do titular, identificadores do imóvel, etapa, responsável e valores do compromisso? Pessoas com acesso à agenda poderão consultar essas informações.'))return;setDetailConsent(checked?processSharingKey:null);};
  useEffect(()=>{setDetailConsent(null);},[lastUid,calendar,connected,processEnabled]);
  const syncLock=useRef(false);
@@ -240,7 +240,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,proce
     const stableId=event.source==='process'?await processGoogleId(event.id):undefined;
     const googleId=stableId||link?.googleId;
     const payload=eventPayload(event);
-    const send=async(method:string,url:string,body:unknown)=>fetch(url,{method,headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const send=async(method:string,url:string,body:unknown)=>{const accessToken=await access();if(auth.currentUser?.uid!==lastUid||latest.current.calendar!==calendar||((event.source==='process'||event.containsProcessDetails)&&!latest.current.processEnabled)||(event.containsProcessDetails&&!latest.current.detailsEnabled))throw Error('A sessão, agenda ou autorização mudou. Envio interrompido.');return fetch(url,{method,headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(body)});};
     const itemUrl=googleId?base+'/'+encodeURIComponent(googleId):base;
     let response=await send(googleId?'PATCH':'POST',itemUrl,payload);
     if(stableId&&response.status===404){response=await send('POST',base,{...payload,id:stableId});if(response.status===409)response=await send('PATCH',itemUrl,payload);}
