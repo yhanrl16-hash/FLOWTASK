@@ -39,7 +39,7 @@ export function TechnicalLogCapture({uid,scope,processOpen=false}:{uid:string;sc
 export function useTechnicalFailure(uid:string,scope:string,operation:string,error:unknown){
  useEffect(()=>{if(error)recordTechnicalFailure(uid,scope,operation,error);},[uid,scope,operation,error]);
 }
-export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[]}:{uid:string;initialScope?:string;compact?:boolean;health?:{label:string;state:'confirmado'|'pendente'|'falha'}[]}){
+export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[],fixedScope=false,diagnostics}:{uid:string;initialScope?:string;compact?:boolean;health?:{label:string;state:'confirmado'|'pendente'|'falha'}[];fixedScope?:boolean;diagnostics?:()=>Record<string,unknown>}){
  const [store,setStore]=useState(()=>readTechnicalStore(uid)),[scope,setScope]=useState(initialScope),[level,setLevel]=useState<TechnicalLevel|'all'>('all'),[feedback,setFeedback]=useState('');
  useEffect(()=>{const update=()=>setStore(readTechnicalStore(uid));update();return subscribeTechnicalLogs(update);},[uid]);
  useEffect(()=>setScope(initialScope),[initialScope]);
@@ -49,14 +49,14 @@ export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[]
  const options=[...new Map<string,string>([...TECHNICAL_SCOPES,[initialScope,initialScope],...store.enabled.map(s=>[s,s]),...store.events.map(e=>[e.scope,e.scope])].map(([id,label])=>[id,label] as [string,string])).entries()];
  const act=(fn:()=>void)=>{setFeedback('');try{fn();}catch{setFeedback('Não foi possível gravar ou exportar o log neste navegador.');}};
  const exportLog=()=>act(()=>{
-  const report={format:'FLOWTASK_TECHNICAL_LOG_V1',capturedAt:new Date().toISOString(),appVersion:APP_VERSION,scope,level,storage:'browser-local',online:navigator.onLine,health,events:entries};
+  const report={format:'FLOWTASK_TECHNICAL_LOG_V1',capturedAt:new Date().toISOString(),appVersion:APP_VERSION,scope,level,storage:'browser-local',online:navigator.onLine,health,...(diagnostics?{diagnostics:diagnostics()}:{}),events:entries};
   downloadExport(new Blob([JSON.stringify(report,null,2)],{type:'application/json;charset=utf-8'}),'FLOWTASK_Log_'+scope.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.json');
   setFeedback('Arquivo de diagnóstico gerado.');
  });
  const controls=<div className="space-y-3 pt-3">
   <p className="text-xs">Captura opcional neste navegador e nesta conta. Registra códigos de falha, origem, data e versão; não registra senhas, tokens, mensagens brutas, conteúdo de processos ou nomes de clientes. Limite: 1.000 eventos mais recentes.</p>
   <div className="flex flex-wrap items-end gap-2">
-   <label className="min-w-0 flex-1 text-xs">Aba ou módulo<select aria-label="Aba do log técnico" value={scope} onChange={e=>setScope(e.target.value)} className="mt-1 block w-full rounded border p-2 text-sm">{options.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+   <label className="min-w-0 flex-1 text-xs">Aba ou módulo<select aria-label="Aba do log técnico" disabled={fixedScope} value={scope} onChange={e=>setScope(e.target.value)} className="mt-1 block w-full rounded border p-2 text-sm">{options.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
    <label className="text-xs">Nível<select value={level} onChange={e=>setLevel(e.target.value as TechnicalLevel|'all')} className="mt-1 block rounded border p-2 text-sm"><option value="all">Todos</option><option value="error">Falhas</option><option value="warning">Alertas</option><option value="info">Informações</option></select></label>
    <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>act(()=>{setTechnicalCapture(uid,scope,!enabled);setFeedback(enabled?'Captura específica desativada.':'Captura ativada. Reproduza a falha na aba selecionada.');})}>{enabled?'Parar captura':'Ativar captura'}</button>
   </div>
@@ -71,5 +71,5 @@ export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[]
   <div className="max-h-72 overflow-auto rounded border"><table className="w-full text-left text-xs"><thead><tr><th className="p-2">Data/hora</th><th>Aba</th><th>Operação</th><th>Nível / código</th></tr></thead><tbody>{entries.slice(0,100).map(e=><tr key={e.id} className="border-t"><td className="p-2">{new Date(e.at).toLocaleString('pt-BR')}</td><td>{e.scope}</td><td>{e.operation}</td><td>{e.level} / {e.code}</td></tr>)}</tbody></table></div>
   {feedback&&<p role="status" className="text-xs">{feedback}</p>}
  </div>;
- return compact?<details className="rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-bold">Logs técnicos desta aba</summary>{controls}</details>:<section className="space-y-2 rounded-xl border bg-white p-4"><h2 className="text-lg font-bold">Central de logs e diagnóstico por aba</h2>{controls}</section>;
+ return compact?<details className="rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-bold">Logs técnicos desta aba</summary>{controls}</details>:<section className={fixedScope?"space-y-2 rounded-xl border border-slate-300 bg-white p-4 text-slate-900":"space-y-2 rounded-xl border bg-white p-4"}><h2 className="text-lg font-bold">{fixedScope?"Logs técnicos da Dashboard":"Central de logs e diagnóstico por aba"}</h2>{controls}</section>;
 }
