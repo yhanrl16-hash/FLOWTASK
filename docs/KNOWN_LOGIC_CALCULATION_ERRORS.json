@@ -738,6 +738,26 @@
         482
       ],
       "safety": "Preservar histórico, listas de consulta, registros financeiros, pendências de envio, permissões e etapas."
+    },
+    {
+      "id": "LOGIC-049",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Janelas inferiores da Dashboard não chegam facilmente ao topo; encaixe limitado por cabeçalhos de grupos.",
+      "rootCause": "Drop restrito às barras de ferramentas e cabeçalhos de grupos ocupando linhas inteiras; sem comando direto para posicionamento global.",
+      "expected": "Soltar sobre qualquer janela, mover diretamente ao início/final ou posição escolhida, reduzir dimensões e encaixar automaticamente.",
+      "sources": [
+        "src/components/DashboardWindowLayout.tsx",
+        "src/utils/dashboardWindowLayout.ts",
+        "src/components/OperationsCenter.css"
+      ],
+      "tests": [
+        "tests/dashboardGlobalPlacement.test.ts"
+      ],
+      "relatedPRs": [
+        635
+      ],
+      "safety": "Preservar cadeados, permissões de administrador, métricas, dados e persistência compartilhada."
     }
   ]
 }
