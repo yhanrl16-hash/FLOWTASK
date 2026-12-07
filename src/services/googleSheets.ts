@@ -656,8 +656,10 @@ export function generateTasksCSV(tasks: ProcessTask[], stages: Stage[],separator
   return rows
     .map((row) =>
       row
-        .map((val) => {
-          const str = String(val ?? '').replace(/"/g, '""');
+         .map((val, index) => {
+          const raw=String(val ?? '');
+          const safe=index===LEGACY_FULL_DATA_COLUMN&&/^[\s\uFEFF\u200B]*[=+\-@]/u.test(raw)?"'"+raw:raw;
+          const str = safe.replace(/"/g, '""');
           return `"${str}"`;
         })
         .join(separator)
