@@ -41,7 +41,7 @@ assert.ok(!JSON.stringify(readTechnicalStore(dashboardUid)).includes('never-expo
 const operations=readFileSync('src/components/OperationsCenter.tsx','utf8');
 const panel=readFileSync('src/components/TechnicalLogsPanel.tsx','utf8');
 const layout=readFileSync('src/components/DashboardWindowLayout.tsx','utf8');
-assert.ok(operations.includes('Logs da Dashboard'));
+assert.ok(operations.includes('Logs técnicos'));
 assert.ok(operations.includes('initialScope="dashboard" fixedScope diagnostics={dashboardDiagnostics}'));
 assert.ok(operations.includes('allowed.has(node.dataset.dashboardWindow'));
 assert.ok(panel.includes('disabled={fixedScope}'));
