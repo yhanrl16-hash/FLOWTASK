@@ -8,7 +8,7 @@ import {CommentGeneratorView} from '../src/components/CommentGeneratorView';
 import {StructuredFinancialCommentGenerator} from '../src/components/StructuredFinancialCommentGenerator';
 import {
  STRUCTURED_COMMENT_MODEL_IDS,isStructuredCommentModel,structuredCommentTemplate,
- structuredCommentKeys,structuredCommentGroups,buildStructuredComment,structuredProcessCommentValues,buildCompactStructuredComment
+ structuredCommentKeys,structuredCommentGroups,buildStructuredComment,structuredProcessCommentValues,buildCompactStructuredComment,structuredAccountingHistories
 } from '../src/utils/structuredFinancialComments';
 
 // MODELO DE COMENTARIOS.rtf: somente os padrões genéricos, sem dados pessoais,
@@ -186,3 +186,18 @@ console.log('11 modelos RTF + IPTU/LIXO: campos isolados, sem vínculo, extenso,
  assert.match(zeroHtml,/Parcelas sincronizadas com o Cancelamento ADM/);
  assert.doesNotMatch(zeroHtml,/>\+ Adicionar parcela<\/button>/);
  assert.equal(JSON.stringify(zeroRefundTask),zeroBefore);
+
+const historyFields={'QUADRA':'15','LOTE':'57','LOTEAMENTO':'CAMPO BELLO (ICONE)'};
+for(const model of ['unilateral_with','unilateral_without','refund_with','refund_without','amort_with','amort_without']){
+ const result=structuredAccountingHistories(model,historyFields);
+ assert.equal(result.length,2);
+ assert.ok(result.every(h=>h.ready));
+ assert.equal(result[0].content,'VALOR DOC. [pgto_NumNF] - [pgto_NomeFornecedor] REF. DISTRATO DE VENDA CANCELADA QUADRA 15 LOTE 57 LOTEAMENTO CAMPO BELLO (ICONE)');
+ assert.equal(result[1].content,'PGTO DOC. [pgto_NumNF] - [pgto_NomeFornecedor] REF. DISTRATO DE VENDA CANCELADA QUADRA 15 LOTE 57 LOTEAMENTO CAMPO BELLO (ICONE)');
+}
+assert.ok(structuredAccountingHistories('refund_with',{}).every(h=>!h.ready));
+assert.deepEqual(structuredAccountingHistories('sentence_payment',historyFields),[]);
+assert.deepEqual(structuredAccountingHistories('taxes',historyFields),[]);
+assert.match(linkedHtml,/Históricos contábeis complementares/);
+assert.match(linkedHtml,/Copiar os dois históricos/);
+assert.match(linkedHtml,/\[pgto_NumNF\] - \[pgto_NomeFornecedor\]/);

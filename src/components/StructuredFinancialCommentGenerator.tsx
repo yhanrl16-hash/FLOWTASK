@@ -3,7 +3,7 @@ import type {ProcessTask} from '../types';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {configuredGeneratorTemplate,loadAdvancedSettings} from '../services/advancedSettings';
 import {generatorModelDefault} from '../utils/generatorCommentCatalog';
-import {buildCompactStructuredComment,structuredCommentGroups,structuredCommentTemplate,structuredCommentFieldLabel,structuredProcessCommentValues} from '../utils/structuredFinancialComments';
+import {buildCompactStructuredComment,structuredCommentGroups,structuredCommentTemplate,structuredCommentFieldLabel,structuredProcessCommentValues,structuredAccountingHistories} from '../utils/structuredFinancialComments';
 import {parseBRL} from '../utils/commentInstallments';
 import type {StructuredInstallment} from '../utils/structuredFinancialComments';
 
@@ -40,6 +40,8 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
  const rows=usesInstallments?(admLocked?automatic.installments||[]:manualRows||installments.length?installments:automatic.installments||[]).map((row,index)=>({...row,number:row.number??index+1})):[];
  const effectiveAutomatic=!admLocked&&manualRows&&!rows.length?{...processValues,'QUANTIDADE':'','QUANTIDADE POR EXTENSO':'','DESCRIÇÃO DAS PARCELAS':''}:processValues;
  const preview=buildCompactStructuredComment({template,automatic:effectiveAutomatic,edits:effectiveEdits,installments:rows});
+ const histories=structuredAccountingHistories(model,preview.fields);
+ const allReady=histories.every(h=>h.ready);
  const complete=Boolean((!admLocked||rows.length>0)&&preview.text.trim()&&preview.missing.length===0&&preview.issues.length===0);
  const clearFeedback=()=>{setFeedback('');setError('');};
  const change=(key:string,value:string)=>{setEdits(old=>({...old,[key]:value}));clearFeedback();};
@@ -62,11 +64,16 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
   try{await navigator.clipboard.writeText(preview.text);setFeedback('Comentário copiado.');setError('');}
   catch{setError('Não foi possível copiar automaticamente. Selecione o texto e use Ctrl+C.');}
  };
- const save=()=>{
-  if(!task||!onSaveAllGeneratedComments||!complete)return;
+ const copyText=async(text:string,label:string)=>{
+  try{await navigator.clipboard.writeText(text);setFeedback(label+' copiado.');setError('');}
+  catch{setError('Não foi possível copiar automaticamente. Selecione o texto e use Ctrl+C.');}
+ };
+ const save=(includeHistories=false)=>{
+  if(!task||!onSaveAllGeneratedComments||!complete||(includeHistories&&!allReady))return;
   try{
-   if(onSaveAllGeneratedComments(task.id,[{model:modelLabel,content:preview.text}])){
-    setFeedback('Comentário registrado no processo '+task.processNumber+'.');setError('');
+   const entries=[{model:modelLabel,content:preview.text},...(includeHistories?histories.map(({model,content})=>({model,content})):[])];
+   if(onSaveAllGeneratedComments(task.id,entries)){
+    setFeedback((includeHistories?'Comentário e históricos registrados no processo ':'Comentário registrado no processo ')+task.processNumber+'.');setError('');
    }else setError('Não foi possível salvar. Confira as permissões e a sincronização do processo.');
   }catch(e){setError('Falha ao salvar: '+(e instanceof Error?e.message:String(e)));}
  };
@@ -150,6 +157,15 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
    <aside aria-label="Prévia do modelo de comentário" className={panel}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-bold">Prévia do comentário</h3><span className="text-[10px] text-slate-500">Automático · texto completo</span></div>
     <pre aria-label="Texto final do comentário" tabIndex={0} style={{userSelect:'text',WebkitUserSelect:'text'}} className="ft-compact-comment-preview min-w-0 max-w-full whitespace-pre-wrap break-words rounded-md border border-slate-500 bg-slate-950 p-2.5 font-mono text-xs leading-5 text-emerald-200 select-text">{preview.text}</pre>
+    {histories.length>0&&<section aria-label="Históricos contábeis complementares" className="space-y-2 border-t border-slate-400 pt-2">
+     <h3 className="text-xs font-bold">Histórico contábil — UAU</h3>
+     {histories.map(history=><div key={history.model} className="min-w-0 space-y-1 rounded-md border border-slate-400 p-2">
+      <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold">{history.model}</h4><button type="button" className={action} disabled={!history.ready} onClick={()=>void copyText(history.content,history.model)}>Copiar</button></div>
+      <pre tabIndex={0} aria-label={history.model} className="ft-compact-comment-preview min-w-0 max-w-full whitespace-pre-wrap break-words rounded-md bg-slate-950 p-2 font-mono text-xs leading-5 text-emerald-200 select-text" style={{userSelect:'text',WebkitUserSelect:'text'}}>{history.content}</pre>
+     </div>)}
+     {!allReady&&<p className="text-xs text-amber-600">Preencha quadra, lote e loteamento para copiar os históricos.</p>}
+     <button type="button" className={action} disabled={!allReady} onClick={()=>void copyText(histories.map(h=>h.content).join('\n'),'Históricos contábeis')}>Copiar os dois históricos</button>
+    </section>}
     {automatic.notice&&<p role="status" className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-950">{automatic.notice}</p>}
     {preview.missing.length>0&&<details className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-950"><summary className="cursor-pointer font-semibold">Campos pendentes ({preview.missing.length})</summary><p className="mt-1">{preview.missing.join('; ')}.</p></details>}
     {preview.issues.length>0&&<div role="alert" className="space-y-1 rounded border border-rose-300 bg-rose-50 p-2 text-[11px] text-rose-950">{preview.issues.map(issue=><p key={issue}>{issue}</p>)}</div>}
@@ -159,7 +175,8 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
    <div className="min-w-0 text-[11px]">{feedback?<p role="status" className="font-semibold text-emerald-800">{feedback}</p>:error?<p role="alert" className="font-semibold text-rose-800">{error}</p>:<span className="text-slate-600">{complete?'Comentário pronto':'Confira os campos pendentes'}{!task?' · sem vínculo':''}</span>}</div>
    <div className="flex flex-wrap gap-2">
     <button type="button" disabled={!complete} onClick={()=>void copy()} className={action+' bg-indigo-700 text-white'}>Copiar comentário</button>
-    {task&&onSaveAllGeneratedComments&&<button type="button" disabled={!complete} onClick={save} className={action+' bg-emerald-700 text-white'}>Salvar comentário no processo</button>}
+    {task&&onSaveAllGeneratedComments&&<button type="button" disabled={!complete} onClick={()=>save(false)} className={action+' bg-emerald-700 text-white'}>Salvar comentário no processo</button>}
+    {task&&onSaveAllGeneratedComments&&histories.length>0&&<button type="button" disabled={!complete||!allReady} onClick={()=>save(true)} className={action+' bg-emerald-700 text-white'}>Salvar os 3 textos no processo</button>}
    </div>
   </footer>
  </div>;

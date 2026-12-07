@@ -275,3 +275,16 @@ export function buildCompactStructuredComment(input:Parameters<typeof buildStruc
  const result=buildStructuredComment({...input,automatic,edits});
  return {...result,text:result.text.replace(/[\r\n\u2028\u2029]+/g,' ').replace(/[\t ]+/g,' ').trim()};
 }
+
+/** Históricos complementares dos seis modelos de distrato. Os identificadores
+ * entre colchetes pertencem ao UAU e não são campos pendentes do Flowtask. */
+export function structuredAccountingHistories(model:string,fields:Record<string,string>){
+ if(!['unilateral_with','unilateral_without','refund_with','refund_without','amort_with','amort_without'].includes(model))return [];
+ const quadra=(fields['QUADRA']||'').trim(),lote=(fields['LOTE']||'').trim(),loteamento=(fields['LOTEAMENTO']||'').trim().replace(/^LOTEAMENTO\s+/i,'');
+ const ready=Boolean(quadra&&lote&&loteamento);
+ const suffix='REF. DISTRATO DE VENDA CANCELADA QUADRA '+(quadra||'[QUADRA]')+' LOTE '+(lote||'[LOTE]')+' LOTEAMENTO '+(loteamento||'[LOTEAMENTO]');
+ return [
+  {model:'HISTÓRICO CONTÁBIL — VALOR DOC.',content:'VALOR DOC. [pgto_NumNF] - [pgto_NomeFornecedor] '+suffix,ready},
+  {model:'HISTÓRICO CONTÁBIL — PGTO DOC.',content:'PGTO DOC. [pgto_NumNF] - [pgto_NomeFornecedor] '+suffix,ready}
+ ];
+}
