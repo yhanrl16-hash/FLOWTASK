@@ -40,3 +40,27 @@ export const PAYMENT_RESPONSIBILITY_ROWS=[...PAYMENT_RESPONSIBILITY_COMPANIES,PA
 export type PaymentResponsibilityRow=typeof PAYMENT_RESPONSIBILITY_ROWS[number];
 export type PaymentResponsibility={responsibleId:string;updatedBy:string;updatedAt:string};
 export const normalizeFinanceSearch=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+
+type ResponsibilityPerson={id:string;name:string;active:boolean};
+export type ResponsibilityGroup={id:string;name:string;fullName:string;referenceOnly:boolean;referenceEmail:string;rows:PaymentResponsibilityRow[]};
+/** Group by stable person ID, not first name. Documentary assignments are
+ * explicitly provisional; a saved unassignment never falls back to the reference. */
+export function groupPaymentResponsibilities(rows:readonly PaymentResponsibilityRow[],records:Record<string,PaymentResponsibility>,directory:readonly ResponsibilityPerson[],ready:boolean,directoryReady:boolean):ResponsibilityGroup[]{
+ const groups=new Map<string,ResponsibilityGroup>();
+ const first=(name:string)=>name.trim().split(/\s+/)[0]||'Sem nome';
+ for(const row of rows){
+  const record=ready?records[row.id]:undefined;
+  const ref=normalizeFinanceSearch(row.referenceName);
+  const candidates=directoryReady?directory.filter(p=>p.active&&(normalizeFinanceSearch(p.name)===ref||normalizeFinanceSearch(p.name).startsWith(ref+' '))):[];
+  const person=record?.responsibleId?directory.find(p=>p.id===record.responsibleId):!record&&candidates.length===1?candidates[0]:undefined;
+  let id:string,name:string,fullName:string,referenceOnly:boolean;
+  if(person){id='person:'+person.id;name=first(person.name);fullName=person.name;referenceOnly=false;}
+  else if(record){id=record.responsibleId?'unknown:'+record.responsibleId:'unassigned';name=record.responsibleId?'Cadastro indisponível':'Sem responsável';fullName=name;referenceOnly=false;}
+  else{id='reference:'+ref;name=row.referenceName;fullName=row.referenceName;referenceOnly=true;}
+  const email=!record||person&&normalizeFinanceSearch(first(person.name))===ref?row.referenceEmail:'';
+  const group=groups.get(id);
+  if(group){group.rows.push(row);if(group.referenceEmail!==email)group.referenceEmail='';}
+  else groups.set(id,{id,name,fullName,referenceOnly,referenceEmail:email,rows:[row]});
+ }
+ return [...groups.values()];
+}
