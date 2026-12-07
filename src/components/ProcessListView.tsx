@@ -137,6 +137,9 @@ interface ProcessListViewProps {
   /** Exportação do snapshot autorizado integral; exclusiva de Todos os Processos. */
   enableProcessSpreadsheet?: boolean;
   processSpreadsheetReady?: boolean;
+  onExportGuardianBackup?:(ids:readonly string[])=>Promise<{count:number;fileId:string}|undefined>;
+  guardianExportReady?:boolean;
+  guardianExportBusy?:boolean;
 }
 
 /** Mantém os formulários montados ao recolher, preservando os dados digitados. */
@@ -192,6 +195,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableDuplicateReview=false,
   enableProcessSpreadsheet=false,
   processSpreadsheetReady=false,
+  onExportGuardianBackup,guardianExportReady=false,guardianExportBusy=false,
   processHub=false,hubUserName="",
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
@@ -208,13 +212,19 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     [next[index],next[destination]]=[next[destination],next[index]];
     updateExportHeaderOrder(next);
   };
-  const exportSpreadsheet=()=>{
+  const exportSpreadsheet=async(withGuardian=false)=>{
     if(!enableProcessSpreadsheet||!processSpreadsheetReady||!tasks.length)return;
-    if(!window.confirm('Exportar todos os processos cadastrados, inclusive arquivados, independentemente dos filtros? O arquivo contém dados pessoais. Mantenha-o protegido e compartilhe somente com pessoas autorizadas.'))return;
+    if(withGuardian&&(!onExportGuardianBackup||!guardianExportReady||guardianExportBusy))return;
+    if(!window.confirm('Exportar todos os processos cadastrados, inclusive arquivados, independentemente dos filtros? O arquivo contém dados pessoais. Mantenha-o protegido e compartilhe somente com pessoas autorizadas.'+(withGuardian?' Também será gravado um JSON integral na pasta de contingência privada do Google Drive. Confirme que essa conta e pasta são autorizadas pela empresa.':'')))return;
     try{
       const result=exportAllProcessesSpreadsheet(tasks,stages,now,exportHeaderOrder);
       setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. Importe as colunas de identificação como texto no Excel para preservar zeros à esquerda.');
-    }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));}
+    }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));return;}
+    if(withGuardian&&onExportGuardianBackup){
+      setSpreadsheetStatus('Planilha gerada. Gravando backup integral de contingência no Drive…');
+      try{const saved=await onExportGuardianBackup(tasks.map(t=>t.id));if(!saved)throw Error('A gravação não foi confirmada. Confira a autorização e se há outro backup em andamento.');setSpreadsheetStatus('Planilha gerada e '+saved.count+' processo(s) confirmados no JSON privado do Google Drive.');}
+      catch(error){setSpreadsheetStatus('Planilha gerada; backup no Drive não confirmado: '+(error instanceof Error?error.message:String(error)));}
+    }
   };
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -955,11 +965,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className={archiveCompact?"hidden":"flex flex-wrap items-center gap-2 self-end sm:self-auto"}>
-          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={()=>void exportSpreadsheet()}
             title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
           </button>}
+          {enableProcessSpreadsheet&&onExportGuardianBackup&&<button type="button" disabled={!processSpreadsheetReady||!tasks.length||!guardianExportReady||guardianExportBusy} onClick={()=>void exportSpreadsheet(true)} title={guardianExportReady?'Gerar planilha de todos e JSON integral de contingência no Drive':'Vincule a pasta Guardian em Configurações → Importação de dados'} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileSpreadsheet className="h-4 w-4"/> Exportar todos + backup no Drive</button>}
           {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
             onClick={()=>{setSettingsOpen(value=>!value);setHubActionsOpen(false);}}
@@ -982,11 +993,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
             </button>
           </section>}
-</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={()=>void exportSpreadsheet()}
             title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
           </button>}
+          {enableProcessSpreadsheet&&onExportGuardianBackup&&<button type="button" disabled={!processSpreadsheetReady||!tasks.length||!guardianExportReady||guardianExportBusy} onClick={()=>void exportSpreadsheet(true)} title={guardianExportReady?'Gerar planilha de todos e JSON integral de contingência no Drive':'Vincule a pasta Guardian em Configurações → Importação de dados'} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileSpreadsheet className="h-4 w-4"/> Exportar todos + backup no Drive</button>}
           {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
             onClick={()=>setSettingsOpen(value=>!value)}
