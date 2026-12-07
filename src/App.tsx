@@ -83,6 +83,7 @@ import {NavigationPageHeader} from './components/NavigationPageHeader';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {CardTransparencyControl,CardTransparencyDialog} from './components/CardTransparencyControl';
+import {pagePaletteScope,pagePaletteKey,readPagePalette,writePagePalette,normalizePagePalette,effectivePagePalette,type PagePalette} from './utils/pagePalette';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView,getSidebarItems,type WorkspaceItem } from './components/Sidebar';
 import { FlowKnowledgeView } from './components/FlowKnowledgeView';
@@ -160,7 +161,7 @@ export function App() {
   const [compareSavedTheme,setCompareSavedTheme] = useState(false);
   const [themeNotice,setThemeNotice] = useState('');
   const [cardPaletteOpen,setCardPaletteOpen]=useState(false);
-  const layoutColors=themePreview&&!compareSavedTheme?themePreview.value:savedLayoutColors;
+  const globalLayoutColors=themePreview&&!compareSavedTheme?themePreview.value:savedLayoutColors;
   const [slaWorkSchedule,setSlaWorkSchedule]=useState<SlaWorkSchedule>({workingDays:[1,2,3,4,5],intervals:[{start:'08:00',end:'12:00'},{start:'13:00',end:'18:00'}]});
   const [slaScheduleReady,setSlaScheduleReady]=useState(false);
   const [flowScheduleRetry,setFlowScheduleRetry]=useState(0);
@@ -820,7 +821,7 @@ export function App() {
   const seasonalAppearance = useSeasonalAppearance(currentUser.id);
   const scheduledSeason = activeSeason(now, seasonalAppearance.settings);
   const displayedSeason = seasonalAppearance.hidden ? undefined : scheduledSeason;
-  const workspaceWallpaper = useWallpaperSource(seasonalWallpaperUrl(displayedSeason, import.meta.env.BASE_URL) ?? layoutColors.wallpaper);
+  const workspaceWallpaper = useWallpaperSource(seasonalWallpaperUrl(displayedSeason, import.meta.env.BASE_URL) ?? globalLayoutColors.wallpaper);
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(new Date());
@@ -832,6 +833,7 @@ export function App() {
   const [globalSearchOpen,setGlobalSearchOpen]=useState(false);
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
+  const [processPaletteTab,setProcessPaletteTab]=useState<{taskId:string;tab:string}|null>(null);
   const [minimizedProcessIds,setMinimizedProcessIds]=useState<string[]>([]);
   useEffect(()=>{setMinimizedProcessIds([]);},[currentUser.id]);
   const minimizeProcess=(task:ProcessTask)=>{
@@ -1992,8 +1994,46 @@ export function App() {
     {label:'Expediente SLA',state:healthState(slaScheduleReady,slaScheduleError)},
     {label:'Políticas de planilhas',state:healthState(sheetPoliciesReady,sheetPoliciesError)},
   ];
-  const paletteValue=themePreview?.value??savedLayoutColors;
-  const transparencyControl=<CardTransparencyControl value={paletteValue} savedOpacity={savedLayoutColors.cardOpacity??92} dirty={themePreview!==null} notice={themeNotice} onChange={patch=>previewLayoutColors({...paletteValue,...patch},themePreview?.protocol??0)} onApply={applyThemePreview} onDiscard={discardThemePreview}/>;
+  // A paleta de acesso rápido é independente do Design Studio global.
+  // A janela de processo ocupa a tela inteira; sua aba visível tem chave própria.
+  const visibleProcessPaletteTab=selectedTask?(processPaletteTab?.taskId===selectedTask.id?processPaletteTab.tab:(selectedTask.category==='Acordo Jurídico'?'acordo':'admin')):undefined;
+  const paletteScope=pagePaletteScope(technicalViewScope,{
+    processTab:visibleProcessPaletteTab,
+    categoryView:currentView.startsWith('category:')&&!inlineSettingsOpen?currentView:undefined,
+    integratedWorkspace:currentView==='calendar'&&workspaceIntegrated&&!inlineSettingsOpen,
+    archiveDestination:dispatchDestination,archiveNavigationTab,
+  });
+  const paletteKey=pagePaletteKey(currentUser.id,paletteScope);
+  const [paletteRevision,setPaletteRevision]=useState(0);
+  const [pagePreview,setPagePreview]=useState<{key:string;patch:PagePalette}|null>(null);
+  const [pageNotice,setPageNotice]=useState('');
+  const savedPagePalette=React.useMemo(()=>readPagePalette(localStorage,paletteKey),[paletteKey,paletteRevision]);
+  const localPreview=pagePreview?.key===paletteKey?pagePreview.patch:null;
+  const localPalette=localPreview??savedPagePalette;
+  // A prévia explícita do Design Studio continua global, sem modificar a
+  // configuração independente de cada aba ao aplicar.
+  const globalPreviewActive=Boolean(themePreview&&!compareSavedTheme);
+  const layoutColors=effectivePagePalette(globalLayoutColors,globalPreviewActive&&!localPreview?{}:localPalette);
+  const paletteValue=effectivePagePalette(savedLayoutColors,localPalette);
+  const savedPaletteValue=effectivePagePalette(savedLayoutColors,savedPagePalette);
+  useEffect(()=>{setPagePreview(null);setPageNotice('');setCardPaletteOpen(false);},[paletteKey]);
+  const changePagePalette=(patch:Partial<LayoutColors>)=>{
+    const next=normalizePagePalette({...localPalette,...patch});
+    setPagePreview(JSON.stringify(next)===JSON.stringify(savedPagePalette)?null:{key:paletteKey,patch:next});
+    setPageNotice('');
+  };
+  const applyPagePalette=()=>{
+    if(!localPreview)return;
+    try{writePagePalette(localStorage,paletteKey,localPreview);setPaletteRevision(v=>v+1);setPagePreview(null);setPageNotice('Paleta salva somente nesta aba, neste navegador.');}
+    catch{setPageNotice('Não foi possível salvar. A prévia continua ativa.');}
+  };
+  const discardPagePalette=()=>{setPagePreview(null);setPageNotice('Prévia descartada. Paleta desta aba restaurada.');};
+  const resetPagePalette=()=>{
+    setPagePreview(Object.keys(savedPagePalette).length?{key:paletteKey,patch:{}}:null);
+    setPageNotice('Padrão global restaurado na prévia desta aba. Aplique para confirmar.');
+  };
+  const closePagePalette=()=>{setCardPaletteOpen(false);setPagePreview(null);setPageNotice('');};
+  const transparencyControl=<CardTransparencyControl value={paletteValue} savedOpacity={savedPaletteValue.cardOpacity??92} dirty={localPreview!==null} notice={pageNotice} onChange={changePagePalette} onApply={applyPagePalette} onDiscard={discardPagePalette} onResetPage={resetPagePalette}/>;
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -2194,7 +2234,7 @@ export function App() {
               clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
               currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
               appearanceControl={transparencyControl}
-              appearanceOpen={cardPaletteOpen&&!selectedTask} onOpenAppearance={()=>setCardPaletteOpen(true)} onCloseAppearance={()=>setCardPaletteOpen(false)}
+              appearanceOpen={cardPaletteOpen&&!selectedTask} onOpenAppearance={()=>setCardPaletteOpen(true)} onCloseAppearance={closePagePalette}
               mode={dashboardTab} onMode={setDashboardTab}
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
@@ -2533,6 +2573,7 @@ export function App() {
           currentUser={currentUser}
           now={now}
           onOpenAppearance={()=>setCardPaletteOpen(true)}
+          onAppearanceTabChange={setProcessPaletteTab}
           onMinimize={()=>minimizeProcess(selectedTask)}
           onClose={() => {setSelectedTask(null);setCommentRequestedTab(undefined);}}
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
@@ -2661,7 +2702,7 @@ export function App() {
         />
       )}
 
-      {cardPaletteOpen&&(currentView!=='dashboard'||Boolean(selectedTask))&&<CardTransparencyDialog onClose={()=>setCardPaletteOpen(false)}>{transparencyControl}</CardTransparencyDialog>}
+      {cardPaletteOpen&&(currentView!=='dashboard'||Boolean(selectedTask))&&<CardTransparencyDialog onClose={closePagePalette}>{transparencyControl}</CardTransparencyDialog>}
       {showBrandSettings&&<FlowtaskBrandSettings onClose={()=>setShowBrandSettings(false)}/>}
 
       {showGoogleSheetsModal && currentUser.role === 'Administrador' && (
