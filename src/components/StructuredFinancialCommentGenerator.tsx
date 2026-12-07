@@ -142,9 +142,9 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
      </section>;
     })}
    </div>
-   <aside aria-label="Prévia do modelo de comentário" className={panel+' lg:sticky lg:top-2'}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-bold">Prévia do comentário</h3><span className="text-[10px] text-slate-500">Automático · linha única</span></div>
-    <pre aria-label="Texto final do comentário" tabIndex={0} style={{userSelect:'text',WebkitUserSelect:'text'}} className="ft-compact-comment-preview min-w-0 max-w-full overflow-x-auto whitespace-nowrap rounded-md border border-slate-500 bg-slate-950 p-2.5 font-mono text-xs leading-5 text-emerald-200 select-text">{preview.text}</pre>
+   <aside aria-label="Prévia do modelo de comentário" className={panel}>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-bold">Prévia do comentário</h3><span className="text-[10px] text-slate-500">Automático · texto completo</span></div>
+    <pre aria-label="Texto final do comentário" tabIndex={0} style={{userSelect:'text',WebkitUserSelect:'text'}} className="ft-compact-comment-preview min-w-0 max-w-full whitespace-pre-wrap break-words rounded-md border border-slate-500 bg-slate-950 p-2.5 font-mono text-xs leading-5 text-emerald-200 select-text">{preview.text}</pre>
     {automatic.notice&&<p role="status" className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-950">{automatic.notice}</p>}
     {preview.missing.length>0&&<details className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-950"><summary className="cursor-pointer font-semibold">Campos pendentes ({preview.missing.length})</summary><p className="mt-1">{preview.missing.join('; ')}.</p></details>}
     {preview.issues.length>0&&<div role="alert" className="space-y-1 rounded border border-rose-300 bg-rose-50 p-2 text-[11px] text-rose-950">{preview.issues.map(issue=><p key={issue}>{issue}</p>)}</div>}
