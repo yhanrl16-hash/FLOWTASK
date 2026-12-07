@@ -73,14 +73,20 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
 }
-export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO'] as const;
+export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO'] as const;
 export function normalizeAdminExportHeaders(order: readonly unknown[] = []) {
  const headers = new Set<typeof ADMIN_EXPORT_HEADERS[number]>();
  for(const value of order){
   const header = ADMIN_EXPORT_HEADERS.find(item=>item===value);
   if(header)headers.add(header);
  }
- return [...headers, ...ADMIN_EXPORT_HEADERS.filter(header=>!headers.has(header))];
+ const normalized=[...headers, ...ADMIN_EXPORT_HEADERS.filter(header=>!headers.has(header))];
+ // Migrate saved legacy orders without moving other customized columns.
+ if(!headers.has('CCI')){
+  normalized.splice(normalized.indexOf('CCI'),1);
+  normalized.splice(normalized.indexOf('CPF/CNPJ DO CLIENTE')+1,0,'CCI');
+ }
+ return normalized;
 }
 const moneyCell=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?value.toFixed(2).replace('.',','):'';
 const fullDateTime=(value:unknown)=>dateTime(value).filter(Boolean).join(' ');
@@ -127,6 +133,7 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
    'CÓD. CLIENTE': task.clientId || original('CÓD. CLIENTE'),
    'NOME DO CLIENTE': task.clientName || original('NOME DO CLIENTE'),
    'CPF/CNPJ DO CLIENTE': task.clientDoc || original('CPF/CNPJ DO CLIENTE'),
+   'CCI': original('CCI') || importedValue(task,/^(INSCRICAO IMOBILIARIA|CADASTRO IMOBILIARIO)$/) || original('INSCRIÇÃO IMOBILIÁRIA') || original('CADASTRO IMOBILIÁRIO'),
    'VALOR DO DISTRATO': snapshot ? moneyCell(snapshot.distrato) : hasFinance ? moneyCell(financial.base) : original('VALOR DO DISTRATO'),
    'IPTU EM ABERTO (CLIENTE)': d?.outstandingIptuAmount!==undefined ? moneyCell(d.outstandingIptuAmount) : a?.legacyIptuConfirmed || a?.iptuRevenueItems?.length ? moneyCell(allocation(1)) : original('IPTU EM ABERTO (CLIENTE)'),
    'ANO REF. IPTU': a?.iptuYearsDescription || original('ANO REF. IPTU'),
