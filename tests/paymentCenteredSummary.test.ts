@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync('src/components/ProcessPaymentEntries.tsx','utf8');
+const detail=source.slice(source.indexOf('export function ProcessPaymentEntries'));
+assert.ok(detail.includes('ft-payment-centered-table'));
+assert.ok(detail.includes('flex-nowrap items-center justify-center'));
+assert.ok(detail.includes('data-payment-editor="true"'));
+assert.ok(detail.indexOf('aria-label="Resumo financeiro dos pagamentos"')>detail.indexOf('{advancedEditor}</tbody></table>'));
+for(const label of ['Valor original','Total cadastrado','Pago (baixas)','Dos quais, por data','Aguardando','Saldo disponível para vincular','Excedente'])assert.ok(detail.includes(label));
+assert.ok(detail.includes('summarizePaymentEntries(records)'));
+assert.ok(detail.includes('paymentDisplayTotals(records)'));
+const css=readFileSync('src/index.css','utf8');
+assert.match(css,/text-align:center;vertical-align:middle;white-space:nowrap/);
+assert.ok(css.includes('.ft-payment-centered-table>tbody>tr[data-payment-editor]>td'));
+console.log('Controle de pagamentos: centralização, linha única e totalizadores abaixo da tabela.');
