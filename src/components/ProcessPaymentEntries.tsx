@@ -154,20 +154,20 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const sourceIds=new Set(sources.map(s=>s.id));
  const standalone=records.filter(r=>!r.sourceId||!sourceIds.has(r.sourceId));
  const statusLabel=(r:ProcessPaymentEntry)=>operationalPaymentStatus(r);
- const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<div className="text-xs">Em {day(r.paidDate)}</div>}</>;
+ const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<span className="text-xs"> · Em {day(r.paidDate)}</span>}</>;
  const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
   {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft||!!bulk} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
  </>;
  const recordDate=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
   {onSave&&r.status==='programado'?<InlinePaymentField key={r.id+':date'} kind="date" label={'Editar data de pagamento — parcela '+r.parcel} value={r.plannedDate} display={day(r.plannedDate)} disabled={busy||!!draft||!!bulk} onSave={v=>saveInlineField(r,v,'date')}/>:<span>{day(r.plannedDate)}</span>}
-  {r.plannedDateManual&&<div className="text-xs text-amber-300">Data manual</div>}
-  {s&&r.plannedDate!==s.dueDate&&<div className="text-xs">Vencimento original: {day(s.dueDate)}</div>}
+  {r.plannedDateManual&&<span className="text-xs text-amber-300"> · Data manual</span>}
+  {s&&r.plannedDate!==s.dueDate&&<span className="text-xs"> · Vencimento original: {day(s.dueDate)}</span>}
  </>;
- const recordNotes=(r:ProcessPaymentEntry)=>onSave&&r.status!=='cancelado'?<InlinePaymentField key={r.id+':notes'} kind="notes" label={'Observações do pagamento — parcela '+r.parcel} value={r.notes||''} disabled={busy||!!draft||!!bulk} onSave={v=>saveInlineField(r,v,'notes')}/>:<span className="whitespace-pre-wrap break-words">{r.notes||'—'}</span>;
- const editStatus=(r:ProcessPaymentEntry)=><>{recordStatus(r)}{onSave&&<button type="button" className="mt-1 block text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(r)}>Editar registro</button>}{onSave&&r.status!=='pago'&&<button type="button" className="mt-1 block text-xs text-rose-400 underline" disabled={busy||!!draft||!!bulk} onClick={()=>void remove(r)}>Excluir parcela</button>}</>;
- const partialLink=(s:PaymentSourceRow)=>onSave&&allocated(s.id)<s.amountCents?<button type="button" className="mt-1 block text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(undefined,s)}>Vincular parcial</button>:null;
+ const recordNotes=(r:ProcessPaymentEntry)=>onSave&&r.status!=='cancelado'?<InlinePaymentField key={r.id+':notes'} kind="notes" label={'Observações do pagamento — parcela '+r.parcel} value={r.notes||''} disabled={busy||!!draft||!!bulk} onSave={v=>saveInlineField(r,v,'notes')}/>:<span className="whitespace-nowrap">{(r.notes||'—').replace(/\s+/g,' ')}</span>;
+ const editStatus=(r:ProcessPaymentEntry)=><span className="inline-flex flex-nowrap items-center justify-center gap-2 whitespace-nowrap"><span>{recordStatus(r)}</span>{onSave&&<button type="button" className="text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(r)}>Editar registro</button>}{onSave&&r.status!=='pago'&&<button type="button" className="text-xs text-rose-400 underline" disabled={busy||!!draft||!!bulk} onClick={()=>void remove(r)}>Excluir parcela</button>}</span>;
+ const partialLink=(s:PaymentSourceRow)=>onSave&&allocated(s.id)<s.amountCents?<button type="button" className="ml-2 inline-block text-xs underline" disabled={busy||!!draft||!!bulk} onClick={()=>start(undefined,s)}>Vincular parcial</button>:null;
  const sourceNumber=(s:PaymentSourceRow)=>(onSave?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft||!!bulk} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
- const advancedEditor=draft&&onSave?<tr className="border-t"><td colSpan={8}><div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
+ const advancedEditor=draft&&onSave?<tr className="border-t" data-payment-editor="true"><td colSpan={8}><div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
  {([['Parcela','parcel'],['Finalidade','purpose'],['Número do processo de pagamento','processNumber'],['Data prevista','plannedDate']] as const).map(([label,key])=><label key={key}>{label}<input className={field} type={key==='plannedDate'?'date':'text'} value={draft[key]} readOnly={!!sourceId&&key==='parcel'} list={key==='purpose'?'payment-purpose-options':undefined} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
  <datalist id="payment-purpose-options">{['Provisionado','Aditivo','Indenização','Honorários','IPTU','Custas','Restituição do requerente'].map(p=><option key={p} value={p}/>)}</datalist>
  <label>Valor (R$)<input className={field} inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
@@ -180,15 +180,6 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <h3 className="font-bold">Controle de pagamentos</h3>
   {onSave&&<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!!draft||!!bulk||!eligible.length} className="rounded border border-sky-400 px-3 py-2 font-semibold" onClick={openBulk}>Replicar número</button><button type="button" disabled={busy||!!draft||!!bulk} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button></div>}
  </div>
- <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-sm">
-  <div>Total cadastrado: <strong>{money(total)}</strong></div>
-  <div>Pago (baixas): <strong>{money(operational.paidCents)}</strong></div>
-  <div>Dos quais, por data: <strong>{money(operational.confirmedByDateCents)}</strong></div>
-  <div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div>
- </div>
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded border border-slate-500 p-2 text-xs"><div>Valor original das parcelas de origem: <strong>{money(budget.limitCents)}</strong></div><div>Saldo disponível para vincular: <strong>{money(budget.remainingCents)}</strong></div><div>Excedente: <strong className={budget.excessCents?'text-rose-400':''}>{money(budget.excessCents)}</strong></div></div>
- {budget.excessCents>0&&<p role="alert" className="text-rose-400 text-xs font-semibold">A soma dos pagamentos excede o valor original do processo. O excedente é permitido mediante confirmação e não modifica o valor original.</p>}
- <p className="text-xs">Pago (baixas) inclui quitações registradas e confirmações automáticas por data, sem dupla contagem. Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
  <PaymentCommentSelector key={task.id} task={task}/>
  {bulk&&onSave&&<section aria-label="Replicação de número de pagamento" className="rounded-xl border p-3 space-y-2">
   <h4 className="font-bold">Replicar número nas parcelas selecionadas</h4><p className="text-xs">As parcelas com número existente só serão alteradas se você as selecionar explicitamente. Pagamentos parciais, cancelados e pagos ficam fora da seleção.</p>
@@ -200,36 +191,47 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  {onSave&&<label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={cascadeDates} onChange={e=>setCascadeDates(e.target.checked)} disabled={busy||!!draft||!!bulk}/> Recalcular datas das parcelas subsequentes mensalmente (desmarque para edição individual)</label>}
  {agreement&&<details className="text-xs"><summary className="cursor-pointer">Composição do acordo</summary><div className="flex flex-wrap gap-4 py-2">{[['Líquido do requerente',agreement.netAmountToReceive],['Aditivo financeiro',agreement.financialAddendumAmount],['Indenização',agreement.compensationAmount]].map(([label,value])=><div key={String(label)}>{label}: <strong>{typeof value==='number'?formatBRL(value):'Não informado'}</strong></div>)}<p className="w-full">Aditivo e indenização compõem o acordo; não são somados novamente ao cronograma.</p></div></details>}
  {!sources.length&&!records.length&&<p className="text-xs">Nenhuma parcela recuperada ou pagamento cadastrado neste painel.</p>}
- {!!(sources.length||records.length||draft)&&<div className="overflow-x-auto"><table className="w-full text-xs">
- <thead><tr>{['Parcela','Finalidade','Data de pagamento','Valor','Saldo a vincular','Processo de pagamento','Situação','Observações'].map(h=><th key={h} scope="col" className="text-left p-2">{h}</th>)}</tr></thead>
+ {!!(sources.length||records.length||draft)&&<div className="overflow-x-auto"><table className="ft-payment-centered-table w-full text-xs">
+ <thead><tr>{['Parcela','Finalidade','Data de pagamento','Valor','Saldo a vincular','Processo de pagamento','Situação','Observações'].map(h=><th key={h} scope="col" className="text-center p-2">{h}</th>)}</tr></thead>
  <tbody>{sources.map(s=>{
   const linked=records.filter(r=>r.sourceId===s.id);
   const active=linked.filter(r=>r.status!=='cancelado');
   const single=linked.length===1&&active.length===1?active[0]:undefined;
   const balance=s.amountCents-allocated(s.id);
   return <React.Fragment key={s.id}>
-   <tr data-payment-row-state={paymentSourceRowState(linked,balance)} className="border-t align-top">
-    <td className="p-2">{s.parcel}</td><td className="p-2">{s.purpose}{single&&single.purpose!==s.purpose&&<div>{single.purpose}</div>}</td>
+   <tr data-payment-row-state={paymentSourceRowState(linked,balance)} className="border-t align-middle">
+    <td className="p-2">{s.parcel}</td><td className="p-2">{s.purpose}{single&&single.purpose!==s.purpose&&<span> · {single.purpose}</span>}</td>
     <td className="p-2">{single?recordDate(single,s):day(s.dueDate)}</td>
-    <td className="p-2 font-semibold whitespace-nowrap">{money(s.amountCents)}{single&&single.amountCents!==s.amountCents&&<div className="font-normal">Vinculado: {money(single.amountCents)}</div>}</td>
+    <td className="p-2 font-semibold whitespace-nowrap">{money(s.amountCents)}{single&&single.amountCents!==s.amountCents&&<span className="font-normal"> · Vinculado: {money(single.amountCents)}</span>}</td>
     <td className="p-2 whitespace-nowrap">{balance<0?<span className="text-amber-400 font-semibold">Excedente: {money(-balance)}</span>:money(balance)}{partialLink(s)}</td>
     <td className="p-2 min-w-[150px]">{single?recordNumber(single,s):active.length===0?sourceNumber(s):<span>{active.length} vínculo(s) abaixo</span>}</td>
     <td className="p-2">{single?editStatus(single):active.length===0?'Não vinculado':'Ver vínculos'}</td>
     <td className="p-2 min-w-[160px]">{single?recordNotes(single):active.length===0?'Informe o número para editar':'Ver vínculos'}</td>
    </tr>
-   {!single&&linked.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r)} className="border-t border-dashed align-top">
+   {!single&&linked.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r)} className="border-t border-dashed align-middle">
     <td className="p-2 pl-5">↳ Vínculo</td><td className="p-2">{r.purpose===s.purpose?'—':r.purpose}</td>
     <td className="p-2">{recordDate(r,s)}</td><td className="p-2 whitespace-nowrap">{money(r.amountCents)}</td><td className="p-2">—</td>
     <td className="p-2">{recordNumber(r,s)}</td><td className="p-2">{editStatus(r)}</td><td className="p-2 min-w-[160px]">{recordNotes(r)}</td>
    </tr>)}
   </React.Fragment>;
  })}
- {standalone.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r)} className="border-t align-top">
-  <td className="p-2">{r.parcel}</td><td className="p-2">{r.purpose}{r.sourceId&&<div className="text-amber-700">Origem não localizada</div>}</td>
+ {standalone.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r)} className="border-t align-middle">
+  <td className="p-2">{r.parcel}</td><td className="p-2">{r.purpose}{r.sourceId&&<span className="text-amber-400"> · Origem não localizada</span>}</td>
   <td className="p-2">{recordDate(r)}</td><td className="p-2 whitespace-nowrap font-semibold">{money(r.amountCents)}</td><td className="p-2">—</td>
   <td className="p-2">{recordNumber(r)}</td><td className="p-2">{editStatus(r)}</td><td className="p-2 min-w-[160px]">{recordNotes(r)}</td>
  </tr>)}
  {advancedEditor}</tbody></table></div>}
+ <section aria-label="Resumo financeiro dos pagamentos" className="rounded-lg border border-slate-500/60 p-2 space-y-2">
+  <h4 className="text-xs font-bold">Resumo financeiro</h4>
+  <div className="overflow-x-auto"><div className="flex w-max min-w-full flex-nowrap items-center divide-x divide-slate-500/40 text-center text-xs" data-payment-summary="true">
+   {[
+    ['Valor original',budget.limitCents],['Total cadastrado',total],['Pago (baixas)',operational.paidCents],['Dos quais, por data',operational.confirmedByDateCents],['Aguardando',operational.awaitingCents],['Saldo disponível para vincular',budget.remainingCents],['Excedente',budget.excessCents]
+   ].map(([label,value])=><div key={label} className="flex-1 whitespace-nowrap px-3 py-1"><span>{label}</span> <strong className={label==='Excedente'&&budget.excessCents?'text-rose-400':''}>{money(Number(value))}</strong></div>)}
+  </div></div>
+  {budget.excessCents>0&&<p role="alert" className="text-rose-400 text-xs font-semibold">A soma dos pagamentos excede o valor original do processo. O excedente é permitido mediante confirmação e não modifica o valor original.</p>}
+  <p className="text-xs">Pago (baixas) inclui quitações registradas e confirmações automáticas por data, sem dupla contagem. Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
+ </section>
+
  {onSave&&!!sources.length&&<p className="text-xs">Ao informar um número em uma parcela integral ainda sem referência, ele preenche as demais parcelas livres. Editar uma referência já cadastrada altera somente aquela parcela. Para aplicar um número a parcelas já vinculadas, use Replicar número e selecione os destinos. As datas programadas e observações são editáveis nas próprias células após vincular a parcela. A cascata preserva datas manuais, valores, pagamentos quitados e o vencimento contratual. Use Vincular parcial na coluna de saldo.</p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  </section>;
