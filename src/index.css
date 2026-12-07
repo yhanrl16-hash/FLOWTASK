@@ -4641,12 +4641,12 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
    A grade usa a largura disponível, não a altura do maior grupo. */
 .ft-finance-responsibility-columns{
  display:grid;
- grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));
+ grid-template-columns:repeat(3,minmax(300px,1fr));
  gap:12px;
  align-items:start;
  min-width:0;
 }
-.ft-finance-responsibility-columns>[data-payment-responsible-group]{min-width:0;align-self:start}
+ .ft-finance-responsibility-columns>[data-payment-responsible-group]{min-width:0;align-self:start}
 .ft-finance-responsibility-table{table-layout:fixed;width:100%;min-width:300px}
 .ft-finance-responsibility-table th,.ft-finance-responsibility-table td{overflow-wrap:anywhere;white-space:normal;vertical-align:middle}
 .ft-finance-responsibility-table select{min-width:0;max-width:100%;text-overflow:ellipsis}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_RESPONSIBILITY_ROWS,PAYMENT_COORDINATOR,normalizeFinanceSearch,groupPaymentResponsibilities} from '../src/content/paymentResponsibilities';
+import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_RESPONSIBILITY_ROWS,PAYMENT_COORDINATOR,normalizeFinanceSearch,matchesFinanceSearch,groupPaymentResponsibilities} from '../src/content/paymentResponsibilities';
 import {resolveNavigationHeading} from '../src/utils/navigationHeader';
 import {contextualSettingsForView} from '../src/utils/contextualSettings';
 assert.equal(PAYMENT_RESPONSIBILITY_COMPANIES.length,29);
@@ -18,7 +18,7 @@ const view=readFileSync('src/components/PaymentResponsibilitiesView.tsx','utf8')
 assert.ok(view.includes('usePersonDirectory()'));
 assert.ok(view.includes('person.active===true'));
 assert.ok(view.includes('isAdmin&&ready'));
-assert.ok(view.includes('savePaymentResponsibility(row.id,id,uid)'));
+assert.ok(view.includes('savePaymentResponsibilityGroup(ids,target,uid,records)'));
 const rules=readFileSync('firestore.rules','utf8');
 assert.ok(rules.includes('match /flowtaskPaymentResponsibilities/{companyId}'));
 assert.ok(rules.includes('validPaymentResponsibilityPerson(request.resource.data.responsibleId)'));
@@ -40,11 +40,37 @@ assert.equal(grouped.flatMap(g=>g.rows).length,29);
 assert.equal(new Set(grouped.flatMap(g=>g.rows.map(r=>r.id))).size,29);
 assert.equal(groupPaymentResponsibilities(companies,{a3:record('g1')},[],false,false)[0].name,'Julya');
 assert.ok(view.includes('data-payment-responsible-group'));
-assert.ok(view.includes('group.rows.map(row=>renderRow(row,true))'));
+assert.ok(view.includes('group.rows.map(row=><tr'));
 assert.ok(view.includes('Atualizar vínculos e diretório'));
 
 assert.ok(view.includes('ft-finance-responsibility-columns'));
-assert.ok(view.includes('ft-finance-responsibility-table'));
+assert.ok(view.includes('Editar responsável'));
+assert.ok(view.includes('Novo responsável de '));
+assert.ok(!view.includes("aria-label={'Responsável de '+row.name}"));
 const financeCss=readFileSync('src/index.css','utf8');
-assert.match(financeCss,/\.ft-finance-responsibility-columns\{\s*display:grid;\s*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,330px\),1fr\)\);\s*gap:12px;\s*align-items:start;/);
+assert.match(financeCss,/\.ft-finance-responsibility-columns\{\s*display:grid;\s*grid-template-columns:repeat\(3,minmax\(300px,1fr\)\);\s*gap:12px;\s*align-items:start;/);
 assert.ok(financeCss.includes('.ft-finance-responsibility-table{table-layout:fixed'));
+
+assert.equal((rules.match(/match \/flowtaskSettings\/dashboardLayout/g)||[]).length,1);
+assert.equal((rules.match(/match \/flowtaskPaymentResponsibilities\/\{companyId\}/g)||[]).length,1);
+assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1);
+assert.ok(rules.includes("id.matches('^participant:[^/:]+$')"));
+assert.ok(rules.includes("id.matches('^[^/:]+$')"));
+assert.ok(rules.includes('allow create,update: if admin()'));
+const service=readFileSync('src/services/paymentResponsibilities.ts','utf8');
+assert.ok(service.includes('runTransaction(accessDb'));
+assert.ok(service.includes('Os vínculos mudaram em outra sessão'));
+assert.ok(service.includes('for(const ref of docs)tx.set'));
+
+assert.equal(matchesFinanceSearch('CONDOMÍNIO ARAGUAÍNA II - GRUPO A´S','condo*araguaina'),true);
+assert.equal(matchesFinanceSearch('A3 EMPREENDIMENTOS IMOBILIARIOS LTDA','a? empreendimentos'),true);
+assert.equal(matchesFinanceSearch('SPE G6 EMPREENDIMENTO IMOBILIARIO LTDA','g_ empreend%ltda'),true);
+assert.equal(matchesFinanceSearch('Mharyellen','mha%llen'),true);
+assert.equal(matchesFinanceSearch('ICONE EMPREENDIMENTOS','lag*'),false);
+assert.equal(matchesFinanceSearch('A&E PARTICIPACOES','a&e'),true);
+assert.equal(matchesFinanceSearch('A&E PARTICIPACOES','a.e'),false);
+assert.equal(matchesFinanceSearch('Araguaína','ARAGUAINA'),true);
+assert.equal(matchesFinanceSearch('A3',''),true);
+assert.equal(matchesFinanceSearch('A3','***%%%'),true);
+assert.equal(matchesFinanceSearch('A3','a??'),false);
+assert.ok(view.includes('searchable.some(value=>matchesFinanceSearch(value,query))'));
