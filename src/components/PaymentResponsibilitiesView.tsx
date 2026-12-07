@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {Wallet,Search,Save,RefreshCw,Pencil} from 'lucide-react';
 import {usePersonDirectory} from './PersonDirectoryContext';
 import {directoryPersonLabel} from '../utils/processAssigneeRouting';
-import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_COORDINATOR,normalizeFinanceSearch,groupPaymentResponsibilities,type PaymentResponsibilityRow,type PaymentResponsibility,type ResponsibilityGroup} from '../content/paymentResponsibilities';
+import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_COORDINATOR,matchesFinanceSearch,groupPaymentResponsibilities,type PaymentResponsibilityRow,type PaymentResponsibility,type ResponsibilityGroup} from '../content/paymentResponsibilities';
 import {watchPaymentResponsibilities,savePaymentResponsibilityGroup} from '../services/paymentResponsibilities';
 import {recordTechnicalFailure} from '../utils/technicalLogs';
 
@@ -21,8 +21,8 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
  const confirmed=(row:PaymentResponsibilityRow)=>Boolean(ready&&directoryReady&&records[row.id]?.responsibleId&&active.some(p=>p.id===records[row.id].responsibleId));
  const visible=PAYMENT_RESPONSIBILITY_COMPANIES.filter(row=>{
   const person=directory.find(p=>p.id===records[row.id]?.responsibleId);
-  const text=normalizeFinanceSearch([row.name,row.referenceName,person?.name||''].join(' '));
-  return text.includes(normalizeFinanceSearch(query))&&(filter==='all'||(filter==='confirmed'?confirmed(row):!confirmed(row)));
+  const searchable=[row.name,row.referenceName,person?.name||'',row.referenceEmail,row.id];
+  return searchable.some(value=>matchesFinanceSearch(value,query))&&(filter==='all'||(filter==='confirmed'?confirmed(row):!confirmed(row)));
  });
  const grouped=groupPaymentResponsibilities(visible,records,directory,ready,directoryReady);
  const coordinator=groupPaymentResponsibilities([PAYMENT_COORDINATOR],records,directory,ready,directoryReady)[0];
@@ -67,7 +67,8 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
   <div className="grid gap-2 sm:grid-cols-3">{[['Empresas',PAYMENT_RESPONSIBILITY_COMPANIES.length],['Vínculos confirmados',ready&&directoryReady?PAYMENT_RESPONSIBILITY_COMPANIES.filter(confirmed).length:'—'],['Pendentes de vínculo',ready&&directoryReady?PAYMENT_RESPONSIBILITY_COMPANIES.filter(r=>!confirmed(r)).length:'—']].map(([label,n])=><div key={label} className="rounded-lg border border-slate-500/40 p-3"><p className="text-xs">{label}</p><strong className="text-2xl">{n}</strong></div>)}</div>
   {(!ready||!directoryReady)&&<p role="status" className="text-sm text-amber-400">{error||people?.error||'Aguardando confirmação da base de vínculos e do diretório de pessoas.'} <button type="button" disabled={saving} className="inline-flex items-center gap-1 underline" onClick={()=>{setRetry(v=>v+1);void people?.refresh();}}><RefreshCw size={13}/> Atualizar vínculos e diretório</button></p>}
   {feedback&&<p role="status" className="text-sm">{feedback}</p>}
-  <div className="flex flex-wrap gap-2 items-center"><Search size={16}/><input className="min-w-0 flex-1 rounded border border-slate-400 bg-slate-900 p-2 text-white" aria-label="Pesquisar empresa ou responsável" placeholder="Pesquisar empresa ou responsável" disabled={saving||editing!==null} value={query} onChange={e=>setQuery(e.target.value)}/><select className="rounded border border-slate-400 bg-slate-900 p-2 text-white" aria-label="Filtrar situação" disabled={saving||editing!==null} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todas</option><option value="confirmed">Vinculadas</option><option value="pending">Pendentes</option></select></div>
+  <div className="flex flex-wrap gap-2 items-center"><Search size={16}/><input className="min-w-0 flex-1 rounded border border-slate-400 bg-slate-900 p-2 text-white" aria-label="Pesquisar empresa ou responsável" placeholder="Pesquisar empresa ou responsável (ex.: condo*araguaína)" maxLength={200} disabled={saving||editing!==null} value={query} onChange={e=>setQuery(e.target.value)}/><select className="rounded border border-slate-400 bg-slate-900 p-2 text-white" aria-label="Filtrar situação" disabled={saving||editing!==null} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todas</option><option value="confirmed">Vinculadas</option><option value="pending">Pendentes</option></select></div>
+  <p className="text-xs">Curingas: * ou % para qualquer quantidade de caracteres; ? ou _ para um caractere. A pesquisa ignora acentos e maiúsculas.</p>
   <div className="overflow-x-auto"><div className="ft-finance-responsibility-columns" aria-label="Empresas agrupadas por responsável">{grouped.map(group=>renderGroup(group))}{!grouped.length&&<p className="text-sm">Nenhuma empresa encontrada.</p>}</div></div>
   <section aria-label="Coordenação de Contas a Pagar">{renderGroup(coordinator,true)}</section>
   <p className="text-xs">Referência inicial: comunicado Solicitação de Verbas de 20/02/2026. Somente administradores editam vínculos; a atribuição não concede permissões nem executa pagamentos.</p>
