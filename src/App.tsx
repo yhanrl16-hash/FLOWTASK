@@ -32,6 +32,9 @@ import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
 import type {SimulationNewItem} from './utils/simulationValueSources';
 import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
+import {planMunicipalPayment,type MunicipalPaymentDraft} from './utils/municipalPaymentSave';
+import {paymentExcessIncrease} from './utils/paymentBudget';
+import {processPaymentSources} from './utils/processPaymentSources';
 import {resolveSimulationTab,isSimulationView} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
@@ -1869,6 +1872,25 @@ export function App() {
     return true;
   };
 
+  const handleSaveMunicipalPaymentTexts=async(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft):Promise<boolean>=>{
+    if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(taskId))throw Error('A base ainda não está confirmada ou sua conta não pode editar o processo.');
+    const current=tasks.find(t=>t.id===taskId),raw=remoteBaseline.current.get(taskId);
+    if(!current||!raw||raw!==JSON.stringify(current))throw Error('Há alterações pendentes no processo. Confira a sincronização antes de salvar.');
+    const at=new Date().toISOString(),batchId='generated-payment-'+crypto.randomUUID();
+    const plan=planMunicipalPayment(current,draft,currentUser.name,at,batchId+'-payment');
+    const excess=paymentExcessIncrease(processPaymentSources(current),current.paymentEntries||[],plan.entries);
+    if(excess.increased&&!window.confirm('O lançamento aumenta o excedente financeiro. Excedente total: '+(excess.totalExcessCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+'. Confirmar salvamento dos textos e do pagamento?'))return false;
+    const batch=appendGeneratedCommentBatch(current,entries,currentUser,at,batchId);
+    const candidate={...batch,paymentEntries:plan.entries,auditLogs:[{id:'audit-payment-'+batchId,taskId,processNumber:current.processNumber,timestamp:at,user:currentUser.name,action:plan.created?'Pagamento registrado pelo gerador de comentários':'Pagamento existente conferido pelo gerador de comentários',details:'Registro: '+plan.entryId+'; valor e referência preservados em caso de coincidência.'},...(batch.auditLogs||[])]};
+    const committed=await saveSharedProcess(candidate,true,currentUser.name,current,{stages,requireUnchangedPaymentEntries:true});
+    if(!committed)throw Error('Salvamento não confirmado.');
+    remoteBaseline.current.set(committed.id,JSON.stringify(committed));
+    setTasks(previous=>previous.map(t=>t.id===committed.id&&!pendingProcessWrites.current.has(t.id)?committed:t));
+    setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
+    triggerAutoSyncIfEnabled(tasks.map(t=>t.id===committed.id?committed:t));
+    return Boolean(committed.paymentEntries?.some(e=>e.id===plan.entryId)&&batch.comments.filter(c=>c.id.startsWith(batchId+'-')).every(c=>committed.comments.some(saved=>saved.id===c.id)));
+  };
+
   const handleMarkNotificationAsRead = (id: string) => {
     setNotifications(previous=>previous.map(n=>
       n.id===id&&!n.pinned?{...n,read:true}:n
@@ -2435,7 +2457,7 @@ export function App() {
             />;
           })()}
 
-          {isSimulationView(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
+          {isSimulationView(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveMunicipalPaymentTexts={handleSaveMunicipalPaymentTexts} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
           <AccountSessionPanel user={currentUser} location={currentPresenceLocation} visible={currentView==='advanced_settings'&&effectiveSettingsTab==='session'} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} onTheme={()=>openNavigationSettings('appearance')} onNavigation={()=>openNavigationSettings('navigation')}/>

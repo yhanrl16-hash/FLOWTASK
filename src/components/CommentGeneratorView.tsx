@@ -1,3 +1,4 @@
+import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import React,{useEffect,useState} from 'react';
 import {ChevronDown,Search,Star} from 'lucide-react';
 import type {ProcessTask,InstallmentMaintenanceData} from '../types';
@@ -22,6 +23,7 @@ import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEdit
 import type {SimulationNewItem} from '../utils/simulationValueSources';
 
 type Props={
+ onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;
  tasks:ProcessTask[];
  userId:string;
  isAdmin?:boolean;
@@ -33,7 +35,7 @@ type Props={
  onNavigateToProcess?:(task:ProcessTask,tab:CommentOrigin|'maintenance')=>void;
 };
 const origin:Record<CommentOrigin,string>={cliente:'Dados do cliente',distrato:'Distrato',acordo:'Acordo jurídico',admin:'Cancelamento ADM',pagamento:'Pagamentos'};
-export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,onSaveAllGeneratedComments,onNavigateToProcess,onSaveFinancialSourceValue,onAddFinancialSourceItem})=>{
+export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts,onNavigateToProcess,onSaveFinancialSourceValue,onAddFinancialSourceItem})=>{
  const [taskId,setTaskId]=useSessionDraftState(userId,'comment-generator','taskId','');
  const [model,setModel]=useSessionDraftState(userId,'comment-generator','model','unilateral_with');
  const [manualModes,setManualModes]=useSessionDraftState<Record<string,boolean>>(userId,'comment-generator','manualModes',{});
@@ -193,7 +195,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
    {special?<section className="ft-comment-special rounded-lg border p-2">{model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:
     model==='boleto_receita'?<BoletoReceitaRenamer task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:
     model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}
-      onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:
+      onSaveAllGeneratedComments={onSaveAllGeneratedComments} onSaveMunicipalPaymentTexts={onSaveMunicipalPaymentTexts}/>:
     isStructuredCommentModel(model)?<StructuredFinancialCommentGenerator
       key={(selected?.id||'sem-processo')+':'+model}
       model={model} modelLabel={currentModel} userId={userId} task={selected}
