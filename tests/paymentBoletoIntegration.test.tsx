@@ -67,7 +67,7 @@ assert.doesNotMatch(html,/ft-payment-pane-scroll/);
 assert.match(html,/ft-payment-parameter-groups/);
 assert.doesNotMatch(html,/--ft-payment-result-rows/);
 assert.ok(html.indexOf('data-parameter-group="payment"')<html.indexOf('data-parameter-group="property"')&&html.indexOf('data-parameter-group="property"')<html.indexOf('data-parameter-group="document"')&&html.indexOf('data-parameter-group="document"')<html.indexOf('aria-label="Resultados gerados"'),'Os três grupos de dados devem preceder os resultados.');
-assert.match(html,/Use Expandir para visualizar todo o texto/);
+assert.match(html,/Texto completo; use Expandir para leitura em janela dedicada/);
 assert.equal((html.match(/data-parameter-group=/g)||[]).length,3);
 assert.equal((html.match(/ft-payment-result-card/g)||[]).length,6);
 assert.match(html,/aria-label="Visualização completa do resultado"/);
@@ -96,7 +96,7 @@ assert.match(css,/\.ft-payment-results-grid\{display:grid;grid-template-columns:
 assert.match(css,/\.ft-payment-pane-content\{[^}]*max-height:none;overflow:visible/);
 assert.match(css,/\.ft-payment-results-grid\{[^}]*grid-auto-rows:minmax\(150px,auto\)/);
 assert.doesNotMatch(css,/\.ft-payment-results-grid\{[^}]*contain:size/);
-assert.match(css,/\.ft-payment-result-card \.ft-payment-result-preview\{[^}]*max-height:none;overflow:hidden/);
+assert.match(css,/\.ft-payment-result-card \.ft-payment-result-preview\{[^}]*max-height:none;overflow:visible/);
 assert.match(css,/\.ft-comment-model-grid\{[^}]*max-height:none;overflow:visible/);
 assert.doesNotMatch(css,/\.ft-payment-pane-scroll\{/);
 const generator=readFileSync(new URL('../src/components/CommentGeneratorView.tsx',import.meta.url),'utf8');

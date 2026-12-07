@@ -137,7 +137,8 @@ assert.match(linkedHtml,/aria-label="Valor da parcela 2"/);
 assert.doesNotMatch(linkedHtml,/<(?:input|textarea)[^>]*aria-label="Valor por extenso"/);
 assert.doesNotMatch(linkedHtml,/<(?:input|textarea)[^>]*aria-label="Quantidade por extenso"/);
 assert.doesNotMatch(linkedHtml,/<(?:input|textarea)[^>]*aria-label="Descrição das parcelas e vencimentos"/);
-assert.match(linkedHtml,/whitespace-nowrap/);
+assert.match(linkedHtml,/ft-compact-comment-preview[^"\n]*whitespace-pre-wrap/);
+assert.ok(linkedHtml.includes('Automático · texto completo'));
 
 const html=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="refund_with"
  modelLabel="RESTITUIÇÃO COM IPTU" userId="test-no-process"/>);

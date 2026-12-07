@@ -4091,7 +4091,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-payment-result-card{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0;box-sizing:border-box;overflow:hidden;}
 .flowtask-app .ft-payment-result-card > :not(.ft-payment-result-preview){flex-shrink:0;}
 .flowtask-app .ft-payment-result-card[data-preview-kind="iptu"]:last-child{grid-column:1/-1;}
-.flowtask-app .ft-payment-result-card .ft-payment-result-preview{flex:1 1 auto;min-height:56px;max-height:none;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;font-size:11px;line-height:1.45;margin:0;}
+.flowtask-app .ft-payment-result-card .ft-payment-result-preview{flex:0 0 auto;min-height:56px;max-height:none;overflow:visible;overflow-wrap:anywhere;white-space:pre-wrap;font-size:11px;line-height:1.45;margin:0;}
 .flowtask-app section.ft-payment-result-card[data-preview-kind] :is(h4.ft-payment-comment-heading,.ft-payment-comment-caption){color:var(--ft-payment-ink)!important;-webkit-text-fill-color:var(--ft-payment-ink)!important;}
 .flowtask-app .ft-payment-workbench-actions{background:var(--ft-surface,#18253a);border-color:var(--ft-border-color,#64748b);}
 .flowtask-app .ft-payment-result-dialog{width:min(760px,92vw);max-height:85dvh;overflow:auto;background:var(--ft-surface,#18253a);color:var(--ft-text,#f1f5f9);}
@@ -4289,10 +4289,10 @@ dialog.ft-identity-viewport-dialog::backdrop {
  grid-template-columns:minmax(0,1fr);
 }
 .flowtask-app .ft-simulation-compact-studio .ft-compact-comment-preview {
- white-space:nowrap !important;
- overflow-wrap:normal !important;
+ white-space:pre-wrap !important;
+ overflow-wrap:anywhere !important;
  word-break:normal !important;
- overflow-x:auto;
+ overflow:visible;
  user-select:text !important;
  -webkit-user-select:text !important;
 }
@@ -4653,3 +4653,37 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
 .ft-finance-responsibility-table td:last-child button{max-width:100%;white-space:normal;justify-content:center}
 .ft-finance-responsibility-table td:last-child button svg{flex-shrink:0}
 .ft-finance-responsibility-columns>p{grid-column:1/-1}
+
+/* Simulação: a altura da prévia acompanha o texto real. Quebras visuais
+   não alteram a string copiada ou gravada. Escopo exclusivo do gerador. */
+.flowtask-app .ft-comment-center pre,
+.flowtask-app .ft-simulation-compact-studio .ft-compact-comment-preview{
+ box-sizing:border-box;
+ min-width:0;
+ max-width:100%;
+ height:auto!important;
+ max-height:none!important;
+ white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;
+ word-break:normal!important;
+ overflow:visible!important;
+}
+.flowtask-app .ft-comment-center .ft-payment-results-grid{align-items:start}
+.flowtask-app .ft-comment-center .ft-payment-result-card{height:auto;max-height:none;overflow:visible}
+.flowtask-app .ft-comment-center .ft-payment-result-card .ft-payment-comment-caption{
+ display:block;
+ -webkit-line-clamp:unset;
+ overflow:visible;
+ overflow-wrap:anywhere;
+}
+@supports (field-sizing:content){
+ .flowtask-app .ft-comment-center textarea[data-auto-comment-height],
+ .flowtask-app .ft-comment-center textarea[aria-label="Filtro avançado UAU gerado"]{
+  field-sizing:content;
+  min-height:5rem;
+  height:auto;
+  max-height:none;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+ }
+}
