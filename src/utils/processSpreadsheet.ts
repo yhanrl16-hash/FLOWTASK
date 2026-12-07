@@ -8,6 +8,7 @@ import {taskSaleNumber} from './processIdentity';
 import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import {downloadExport} from './exportDownload';
+import {exportedPaymentReferences} from './exportedPaymentReferences';
 
 /** CSV UTF-8 para Excel pt-BR, sem fórmulas executáveis. */
 export function processCsvCell(value:unknown):string{
@@ -42,7 +43,7 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
  const stageList=[...new Map(stages.map(s=>[s.id,s])).values()].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
  const stageNames=new Map(stageList.map(s=>[s.id,s.name]));
  const ids=new Set<string>();
- const headers=['ID interno do processo','Número do processo','Nome da tarefa','Tipo de processo','Categoria','ID do cliente','Nome do titular','CPF/CNPJ','Venda','Chave cadastrada','Obra','Loteamento','Quadra','Lote','Identificação do imóvel (importada)','SPE','Cidade cadastrada (importada)','UF cadastrada (importada)','CCI/inscrição imobiliária cadastrada','Etapa atual','ID da etapa atual','Responsável atual','Departamento','Prioridade operacional','Situação do SLA','Data de abertura','Hora de abertura','Data de início da etapa atual','Hora de início da etapa atual','Data de encaminhamento para aprovação','Hora de encaminhamento para aprovação','Data da aprovação efetiva','Hora da aprovação efetiva','Fonte da aprovação','Registrado por (aprovação)','Conclusão formal registrada','Data de conclusão formal','Hora de conclusão formal','Registrado por','Etapa da conclusão formal','Arquivado','Data de arquivamento','Hora de arquivamento','Destino do arquivo',...stageList.flatMap(s=>['Último encerramento — '+s.name+' ['+s.id+'] — Data','Último encerramento — '+s.name+' ['+s.id+'] — Hora'])];
+ const headers=['ID interno do processo','Número do processo','Números dos processos de pagamento','Nome da tarefa','Tipo de processo','Categoria','ID do cliente','Nome do titular','CPF/CNPJ','Venda','Chave cadastrada','Obra','Loteamento','Quadra','Lote','Identificação do imóvel (importada)','SPE','Cidade cadastrada (importada)','UF cadastrada (importada)','CCI/inscrição imobiliária cadastrada','Etapa atual','ID da etapa atual','Responsável atual','Departamento','Prioridade operacional','Situação do SLA','Data de abertura','Hora de abertura','Data de início da etapa atual','Hora de início da etapa atual','Data de encaminhamento para aprovação','Hora de encaminhamento para aprovação','Data da aprovação efetiva','Hora da aprovação efetiva','Fonte da aprovação','Registrado por (aprovação)','Conclusão formal registrada','Data de conclusão formal','Hora de conclusão formal','Registrado por','Etapa da conclusão formal','Arquivado','Data de arquivamento','Hora de arquivamento','Destino do arquivo',...stageList.flatMap(s=>['Último encerramento — '+s.name+' ['+s.id+'] — Data','Último encerramento — '+s.name+' ['+s.id+'] — Hora'])];
  const rows=tasks.map(task=>{
   // Não ocultar registros divergentes nem produzir uma planilha aparentemente completa.
   if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
@@ -61,7 +62,7 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
   }
   const priority=isOpenPriorityProcess(task,stages)?resolveProcessPriority(task,[...stages],now).level:'';
   const bucket=dashboardSlaBucket(task,[...stages],now);
-  return [task.id,task.processNumber,task.taskName,task.processType,task.category,task.clientId,task.clientName,task.clientDoc,
+  return [task.id,task.processNumber,exportedPaymentReferences(task),task.taskName,task.processType,task.category,task.clientId,task.clientName,task.clientDoc,
    taskSaleNumber(task)||imported.sale,imported.key,task.enterprise,task.loteamento,task.quadra,task.lote,imported.property,task.companySpe,
    importedValue(task,/^(CIDADE DA OBRA|CIDADE DA EMPRESA|MUNICIPIO DA OBRA|CIDADE)$/),importedValue(task,/^(UF DA OBRA|UF DA EMPRESA|ESTADO DA OBRA|UF)$/),importedValue(task,/^(CCI|CCI2|INSCRICAO IMOBILIARIA|CADASTRO IMOBILIARIO)$/),
    stageNames.get(task.currentStageId)||'',task.currentStageId,task.currentAssignee,task.department,priority,labels[bucket]||bucket,
@@ -73,7 +74,7 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
 }
-export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO'] as const;
+export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO','Nº DO PROCESSO','PROCESSOS DE PGTO'] as const;
 export function normalizeAdminExportHeaders(order: readonly unknown[] = []) {
  const headers = new Set<typeof ADMIN_EXPORT_HEADERS[number]>();
  for(const value of order){
@@ -162,6 +163,8 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
    'DATA E HORA DA ASSISTENTE': original('DATA E HORA DA ASSISTENTE'),
    'N° ASSISTENTE': original('N° ASSISTENTE'),
    'STATUS DO PROCESSO': stage || original('STATUS DO PROCESSO'),
+   'Nº DO PROCESSO': task.processNumber || '',
+   'PROCESSOS DE PGTO': exportedPaymentReferences(task),
   } satisfies Record<typeof ADMIN_EXPORT_HEADERS[number], string | undefined>;
   return headers.map(header=>fields[header] ?? '');
  });
