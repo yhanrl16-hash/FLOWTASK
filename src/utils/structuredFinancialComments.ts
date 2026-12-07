@@ -118,8 +118,8 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  const parcels:{number:number;amountCents:number;date:string}[]=[];
  // Valores programados no ADM são a distribuição do saldo, não os débitos brutos.
  // Em saldo zero, aceitar a programação somente se fechar com o saldo e a prioridade IPTU/custas.
- const iptuDebt=canonical?.iptu??d?.outstandingIptuAmount??rows.find(row=>row.number===1)?.amount;
- const costsDebt=canonical?.costs??d?.outstandingSaleCostsAmount??rows.find(row=>row.number===2)?.amount;
+ const iptuDebt=canonical?.iptu??rows.find(row=>row.number===1)?.amount??d?.outstandingIptuAmount;
+ const costsDebt=canonical?.costs??rows.find(row=>row.number===2)?.amount??d?.outstandingSaleCostsAmount;
  const available=cents(gross);
  const expectedIptu=finite(iptuDebt)?Math.min(available,cents(iptuDebt)):undefined;
  const expectedCosts=expectedIptu!==undefined&&finite(costsDebt)?Math.min(available-expectedIptu,cents(costsDebt)):undefined;
@@ -130,7 +130,7 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  if(zeroRefund&&!admZeroRefund){
   fields['QUANTIDADE']='';fields['QUANTIDADE POR EXTENSO']='';fields['DESCRIÇÃO DAS PARCELAS']='';
   fields['PARCELAS DESTINADAS AO TITULAR']='R$ 0,00';
-  return {fields,notice:'Confira a distribuição do saldo no Cancelamento ADM. O IPTU deve ser priorizado e as custas limitadas ao restante; não há restituição ao titular.'};
+  return {fields,admZeroRefund:true,notice:'Confira a distribuição do saldo no Cancelamento ADM. O IPTU deve ser priorizado e as custas limitadas ao restante; não há restituição ao titular.'};
  }
  for(const [key,number] of [['iptu',1],['costs',2]] as const){
   const amount=admZeroRefund?(key==='iptu'?expectedIptu!:expectedCosts!)/100:verified?verified[key]:rows.find(row=>row.number===number)?.amount;
@@ -180,9 +180,9 @@ export function structuredProcessCommentValues(task:ProcessTask,model:string):{f
  fields['QUANTIDADE']=String(parcels.length);
  fields['QUANTIDADE POR EXTENSO']=integerExtenso(parcels.length).toUpperCase();
  fields['DESCRIÇÃO DAS PARCELAS']=parcels.map((row,index)=>
-  'PARC. '+(noCharges?index+1:row.number)+': '+(validPaymentDay(row.date)?cleanDate(row.date):'DATA NÃO INFORMADA')+' DE R$ '+money(row.amountCents/100)).join(' - ');
+  'PARC. '+(noCharges||admZeroRefund?index+1:row.number)+': '+(validPaymentDay(row.date)?cleanDate(row.date):'DATA NÃO INFORMADA')+' DE R$ '+money(row.amountCents/100)).join(' - ');
  const installments=parcels.map((row,index)=>({
-  id:'source-parcel-'+row.number,number:noCharges?index+1:row.number,
+  id:'source-parcel-'+row.number,number:noCharges||admZeroRefund?index+1:row.number,
   purpose:noCharges?'Restituição':row.number===1?'IPTU / Taxas':row.number===2?'Custas':'Restituição',
   dueDate:validPaymentDay(row.date)?row.date:'',amount:money(row.amountCents/100)
  }));
