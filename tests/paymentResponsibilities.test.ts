@@ -40,5 +40,11 @@ assert.equal(grouped.flatMap(g=>g.rows).length,29);
 assert.equal(new Set(grouped.flatMap(g=>g.rows.map(r=>r.id))).size,29);
 assert.equal(groupPaymentResponsibilities(companies,{a3:record('g1')},[],false,false)[0].name,'Julya');
 assert.ok(view.includes('data-payment-responsible-group'));
-assert.ok(view.includes('group.rows.map(renderRow)'));
+assert.ok(view.includes('group.rows.map(row=>renderRow(row,true))'));
 assert.ok(view.includes('Atualizar vínculos e diretório'));
+
+assert.ok(view.includes('ft-finance-responsibility-columns'));
+assert.ok(view.includes('ft-finance-responsibility-table'));
+const financeCss=readFileSync('src/index.css','utf8');
+assert.match(financeCss,/\.ft-finance-responsibility-columns\{\s*display:grid;\s*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,330px\),1fr\)\);\s*gap:12px;\s*align-items:start;/);
+assert.ok(financeCss.includes('.ft-finance-responsibility-table{table-layout:fixed'));
