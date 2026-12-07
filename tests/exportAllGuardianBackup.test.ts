@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const view=readFileSync('src/components/ProcessListView.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+const backup=readFileSync('src/components/GuardianBackupPanel.tsx','utf8');
+const service=readFileSync('src/services/guardianBackup.ts','utf8');
+assert.equal((view.match(/Exportar todos \+ backup no Drive/g)||[]).length,2);
+assert.ok(view.includes('exportAllProcessesSpreadsheet(tasks,stages,now,exportHeaderOrder)'));
+assert.ok(view.includes('onExportGuardianBackup(tasks.map(t=>t.id))'));
+assert.ok(view.includes('Planilha gerada; backup no Drive não confirmado'));
+assert.ok(app.includes("currentUser.active&&currentUser.role==='Administrador'?ids=>guardianBackup.run(true,ids)"));
+assert.ok(backup.includes('source.length!==expectedIds.length'));
+assert.ok(service.includes('await requireOfficialAdmin(uid)'));
+assert.ok(service.includes('folder.ownedByMe!==true||folder.shared!==false'));
+console.log('Exportação integral: integração do backup explícito, preservação do CSV e validações de segurança.');
