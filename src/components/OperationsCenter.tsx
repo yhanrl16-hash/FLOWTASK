@@ -9,6 +9,8 @@ import {buildFlowIntelligence} from '../utils/flowIntelligence';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
 import {OPERATIONS_TYPES,OPERATIONS_PERIODS,operationsTrend,operationsStageVolume,operationsSlaHealth,processTypeLabel,type OperationsPeriod,type OperationsCategory} from '../utils/operationsCenter';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
+import {TechnicalLogsPanel} from './TechnicalLogsPanel';
+import {recordTechnicalFailure} from '../utils/technicalLogs';
 import {DashboardView} from './DashboardView';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
 import {CardTransparencyDialog} from './CardTransparencyControl';
@@ -25,6 +27,7 @@ export function OperationsCenter(p:Props){
  const {tasks,stages,users,now,dataReady,clockReady,mode,onMode,onOpenTask}=p;
  const [tab,setTab]=useState<Tab>('overview'),[category,setCategory]=useState<OperationsCategory>('all'),[period,setPeriod]=useState<OperationsPeriod>('month');
  const [drill,setDrill]=useState<{title:string;ids:string[]}|null>(null),[editColors,setEditColors]=useState(false),[colors,setColors]=useState(loadDashboardCardColors),[error,setError]=useState('');
+ const [logsOpen,setLogsOpen]=useState(false);
  const root=useRef<HTMLDivElement>(null);
  const mosaic=useRef<HTMLDivElement>(null);
  // Pack natural-height cards using 4px tracks and a 12px vertical gap.
@@ -49,6 +52,16 @@ export function OperationsCenter(p:Props){
    for(const panel of panels)panel.style.gridRowEnd='';
   };
  },[dataReady]);
+ // Export only structural measurements, never process identifiers or card content.
+ const dashboardDiagnostics=()=>{
+  const grid=mosaic.current, bounds=grid?.getBoundingClientRect();
+  const allowed=new Set(['ops-entries','ops-gauge','ops-attention','ops-stage-volume','ops-priority','ops-analytics','ops-workflow']);
+  const round=(n:number)=>Math.round(n);
+  return {view:'dashboard',dataReady,clockReady,viewport:{width:window.innerWidth,height:window.innerHeight},mosaic:{active:grid?.dataset.mosaicReady==='true',width:bounds?round(bounds.width):null,columns:grid?getComputedStyle(grid).gridTemplateColumns:null,cards:grid&&bounds?Array.from(grid.children).filter((node):node is HTMLElement=>node instanceof HTMLElement&&allowed.has(node.dataset.dashboardWindow||'')).map(card=>{
+   const rect=card.getBoundingClientRect();
+   return {id:card.dataset.dashboardWindow,x:round(rect.left-bounds.left),y:round(rect.top-bounds.top),width:round(rect.width),height:round(rect.height),scrollHeight:card.scrollHeight,clientHeight:card.clientHeight,order:getComputedStyle(card).order};
+  }):[]}};
+ };
  const scope=useMemo(()=>tasks.filter(t=>category==='all'||t.category===category),[tasks,category]);
  const snap=useMemo(()=>dataReady?dashboardSnapshot(scope,stages,users,now):null,[scope,stages,users,now,dataReady]);
  const health=useMemo(()=>dataReady&&clockReady?operationsSlaHealth(scope,stages,now):null,[scope,stages,now,dataReady,clockReady]);
@@ -77,11 +90,12 @@ export function OperationsCenter(p:Props){
  return <section className="ft-operations-center ft-glass-dashboard" aria-label="Central de Comando Operacional">
  <header className="ops-head"><div className="ops-heading"><span className="ops-icon"><BarChart3 size={26}/></span><div><h1>Central de Comando Operacional</h1><p>FLOWTASK · Operations Center — visão integrada e desempenho operacional</p></div></div><div className="ops-filters"><div><span className="ops-label">Tipo de processo</span><div className="ops-filter-group"><button type="button" aria-pressed={category==='all'} onClick={()=>{setCategory('all');setDrill(null);}}>Todos os processos</button>{OPERATIONS_TYPES.map(t=><button key={t.id} type="button" aria-pressed={category===t.id} onClick={()=>{setCategory(t.id);setDrill(null);}}>{t.label}</button>)}</div></div><div><span className="ops-label">Período · gráfico histórico</span><div className="ops-filter-group">{OPERATIONS_PERIODS.map(t=><button key={t.id} type="button" aria-pressed={period===t.id} onClick={()=>setPeriod(t.id)}>{t.label}</button>)}</div></div></div></header>
  <nav className="ops-tabs" aria-label="Atalhos da visão geral">{tabs.map(({id,label,Icon})=><button key={id} type="button" aria-current={selected===id?'page':undefined} onClick={()=>navigate(id)}><Icon size={18}/><span>{label}</span></button>)}</nav>
- <div className="ops-tools"><button onClick={()=>navigate('reports')}>Relatórios</button><button onClick={()=>navigate('automation')}>Automações</button>{p.onNewTask&&<button onClick={p.onNewTask}><Plus size={14}/> Novo processo</button>}{p.onSheets&&<button onClick={p.onSheets}>Planilhas</button>}<button type="button" aria-label="Editar cores" aria-expanded={Boolean(p.appearanceOpen)} onClick={()=>p.appearanceOpen?p.onCloseAppearance?.():p.onOpenAppearance?.()}><Palette size={16}/></button>{p.isAdmin&&<button aria-label="Configurar dashboard" onClick={p.onSettings}><Settings2 size={16}/></button>}</div>
+ <div className="ops-tools"><button type="button" aria-expanded={logsOpen} aria-controls="ops-dashboard-logs" onClick={()=>setLogsOpen(v=>!v)}><FileText size={14}/> Logs da Dashboard</button><button onClick={()=>navigate('reports')}>Relatórios</button><button onClick={()=>navigate('automation')}>Automações</button>{p.onNewTask&&<button onClick={p.onNewTask}><Plus size={14}/> Novo processo</button>}{p.onSheets&&<button onClick={p.onSheets}>Planilhas</button>}<button type="button" aria-label="Editar cores" aria-expanded={Boolean(p.appearanceOpen)} onClick={()=>p.appearanceOpen?p.onCloseAppearance?.():p.onOpenAppearance?.()}><Palette size={16}/></button>{p.isAdmin&&<button aria-label="Configurar dashboard" onClick={p.onSettings}><Settings2 size={16}/></button>}</div>
+ {logsOpen&&<div id="ops-dashboard-logs"><TechnicalLogsPanel uid={p.currentUserId} initialScope="dashboard" fixedScope diagnostics={dashboardDiagnostics} health={[{label:'Base compartilhada',state:dataReady?'confirmado':'pendente'},{label:'Expediente SLA',state:clockReady?'confirmado':'pendente'}]}/></div>}
  {p.appearanceOpen&&<CardTransparencyDialog onClose={()=>{setEditColors(false);p.onCloseAppearance?.();}}>
   {p.appearanceControl}
   <button type="button" aria-expanded={editColors} onClick={()=>setEditColors(v=>!v)} className="mt-2 w-full rounded-lg border border-slate-500 px-3 py-2 text-left text-xs font-semibold text-white">{editColors?'▾':'▸'} Temas específicos do Dashboard</button>
-  {editColors&&<DashboardCardColorEditor colors={colors} onChange={next=>{try{saveDashboardCardColors(next);setColors(next);setError('');}catch(e){setError(String(e));}}} onClose={()=>setEditColors(false)}/>}
+  {editColors&&<DashboardCardColorEditor colors={colors} onChange={next=>{try{saveDashboardCardColors(next);setColors(next);setError('');}catch(e){recordTechnicalFailure(p.currentUserId,'dashboard','card-colors-save',e);setError(String(e));}}} onClose={()=>setEditColors(false)}/>}
  </CardTransparencyDialog>}
  {error&&<p role="alert" className="ops-notice">{error}</p>}
  {!dataReady&&<p role="status" className="ops-notice">Aguardando confirmação dos processos e etapas. Indicadores indisponíveis.</p>}
