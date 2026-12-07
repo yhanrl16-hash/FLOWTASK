@@ -1,0 +1,42 @@
+/** Referência documental: Solicitação de Verbas, 20/02/2026, p. 2.
+ * Não é confirmação de que as atribuições continuam vigentes. */
+const groups=[
+ {name:'Julya',email:'contasapagar2@fixurbanismo.com.br',companies:[
+ ['a3','A3 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['a4','A4 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['a5','A5 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['laguna','LAGUNA EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['itagyba','ITAGYBA EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['spe-g6','SPE G6 EMPREENDIMENTO IMOBILIARIO LTDA'],
+ ['cond-araguaina-i','CONDOMÍNIO ARAGUAÍNA I - GRUPO A´S'],
+ ['cond-araguaina-ii','CONDOMÍNIO ARAGUAÍNA II - GRUPO A´S'],
+ ['cond-araguaina-iii','CONDOMÍNIO ARAGUAÍNA III - GRUPO A´S'],
+ ['cond-araguaina-iv','CONDOMÍNIO ARAGUAÍNA IV - GRUPO A´S']]},
+ {name:'Mharyellen',email:'contasapagar1@fixurbanismo.com.br',companies:[
+ ['iparatyh','IPARATYH EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['stancorp','STANCORP PARTICIPACOES BRASIL LTDA']]},
+ {name:'Geovana',email:'contasapagar3@fixurbanismo.com.br',companies:[
+ ['l6','L6 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['b1','B1 EMPREENDIMENTOS IMOBILIÁRIOS LTDA'],
+ ['rcji','RCJI EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['icone','ICONE EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['p2','P2 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['ffr','FFR EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['pg2','PG2 EMPREENDIMENTOS IMOBILIÁRIOS LTDA'],
+ ['mg2','MG2 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['ae','A&E PARTICIPACOES E INVESTIMENTOS LTDA'],
+ ['l3','L3 EMPREENDIMENTOS IMOBILIÁRIOS LTDA'],
+ ['u2','U2 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['p4','P4 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['g4','G4 EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['chaim','CHAIM EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['em','EM EMPREENDIMENTOS IMOBILIARIOS LTDA'],
+ ['alexandria','ALEXANDRIA EMPREENDIMENTOS SORRISO SPE LTDA'],
+ ['vir','VIR PARTICIPAÇÃO E INVEST LTDA']]}
+] as const;
+export const PAYMENT_RESPONSIBILITY_COMPANIES=groups.flatMap(g=>g.companies.map(([id,name])=>({id:String(id),name:String(name),referenceName:String(g.name),referenceEmail:String(g.email)})));
+export const PAYMENT_COORDINATOR={id:'coordenacao',name:'Coordenação de Contas a Pagar',referenceName:'Juliana',referenceEmail:'financeiro@fixurbanismo.com.br'};
+export const PAYMENT_RESPONSIBILITY_ROWS=[...PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_COORDINATOR];
+export type PaymentResponsibilityRow=typeof PAYMENT_RESPONSIBILITY_ROWS[number];
+export type PaymentResponsibility={responsibleId:string;updatedBy:string;updatedAt:string};
+export const normalizeFinanceSearch=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
