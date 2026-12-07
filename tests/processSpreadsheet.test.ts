@@ -49,11 +49,14 @@ console.log('Planilha integral: fontes reais, horários explícitos, etapas, dad
 
 const template=buildAllProcessesSpreadsheet([task,closed],stages,now);
 assert.deepEqual(template.headers,[...ADMIN_EXPORT_HEADERS]);
-assert.equal(template.headers.length,36);
-assert.ok(template.rows.every(row=>row.length===36));
+assert.equal(template.headers.length,37);
+assert.ok(template.rows.every(row=>row.length===37));
 const cell=(i:number,label:typeof ADMIN_EXPORT_HEADERS[number])=>template.rows[i][template.headers.indexOf(label)];
 assert.equal(cell(0,'CÓD. CLIENTE'),'0000123');
 assert.equal(cell(0,'VENDA'),'0004');
+assert.equal(cell(0,'CCI'),'0012');
+assert.equal(template.headers[8],'CCI');
+assert.equal(template.headers[9],'VALOR DO DISTRATO');
 assert.equal(cell(0,'IDENTIFICADOR'),'QD 03A LT 002');
 assert.equal(cell(0,'DATA E HORA DA APROVAÇÃO'),'');
 assert.equal(cell(1,'DATA E HORA DA APROVAÇÃO'),'26/11/2026 12:11:00');
@@ -76,4 +79,16 @@ assert.equal(mapped.rows[0][mapped.headers.indexOf('CHAVE')],'OB0004');
 const reordered=buildAllProcessesSpreadsheet([task],stages,now,['VENDA','CÓD. CLIENTE','VENDA','desconhecido']);
 assert.deepEqual(reordered.headers.slice(0,2),['VENDA','CÓD. CLIENTE']);
 assert.deepEqual(reordered.rows[0].slice(0,2),['0004','0000123']);
-assert.equal(new Set(reordered.headers).size,36);
+assert.equal(new Set(reordered.headers).size,37);
+
+const legacyOrder=ADMIN_EXPORT_HEADERS.filter(header=>header!=='CCI');
+const migrated=buildAllProcessesSpreadsheet([task],stages,now,legacyOrder);
+assert.deepEqual(migrated.headers,[...ADMIN_EXPORT_HEADERS]);
+const cciFromCsv=buildAllProcessesSpreadsheet([{...importedTask,customFields:{},csvImport:{...importedTask.csvImport!,headers:['CCI'],row:['0000987']}}],stages,now);
+assert.equal(cciFromCsv.rows[0][8],'0000987');
+const absentCci=buildAllProcessesSpreadsheet([{...task,customFields:{}}],stages,now);
+assert.equal(absentCci.rows[0][8],'');
+const municipalCci=buildAllProcessesSpreadsheet([{...task,customFields:{'Inscrição Imobiliária':'001234'}}],stages,now);
+assert.equal(municipalCci.rows[0][8],'001234');
+const customOrder=buildAllProcessesSpreadsheet([task],stages,now,['CPF/CNPJ DO CLIENTE','VENDA']);
+assert.deepEqual(customOrder.headers.slice(0,3),['CPF/CNPJ DO CLIENTE','CCI','VENDA']);
