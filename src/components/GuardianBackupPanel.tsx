@@ -17,7 +17,7 @@ export function useGuardianBackup(uid:string,allowed:boolean,confirmed:readonly 
   catch(e){setStatus(e instanceof Error?e.message:'Falha ao criar pasta.');}
   finally{running.current=false;setBusy(false);}
  };
- const run=async(manual=false)=>{
+ const run=async(manual=false,expectedIds?:readonly string[])=>{
   if(running.current||!current.current.allowed||!current.current.ready||!current.current.confirmed||current.current.uid!==uid||auth.currentUser?.uid!==uid)return;
   running.current=true;setBusy(true);
   const work=async()=>{
@@ -27,6 +27,7 @@ export function useGuardianBackup(uid:string,allowed:boolean,confirmed:readonly 
    if(!manual&&Number.isFinite(last)&&Date.now()-last<GUARDIAN_BACKUP_INTERVAL)return;
    const source=current.current.confirmed;
    if(!source||!current.current.ready||!current.current.allowed)return;
+   if(expectedIds&&(source.length!==expectedIds.length||new Set(expectedIds).size!==expectedIds.length||source.some(t=>!expectedIds.includes(t.id))))throw Error('A base confirmada mudou. Atualize a lista e exporte novamente.');
    const snapshot=await makeGuardianSnapshot(source);
    if(!manual&&snapshot.sha256===cfg.lastHash)return;
    if(!current.current.ready||!current.current.allowed||current.current.uid!==uid||auth.currentUser?.uid!==uid||readGuardianBackup(uid).folderId!==cfg.folderId)return;
@@ -36,11 +37,12 @@ export function useGuardianBackup(uid:string,allowed:boolean,confirmed:readonly 
    if(latest.folderId!==cfg.folderId||current.current.uid!==uid)return;
    update({...latest,lastAt:snapshot.capturedAt,lastHash:snapshot.sha256,lastFileId:id});
    setStatus(snapshot.count+' processo(s) confirmados no backup.');
+   return {count:snapshot.count,fileId:id};
   };
   try{
-   if(navigator.locks)await navigator.locks.request('flowtask-guardian-backup:'+uid,{ifAvailable:true},async lock=>{if(lock)await work();});
-   else await work();
-  }catch(e){setStatus(e instanceof Error?e.message:'Falha ao gravar backup. A versão anterior foi preservada.');}
+   if(navigator.locks)return await navigator.locks.request('flowtask-guardian-backup:'+uid,{ifAvailable:true},async lock=>{if(lock)return await work();});
+   return await work();
+  }catch(e){setStatus(e instanceof Error?e.message:'Falha ao gravar backup. A versão anterior foi preservada.');if(expectedIds)throw e;}
   finally{running.current=false;setBusy(false);}
  };
  useEffect(()=>{
