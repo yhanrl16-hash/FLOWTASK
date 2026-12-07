@@ -126,3 +126,7 @@
 .ft-operations-center :is(.ops-integrated-group,.ops-integrated-unavailable){height:auto!important;min-height:0!important;align-items:stretch}
 .ft-operations-center :is(.ops-card,.ft-glass-card,.ft-theme-panel):focus-within{scroll-margin-block:12px}
 @media(max-width:760px){.ft-operations-center :is(.ops-card,.ft-glass-card,.ft-glass-welcome-chart,.ft-theme-panel){max-height:65dvh}.ft-operations-center :is(.ops-kpi,.ft-indicator-card){max-height:none}}
+
+/* Bound each long content area rather than stretching the surrounding group. */
+.ft-operations-center .ops-integrated-group > :is(.ft-theme-panel,.ops-card,.ft-glass-card){width:100%;max-height:min(520px,72dvh)}
+.ft-operations-center .ops-integrated-group[aria-label="Relatórios"]>div:not([hidden]),.ft-operations-center .ops-integrated-group[aria-label="Flow Risk"]>div,.ft-operations-center .ops-integrated-group[aria-label="Automações"]>div,.ft-operations-center .ops-integrated-group[aria-label="Analytics avançado"]>div{min-height:0;height:auto;max-height:min(600px,78dvh);overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
