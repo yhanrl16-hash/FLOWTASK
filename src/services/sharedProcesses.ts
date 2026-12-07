@@ -54,7 +54,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];stageException?:{actor:AccountProfile;reason:string}}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{requireUnchangedPaymentEntries?:boolean;recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -62,6 +62,11 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const ref=doc(processes,task.id),snapshot=await tx.get(ref);
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
+   // A transferência dos dados do gerador deve validar a mesma lista usada
+   // para identificar duplicidade e calcular o excedente, inclusive se reutilizou
+   // um pagamento sem precisar alterar seus campos.
+   if(options.requireUnchangedPaymentEntries&&(!baseline||JSON.stringify(current.paymentEntries||[])!==JSON.stringify(baseline.paymentEntries||[])))
+    throw Error('Os pagamentos mudaram em outra sessão. Atualize o processo e confira antes de salvar.');
    // Uma mudança de etapa exige a etapa de origem que o usuário realmente viu.
    // Nunca substituir movimentação de outra sessão nem seu histórico/timers.
    if(baseline&&task.currentStageId!==baseline.currentStageId&&current.currentStageId!==baseline.currentStageId)
