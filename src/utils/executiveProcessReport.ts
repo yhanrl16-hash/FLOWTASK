@@ -6,6 +6,7 @@ import {buildFinancialSummary} from './financialSummary';
 import {calculateDistratoTotals,formatBRL} from './processCalculations';
 import {distratoPaidDistribution} from './distratoPaidDistribution';
 import {getProcessChecklist} from './processChecklist';
+import {hasCorrectionRework} from './dashboardMetrics';
 import {operationalPaymentStatus,paymentDisplayTotals} from './paymentEntries';
 import {processPaymentSources} from './processPaymentSources';
 import {taskSaleNumber,taskNameLoteamento} from './processIdentity';
@@ -96,7 +97,7 @@ export function appendExecutiveSummary(doc:jsPDF,task:ProcessTask,stages:Stage[]
  const confirmed=recorded.filter(row=>row.status==='Conferido').length;
  const pending=Array.isArray(task.pendings)?String(task.pendings.filter(p=>p.status==='pendente'||p.status==='em_andamento').length):'Não informado';
  y=heading(doc,y,'INDICADORES OPERACIONAIS');
- y=table(doc,y,['Conferência registrada','Pendências abertas','Responsável atual'],[[recorded.length?confirmed+' / '+recorded.length+' itens':'Sem itens aferidos',pending,display(task.currentAssignee)]]);
+ y=table(doc,y,['Conferência registrada','Pendências abertas','Retrabalho registrado','Responsável atual'],[[recorded.length?confirmed+' / '+recorded.length+' itens':'Sem itens aferidos',pending,hasCorrectionRework(task,stages,now)?'Sim':(task.history?.length||task.timers?.length?'Não identificado':'Sem histórico'),display(task.currentAssignee)]]);
  const entries=task.paymentEntries||[];
  if(entries.length){
   const totals=paymentDisplayTotals(entries,now);
@@ -119,5 +120,24 @@ export function appendExecutivePayments(doc:jsPDF,task:ProcessTask,startY:number
 export function appendExecutiveHistory(doc:jsPDF,task:ProcessTask,startY:number){
  let y=heading(doc,startY,'TRAMITAÇÃO ADMINISTRATIVA — HISTÓRICO REGISTRADO');
  const rows=executiveHistory(task);
+ const recent=rows.filter(h=>Number.isFinite(Date.parse(h.at))).slice(-4);
+ if(recent.length){
+  y=room(doc,y,31);
+  const w=doc.internal.pageSize.getWidth()-2*m, step=w/recent.length;
+  const center=(i:number)=>m+step*(i+.5);
+  doc.setDrawColor(148,163,184);doc.setLineWidth(.4);
+  if(recent.length>1)doc.line(center(0),y+2,center(recent.length-1),y+2);
+  recent.forEach((h,i)=>{
+   const x=center(i);
+   doc.setFillColor(...accent());doc.circle(x,y+2,1.7,'F');
+   doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(15,23,42);
+   const lines=doc.splitTextToSize(h.label,step-4) as string[];
+   const short=lines.length>3?[...lines.slice(0,2),'Ver histórico']:lines;
+   doc.text(short,x,y+7,{align:'center'});
+   doc.setFont('helvetica','normal');doc.setTextColor(71,85,105);
+   doc.text(date(h.at),x,y+20,{align:'center'});
+  });
+  y+=25;
+ }
  return table(doc,y,['Movimentação','Data e hora','Responsável / registrador','Detalhes'],rows.length?rows.map(h=>[h.label,date(h.at),display(h.actor),h.details]):[['Nenhuma movimentação registrada','','','']]);
 }
