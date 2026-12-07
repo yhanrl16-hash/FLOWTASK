@@ -411,6 +411,19 @@ service cloud.firestore {
     && request.resource.data.updatedBy == request.auth.uid;
    allow delete: if false;
   }
+  // Diretório financeiro consultivo; alterações não concedem autorização de pagamento.
+  match /flowtaskPaymentResponsibilities/{companyId} {
+   allow read: if active();
+   allow create,update: if admin()
+    && companyId in ['a3','a4','a5','laguna','itagyba','spe-g6','cond-araguaina-i','cond-araguaina-ii','cond-araguaina-iii','cond-araguaina-iv','iparatyh','stancorp','l6','b1','rcji','icone','p2','ffr','pg2','mg2','ae','l3','u2','p4','g4','chaim','em','alexandria','vir','coordenacao']
+    && request.resource.data.keys().hasOnly(['responsibleId','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasAll(['responsibleId','updatedBy','updatedAt'])
+    && request.resource.data.responsibleId is string
+    && request.resource.data.responsibleId.size()<=128
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt==request.time;
+   allow delete: if false;
+  }
   match /flowtaskSettings/dashboardLayout {
    allow read: if active();
    allow create,update: if admin()
