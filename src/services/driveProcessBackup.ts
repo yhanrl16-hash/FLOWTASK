@@ -20,7 +20,7 @@ function session(connection:DriveBackupConnection){
  if(!auth.currentUser?.emailVerified||auth.currentUser.uid!==connection.uid)throw Error('Sessão alterada. Reconecte a conta de backup.');
  if(Date.now()>=connection.expiresAt)throw Error('Autorização do Drive expirada. Reconecte a conta.');
 }
-async function requireOfficialAdmin(uid:string){
+export async function requireOfficialAdmin(uid:string){
  const user=auth.currentUser;
  if(!user?.emailVerified||!user.email||user.uid!==uid)throw Error('Sessão não confirmada.');
  const profile=await getDocFromServer(doc(accessDb,'flowtaskAccounts',uid));

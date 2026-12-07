@@ -1,5 +1,6 @@
 import {auth} from './googleAuth';
 import {workerCall} from './calendarConnection';
+import {requireOfficialAdmin} from './driveProcessBackup';
 import type {ProcessTask} from '../types';
 
 export const GUARDIAN_FORMAT='FLOWTASK_PROCESS_SNAPSHOT_V1';
@@ -12,6 +13,7 @@ export function readGuardianBackup(uid:string):BackupSettings{
 }
 export function saveGuardianBackupSettings(uid:string,settings:BackupSettings){localStorage.setItem(key(uid),JSON.stringify(settings));}
 async function driveToken(uid:string){
+ await requireOfficialAdmin(uid);
  if(auth.currentUser?.uid!==uid)throw Error('Sessão alterada. Backup interrompido.');
  const {data}=await workerCall<{accessToken:string}>('token');
  if(auth.currentUser?.uid!==uid||!data.accessToken)throw Error('Autorização do Drive indisponível.');
@@ -20,10 +22,10 @@ async function driveToken(uid:string){
 export async function verifyGuardianFolder(uid:string,folderId:string){
  if(!/^[\w-]{10,200}$/.test(folderId))throw Error('Identificador de pasta inválido.');
  const token=await driveToken(uid);
- const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(folderId)+'?fields=id,mimeType,trashed,capabilities(canAddChildren)',{headers:{Authorization:'Bearer '+token}});
+ const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(folderId)+'?fields=id,mimeType,trashed,ownedByMe,shared,capabilities(canAddChildren)',{headers:{Authorization:'Bearer '+token}});
  if(!r.ok)throw Error('O OAuth do FLOWTASK ainda não tem acesso a esta pasta (HTTP '+r.status+'). Autorize a pasta neste aplicativo ou crie uma pasta pelo FLOWTASK.');
  const folder=await r.json();
- if(folder.mimeType!=='application/vnd.google-apps.folder'||folder.trashed||folder.capabilities?.canAddChildren!==true||auth.currentUser?.uid!==uid)throw Error('Pasta sem autorização de gravação.');
+ if(folder.mimeType!=='application/vnd.google-apps.folder'||folder.trashed||folder.ownedByMe!==true||folder.shared!==false||folder.capabilities?.canAddChildren!==true||auth.currentUser?.uid!==uid)throw Error('Pasta não confirmada como privada, de propriedade da conta e autorizada para gravação.');
  return folderId;
 }
 export async function createGuardianFolder(uid:string){
@@ -45,6 +47,11 @@ export async function makeGuardianSnapshot(tasks:readonly ProcessTask[]){
 export async function uploadGuardianSnapshot(uid:string,folderId:string,snapshot:Awaited<ReturnType<typeof makeGuardianSnapshot>>){
  if(!/^[\w-]{10,200}$/.test(folderId))throw Error('Configure uma pasta de backup válida.');
  const token=await driveToken(uid);
+ const folderResponse=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(folderId)+'?fields=id,mimeType,trashed,ownedByMe,shared,capabilities(canAddChildren)',{headers:{Authorization:'Bearer '+token}});
+ if(!folderResponse.ok)throw Error('Não foi possível confirmar a privacidade da pasta de contingência.');
+ const folder=await folderResponse.json();
+ if(folder.mimeType!=='application/vnd.google-apps.folder'||folder.trashed||folder.ownedByMe!==true||folder.shared!==false||folder.capabilities?.canAddChildren!==true||auth.currentUser?.uid!==uid)throw Error('A pasta precisa permanecer privada e pertencer à conta autorizada.');
+ if(!snapshot.count)throw Error('Base vazia: backup anterior preservado.');
  const body=new Blob([JSON.stringify(snapshot)],{type:'application/json'});
  if(body.size>20*1024*1024)throw Error('Backup superior a 20 MB; requer divisão em volumes antes de publicar.');
  const metadata={name:'FLOWTASK-PROCESSOS-'+snapshot.capturedAt.replace(/[:.]/g,'-')+'-'+crypto.randomUUID()+'.json',parents:[folderId],mimeType:'application/json',appProperties:{format:GUARDIAN_FORMAT}};
