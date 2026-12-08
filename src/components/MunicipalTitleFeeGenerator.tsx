@@ -279,7 +279,7 @@ field.key==='fornecedor'
      <div className="ft-payment-parameter-column" data-parameter-column="complements">
      <section aria-label="Informações complementares" className="ft-payment-parameter-module rounded-lg border p-2">
       <h4 className="flex items-center gap-2 text-xs font-bold"><SlidersHorizontal size={15}/> Informações complementares {sharedObservation.trim()?'· OBS preenchida':''}</h4>
-      <div className="mt-2 space-y-2">
+      <div className="ft-payment-complement-fields mt-2">
        <label className="block text-xs font-semibold" htmlFor="ft-payment-shared-observation">OBS / Informações manuais — única para todos os comentários (opcional)
         <textarea id="ft-payment-shared-observation" aria-label="Observação compartilhada para todos os comentários" rows={2} maxLength={2500} value={sharedObservation} onChange={event=>updateSharedObservation(event.target.value)} className="mt-1 block w-full rounded border p-2 text-xs"/>
        </label>

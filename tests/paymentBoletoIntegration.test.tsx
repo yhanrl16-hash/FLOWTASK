@@ -117,3 +117,9 @@ for(const prop of [
 }
 assert.equal((html.match(/aria-label="Caixa de texto — /g)||[]).length,4,'Quatro caixas coloridas de comentários.');
 console.log('Gerador de Comentários: 4 prévias com cores distintas, boleto colorido e data de pagamento sem duplicação OK.');
+
+assert.match(css,/\.ft-payment-parameter-groups\{[^}]*align-items:stretch/);
+assert.match(css,/\.ft-payment-parameter-column\{[^}]*align-self:stretch/);
+assert.match(css,/\.ft-payment-parameter-column > section\{[^}]*flex:1 1 auto/);
+assert.match(css,/\.ft-payment-parameter-column \.ft-payment-complement-fields\{[^}]*justify-content:space-between/);
+assert.match(html,/ft-payment-complement-fields/);
