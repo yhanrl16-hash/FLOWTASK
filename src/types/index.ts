@@ -544,6 +544,8 @@ export interface ProcessPaymentEntry {
   updatedBy:string;
 }
 export interface ProcessTask {
+  /** Motivo cadastral único, independente da etapa e dos módulos financeiros. */
+  terminationReason?: string;
   /** Formato do dossiê inteiro, escolhido explicitamente na aba Documentos. */
   archiveMedium?: DocumentMedium;
   /** Registros explícitos de pagamentos; não são parcelas calculadas do distrato. */

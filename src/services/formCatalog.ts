@@ -55,7 +55,7 @@ export function isConfiguredLoteamento(value:string,catalog:Pick<FormCatalog,'op
 
 export const FORM_OPTION_FIELDS: Record<string, string> = {
   processNoteCategory: 'Categorias de notas dos processos',
-  enterprise: 'Obra / empreendimento', lookupWork: 'Código / nome da obra para consulta', loteamento: 'Loteamento', companySpe: 'Empresa / SPE', department: 'Departamento', terminationReason: 'Motivo do cancelamento', taskName: 'Nome da tarefa / processo', quadra: 'Quadra', lote: 'Lote', sublote: 'Sublote / etapa', cartorioName: 'Cartório',cartorioNumber:'Número da notificação', cartorioStatus: 'Situação da notificação', clientId: 'Código do cliente', clientName: 'Nome do cliente', clientDoc: 'CPF / CNPJ', saleNumber: 'Número da venda', processNumber: 'Número do processo', iptuPeriod: 'Período do IPTU no acordo'
+  enterprise: 'Obra / empreendimento', lookupWork: 'Código / nome da obra para consulta', loteamento: 'Loteamento', companySpe: 'Empresa / SPE', department: 'Departamento', terminationReason: 'Motivo do distrato', taskName: 'Nome da tarefa / processo', quadra: 'Quadra', lote: 'Lote', sublote: 'Sublote / etapa', cartorioName: 'Cartório',cartorioNumber:'Número da notificação', cartorioStatus: 'Situação da notificação', clientId: 'Código do cliente', clientName: 'Nome do cliente', clientDoc: 'CPF / CNPJ', saleNumber: 'Número da venda', processNumber: 'Número do processo', iptuPeriod: 'Período do IPTU no acordo'
 };
 export const DEFAULT_FORM_CATALOG: FormCatalog = { options: {}, fields: [], costTypes: [
   {id:'iptu', label:'IPTU', group:'iptu', calculationMode:'annual_proportional',active:true},
@@ -91,4 +91,10 @@ export const DEFAULT_PROCESS_NOTE_CATEGORIES=['Dúvidas','Observações','Pendê
 export function processNoteCategories(catalog=loadFormCatalog()):string[]{
  const values=catalog.options.processNoteCategory??DEFAULT_PROCESS_NOTE_CATEGORIES;
  const seen=new Set<string>();return values.map(v=>v.trim()).filter(v=>{const k=loteamentoKey(v);if(!k||seen.has(k))return false;seen.add(k);return true;});
+}
+
+/** A ordem configurada é preservada; diferenças de caixa, acento e espaços não duplicam opções. */
+export function terminationReasonOptions(catalog:Pick<FormCatalog,'options'>=loadFormCatalog()):string[]{
+ const seen=new Set<string>();
+ return (catalog.options.terminationReason||[]).map(v=>v.trim().replace(/\s+/g,' ')).filter(v=>{const key=loteamentoKey(v);if(!key||seen.has(key))return false;seen.add(key);return true;});
 }

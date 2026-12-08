@@ -16,7 +16,8 @@ import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {FinancialSummary} from './FinancialSummary';
 import {resolvePaymentAllocations} from '../utils/paymentAllocations';
-import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
+import {processTerminationReason,terminationReasonPatch} from '../utils/terminationReason';
+import {ConfiguredDataLists,ConfiguredProcessFields,TerminationReasonSelect} from './ConfiguredProcessFields';
 import {CATEGORIES,catalogListId,snapshotFieldLabels,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
@@ -112,6 +113,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',safeIsoSlice(task.openedAt));
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',safeIsoSlice(task.expectedEndAt));
   const [description, setDescription] = useSessionDraftState(currentUser.id,draftScope,'description',task.description || '');
+  const [terminationReason,setTerminationReason]=useSessionDraftState(currentUser.id,draftScope,'terminationReason',processTerminationReason(task));
   const [notes, setNotes] = useSessionDraftState(currentUser.id,draftScope,'notes',task.notes || '');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -161,6 +163,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       ?standardTaskName({clientId,clientName,quadra,lote,loteamento,customFields:{...task.customFields,...customValues}})
       :taskName.trim();
     const changedFields: string[] = [];
+    if(terminationReason.trim()!==processTerminationReason(task))changedFields.push('Motivo do distrato: '+processTerminationReason(task)+' → '+terminationReason.trim());
     if (savedTaskName !== task.taskName) changedFields.push(`Nome: "${task.taskName}" → "${savedTaskName}"`);
     if (category !== task.category) changedFields.push(`Categoria: "${task.category}" → "${category}"`);
     if(cci.trim()!==String(Object.entries(task.customFields||{}).find(([key])=>key.trim().toUpperCase()==='CCI')?.[1]??''))changedFields.push('CCI: '+cci.trim());
@@ -271,6 +274,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       processCalculationDate: calculationDate || task.processCalculationDate || safeIsoSlice(task.openedAt),
       expectedEndAt: expectedEndAt ? new Date(expectedEndAt).toISOString() : task.expectedEndAt,
       description: description.trim(),
+      ...(terminationReason.trim()!==processTerminationReason(task)?terminationReasonPatch(task,terminationReason):{}),
       notes: notes.trim() || undefined,
       currentStageId,
       currentStageStartedAt: stageStartedAt,
@@ -340,6 +344,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           <ConfiguredDataLists/>
           <label className="block text-xs font-semibold text-slate-700">Departamento<input data-collab-field="department" list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+          <label className="block text-xs font-semibold">Motivo do distrato<TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {Object.keys(task.customFields||{}).length>0&&<details className="rounded-xl border border-sky-300 bg-sky-50/50 p-4">
             <summary className="cursor-pointer text-sm font-bold text-sky-950">Editar campos importados / legados ({Object.keys(task.customFields||{}).length})</summary>

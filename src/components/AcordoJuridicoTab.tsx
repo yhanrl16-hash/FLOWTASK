@@ -1,3 +1,5 @@
+import {TerminationReasonSelect} from './ConfiguredProcessFields';
+import {processTerminationReason,terminationReasonPatch} from '../utils/terminationReason';
 import {calculateJudicialAgreementDiscounts,type JudicialAgreementDiscount} from '../utils/judicialAgreementDiscounts';
 import {CurrencyInput} from './CurrencyInput';
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
@@ -77,7 +79,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const [hasIptuPayment, setHasIptuPayment] = useState<boolean>(Boolean(initial.hasIptuPayment));
   const [iptuPaymentAmount, setIptuPaymentAmount] = useState<number>(initial.iptuPaymentAmount || 0);
   const [iptuPaymentPeriod, setIptuPaymentPeriod] = useState<string>(initial.iptuPaymentPeriod || '');
-  const [terminationReason, setTerminationReason] = useState<string>(initial.terminationReason || '');
+  const [terminationReason, setTerminationReason] = useState<string>(processTerminationReason(task));
 
   // Telas de Aditivo e Indenização
   const [hasAddendum, setHasAddendum] = useState<boolean>(Boolean(initial.hasAddendum));
@@ -407,7 +409,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
       lawyerBankDetails,
       secondBeneficiaryBankDetails,
     };
-    onUpdateAgreement(data, { sublote });
+    onUpdateAgreement(data, { ...terminationReasonPatch(task,terminationReason), sublote });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -623,13 +625,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Motivo do Distrato *
             </label>
-            <input
-              type="text"
-              value={terminationReason}
-              onChange={(e) => setTerminationReason(e.target.value)}
-              placeholder="Ex: Acordo Judicial, Inadimplência, Desistência..."
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-            />
+            <TerminationReasonSelect value={terminationReason} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"/>
           </div>
         </div>
 
@@ -1403,6 +1399,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
       <ProcessStandardCommentCard
         task={{
           ...task,
+          terminationReason,
           sublote,
           agreementData: {
             ...task.agreementData,
