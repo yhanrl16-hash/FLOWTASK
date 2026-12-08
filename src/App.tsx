@@ -73,7 +73,7 @@ import {
   INITIAL_TASKS,
   INITIAL_NOTIFICATIONS,
 } from './data/mockData';
-import { calculateProcessSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
+import { calculateProcessSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isTaskCanceled, isStageSlaEnabled } from './utils/sla';
 import {addWorkingMs,calculateWorkingMsBetween,saturdayAccessKey,setSlaSaturdayAccesses,type SlaWorkSchedule} from './utils/slaWorkSchedule';
 import {saturdayAccessFailure} from './utils/flowAvailability';
 import {watchSlaWorkSchedule,saveSlaWorkSchedule,watchSlaSaturdayAccesses,registerSlaSaturdayAccess} from './services/slaWorkSchedule';
@@ -1202,6 +1202,7 @@ export function App() {
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
     if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
+    if(isTaskCanceled(newStageId,stages)&&(!reason.trim()||!comment.includes('JUSTIFICATIVA DO CANCELAMENTO: '+reason.trim())))throw new Error('Informe a justificativa obrigatória do cancelamento na janela de movimentação.');
     if(isArchiveStage(newStage)&&archiveEffectiveDate)validateRemittanceDay(archiveEffectiveDate);
     const paymentNote=isPaymentSchedulingStage(newStage)?savedPaymentContext(task):'';
 

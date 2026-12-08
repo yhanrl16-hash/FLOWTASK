@@ -176,6 +176,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const destination=options.stages?.find(s=>s.id===result.currentStageId);
    if(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt)assertUnilateralFinancialRequirements(result);
    if(destination&&result.currentStageId!==current.currentStageId){
+    if(isTaskCanceled(destination.id,options.stages)&&!result.history?.[0]?.reason?.trim())throw Error('Informe a justificativa obrigatória do cancelamento.');
     const missing=validateStageWithAdministrativeException(result,destination,options.stageException?.actor,options.stageException?.reason||'');
     if(missing.length&&options.stageException)result=clean(recordAdministrativeException(result,options.stageException.actor,options.stageException.reason,missing,payload.updatedAt));
    }
@@ -359,7 +360,7 @@ export async function changeSharedFinanceQueue(expected:FinanceDispatchExpectati
  */
 export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:AccountProfile,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[],archiveEffectiveDate?:string){
  if(!authorizeProcessAction(actor,'approve'))throw Error('Sem permissão para alterar etapas.');
- if(!reason.trim())throw Error('Informe o motivo da mudança de etapa.');
+ if(!reason.trim())throw Error(isTaskCanceled(destination.id,stages)?'Informe a justificativa obrigatória do cancelamento.':'Informe o motivo da mudança de etapa.');
  if(!stages.some(stage=>stage.id===destination.id))throw Error('Etapa de destino inválida.');
  if(archiveEffectiveDate!==undefined&&isArchiveStage(destination))validateRemittanceDay(archiveEffectiveDate);
  const results:{id:string;number:string;ok:boolean;message:string}[]=[];
@@ -385,7 +386,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     timers.push({id:crypto.randomUUID(),stageId:destination.id,stageName:destination.name,startedAt:nowIso,deadlineAt:deadline,status:'em_andamento',elapsedMs:0,previousStageName:source.name});
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,...(archiveEffectiveDate?{archiveEffectiveDate}:{}),previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
-    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso,isFinalCommentStage(destination)?stageTransitionSuggestion(destination,task):undefined)};
+    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso,isTaskCanceled(destination.id,stages)?`${stageTransitionSuggestion(destination,task)}\n\nJUSTIFICATIVA DO CANCELAMENTO: ${reason.trim()}`:isFinalCommentStage(destination)?stageTransitionSuggestion(destination,task):undefined)};
     const assigned=applyProcessAssigneeRule(updated,rules,users,nowIso,destination);
     const withApprovalPending=synchronizeApprovalForwardingPending(assigned,stages,nowIso,task);
     const missing=validateStageWithAdministrativeException(withApprovalPending,destination,actor,reason);
