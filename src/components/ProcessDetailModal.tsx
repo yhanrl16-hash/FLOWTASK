@@ -1406,7 +1406,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <ArrowRightLeft className="w-3.5 h-3.5" />
                 Transferir Responsável
               </button>
-              <button type="button" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch(error){setPdfExportError('Falha ao gerar log de diagnóstico: '+(error instanceof Error?error.message:String(error)));}}}
+              <button type="button" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages,{activeTab:visibleTab,syncState:diagnosticSyncState,observationTime:now.toISOString()});setPdfExportError('');}catch(error){setPdfExportError('Falha ao gerar log de diagnóstico: '+(error instanceof Error?error.message:String(error)));}}}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-emerald-950 px-3 py-1.5 text-xs font-bold text-emerald-50 hover:bg-emerald-900"
                 title="Baixar todos os dados do processo, cálculos, fontes e diferenças para conferência. Contém dados pessoais.">
                 <FileDown className="h-3.5 w-3.5"/> Baixar log de diagnóstico
@@ -1416,11 +1416,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   Logs técnicos para editor
                 </summary>
                 <div className="mt-2 flex min-w-[230px] flex-col gap-2 rounded-lg border border-slate-600 bg-slate-950 p-2">
-                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,visibleTab,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico desta aba.');}}}
+                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,visibleTab,{activeTab:visibleTab,syncState:diagnosticSyncState,observationTime:now.toISOString()});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico desta aba.');}}}
                     className="rounded-md border border-indigo-300 px-3 py-2 text-left text-xs font-bold text-indigo-100 hover:bg-indigo-900">
                     Baixar log da aba atual
                   </button>
-                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,undefined,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico de todas as abas.');}}}
+                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,undefined,{activeTab:visibleTab,syncState:diagnosticSyncState,observationTime:now.toISOString()});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico de todas as abas.');}}}
                     className="rounded-md border border-emerald-300 px-3 py-2 text-left text-xs font-bold text-emerald-100 hover:bg-emerald-900">
                     Baixar log de todas as abas
                   </button>
