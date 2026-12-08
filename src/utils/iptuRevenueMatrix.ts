@@ -31,3 +31,10 @@ export function updateMunicipalRevenue(
  next.push({id:crypto.randomUUID(),costTypeId:kind,description:kind==='lixo'?'Taxa de lixo':kind==='cip'?'CIP':kind==='honorarios'?'Honorários':'IPTU',period:String(year),year,amount:rounded,calculationMode:kind!=='honorarios'&&year===currentYear?'annual_proportional':'integral',useCalculationDate:kind!=='honorarios'&&year===currentYear});
  return next;
 }
+
+/** Display only effective shares, without treating an unverified fraction as a responsibility. */
+export function revenueShareDisplay(share?:{clientAmount:number;companyAmount:number;responsibilityConfirmed:boolean;outsideClientResponsibility?:boolean}):'split'|'client'|'company'|'none'{
+ if(!share||(!share.responsibilityConfirmed&&!share.outsideClientResponsibility))return 'none';
+ const client=share.clientAmount>0,company=share.companyAmount>0;
+ return client&&company?'split':client?'client':company?'company':'none';
+}
