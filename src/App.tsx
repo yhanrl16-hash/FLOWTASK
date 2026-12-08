@@ -2027,6 +2027,15 @@ export function App() {
     {label:'Expediente SLA',state:healthState(slaScheduleReady,slaScheduleError)},
     {label:'Políticas de planilhas',state:healthState(sheetPoliciesReady,sheetPoliciesError)},
   ];
+  // Snapshot of the loaded sources, not a claim that the current list uses every process.
+  const editorPageDiagnostics=()=>({
+    observedAt:now.toISOString(),scope:technicalViewScope,
+    sources:{processesReady:sharedReady&&!sharedError,stagesReady:sharedStagesReady&&!sharedStagesError,pendingWrites:processSyncPending,clockReady:internalNavigationClockReady,baseCount:sharedReady&&!sharedError?tasks.length:null},
+    navigation:{showCounts:navigation.showCounts,ready:internalNavigationReady,activeRoute:activeDockRoute,counts:internalNavigationReady?Object.fromEntries(Object.entries(dockQueues).map(([key,items])=>[key,items.length])):null},
+    stageCatalog:sharedStagesReady&&!sharedStagesError?stages.map(s=>({id:s.id,order:s.order,isFinal:!!s.isFinal,isApprovalStage:!!s.isApprovalStage,isPaymentStage:!!s.isPaymentStage,dockDestination:s.dockDestination??null})):null,
+    activeQueue:internalNavigationReady&&activeDockRoute?{count:dockQueues[activeDockRoute].length,rows:dockQueues[activeDockRoute].map(t=>({stageId:t.currentStageId,archived:!!t.isArchived}))}:null,
+    coverage:'Filas do Dock e catálogo carregado; não equivale aos resultados de filtros internos ou ao estado do servidor. A evidência renderizada é independente.'
+  });
   // A paleta de acesso rápido é independente do Design Studio global.
   // A janela de processo ocupa a tela inteira; sua aba visível tem chave própria.
   const visibleProcessPaletteTab=selectedTask?(processPaletteTab?.taskId===selectedTask.id?processPaletteTab.tab:(selectedTask.category==='Acordo Jurídico'?'acordo':'admin')):undefined;
@@ -2102,7 +2111,7 @@ export function App() {
                 isAdmin={currentUser.role==='Administrador'}
               />}
               <div id="flowtask-parameter-panel" role="region" aria-label="Editor de parâmetros selecionado" className="space-y-4">
-              <TechnicalLogsPanel uid={currentUser.id} initialScope={effectiveSettingsTab==='audit'?'*':'settings/'+effectiveSettingsTab} compact={effectiveSettingsTab!=='audit'} health={technicalHealth}/>
+              <TechnicalLogsPanel uid={currentUser.id} initialScope={effectiveSettingsTab==='audit'?'*':'settings/'+effectiveSettingsTab} compact={effectiveSettingsTab!=='audit'} health={technicalHealth} activeScreenScope={'settings/'+effectiveSettingsTab} diagnostics={editorPageDiagnostics}/>
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <GuardianBackupPanel backup={guardianBackup}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <SettingsBackupPanel actor={currentUser}/>}
               {effectiveSettingsTab === 'imports' && currentUser.active && currentUser.role==='Administrador' && <DriveProcessBackupPanel backup={driveProcessBackup}/>}
@@ -2214,8 +2223,9 @@ export function App() {
           onEditBrandImage={()=>setShowBrandSettings(true)}
         />
 
-        <main className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`} inert={Boolean(selectedTask)}>
+        <main data-editor-screen-root="true" className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`} inert={Boolean(selectedTask)}>
           <div className="ft-app-foreground relative z-10">
+          {currentView!=='dashboard'&&currentView!=='audit'&&!technicalViewScope.startsWith('settings/')&&<div data-editor-log-exclude="true" className="mb-2"><TechnicalLogsPanel uid={currentUser.id} initialScope={technicalViewScope} activeScreenScope={technicalViewScope} fixedScope compact health={technicalHealth} diagnostics={editorPageDiagnostics}/></div>}
           {navigationPreview&&<div className="rounded-xl border border-slate-500 bg-slate-900 p-3 mb-3 flex flex-wrap items-center gap-3 text-white"><strong className="flex-1">Prévia real de navegação</strong><button className="rounded border px-3 py-2 text-xs" onClick={discardNavigation}>Descartar</button><button className="rounded bg-indigo-700 px-3 py-2 text-xs text-white" onClick={applyNavigation}>Aplicar navegação</button></div>}{navigationNotice&&<p role="status" className="text-sm mb-2">{navigationNotice}</p>}
           {themePreview&&<section aria-label="Prévia em tempo real" className="ft-theme-preview-banner sticky top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-lg">
             <div className="min-w-0"><strong className="text-sm">Prévia em tempo real · {designTheme(themePreview.value.themeId)[1]}</strong><p className="text-xs"> {compareSavedTheme?'Exibindo o tema salvo para comparação.':'O próprio FLOWTASK exibe o tema em teste. Navegue normalmente, sem salvar.'}</p></div>
@@ -2543,7 +2553,7 @@ export function App() {
             <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={confirmAboutTerms} />
           )}
 
-          {currentView === 'audit' && <TechnicalLogsPanel uid={currentUser.id} health={technicalHealth}/>}
+          {currentView === 'audit' && <TechnicalLogsPanel uid={currentUser.id} health={technicalHealth} activeScreenScope={technicalViewScope} diagnostics={editorPageDiagnostics}/>}
           {currentView === 'audit' && (
             <AuditLogView onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}
               tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses}
