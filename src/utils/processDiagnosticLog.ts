@@ -254,7 +254,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  ...(caveats.length?caveats:['Nenhuma divergência detectada pelas verificações disponíveis. Isso não comprova que todos os valores estejam corretos.']),
  '',
  '========== 6. REVISÃO TÉCNICA POR ABA E CONFIGURAÇÃO VIGENTE ==========',
- renderProcessTabDiagnostics(snapshot,stages,config),
+ renderProcessTabDiagnostics(snapshot,stages,config,undefined,issuedAt),
  '',
  '========== 7. TODOS OS CAMPOS PERSISTIDOS POR CAMINHO ==========',
 
@@ -287,7 +287,7 @@ export function buildEditorProcessDiagnosticLog(
 ):string{
  const selected=tab&&isProcessDiagnosticTab(tab)?tab:undefined;
  let body:string;
- try{body=renderProcessTabDiagnostics(task,stages,config,selected);}
+ try{body=renderProcessTabDiagnostics(task,stages,config,selected,issuedAt);}
  catch(error){
   body='[FALHA DE AVALIAÇÃO] A composição financeira não pôde ser concluída. '+(error instanceof Error?error.name:'Erro desconhecido')+
    '. Verifique os campos e as regras; não inferir valores ausentes.\n'+
