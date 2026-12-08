@@ -19,7 +19,7 @@ export function safeRenderedValue(raw:string,kind:'money-percent'|'metric'|'tabl
  return null;
 }
 function rendered(el:Element){
- if(el.closest('[hidden],[aria-hidden="true"],[data-editor-log-exclude],input,textarea,select,script,style'))return false;
+ if(el.closest('[hidden],[aria-hidden="true"],[data-editor-log-exclude],script,style'))return false;
  if(!el.getClientRects().length)return false;
  for(let p:Element|null=el;p;p=p.parentElement){const style=getComputedStyle(p);if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse')return false;}
  return true;
@@ -50,10 +50,11 @@ export function captureEditorScreen(root:Element|null|undefined,scope:string){
   tables.push({index:tableIndex,totalRenderedRows:rows.length,omittedRows:rows.length-selected.length,rows:selected.map((row,i)=>({index:i+1,state:safeKey((row as HTMLElement).dataset.paymentRowState),cells:Array.from(row.querySelectorAll(':scope > td')).flatMap((cell,column)=>{
    const label=headers[column];if(!allowedColumns.has(label)||!rendered(cell))return [];
    // Dates, amounts and states only. Never copy identifier columns or free text.
-   const displayed=safeRenderedValue(text(cell),'table');return displayed===null?[]:[{column:column+1,label,displayed}];
+   const raw=text(cell);
+   const displayed=label==='situação'||label==='status'?(statuses.has(raw)?raw:null):['data de pagamento','data efetiva','vencimento','data prevista'].includes(label)?(date.test(raw)||raw==='—'||raw==='-'?raw:null):safeRenderedValue(raw,'table');return displayed===null?[]:[{column:column+1,label,displayed}];
   })}))});
  }
- const filters=Array.from(root.querySelectorAll('select,input[type=checkbox],input[type=radio],button[aria-pressed]')).filter(el=>rendered(el)||el instanceof HTMLInputElement&&el.getClientRects().length>0&&!el.closest('[hidden],[data-editor-log-exclude]')).slice(0,200).map((el,i)=>{
+ const filters=Array.from(root.querySelectorAll('select,input[type=checkbox],input[type=radio],button[aria-pressed]')).filter(rendered).slice(0,200).map((el,i)=>{
   if(el instanceof HTMLSelectElement)return {ordinal:i+1,type:'select',selectedIndex:el.selectedIndex,options:el.options.length};
   if(el instanceof HTMLInputElement)return {ordinal:i+1,type:el.type,checked:el.checked};
   return {ordinal:i+1,type:'toggle',pressed:el.getAttribute('aria-pressed')==='true'};
