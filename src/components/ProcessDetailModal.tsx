@@ -1,3 +1,4 @@
+import {auditDuplicateComment,duplicateCommentCandidates,safeDuplicateComment} from '../utils/commentDuplicateAudit';
 import {FinalizationCommentSuggestion} from './FinalizationCommentSuggestion';
 import {officialCommentDestination} from '../utils/judicialReviewChecklist';
 import {formatRemittanceDelivery,validRecordedDelivery} from '../utils/processRemittance';
@@ -511,6 +512,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       ...(mentioned?{mentionIds:[mentioned.id]}:{}),
     };
 
+    if(!createAsPending&&task.comments.some(existing=>safeDuplicateComment(task,existing,newComment))){
+      setCommentDeletionError('Comentário idêntico já registrado nesta sequência. A duplicidade foi evitada.');setCommentText('');setCommentMention('');return;
+    }
     let updatedPendings = [...task.pendings];
     if (createAsPending) {
       updatedPendings.push({
@@ -1842,6 +1846,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          <details className="text-xs"><summary className="cursor-pointer font-semibold">Auditoria</summary><div className="mt-2 max-h-48 overflow-auto space-y-2 rounded border p-2"><p>Comparação de caracteres e conteúdo no mesmo processo.</p>{duplicateCommentCandidates(task,comment).length?duplicateCommentCandidates(task,comment).map(({comment:other,score,exact})=><p key={other.id}>{formatDateTime(other.createdAt)} · {exact?'Texto idêntico':Math.round(score*100)+'% de semelhança'} · {safeDuplicateComment(task,comment,other)?'Repetição recente elegível':'Preservado para conferência'}</p>):<p>Nenhuma repetição encontrada.</p>}<button type="button" className="rounded border px-2 py-1" onClick={()=>{try{const result=auditDuplicateComment(task,comment.id,currentUser);if(!result.removed){setCommentDeletionError('Nenhuma duplicidade segura para remoção automática.');return;}if(onUpdateTask(result.task)===false){setCommentDeletionError('Não foi possível salvar a auditoria.');return;}setCommentDeletionError('Auditoria solicitada: '+result.removed+' duplicidade(s) removida(s), original preservado.');}catch(e){setCommentDeletionError(e instanceof Error?e.message:'Falha na auditoria.');}}}>Executar auditoria e limpar duplicidades</button></div></details>
                           {canEditProcessComment(comment,currentUser)&&<button type="button"
                             aria-label={'Editar comentário de '+comment.authorName}
                             onClick={()=>startCommentEdit(comment.id,comment.content)}
