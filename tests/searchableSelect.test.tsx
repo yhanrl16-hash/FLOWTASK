@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {SearchableSelect,filterSelectChildren,selectSearchKey} from '../src/components/SearchableSelect';
+import {SearchableSelect,filterSelectChildren,selectSearchKey,directSelectResults} from '../src/components/SearchableSelect';
 import {CommentSupplierSelect} from '../src/components/CommentSupplierSelect';
 import {CompanyWorkSelect} from '../src/components/CompanyWorkFields';
 import {LoteamentoSelect} from '../src/components/LoteamentoSelect';
@@ -23,3 +24,17 @@ const supplier=renderToStaticMarkup(<CommentSupplierSelect value="EMPRESA TESTE"
 assert.match(renderToStaticMarkup(<CompanyWorkSelect kind="workCode" value="A5" onChange={()=>{}}/>),/Pesquisar opções/);
 assert.match(renderToStaticMarkup(<LoteamentoSelect value="VALOR IMPORTADO" onChange={()=>{}}/>),/valor do cadastro/,'Legacy imported values remain available');
 console.log('Listas pesquisáveis: acentos, caixa, trecho, múltiplos termos, código, grupos, 2000 opções, seleção preservada, limpeza, props nativas, fornecedor sem UF e cadastro legado OK.');
+
+assert.deepEqual(directSelectResults(options,'araguaina').map(r=>r.value),['19464']);
+assert.deepEqual(directSelectResults(options,'porto to').map(r=>r.group),['Prefeituras']);
+assert.deepEqual(directSelectResults(options,'19464').map(r=>r.value),['19464']);
+assert.deepEqual(directSelectResults(options,'bloqueado'),[]);
+assert.deepEqual(directSelectResults(options,'inativo'),[]);
+assert.equal(directSelectResults(options,'')[0].value,'','Explicit clearing remains possible');
+assert.equal(directSelectResults(many,'processo 1999')[0].value,'1999');
+assert.deepEqual(directSelectResults(<><option value="a">A</option><option value="a">A duplicada</option></>,'').map(r=>r.value),['a']);
+const source=readFileSync('src/components/SearchableSelect.tsx','utf8');
+assert.ok(source.includes('choose(item.value)')&&source.includes("select.dispatchEvent(new Event('change',{bubbles:true}))"));
+assert.ok(source.includes('if(props.multiple)option.selected=!option.selected'));
+assert.ok(!source.includes('Escolha na lista acima'));
+assert.ok(readFileSync('src/components/TaxResponsibilitySimulation.tsx','utf8').includes('<SearchableSelect aria-label="Processo para composição tributária"'));

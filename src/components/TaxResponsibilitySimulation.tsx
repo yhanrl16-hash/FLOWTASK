@@ -1,4 +1,5 @@
 import React from 'react';
+import {SearchableSelect} from './SearchableSelect';
 import type {ProcessTask} from '../types';
 import {buildTaxResponsibility,reconcileTaxRow} from '../utils/taxResponsibilitySimulation';
 import {formatBRL} from '../utils/processCalculations';
@@ -46,7 +47,7 @@ export function TaxResponsibilitySimulation({tasks}:{tasks:ProcessTask[]}){
  const task=tasks.find(item=>item.id===taskId);
  return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
   <header><h2 className="text-lg font-bold text-slate-900">Composição proporcional de tributos</h2><p className="text-sm text-slate-600">Importe IPTU, lixo, CIP e honorários por exercício para lançar no Controle de Tributos. A taxa administrativa não compõe o boleto.</p></header>
-  <label className="block text-sm font-semibold">Processo<select aria-label="Processo para composição tributária" value={taskId} onChange={e=>setTaskId(e.target.value)} className="mt-1 block w-full rounded border border-slate-300 bg-transparent p-2 text-sm"><option value="">Selecione um processo</option>{tasks.map(item=><option key={item.id} value={item.id}>{item.processNumber} — {item.clientName} — {item.quadra}/{item.lote} — {item.loteamento}</option>)}</select></label>
+  <label className="block text-sm font-semibold">Processo<SearchableSelect aria-label="Processo para composição tributária" value={taskId} onChange={e=>setTaskId(e.target.value)} className="mt-1 block w-full rounded border border-slate-300 bg-transparent p-2 text-sm"><option value="">Selecione um processo</option>{tasks.map(item=><option key={item.id} value={item.id}>{item.processNumber} — {item.clientName} — {item.quadra}/{item.lote} — {item.loteamento}</option>)}</SearchableSelect></label>
   <p className="text-xs text-slate-600">Confira o integral de cada boleto atualizado. A parcela da empresa é a diferença entre o integral e o proporcional do cliente. Ajustes são apenas para esta simulação; não alteram o distrato nem gravam pagamentos.</p>
   {task&&<TaxDetails key={task.id} task={task}/>}
  </section>;
