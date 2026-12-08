@@ -1,3 +1,4 @@
+import {InstallFlowtask} from './InstallFlowtask';
 import React, { useState } from 'react';
 import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor, Download } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
@@ -77,6 +78,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
         </p>
       </section>
 
+      <InstallFlowtask/>
       <section aria-labelledby="institutional-documents-heading" className="mt-5 rounded-xl border border-neutral-700 bg-neutral-900/50 p-4 sm:p-5">
         <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-indigo-300" aria-hidden="true"/><h2 id="institutional-documents-heading" className="text-base font-semibold text-white">Documentação de autoria e desenvolvimento</h2></div>
         <p className="mt-2 text-sm leading-6 text-neutral-300">Documentos institucionais do FLOWTASK, com identificação de Yhan Lopes como idealizador e responsável pela concepção funcional.</p>
