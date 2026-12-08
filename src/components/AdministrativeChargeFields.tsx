@@ -46,6 +46,14 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
   const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item) ?? '')&&!item.outsideClientResponsibility);
   const annualIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
   const proportionalIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100;
+  const canUseProportional=(item:AnnualRevenue)=>{
+    const type=options.find(t=>t.id===item.costTypeId);
+    const kind=classifyMunicipalRevenue(item);
+    if(item.costTypeId==='iptu-cost'||kind==='honorarios')return false;
+    return type?type.calculationMode==='annual_proportional':kind==='iptu'||kind==='lixo'||kind==='cip'||item.calculationMode==='annual_proportional';
+  };
+  const integralCurrent=annualCurrentYear.filter(item=>!item.isProportional&&item.amount>0);
+  const allCurrentProportional=annualCurrentYear.every(item=>item.isProportional);
   const update = (id: string, patch: Partial<AnnualRevenue>) => onItems?.(items.map(item => item.id === id ? { ...item, ...patch } : item));
   return <section className="iptu-calculation-sheet space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-3 sm:p-5">
     <label className="block text-xs font-bold text-blue-950">Data da venda<input data-collab-field="admin.saleDate" aria-label="Data da venda" type="date" value={saleDate} disabled={disabled||!onSaleDate} onChange={e=>onSaleDate?.(e.target.value)} className={input}/></label>
@@ -67,7 +75,8 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
     {annualCurrentYear.length>0&&<div className="grid gap-2 rounded-lg border border-blue-300 bg-slate-900/80 p-3 text-xs text-slate-100 sm:grid-cols-3" aria-label="Conferência da base anual da planilha">
       <div><span className="block text-slate-300">IPTU + lixo anual ({result.year})</span><strong className="text-sm">{formatBRL(annualIptuAndWaste)}</strong></div>
       <div><span className="block text-slate-300">Dias proporcionais</span><strong className="text-sm">{result.daysElapsed}/{result.calculationYearDays}</strong></div>
-      <div><span className="block text-slate-300">IPTU + lixo proporcional</span><strong className="text-sm">{formatBRL(proportionalIptuAndWaste)}</strong></div>
+      <div><span className="block text-slate-300">{allCurrentProportional?'IPTU + lixo proporcional':'IPTU + lixo — valor aplicado'}</span><strong className="text-sm">{formatBRL(proportionalIptuAndWaste)}</strong></div>
+      {integralCurrent.length>0&&<p role="status" className="sm:col-span-3 text-amber-300 font-semibold">Há lançamento(s) do exercício em modo integral. Os dias não reduzem esses valores. Se o valor informado for anual, abra os detalhes avançados e marque Usar data de cálculo. Se já for proporcional ou integral devido, mantenha o lançamento sem alteração.</p>}
     </div>}
     <IptuRevenueMatrix saleDate={saleDate} items={visibleAnnualItems} currentYear={result.year} annualBase={annualBase} onChange={onItems} disabled={disabled}/>
     <details className="rounded-lg border border-slate-300 bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-blue-800">Detalhes avançados dos lançamentos ({items.length})</summary><div className="mt-3 space-y-3">
@@ -76,7 +85,7 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
       <label className="text-xs">Receita<input data-collab-field={rowField('iptu',item.id,'description')} aria-label={`Receita IPTU ${i + 1}`} value={item.description} disabled={disabled} onChange={e => update(item.id, {description: e.target.value})} className={input} /></label>
       <label className="text-xs">Ano / exercício<input data-collab-field={rowField('iptu',item.id,'year')} aria-label={`Ano IPTU ${i + 1}`} type="number" min="1900" max="9999" step="1" value={item.year ?? ''} disabled={disabled || !onItems} onChange={e=>{const value=e.target.value;if(value===''){update(item.id,{year:undefined});return;}const year=Number(value);if(Number.isInteger(year)&&year>=0&&year<=9999)update(item.id,{year});}} className={input} /></label>
       <label className="text-xs">{item.useCalculationDate && item.calculationMode!=='integral'?'Valor anual (R$)':'Valor integral (R$)'}<QuickSumInput><input data-collab-field={rowField('iptu',item.id,'amount')} aria-label={`Valor IPTU ${i + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={disabled} onChange={e => update(item.id, {amount: Math.max(0, Number(e.target.value) || 0)})} className={input} /></QuickSumInput></label>
-      <label className="flex items-center gap-2 text-xs"><input data-collab-field={rowField('iptu',item.id,'useCalculationDate')} type="checkbox" aria-label={`Usar data de cálculo IPTU ${i+1}`} checked={item.useCalculationDate===true} disabled={disabled || item.calculationMode==='integral'} onChange={e=>update(item.id,{useCalculationDate:e.target.checked})}/>Usar data de cálculo (proporcional)<NewBadge feature="iptu-explicit-proportional-v1" label="Proporcional somente na receita marcada"/></label>
+      <label className="flex items-center gap-2 text-xs"><input data-collab-field={rowField('iptu',item.id,'useCalculationDate')} type="checkbox" aria-label={`Usar data de cálculo IPTU ${i+1}`} checked={item.useCalculationDate===true&&item.calculationMode!=='integral'} disabled={disabled||!onItems||(!canUseProportional(item)&&item.calculationMode==='integral')} onChange={e=>{if(e.target.checked&&!canUseProportional(item)&&item.calculationMode==='integral')return;update(item.id,{useCalculationDate:e.target.checked,...(e.target.checked?{calculationMode:'annual_proportional' as const}:{})});}}/>Usar data de cálculo (proporcional)<NewBadge feature="iptu-explicit-proportional-v1" label="Proporcional somente na receita marcada"/></label>
       <p className="text-xs font-semibold">{item.outsideClientResponsibility ? 'Não é responsabilidade do cliente (ano menor ou igual ao da venda)' : item.future ? 'Exercício posterior ao cálculo: não somado' : item.isProportional ? 'Proporcional' : 'Integral'}: {formatBRL(item.calculatedAmount)}</p>
       <button type="button" disabled={disabled} onClick={() => onItems?.(items.filter(row => row.id !== item.id))} className="text-xs text-rose-700">Remover receita IPTU {i + 1}</button>
     </div>)}

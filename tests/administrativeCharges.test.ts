@@ -72,3 +72,10 @@ assert.equal(sheet.itemResults[0].calculatedAmount+sheet.itemResults[1].calculat
 assert.equal(sheet.proportionalAmount,3634.31);
 assert.equal(sheet.adminFeeAmount,363.43);
 assert.equal(sheet.totalPendingAmount,3997.74);
+
+// Regressão: 217 dias, divisor comercial e taxa de 10%, respeitando o modo salvo.
+const annual529:AnnualRevenue={id:'annual529',costTypeId:'iptu',description:'IPTU',period:'2025',year:2025,amount:529.42,calculationMode:'annual_proportional',useCalculationDate:true};
+const proportional529=calc('2025-08-05',0,10,'',[annual529],360,'2023-01-11');
+assert.equal(proportional529.daysElapsed,217);assert.equal(proportional529.proportionalAmount,319.12);assert.equal(proportional529.adminFeeAmount,31.91);assert.equal(proportional529.totalPendingAmount,351.03);
+const integral529=calc('2025-08-05',0,10,'',[{...annual529,calculationMode:'integral',useCalculationDate:false}],360,'2023-01-11');
+assert.equal(integral529.totalPendingAmount,582.36);
