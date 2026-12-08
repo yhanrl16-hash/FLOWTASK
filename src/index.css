@@ -4479,7 +4479,7 @@ dialog.ft-identity-viewport-dialog::backdrop {
 .flowtask-app[data-design-theme] .flowtask-process .ft-process-unified-surface {
  --process-panel-bg:var(--ft-live-glass);
 }
-.flowtask-app[data-design-theme] .flowtask-process .ft-process-unified-surface :is(section,article,div,fieldset):is(.rounded-lg,.rounded-xl,.rounded-2xl):is(.border,.border-slate-200,.border-slate-300,[class*="border-slate-500/"]):not(.ft-light-surface):not(.ft-keep-white):not(.ft-color-note):not([role="dialog"]):not([role="dialog"] *) {
+.flowtask-app[data-design-theme] .flowtask-process .ft-process-unified-surface :is(section,article,div,fieldset):is(.rounded-lg,.rounded-xl,.rounded-2xl):is(.border,.border-slate-200,.border-slate-300,[class*="border-slate-500/"]):not(.ft-light-surface):not(.ft-keep-white):not(.ft-color-note):not([data-revenue-share]):not([data-revenue-share] *):not([role="dialog"]):not([role="dialog"] *) {
  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 .flowtask-app[data-design-theme] main.ft-unified-page .ft-process-table {background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
@@ -4710,19 +4710,22 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
    contrastantes, independentes da cor do exercício e da paleta geral. */
 .flowtask-app .iptu-calculation-sheet [data-revenue-share="client"],
 .iptu-calculation-sheet [data-revenue-share="client"] {
- --ft-revenue-share-bg:#064e3b;
- --ft-revenue-share-ink:#d1fae5;
- --ft-revenue-share-border:#34d399;
+ --ft-revenue-share-bg:#08754e;
+ --ft-revenue-share-ink:#effff5;
+ --ft-revenue-share-border:#4df7a7;
 }
 .flowtask-app .iptu-calculation-sheet [data-revenue-share="company"],
 .iptu-calculation-sheet [data-revenue-share="company"] {
- --ft-revenue-share-bg:#1e3a8a;
- --ft-revenue-share-ink:#dbeafe;
- --ft-revenue-share-border:#60a5fa;
+ --ft-revenue-share-bg:#184fa8;
+ --ft-revenue-share-ink:#f0f8ff;
+ --ft-revenue-share-border:#69b9ff;
 }
 .flowtask-app .iptu-calculation-sheet [data-revenue-share],
 .iptu-calculation-sheet [data-revenue-share] {
  background:var(--ft-revenue-share-bg)!important;
+ background-color:var(--ft-revenue-share-bg)!important;
+ background-image:none!important;
+ box-shadow:inset 0 0 0 1px var(--ft-revenue-share-border)!important;
  border-color:var(--ft-revenue-share-border)!important;
  color:var(--ft-revenue-share-ink)!important;
  -webkit-text-fill-color:var(--ft-revenue-share-ink)!important;
@@ -4734,6 +4737,8 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
 }
 
 /* Single-owner amounts retain their owner's color in the editable input. */
+.flowtask-app .flowtask-process .ft-process-unified-surface .iptu-calculation-sheet [data-revenue-share] input:not([type="checkbox"]),
+.flowtask-app .flowtask-process .ft-process-unified-surface .iptu-calculation-sheet input[data-revenue-share],
 .flowtask-app .iptu-calculation-sheet [data-revenue-share] input,
 .iptu-calculation-sheet [data-revenue-share] input {
  background:var(--ft-revenue-share-bg)!important;
@@ -4742,6 +4747,9 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
  border-color:var(--ft-revenue-share-border)!important;
 }
 
+/* Preserve readable semantic accents even when global glass and field palettes are active. */
+.flowtask-app .iptu-calculation-sheet [data-revenue-split] [data-revenue-share] > span {font-weight:800;}
+.flowtask-app .iptu-calculation-sheet [data-revenue-split] [data-revenue-share] > output {font-weight:800;font-size:11px;}
 /* Cadastro editável dentro da janela já existente do Resumo. */
 .flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit {min-width:0;container-type:inline-size;}
 .flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(input:not([type="checkbox"]),select,textarea) {min-width:0;max-width:100%;color:var(--ft-input-text);background:var(--ft-input-bg);border-color:var(--ft-border-color);}
