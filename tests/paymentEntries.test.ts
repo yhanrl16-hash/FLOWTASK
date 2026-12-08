@@ -82,3 +82,24 @@ assert.equal(paymentSourceRowState([displayRows[0]],100,onDate),'pending');
 assert.equal(paymentSourceRowState([displayRows[0],displayRows[1]],0,onDate),'pending');
 assert.equal(paymentSourceRowState([],0,onDate),'pending');
 assert.equal(displayRows[0].status,'programado');
+
+// Provisionado permanece pendente mesmo depois do vencimento, inclusive se
+// o nome da finalidade foi editado mas a origem oficial é uma restituição.
+const provisioned=row({id:'provisioned',purpose:'Provisionado',amountCents:1000});
+const linkedProvisioned=row({id:'linked',purpose:'Restituição',sourceId:'refund:2',amountCents:2000});
+const manualProvisioned=row({id:'manual',purpose:'  VALOR PROVISIONADO ',amountCents:3000});
+const afterDate=new Date('2026-12-20T12:00:00Z');
+for(const entry of [provisioned,linkedProvisioned,manualProvisioned]){
+ assert.equal(isPaymentConfirmedByDate(entry,onDate),false);
+ assert.equal(isPaymentConfirmedByDate(entry,afterDate),false);
+ assert.equal(paymentRowState(entry,afterDate),'pending');
+ assert.equal(operationalPaymentStatus(entry,afterDate),'Provisionado — aguardando baixa manual');
+ assert.equal(paymentSourceRowState([entry],0,afterDate),'pending');
+}
+assert.deepEqual(paymentDisplayTotals([provisioned,linkedProvisioned,manualProvisioned,row()],afterDate),{paidCents:101,settledCents:0,confirmedByDateCents:101,awaitingCents:6000});
+const confirmedProvisioned={...provisioned,status:'pago' as const,paidDate:'2026-12-15',proof:'recibo'};
+assert.equal(validatePaymentEntry(confirmedProvisioned,[]),null);
+assert.equal(paymentRowState(confirmedProvisioned,afterDate),'cleared');
+assert.equal(operationalPaymentStatus(confirmedProvisioned,afterDate),'Pago');
+assert.deepEqual(paymentDisplayTotals([confirmedProvisioned,linkedProvisioned],afterDate),{paidCents:1000,settledCents:1000,confirmedByDateCents:0,awaitingCents:2000});
+assert.equal(paymentRowState({...provisioned,status:'cancelado'},afterDate),'canceled');
