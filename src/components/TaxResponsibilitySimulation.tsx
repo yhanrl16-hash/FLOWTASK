@@ -1,54 +1,64 @@
 import React from 'react';
 import {SearchableSelect} from './SearchableSelect';
 import type {ProcessTask} from '../types';
-import {buildTaxResponsibility,reconcileTaxRow} from '../utils/taxResponsibilitySimulation';
+import {buildTaxResponsibility} from '../utils/taxResponsibilitySimulation';
+import {taxViewRows,taxTotals,taxReady,taxGroups,taxRowIssues,taxDiagnostic,taxSourceSignature,type TaxOverrides} from '../utils/flowTaxModel';
 import {formatBRL} from '../utils/processCalculations';
-
+import {downloadExport,downloadPdf} from '../utils/exportDownload';
+import {APP_VERSION} from '../services/releaseNotes';
+import {jsPDF} from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import './FlowTax.css';
 const money=(cents:number|null)=>cents===null?'—':formatBRL(cents/100);
-const field='w-28 rounded border border-slate-300 bg-transparent p-1.5 text-right tabular-nums';
-function TaxDetails({task}:{task:ProcessTask}){
+const field='ft-tax-input w-full rounded border p-2 text-right tabular-nums';
+const csvCell=(v:unknown)=>'"'+String(v??'').replace(/^[\s\uFEFF]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"';
+function TaxDetails({task,userId,baseReady}:{task:ProcessTask;userId:string;baseReady?:boolean}){
  const {rows,warnings}=buildTaxResponsibility(task.adminCancellationData);
- const [overrides,setOverrides]=React.useState<Record<string,{bill?:string;client?:string}>>({});
+ const [overrides,setOverrides]=React.useState<TaxOverrides>({});
+ const [tab,setTab]=React.useState<'composition'|'entries'|'review'|'history'>('composition');
+ const [year,setYear]=React.useState('all');
  const [status,setStatus]=React.useState('');
- const data=rows.map(row=>({...row,...reconcileTaxRow(row,overrides[row.id]?.bill,overrides[row.id]?.client)}));
- const valid=data.length>0&&data.every(row=>row.valid)&&warnings.length===0;
- const total=(key:'bill'|'client'|'company')=>data.some(row=>row[key]===null)?null:data.reduce((sum,row)=>sum+(row[key]??0),0);
+ const [collapsed,setCollapsed]=React.useState<string[]>([]);
+ const parameters={saleDate:task.adminCancellationData?.saleDate??null,calculationDate:task.adminCancellationData?.calculationDate??null,divisor:task.adminCancellationData?.iptuYearDivisor??360};
+ const signature=taxSourceSignature(rows,warnings,parameters);
+ // Session-only snapshots; never persist financial drafts to shared process data.
+ const [history,setHistory]=React.useState<{id:number;date:string;signature:string;overrides:TaxOverrides}[]>([]);
+ const data=taxViewRows(rows,overrides), totals=taxTotals(data), groups=taxGroups(data);
+ const valid=taxReady(data,warnings)&&baseReady!==false;
  const edit=(id:string,key:'bill'|'client',value:string)=>{setOverrides(old=>({...old,[id]:{...old[id],[key]:value}}));setStatus('');};
- const textFor=(side:'client'|'company')=>data.filter(row=>(row[side]??0)>0).map(row=>row.revenue+' ('+row.year+'): '+money(row[side])).concat('TOTAL: '+money(total(side))).join('\n');
- async function copy(side:'client'|'company'){
-  try{await navigator.clipboard.writeText(textFor(side));setStatus('Valores copiados.');}
-  catch{setStatus('Não foi possível copiar automaticamente. Selecione o texto abaixo.');}
- }
+ const textFor=(side:'client'|'company')=>data.filter(row=>(row[side]??0)>0).map(row=>row.revenue+' ('+row.year+'): '+money(row[side])).concat('TOTAL: '+money(totals[side])).join('\n');
+ const restore=()=>{setOverrides({});setStatus('Dados de origem restaurados.');};
+ const run=async(action:()=>void|Promise<void>)=>{try{await action();}catch(e){setStatus(e instanceof Error?e.message:'Não foi possível concluir a operação.');}};
+ const downloadLog=()=>{const report=taxDiagnostic(data,warnings,parameters,overrides,{tab,year},APP_VERSION);downloadExport(new Blob([JSON.stringify({...report,baseReady:baseReady??null},null,2)],{type:'application/json'}),'FLOWTAX_diagnostico.json');setStatus('Diagnóstico preparado. Revise antes de compartilhar.');};
+ const exportRows=()=>data.map(r=>[r.year??'',r.revenue,money(r.sourceCents),money(r.bill),money(r.client),money(r.company),r.adjusted?'Ajuste local':'Origem']);
+ const exportHeader=['Exercício','Receita','Base','Boleto integral','Cliente','Empresa','Origem'];
+ const exportCsv=()=>{if(!valid)return;const body=[exportHeader,...exportRows(),['TOTAL','', '',money(totals.bill),money(totals.client),money(totals.company),'']].map(r=>r.map(csvCell).join(';')).join('\r\n');downloadExport(new Blob(['\uFEFF'+body],{type:'text/csv;charset=utf-8'}),'FLOWTAX_composicao.csv');};
+ const exportPdf=()=>{if(!valid)return;const doc=new jsPDF({orientation:'landscape'});doc.setFontSize(18);doc.text('FLOWTASK | FLOWTAX',14,16);doc.setFontSize(12);doc.text('RELATÓRIO DE COMPOSIÇÃO TRIBUTÁRIA — SIMULAÇÃO',14,25);doc.setFontSize(9);doc.text('Processo: '+String(task.processNumber||'Não informado')+' | Emissão: '+new Date().toLocaleDateString('pt-BR'),14,32);doc.text('Sem taxa administrativa. Não comprova quitação. Todos os exercícios.',14,38);autoTable(doc,{startY:43,head:[exportHeader],body:exportRows(),foot:[['TOTAL','','',money(totals.bill),money(totals.client),money(totals.company),'']],styles:{fontSize:9},headStyles:{fillColor:[21,51,72]},footStyles:{fillColor:[21,51,72]}});downloadPdf(doc,'FLOWTAX_composicao.pdf');};
+ const tabs=[['composition','Composição'],['entries','Lançamentos'],['review','Conferência'],['history','Cenários']] as const;
  return <div className="space-y-3">
-  <div className="flex flex-wrap gap-4 text-xs text-slate-700"><span>Venda: <strong>{task.adminCancellationData?.saleDate||'Não informada'}</strong></span><span>Data de cálculo: <strong>{task.adminCancellationData?.calculationDate||'Não informada'}</strong></span><span>Divisor: <strong>{task.adminCancellationData?.iptuYearDivisor??360}</strong></span></div>
-  {warnings.map(warning=><p key={warning} role="status" className="rounded border border-amber-300 p-2 text-sm font-medium text-amber-700">{warning}</p>)}
-  {!rows.length?<p className="text-sm text-slate-600">Não há receitas anuais discriminadas neste processo.</p>:<>
-   <div className="grid gap-2 sm:grid-cols-3">{(['bill','client','company'] as const).map((key,i)=><div key={key} className="rounded-lg border p-3"><p className="text-xs text-slate-600">{['Total dos boletos','Cliente (sem taxa administrativa)','Empresa'][i]}</p><p className="text-xl font-bold tabular-nums">{money(total(key))}</p></div>)}</div>
-   <div className="overflow-auto rounded border"><table className="w-full min-w-[840px] text-xs">
-    <thead className="bg-slate-100 text-slate-800"><tr>{['Exercício','Receita / período','Base do processo','Boleto integral (R$)','Cliente sem taxa (R$)','Empresa','Conferência'].map(label=><th key={label} scope="col" className="p-2 text-left">{label}</th>)}</tr></thead>
-    <tbody>{data.map(row=><tr key={row.id} className="border-t">
-     <td className="p-2 font-semibold">{row.year??'Não identificado'}</td>
-     <td className="p-2">{row.revenue}{row.periods.filter(p=>p!==String(row.year)).map(p=><span key={p} className="block text-[10px]">{p}</span>)}</td>
-     <td className="p-2 tabular-nums">{money(row.sourceCents)}</td>
-     <td className="p-2"><input aria-label={row.revenue+' '+row.year+' boleto integral'} type="number" min="0" step="0.01" className={field} value={overrides[row.id]?.bill??(row.billCents/100).toFixed(2)} onChange={e=>edit(row.id,'bill',e.target.value)}/></td>
-     <td className="p-2"><input aria-label={row.revenue+' '+row.year+' cliente sem taxa'} type="number" min="0" step="0.01" className={field} value={overrides[row.id]?.client??(row.clientCents/100).toFixed(2)} onChange={e=>edit(row.id,'client',e.target.value)}/></td>
-     <td className={'p-2 font-bold tabular-nums '+(!row.valid?'text-red-700':'text-slate-800')}>{money(row.company)}</td>
-     <td className={'p-2 font-semibold '+(row.valid?'text-emerald-700':'text-red-700')}>{row.valid?'Conciliado':'Revisar'}{(overrides[row.id]?.bill!==undefined||overrides[row.id]?.client!==undefined)&&<span className="block text-[10px]">Ajuste local</span>}</td>
-    </tr>)}</tbody>
-   </table></div>
-   <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className={'text-sm font-semibold '+(valid?'text-emerald-700':'text-red-700')}>{valid?'Valores conciliados com os boletos informados.':'Conciliação pendente: confira as receitas e os valores.'}</p><button type="button" className="rounded border px-3 py-1.5 text-xs" onClick={()=>{setOverrides({});setStatus('');}}>Restaurar dados do processo</button></div>
-   <div className="grid gap-3 md:grid-cols-2">{(['client','company'] as const).map(side=><section key={side} className="space-y-2 rounded border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Lançamento — {side==='client'?'Cliente':'Empresa'}</h3><button type="button" disabled={!valid} onClick={()=>void copy(side)} className="rounded bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Copiar valores</button></div><textarea aria-label={'Lançamentos '+side} readOnly value={valid?textFor(side):'Concilie as receitas antes de copiar.'} rows={Math.min(10,data.length+2)} className="w-full rounded border bg-transparent p-2 font-mono text-xs"/></section>)}</div>
-   {status&&<p role="status" className="text-sm">{status}</p>}
-  </>}
+  <div className="ft-tax-panel p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><strong>{task.processNumber} — {task.clientName||task.taskName}</strong><p className="text-xs">QD {task.quadra||'—'} · LT {task.lote||'—'} · {task.loteamento||'—'}</p></div><span className={valid?'ft-tax-good':'ft-tax-warn'}>{valid?'Conciliado':'Conferência pendente'}</span></div><div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"><span>Venda: <strong>{parameters.saleDate||'Não informada'}</strong></span><span>Cálculo: <strong>{parameters.calculationDate||'Não informada'}</strong></span><span>Divisor: <strong>{parameters.divisor} dias</strong></span></div></div>
+  {baseReady===false&&<p role="alert" className="ft-tax-warn">Base compartilhada ainda não confirmada. Exportação e cópia bloqueadas.</p>}
+  {warnings.map(w=><p key={w} role="status" className="ft-tax-warn">{w}</p>)}
+  <div className="grid gap-2 sm:grid-cols-3">{(['bill','client','company'] as const).map((key,i)=><div key={key} className={'ft-tax-panel p-3 ft-tax-'+key}><p className="text-xs">{['Total dos boletos','Cliente (sem taxa administrativa)','Empresa'][i]}</p><strong className="text-xl tabular-nums">{money(totals[key])}</strong></div>)}</div>
+  {valid&&totals.bill!==null&&totals.bill>0&&totals.client!==null&&totals.company!==null&&<div><div className="flex justify-between text-xs"><span className="ft-tax-client">Cliente {(100*totals.client/totals.bill).toFixed(2)}%</span><span className="ft-tax-company">Empresa {(100*totals.company/totals.bill).toFixed(2)}%</span></div><div className="flex h-3 overflow-hidden rounded-full" aria-label="Distribuição das responsabilidades"><span className="bg-blue-500" style={{width:100*totals.client/totals.bill+'%'}}/><span className="bg-emerald-500 flex-1"/></div></div>}
+  <div className="flex flex-wrap gap-2" role="group" aria-label="Ferramentas FlowTax">{tabs.map(([key,label])=><button key={key} type="button" aria-pressed={tab===key} className="ft-tax-action" onClick={()=>setTab(key)}>{label}</button>)}<button type="button" className="ft-tax-action ml-auto" onClick={()=>void run(downloadLog)}>Baixar diagnóstico JSON</button></div>
+  {tab==='composition'&&<><div className="flex flex-wrap gap-2"><label>Exercício <select value={year} onChange={e=>setYear(e.target.value)} className="ft-tax-input rounded border p-1"><option value="all">Todos</option>{groups.map(g=><option key={g.year}>{g.year}</option>)}</select></label><button type="button" className="ft-tax-action" onClick={restore}>Restaurar origem</button></div>
+  {!groups.length&&<p>Nenhuma receita anual discriminada.</p>}
+  {groups.filter(g=>year==='all'||g.year===year).map(g=><section key={g.year} className="ft-tax-panel p-3 space-y-2"><button type="button" className="flex w-full justify-between font-bold" aria-expanded={!collapsed.includes(g.year)} onClick={()=>setCollapsed(old=>old.includes(g.year)?old.filter(y=>y!==g.year):[...old,g.year])}><span>{collapsed.includes(g.year)?'▸':'▾'} Exercício {g.year}</span><span>{g.items.length} receitas · {money(g.totals.bill)}</span></button>{!collapsed.includes(g.year)&&<div className="max-h-[55vh] overflow-y-auto space-y-2">{g.items.map(row=><article key={row.id} className="ft-tax-panel p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><strong>{row.revenue}</strong><span className="text-xs">Base: {money(row.sourceCents)} {row.adjusted?'· Ajuste local':''}</span></div><div className="grid gap-2 sm:grid-cols-3"><label className="text-xs">Boleto integral (R$)<input type="number" min="0" step="0.01" aria-label={row.revenue+' '+row.year+' boleto integral'} className={field} value={overrides[row.id]?.bill??(row.billCents/100).toFixed(2)} onChange={e=>edit(row.id,'bill',e.target.value)}/></label><label className="text-xs ft-tax-client">Cliente sem taxa (R$)<input type="number" min="0" step="0.01" aria-label={row.revenue+' '+row.year+' cliente sem taxa'} className={field} value={overrides[row.id]?.client??(row.clientCents/100).toFixed(2)} onChange={e=>edit(row.id,'client',e.target.value)}/></label><div className="text-xs ft-tax-company">Empresa<strong className="block text-lg">{row.valid?money(row.company):'Revisar'}</strong></div></div>
+  <details><summary className="cursor-pointer text-xs font-semibold">Memória de cálculo e origem</summary><div className="mt-2 text-xs space-y-1"><p>Base: {money(row.sourceCents)} · Boleto original: {money(row.billCents)} · Cliente original: {money(row.clientCents)}</p><p>Empresa = boleto integral − cliente = {money(row.bill)} − {money(row.client)} = {money(row.company)}</p><p>Taxa administrativa excluída. Períodos: {row.periods.join(', ')||'Não informados'}</p>{row.trace?.map(t=><p key={t.ordinal}>Origem #{t.ordinal}: {money(t.sourceCents)} → {money(t.clientCents)} · {t.outsideClientResponsibility?'Fora da responsabilidade do cliente':t.future?'Exercício futuro':t.proportional?'Fração '+t.fraction.toFixed(6):'Integral'} · {t.confirmed?'Dados de referência confirmados':'Referência pendente'}</p>)}</div></details>{!row.valid&&<p className="ft-tax-warn text-xs">{taxRowIssues(row).join(' ')}</p>}</article>)}</div>}<div className="flex flex-wrap gap-3 text-xs">Subtotal · Cliente {money(g.totals.client)} · Empresa {money(g.totals.company)}</div></section>)}</>}
+  {tab==='entries'&&<div className="space-y-3"><p className="text-xs">Lançamentos de todos os exercícios. Nenhum pagamento será gravado.</p><div className="grid gap-3 md:grid-cols-2">{(['client','company'] as const).map(side=><section key={side} className="ft-tax-panel p-3 space-y-2"><h3 className={'font-bold ft-tax-'+side}>{side==='client'?'Responsabilidade do cliente':'Responsabilidade da empresa'}</h3><textarea className="ft-tax-input w-full rounded border p-2 text-xs" aria-label={'Lançamentos '+side} readOnly value={valid?textFor(side):'Concilie todas as receitas antes de copiar.'} rows={Math.min(12,data.length+2)}/><button type="button" disabled={!valid} className="ft-tax-action" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(textFor(side));setStatus('Valores copiados.');})}>Copiar lançamento</button></section>)}</div><div className="flex gap-2 flex-wrap"><button disabled={!valid} type="button" className="ft-tax-action" onClick={()=>void run(exportPdf)}>Relatório PDF</button><button disabled={!valid} type="button" className="ft-tax-action" onClick={()=>void run(exportCsv)}>Planilha CSV</button></div></div>}
+  {tab==='review'&&<section className="ft-tax-panel p-3 space-y-2"><h3 className="font-bold">Conferência das receitas</h3>{data.map(r=><div key={r.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm"><strong>{r.revenue} · {r.year??'Sem exercício'}</strong><span className={r.valid?'ft-tax-good':'ft-tax-warn'}>{r.valid?'Conciliação aritmética válida':taxRowIssues(r).join(' ')}</span></div>)}<p className="text-xs">Conciliação não confirma responsabilidade jurídica ou quitação.</p></section>}
+  {tab==='history'&&<section className="ft-tax-panel p-3 space-y-2"><h3 className="font-bold">Cenários de conferência</h3><p className="text-xs">Cenários mantidos nesta sessão, para o processo selecionado. Não gravam dados no Firestore.</p><button type="button" className="ft-tax-action" disabled={!rows.length} onClick={()=>{setHistory(old=>[{id:Date.now(),date:new Date().toLocaleString('pt-BR'),signature,overrides:structuredClone(overrides)},...old].slice(0,20));setStatus('Cenário guardado nesta sessão.');}}>Guardar cenário atual</button>{history.map(h=><div key={h.id} className="flex flex-wrap gap-2 items-center border-b py-2"><span className="flex-1 text-xs">{h.date} · {Object.keys(h.overrides).length} ajustes</span><button type="button" className="ft-tax-action" disabled={h.signature!==signature} onClick={()=>{setOverrides(structuredClone(h.overrides));setTab('composition');}}>Restaurar</button><button type="button" className="ft-tax-action" onClick={()=>setHistory(old=>old.filter(x=>x.id!==h.id))}>Excluir</button>{h.signature!==signature&&<span className="ft-tax-warn text-xs">Origem alterada</span>}</div>)}</section>}
+  {status&&<p role="status" className="text-sm">{status}</p>}
  </div>;
 }
-export function TaxResponsibilitySimulation({tasks}:{tasks:ProcessTask[]}){
+export function TaxResponsibilitySimulation({tasks,userId,baseReady}:{tasks:ProcessTask[];userId:string;baseReady?:boolean}){
  const [taskId,setTaskId]=React.useState('');
  const task=tasks.find(item=>item.id===taskId);
- return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-  <header><h2 className="text-lg font-bold text-slate-900">Composição proporcional de tributos</h2><p className="text-sm text-slate-600">Importe IPTU, lixo, CIP e honorários por exercício para lançar no Controle de Tributos. A taxa administrativa não compõe o boleto.</p></header>
+ return <section className="ft-flowtax space-y-3 rounded-xl border p-4">
+  <header><h2 className="text-lg font-bold text-slate-900">FlowTax — Composição e responsabilidade tributária</h2><p className="text-sm text-slate-600">Importe IPTU, lixo, CIP e honorários por exercício para lançar no Controle de Tributos. A taxa administrativa não compõe o boleto.</p></header>
   <label className="block text-sm font-semibold">Processo<SearchableSelect aria-label="Processo para composição tributária" value={taskId} onChange={e=>setTaskId(e.target.value)} className="mt-1 block w-full rounded border border-slate-300 bg-transparent p-2 text-sm"><option value="">Selecione um processo</option>{tasks.map(item=><option key={item.id} value={item.id}>{item.processNumber} — {item.clientName} — {item.quadra}/{item.lote} — {item.loteamento}</option>)}</SearchableSelect></label>
   <p className="text-xs text-slate-600">Confira o integral de cada boleto atualizado. A parcela da empresa é a diferença entre o integral e o proporcional do cliente. Ajustes são apenas para esta simulação; não alteram o distrato nem gravam pagamentos.</p>
-  {task&&<TaxDetails key={task.id} task={task}/>}
+  {task&&<TaxDetails key={userId+':'+task.id} task={task} userId={userId} baseReady={baseReady}/>}
  </section>;
 }

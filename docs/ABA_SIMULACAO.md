@@ -18,3 +18,6 @@ Validação: `npm run check` (TypeScript, testes e build). O teste `simulationNa
 A composição de tributos reutiliza as competências por exercício do cálculo de IPTU, exclui a taxa administrativa, permite ajustar localmente o boleto integral e a parte do cliente, e calcula a empresa por diferença em centavos. O integral atualizado cadastrado é aplicado somente ao IPTU do exercício de cálculo. Valores agregados legados sem exercício não são distribuídos. A cópia dos lançamentos exige conferência das receitas; a ferramenta não altera processos ou pagamentos.
 
 A seleção de processo na Composição proporcional de tributos usa o seletor pesquisável compartilhado. Ao abrir a pesquisa, digite o número, titular, quadra/lote ou loteamento e clique diretamente no resultado; não é necessário retornar à lista superior. A digitação não altera a seleção até confirmar uma opção.
+
+## FlowTax
+Composição agrupada por exercício, memória das origens, conferência, totais integrais, lançamentos, CSV/PDF e diagnóstico JSON. A filtragem do exercício é visual; os lançamentos abrangem todos os exercícios. Cenários limitados a 20, em memória no componente, não persistem após trocar processo ou desmontar. A base não confirmada impede cópia e exportação financeira. Não grava pagamentos ou valores oficiais. A empresa é a diferença em centavos; taxa administrativa excluída.

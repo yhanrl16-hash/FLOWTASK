@@ -1,0 +1,10 @@
+.flowtask-app .ft-flowtax{color:var(--ft-font-color,#e2e8f0);background:color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha,.92)*100%),transparent);border-color:var(--ft-border-color,#8495aa);min-width:0}
+.ft-flowtax .ft-tax-panel{background:color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha,.92)*100%),transparent);border:1px solid var(--ft-border-color,#8495aa);border-radius:var(--ft-radius,12px);min-width:0;overflow-wrap:anywhere}
+.ft-flowtax .ft-tax-input,.ft-flowtax .ft-tax-action{color:inherit;background:transparent;border:1px solid var(--ft-border-color,#8495aa);border-radius:7px;padding:7px}
+.ft-flowtax .ft-tax-action[aria-pressed=true]{background:#2456b0;color:white}
+.ft-flowtax .ft-tax-action:disabled{opacity:.45;cursor:not-allowed}
+.ft-flowtax .ft-tax-client{border-color:#579bff}.ft-flowtax .ft-tax-company{border-color:#22c55e}
+.ft-flowtax .ft-tax-good{color:inherit;border-left:3px solid #22c55e;padding-left:6px}
+.ft-flowtax .ft-tax-warn{color:inherit;border-left:3px solid #f59e0b;padding:5px 8px}
+.ft-flowtax .ft-tax-panel details{border-top:1px solid var(--ft-border-color,#8495aa);padding-top:6px}
+.ft-flowtax .ft-tax-action:focus-visible,.ft-flowtax summary:focus-visible{outline:2px solid #579bff;outline-offset:2px}
