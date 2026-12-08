@@ -26,6 +26,7 @@ export type TechnicalHistoryCatalog={
 export type TechnicalHistorySelection={
  pullRequests:readonly HistoryPullRequest[];commits:readonly HistoryCommit[];
  scope:'all'|'filtered';
+ viewEvidence?:{category:'prs'|'commits';status:string;area:string;from:string;to:string;order:'asc'|'desc';searchPresent:boolean;matchedCount:number;page:number;pageSize:number;visibleReferences:(number|string)[]};
 };
 export const HISTORY_REPOSITORY='yhanrl16-hash/FLOWTASK';
 export const FLOWTASK_FUNCTIONAL_REVIEW_MATRIX=[
@@ -94,6 +95,7 @@ export function buildTechnicalHistoryEditorReport(
  ].filter(p=>/^tests\/|^\.github\/workflows\//.test(p)))].sort();
  const lines=[
   'FLOWTASK — RELATÓRIO TÉCNICO DE ALTERAÇÕES E LOGS PARA REVISÃO DE CÓDIGO',
+  'Evidência da visualização na emissão: '+(selection.viewEvidence?JSON.stringify(selection.viewEvidence):'[NÃO CAPTURADA]'),
   'Gerado em: '+date(issuedAt.toISOString()),
   'Repositório: '+HISTORY_REPOSITORY,
   'Fonte: catálogo privado de metadados do Git e da API GitHub, autorizado no Firestore.',
@@ -219,6 +221,7 @@ export function buildTechnicalHistoryStructuredLogs(
   sourceCatalogGeneratedAt:history.generatedAt,
   coverage:history.coverage,
   scope:selection.scope,
+  viewEvidence:selection.viewEvidence??null,
   verification:{
    source:'git-metadata-only',tests:'not-attached',ci:'not-attached',
    deployment:'not-confirmed',runtime:'not-attached',
