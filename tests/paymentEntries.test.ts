@@ -103,3 +103,24 @@ assert.equal(paymentRowState(confirmedProvisioned,afterDate),'cleared');
 assert.equal(operationalPaymentStatus(confirmedProvisioned,afterDate),'Pago');
 assert.deepEqual(paymentDisplayTotals([confirmedProvisioned,linkedProvisioned],afterDate),{paidCents:1000,settledCents:1000,confirmedByDateCents:0,awaitingCents:2000});
 assert.equal(paymentRowState({...provisioned,status:'cancelado'},afterDate),'canceled');
+
+// A modalidade deve acompanhar a parcela no controle individual e na lista mista.
+for(const entry of [provisioned,linkedProvisioned,manualProvisioned]){
+ for(const category of ['Distrato Bilateral','Acordo Jurídico'] as const){
+  assert.equal(isPaymentConfirmedByDate(entry,beforeMidnight,category),false);
+  assert.equal(isPaymentConfirmedByDate(entry,afterDate,category),true);
+  assert.equal(paymentRowState(entry,afterDate,category),'cleared');
+  assert.equal(paymentSourceRowState([entry],0,afterDate,category),'cleared');
+  assert.equal(operationalPaymentStatus(entry,afterDate,category),'Confirmado automaticamente por data');
+  assert.equal(isPaymentConfirmedByDate({...entry,processNumber:''},afterDate,category),false);
+  assert.equal(entry.status,'programado');assert.equal(entry.proof,'');assert.equal(entry.paidDate,'');
+ }
+ assert.equal(paymentRowState(entry,afterDate,'Distrato Unilateral'),'pending');
+ assert.equal(isPaymentConfirmedByDate(entry,afterDate,'Distrato Unilateral'),false);
+}
+const mixedCategories=[{...provisioned,task:{category:'Distrato Unilateral' as const}},{...linkedProvisioned,task:{category:'Distrato Bilateral' as const}},{...manualProvisioned,task:{category:'Acordo Jurídico' as const}}];
+assert.deepEqual(paymentDisplayTotals(mixedCategories,afterDate),{paidCents:5000,settledCents:0,confirmedByDateCents:5000,awaitingCents:1000});
+assert.equal(paymentRowState(mixedCategories[0],afterDate),'pending');assert.equal(paymentRowState(mixedCategories[1],afterDate),'cleared');
+assert.equal(paymentRowState(mixedCategories[2],afterDate),'cleared');
+assert.equal(paymentRowState(confirmedProvisioned,afterDate,'Distrato Unilateral'),'cleared');
+assert.equal(paymentRowState({...provisioned,status:'cancelado'},afterDate,'Distrato Bilateral'),'canceled');

@@ -9,22 +9,29 @@ export function isProvisionedPayment(entry:Pick<ProcessPaymentEntry,'purpose'|'s
  const purpose=(entry.purpose||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
  return /^(?:provisionad[oa]s?|valor(?:es)? provisionad[oa]s?)(?:\s*[-–—:/]\s*.*)?$/.test(purpose)||/^refund:\d+$/.test(entry.sourceId||'');
 }
-/** Confirmação por data é derivada, reversível ao reagendar e não inventa recibo. */
-export function isPaymentConfirmedByDate(entry:ProcessPaymentEntry,now:Date=new Date()):boolean{
- return entry.status==='programado'&&!isProvisionedPayment(entry)&&hasRegisteredPaymentData(entry)&&paymentDateReached(entry.plannedDate,now);
+type PaymentContextEntry=ProcessPaymentEntry & {task?:Pick<ProcessTask,'category'>};
+/** A conferência manual excepcional é exclusiva do provisionado unilateral.
+ * Sem contexto cadastral, preservar a proteção legada em vez de inferir modalidade. */
+export function requiresManualProvisionedClearance(entry:PaymentContextEntry,category?:ProcessTask['category']):boolean{
+ const processCategory=category??entry.task?.category;
+ return isProvisionedPayment(entry)&&(processCategory===undefined||processCategory==='Distrato Unilateral');
 }
-export function operationalPaymentStatus(entry:ProcessPaymentEntry,now:Date=new Date()):string{
+/** Confirmação por data é derivada, reversível ao reagendar e não inventa recibo. */
+export function isPaymentConfirmedByDate(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']):boolean{
+ return entry.status==='programado'&&!requiresManualProvisionedClearance(entry,category)&&hasRegisteredPaymentData(entry)&&paymentDateReached(entry.plannedDate,now);
+}
+export function operationalPaymentStatus(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']):string{
  if(entry.status==='pago')return 'Pago';
  if(entry.status==='cancelado')return 'Cancelado';
- if(isProvisionedPayment(entry)&&hasRegisteredPaymentData(entry))return 'Provisionado — aguardando baixa manual';
- if(isPaymentConfirmedByDate(entry,now))return 'Confirmado automaticamente por data';
+ if(requiresManualProvisionedClearance(entry,category)&&hasRegisteredPaymentData(entry))return 'Provisionado — aguardando baixa manual';
+ if(isPaymentConfirmedByDate(entry,now,category))return 'Confirmado automaticamente por data';
  return !hasRegisteredPaymentData(entry)?'Dados pendentes':'Programado';
 }
-export function summarizeOperationalPaymentEntries(entries:readonly ProcessPaymentEntry[],now:Date=new Date()){
+export function summarizeOperationalPaymentEntries(entries:readonly PaymentContextEntry[],now:Date=new Date(),category?:ProcessTask['category']){
  let confirmedByDateCents=0, awaitingCents=0;
  for(const entry of entries){
   if(entry.status==='cancelado'||entry.status==='pago'||!Number.isSafeInteger(entry.amountCents)||entry.amountCents<=0)continue;
-  if(isPaymentConfirmedByDate(entry,now))confirmedByDateCents+=entry.amountCents;
+  if(isPaymentConfirmedByDate(entry,now,category))confirmedByDateCents+=entry.amountCents;
   else awaitingCents+=entry.amountCents;
  }
  return {confirmedByDateCents,awaitingCents};
@@ -88,17 +95,17 @@ export function summarizePaymentEntries<T extends ProcessPaymentEntry>(entries:T
 
 /** Visual and operational totals share the same date-based classification.
  * The persisted paid status and proof of settlement are unchanged. */
-export function paymentRowState(entry:ProcessPaymentEntry,now:Date=new Date()):'cleared'|'pending'|'canceled'{
+export function paymentRowState(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']):'cleared'|'pending'|'canceled'{
  if(entry.status==='cancelado')return 'canceled';
- return entry.status==='pago'||isPaymentConfirmedByDate(entry,now)?'cleared':'pending';
+ return entry.status==='pago'||isPaymentConfirmedByDate(entry,now,category)?'cleared':'pending';
 }
-export function paymentSourceRowState(entries:readonly ProcessPaymentEntry[],remainingCents:number,now:Date=new Date()):'cleared'|'pending'|'canceled'{
+export function paymentSourceRowState(entries:readonly PaymentContextEntry[],remainingCents:number,now:Date=new Date(),category?:ProcessTask['category']):'cleared'|'pending'|'canceled'{
  const active=entries.filter(e=>e.status!=='cancelado');
- return remainingCents===0&&active.length>0&&active.every(e=>paymentRowState(e,now)==='cleared')?'cleared':'pending';
+ return remainingCents===0&&active.length>0&&active.every(e=>paymentRowState(e,now,category)==='cleared')?'cleared':'pending';
 }
-export function paymentDisplayTotals(entries:readonly ProcessPaymentEntry[],now:Date=new Date()){
+export function paymentDisplayTotals(entries:readonly PaymentContextEntry[],now:Date=new Date(),category?:ProcessTask['category']){
  const valid=entries.filter(e=>e.status!=='cancelado'&&Number.isSafeInteger(e.amountCents)&&e.amountCents>0);
  const settledCents=valid.filter(e=>e.status==='pago').reduce((sum,e)=>sum+e.amountCents,0);
- const {confirmedByDateCents,awaitingCents}=summarizeOperationalPaymentEntries(valid,now);
+ const {confirmedByDateCents,awaitingCents}=summarizeOperationalPaymentEntries(valid,now,category);
  return {paidCents:settledCents+confirmedByDateCents,settledCents,confirmedByDateCents,awaitingCents};
 }

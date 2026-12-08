@@ -21,7 +21,7 @@ export function PaymentEntriesSummary({tasks,onOpen,stages=[],onBulkStageAdvance
  const visibleIds=[...new Set(groups.flatMap(g=>g.entries.map(e=>e.task.id)))];
  return <section className="ft-payment-glass-panel rounded-xl border p-4 space-y-3">
  <h3 className="font-bold">Resumo dos pagamentos cadastrados por data prevista</h3>
- <p className="text-xs">Confirmação por data não substitui comprovante de quitação. Somente pagamentos com data e número registrados. Não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
+ <p className="text-xs">A conferência manual excepcional do provisionado aplica-se apenas ao distrato unilateral. Confirmação por data não substitui comprovante de quitação. Somente pagamentos com data e número registrados. Não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
  <div className="grid sm:grid-cols-4 gap-2 text-sm"><div>Total: <strong>{money(total)}</strong></div><div>Pago (baixas): <strong>{money(operational.paidCents)}</strong></div><div>Dos quais, por data: <strong>{money(operational.confirmedByDateCents)}</strong></div><div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div></div>
  {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedIds} visibleIds={visibleIds} onSelectAll={checked=>setSelectedIds(checked?visibleIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedIds(old=>old.filter(id=>!ids.includes(id)))}/>}
  {!groups.length&&<p>Nenhum pagamento cadastrado.</p>}
@@ -151,10 +151,10 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  };
  const groups=summarizePaymentEntries(records);
  const total=groups.reduce((sum,g)=>sum+g.totalCents,0);
- const operational=paymentDisplayTotals(records);
+ const operational=paymentDisplayTotals(records,undefined,task.category);
  const sourceIds=new Set(sources.map(s=>s.id));
  const standalone=records.filter(r=>!r.sourceId||!sourceIds.has(r.sourceId));
- const statusLabel=(r:ProcessPaymentEntry)=>operationalPaymentStatus(r);
+ const statusLabel=(r:ProcessPaymentEntry)=>operationalPaymentStatus(r,undefined,task.category);
  const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<span className="text-xs"> · Em {day(r.paidDate)}</span>}</>;
  const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
   {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft||!!bulk} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
@@ -201,7 +201,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   const single=linked.length===1&&active.length===1?active[0]:undefined;
   const balance=s.amountCents-allocated(s.id);
   return <React.Fragment key={s.id}>
-   <tr data-payment-row-state={paymentSourceRowState(linked,balance)} className="border-t align-middle">
+   <tr data-payment-row-state={paymentSourceRowState(linked,balance,undefined,task.category)} className="border-t align-middle">
     <td className="p-2">{s.parcel}</td><td className="p-2">{s.purpose}{single&&single.purpose!==s.purpose&&<span> · {single.purpose}</span>}</td>
     <td className="p-2">{single?recordDate(single,s):day(s.dueDate)}</td>
     <td className="p-2 font-semibold whitespace-nowrap">{money(s.amountCents)}{single&&single.amountCents!==s.amountCents&&<span className="font-normal"> · Vinculado: {money(single.amountCents)}</span>}</td>
@@ -210,14 +210,14 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
     <td className="p-2">{single?editStatus(single):active.length===0?'Não vinculado':'Ver vínculos'}</td>
     <td className="p-2 min-w-[160px]">{single?recordNotes(single):active.length===0?'Informe o número para editar':'Ver vínculos'}</td>
    </tr>
-   {!single&&linked.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r)} className="border-t border-dashed align-middle">
+   {!single&&linked.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r,undefined,task.category)} className="border-t border-dashed align-middle">
     <td className="p-2 pl-5">↳ Vínculo</td><td className="p-2">{r.purpose===s.purpose?'—':r.purpose}</td>
     <td className="p-2">{recordDate(r,s)}</td><td className="p-2 whitespace-nowrap">{money(r.amountCents)}</td><td className="p-2">—</td>
     <td className="p-2">{recordNumber(r,s)}</td><td className="p-2">{editStatus(r)}</td><td className="p-2 min-w-[160px]">{recordNotes(r)}</td>
    </tr>)}
   </React.Fragment>;
  })}
- {standalone.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r)} className="border-t align-middle">
+ {standalone.map(r=><tr key={r.id} data-payment-row-state={paymentRowState(r,undefined,task.category)} className="border-t align-middle">
   <td className="p-2">{r.parcel}</td><td className="p-2">{r.purpose}{r.sourceId&&<span className="text-amber-400"> · Origem não localizada</span>}</td>
   <td className="p-2">{recordDate(r)}</td><td className="p-2 whitespace-nowrap font-semibold">{money(r.amountCents)}</td><td className="p-2">—</td>
   <td className="p-2">{recordNumber(r)}</td><td className="p-2">{editStatus(r)}</td><td className="p-2 min-w-[160px]">{recordNotes(r)}</td>
@@ -231,7 +231,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
    ].map(([label,value])=><div key={label} className="flex-1 whitespace-nowrap px-3 py-1"><span>{label}</span> <strong className={label==='Excedente'&&budget.excessCents?'text-rose-400':''}>{money(Number(value))}</strong></div>)}
   </div></div>
   {budget.excessCents>0&&<p role="alert" className="text-rose-400 text-xs font-semibold">A soma dos pagamentos excede o valor original do processo. O excedente é permitido mediante confirmação e não modifica o valor original.</p>}
-  <p className="text-xs">Pago (baixas) inclui quitações registradas e confirmações automáticas por data, sem dupla contagem. Valores provisionados não recebem baixa automática por data: exigem confirmação manual com data efetiva e comprovante. Para as demais finalidades, a confirmação automática por data é operacional e não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
+  <p className="text-xs">Pago (baixas) inclui quitações registradas e confirmações automáticas por data, sem dupla contagem. {task.category==='Distrato Unilateral'?'Neste distrato unilateral, valores provisionados exigem confirmação manual com data efetiva e comprovante. As demais finalidades seguem a confirmação automática por data.':'Nesta modalidade, inclusive valores provisionados seguem a confirmação automática por data quando os dados obrigatórios estiverem registrados.'} A confirmação por data é operacional e não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
  </section>
 
  {onSave&&!!sources.length&&<p className="text-xs">Ao informar um número em uma parcela integral ainda sem referência, ele preenche as demais parcelas livres. Editar uma referência já cadastrada altera somente aquela parcela. Para aplicar um número a parcelas já vinculadas, use Replicar número e selecione os destinos. As datas programadas e observações são editáveis nas próprias células após vincular a parcela. A cascata preserva datas manuais, valores, pagamentos quitados e o vencimento contratual. Use Vincular parcial na coluna de saldo.</p>}
