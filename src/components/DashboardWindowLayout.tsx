@@ -17,7 +17,7 @@ type Props={
  compact?:boolean;
 };
 const LABELS:Record<string,string>={
- 'ops-kpi-total':'Processos cadastrados','ops-kpi-active':'Em andamento','ops-kpi-completed':'Em etapa final','ops-sla-overdue':'Vencidos','ops-panel-gauge':'Saúde do SLA','ops-entries':'Entradas × Conclusões','ops-gauge':'Saúde operacional','ops-attention':'Central de atenção','ops-stage-volume':'Etapas com maior volume','ops-priority':'Prioridades operacionais','ops-analytics':'Analytics','ops-workflow':'Esteira operacional',
+ 'ops-base':'Base de processos','ops-finance':'Financeiro','ops-kpi-total':'Processos cadastrados','ops-kpi-active':'Em andamento','ops-kpi-completed':'Em etapa final','ops-sla-overdue':'Vencidos','ops-panel-gauge':'Saúde do SLA','ops-entries':'Entradas × Conclusões','ops-gauge':'Saúde operacional','ops-attention':'Atenção e riscos','ops-stage-volume':'Etapas com maior volume','ops-priority':'Prioridades operacionais','ops-analytics':'Mapa de movimentações','ops-workflow':'Desempenho por etapa',
  'section-chart':'Novos processos','section-operational':'Indicadores operacionais',
  'section-sla':'Controle de SLA','section-kpis':'Indicadores gerais',
  'section-today':'Prioridades de hoje','section-health':'Saúde dos prazos e distribuição por etapa',
