@@ -54,3 +54,10 @@ assert.match(matrix,/data-responsibility="outside"[^>]*><th[^>]*>2023/);
 const unknownMatrix=renderToStaticMarkup(<IptuRevenueMatrix items={[]} currentYear={2026} annualBase={0}/>);
 assert.equal((unknownMatrix.match(/data-responsibility="unknown"/g)||[]).length,6);
 assert.doesNotMatch(unknownMatrix,/data-responsibility="client"/);
+
+const splitItem:AnnualRevenue={id:'split',costTypeId:'iptu',description:'IPTU',period:'2025',year:2025,amount:529.42};
+const splitCalculation=optionalIptuPeriod('2025-08-05',0,10,'',[splitItem],360,'2023-01-11');
+const splitMatrix=renderToStaticMarkup(<IptuRevenueMatrix saleDate="2023-01-11" items={[splitItem]} currentYear={2025} annualBase={0} calculation={splitCalculation}/>);
+assert.match(splitMatrix,/aria-label="IPTU 2025 — Cliente"[^>]*>R\$[^<]*319,12/);
+assert.match(splitMatrix,/aria-label="IPTU 2025 — Empresa"[^>]*>R\$[^<]*210,30/);
+assert.match(splitMatrix,/data-revenue-share="client"/);assert.match(splitMatrix,/data-revenue-share="company"/);
