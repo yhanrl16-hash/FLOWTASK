@@ -10,6 +10,7 @@ import {getGeneratedCommentsForTask} from './processCommentGenerator';
 import {finalCommentText} from './finalCommentText';
 import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {captureProcessDiagnosticConfiguration} from './processDiagnosticConfig';
+import {safeEditorScreen,EDITOR_REPRODUCTION_GUIDE} from './editorScreenEvidence';
 import {renderProcessTabDiagnostics,PROCESS_DIAGNOSTIC_TABS,isProcessDiagnosticTab} from './processDiagnosticTabs';
 import type {ProcessDiagnosticConfigurationSnapshot,ProcessDiagnosticTabId} from './processDiagnosticTabs';
 
@@ -53,6 +54,8 @@ function row(label:string,amount:number,source:string,consumer:string){
 export type ProcessDiagnosticContext={
  activeTab?:string;
  syncState?:'confirmado'|'pendente'|'indisponível';
+ screen?:ReturnType<typeof safeEditorScreen>;
+ observationTime?:string;
 };
 
 function diagnosticContextLines(context?:ProcessDiagnosticContext):string[]{
@@ -61,6 +64,9 @@ function diagnosticContextLines(context?:ProcessDiagnosticContext):string[]{
   'Formato do log: 2 | Versão do aplicativo: '+APP_VERSION,
   'Aba aberta na captura: '+(tab&&isProcessDiagnosticTab(tab)?tab:'[NÃO INFORMADA]'),
   'Estado observado da sincronização: '+(context?.syncState??'[NÃO CAPTURADO]'),
+  'Instante operacional observado: '+(context?.observationTime??'[NÃO CAPTURADO]'),
+  'EVIDÊNCIA DA TELA ATUAL (JSON; valores renderizados, não cálculo): '+(context?.screen?JSON.stringify(context.screen):'[NÃO CAPTURADA]'),
+  'As demais abas são reconstruídas das fontes disponíveis, não são capturas visuais. '+EDITOR_REPRODUCTION_GUIDE.join(' '),
  ];
 }
 
@@ -307,7 +313,7 @@ export function buildEditorProcessDiagnosticLog(
 }
 export function downloadProcessTechnicalLog(task:ProcessTask,stages:readonly Stage[]=[],tab?:string,context?:ProcessDiagnosticContext):void{
  const chosen=tab&&isProcessDiagnosticTab(tab)?tab:undefined;
- const text=buildEditorProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),chosen,context);
+ const text=buildEditorProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),chosen,{...context,screen:context?.activeTab?safeEditorScreen('process/'+context.activeTab):undefined});
  const blob=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
  const url=URL.createObjectURL(blob);
  const anchor=document.createElement('a');
@@ -317,7 +323,7 @@ export function downloadProcessTechnicalLog(task:ProcessTask,stages:readonly Sta
  finally{anchor.remove();URL.revokeObjectURL(url);}
 }
 export function downloadProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],context?:ProcessDiagnosticContext):void{
- const text=buildProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),context);
+ const text=buildProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),{...context,screen:context?.activeTab?safeEditorScreen('process/'+context.activeTab):undefined});
  const blob=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
  const url=URL.createObjectURL(blob);
  const anchor=document.createElement('a');
