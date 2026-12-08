@@ -2,6 +2,7 @@ export const SIMULATION_TABS=[
  {id:'comments',label:'Gerador de comentários'},
  {id:'installments',label:'Manutenção de parcelas'},
  {id:'realtime',label:'Simulador em tempo real'},
+ {id:'taxes',label:'Composição proporcional de tributos'},
 ] as const;
 export type SimulationTab=typeof SIMULATION_TABS[number]['id'];
 export const isSimulationTab=(value:unknown):value is SimulationTab=>SIMULATION_TABS.some(tab=>tab.id===value);

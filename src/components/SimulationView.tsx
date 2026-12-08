@@ -3,6 +3,7 @@ import React from 'react';
 import type {ProcessTask,InstallmentMaintenanceData} from '../types';
 import {CommentGeneratorView} from './CommentGeneratorView';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
+import {TaxResponsibilitySimulation} from './TaxResponsibilitySimulation';
 import {RealTimeSimulatorView} from './RealTimeSimulatorView';
 import {SIMULATION_TABS} from '../utils/simulationNavigation';
 import type {SimulationTab} from '../utils/simulationNavigation';
@@ -25,5 +26,6 @@ export function SimulationView({tasks,userId,isAdmin=false,baseReady,tab,onTabCh
   <section role="tabpanel" id="simulation-panel-comments" aria-labelledby="simulation-tab-comments" hidden={tab!=='comments'}><CommentGeneratorView baseReady={baseReady} onSaveMunicipalPaymentTexts={onSaveMunicipalPaymentTexts} tasks={tasks} userId={userId} isAdmin={isAdmin} onSaveGeneratedComment={onSaveGeneratedComment} onSaveAllGeneratedComments={onSaveAllGeneratedComments} onSaveInstallments={onSaveInstallments} onNavigateToProcess={onNavigateToProcess} onSaveFinancialSourceValue={onSaveFinancialSourceValue} onAddFinancialSourceItem={onAddFinancialSourceItem}/></section>
   <section role="tabpanel" id="simulation-panel-installments" aria-labelledby="simulation-tab-installments" hidden={tab!=='installments'}><InstallmentMaintenanceView tasks={tasks} onSave={onSaveInstallments}/></section>
   <section role="tabpanel" id="simulation-panel-realtime" aria-labelledby="simulation-tab-realtime" hidden={tab!=='realtime'}><RealTimeSimulatorView/></section>
+  <section role="tabpanel" id="simulation-panel-taxes" aria-labelledby="simulation-tab-taxes" hidden={tab!=='taxes'}><TaxResponsibilitySimulation tasks={tasks}/></section>
  </div>;
 }
