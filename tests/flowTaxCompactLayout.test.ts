@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync('src/components/TaxResponsibilitySimulation.tsx','utf8');
+assert.ok(src.includes("useState<'summary'|'detail'>('summary')"));
+assert.ok(src.includes('setExpanded([])'));
+assert.ok(src.includes('rowEditor(row,\'bill\')')&&src.includes('rowEditor(row,\'client\')'));
+assert.ok(src.includes('taxTotals(data)')&&src.includes('taxReady(data,warnings)'));
+assert.ok(src.includes('visibleGroups')&&src.includes('Total geral')&&src.includes('selectedRow.trace'));
+assert.ok(!src.includes('max-h-[55vh] overflow-y-auto space-y-2'));
+const css=readFileSync('src/components/FlowTax.css','utf8');
+assert.ok(css.includes('max-height:min(54dvh,480px)')&&css.includes('position:sticky'));
+console.log('Compact FlowTax layout contract: summary, inline editing, all-data totals, bounded scroll.');
