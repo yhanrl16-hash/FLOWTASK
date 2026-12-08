@@ -148,8 +148,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     }
     const selectedWork=findCompanyWork(enterprise,'workCode');
     const identityChanged=enterprise!==task.enterprise||companySpe!==task.companySpe;
-    if(identityChanged&&isCommissionCompany(companySpe)&&(!selectedWork||!isCommissionWork(selectedWork))){setFormError('Selecione a unidade IPARATYH pelo código da obra.');return;}
-    const saleClassification=selectedWork?{'Tipo de venda':isCommissionWork(selectedWork)?'Comissão':'SPE'}:{};
+    if(identityChanged&&isCommissionCompany(companySpe)&&(!selectedWork||!isCommissionWork(selectedWork))){setError('Selecione a unidade IPARATYH pelo código da obra.');return;}
+    const saleClassification=selectedWork&&(identityChanged||isCommissionCompany(companySpe)===isCommissionWork(selectedWork))?{'Tipo de venda':isCommissionWork(selectedWork)?'Comissão':'SPE'}:{};
     const companyError=invalidNewCompanyWorkLink({enterprise,companySpe,loteamento},task);
     if(companyError){setError(companyError);return;}
     if (loteamentoKey(loteamento) !== loteamentoKey(task.loteamento || '') && !isConfiguredLoteamento(loteamento)) {
