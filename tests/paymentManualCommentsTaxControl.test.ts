@@ -63,8 +63,8 @@ assert.doesNotMatch(ui,/ft-payment-obs-\$\{item.id\}/,
 assert.doesNotMatch(ui,/Observações manuais — IPTU\/LIXO não recuperável/);
 assert.equal((ui.match(/Informações manuais \/ OBS \(opcional\)/g)||[]).length,0,
  'Nenhum cartão adicional deve apresentar OBS duplicada');
-assert.match(ui,/modelText\('iptu',nonrecoverableText\)/,
- 'A mesma observação entra no modelo opcional IPTU/LIXO');
+assert.doesNotMatch(ui,/extraIptuModel|nonrecoverableText|include-iptu-nonrecoverable/,
+ 'O modelo adicional removido não pode ser gerado nem salvo novamente por rascunhos antigos.');
 assert.match(ui,/id==='arquivo'\?base:/,
  'Não inserir nota dentro do nome de arquivo');
 assert.match(ui,/Renomeação para Controle de Tributos/);
