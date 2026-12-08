@@ -1,6 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import React from 'react';
-import {canonicalCompanyLoteamento,companyKey,findCompanyWork,findCompanyWorkByLoteamento,getCompanyWorks,lookupWorkCode,isCommissionWork,isCommissionCompany,companyWorkSelectionValue,resolveCompanyWorkSelection,companyWorkSaleType} from '../services/companyWorks';
+import {canonicalCompanyLoteamento,companyKey,findCompanyWork,findCompanyWorkByLoteamento,getCompanyWorks,lookupWorkCode,isCommissionWork,isCommissionCompany,companyWorkSelectionValue,resolveCompanyWorkSelection} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
@@ -85,6 +85,6 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
   {mismatch&&!canCorrect&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">
     A Obra informada ({work}) não corresponde à SPE selecionada ({company}). Confira o vínculo antes de salvar; os valores não serão trocados automaticamente.
   </p>}
-  {selected&&<p className="text-[11px] text-slate-600">{selected.city}/{selected.uf} · {selected.loteamento} · Cód. empresa: {selected.companyCode} · Cód. obra: {selected.workCode} · CNPJ: {formatCpfCnpj(selected.cnpj,'cnpj')}</p>}
+  {selected&&<p className="text-[11px] text-slate-600">{selected.city}/{selected.uf} · {selected.loteamento} · Cód. empresa: {selected.companyCode||'Não informado'} · Cód. obra: {selected.officialWorkCode||selected.workCode} · CNPJ: {formatCpfCnpj(selected.cnpj,'cnpj')}</p>}
  </div>;
 }

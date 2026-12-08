@@ -26,6 +26,9 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
  removeItem:(key:string)=>{memory.delete(key);},
 }});
 assert.equal(getCompanyWorks().length,22);
+memory.set(COMPANY_WORKS_SETTINGS_KEY,JSON.stringify(COMPANY_WORKS.filter(row=>row.companyCode).map(row=>({...row,workName:undefined}))));
+assert.equal(getCompanyWorks().length,22,'Catálogo antigo recebe as seis unidades sem reset');
+assert.equal(getCompanyWorks().filter(row=>row.workCode==='FINAR').length,1);
 assert.deepEqual(getLoteamentoOptions(),[...DEFAULT_LOTEAMENTOS]);
 assert.equal(findCompanyWork('B1','workCode')?.city,'Araporã');
 assert.equal(findCompanyWork('G6','workCode')?.city,'Sorriso');
