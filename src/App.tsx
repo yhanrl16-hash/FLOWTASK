@@ -2649,7 +2649,7 @@ export function App() {
             // Não gravar um editor baseado em Obra/SPE desatualizadas de outra sessão.
             const latest=tasks.find(row=>row.id===updatedTask.id);
             if(!latest){window.alert('Processo não encontrado na base compartilhada. Reabra a lista antes de editar.');return false;}
-            const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','clientDoc','quadra','lote','taskName','processNumber','category','currentStageId','currentAssignee','currentAssigneeId','department','processCalculationDate','description','notes','terminationReason'] as const;
+            const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','clientDoc','quadra','lote','category','currentStageId','currentAssignee','currentAssigneeId','department','processCalculationDate','description','notes','terminationReason'] as const;
             if(identityFields.some(field=>latest[field]!==taskForEdit[field])||
               JSON.stringify(latest.customFields||{})!==JSON.stringify(taskForEdit.customFields||{})||JSON.stringify(latest.clientBlocks||[])!==JSON.stringify(taskForEdit.clientBlocks||[])){
               window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Use “Recarregar cadastro atual” para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');

@@ -272,9 +272,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       currentAssigneeId:chosenPerson?.id||task.currentAssigneeId,
       department:chosenPerson?.department??department,
       priority: task.priority, // Valor transitório recalculado ao salvar.
-      openedAt: openedAt ? new Date(openedAt).toISOString() : task.openedAt,
+      openedAt: openedAt&&openedAt!==safeIsoSlice(task.openedAt)?new Date(openedAt).toISOString():task.openedAt,
       processCalculationDate: calculationDate || task.processCalculationDate || safeIsoSlice(task.openedAt),
-      expectedEndAt: expectedEndAt ? new Date(expectedEndAt).toISOString() : task.expectedEndAt,
+      expectedEndAt: expectedEndAt&&expectedEndAt!==safeIsoSlice(task.expectedEndAt)?new Date(expectedEndAt).toISOString():task.expectedEndAt,
       description: description.trim(),
       ...(terminationReason.trim()!==processTerminationReason(task)?terminationReasonPatch(task,terminationReason):{}),
       notes: notes.trim() || undefined,
@@ -337,10 +337,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           </button>
           </div>
         </div>}
-        {inline&&<div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-amber-400 px-3 py-2 text-xs"><strong className="mr-auto">Modo de edição — cadastro do processo</strong>{onReloadFromShared&&<button type="button" onClick={()=>{if(window.confirm('Descartar alterações não salvas e recarregar o cadastro atual?'))onReloadFromShared();}} className="rounded border px-2 py-1 font-semibold">Recarregar cadastro atual</button>}</div>}
+        {inline&&<div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-amber-400 px-3 py-2 text-xs"><strong className="mr-auto">Modo de edição — cadastro do processo</strong><button type="submit" form={'ft-inline-cadastro-'+task.id} disabled={identityBusy} className="rounded bg-emerald-700 px-3 py-1.5 font-bold text-white disabled:opacity-50">Salvar alterações</button><button type="button" disabled={identityBusy} onClick={onClose} className="rounded border px-2 py-1.5 font-semibold">Cancelar</button>{onReloadFromShared&&<button type="button" onClick={()=>{if(window.confirm('Descartar alterações não salvas e recarregar o cadastro atual?'))onReloadFromShared();}} className="rounded border px-2 py-1 font-semibold">Recarregar cadastro atual</button>}</div>}
         {!inline&&<div className="border-b border-slate-200 px-4 py-2 text-xs font-bold">Resumo e dados do cliente</div>}
         {/* Form Body */}
-        <form onSubmit={handleSubmit} aria-label="Editar cadastro do processo" className={inline?'ft-summary-inline-edit space-y-3 min-w-0':'flex-1 overflow-y-auto p-4 sm:p-6 space-y-4'}>
+        <form id={inline?'ft-inline-cadastro-'+task.id:undefined} onSubmit={handleSubmit} aria-label="Editar cadastro do processo" className={inline?'ft-summary-inline-edit space-y-3 min-w-0':'flex-1 overflow-y-auto p-4 sm:p-6 space-y-4'}>
           <ConfiguredDataLists/>
           <label className="block text-xs font-semibold text-slate-700">Departamento<input data-collab-field="department" list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
           <label className="block text-xs font-semibold">Motivo do distrato<TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
@@ -636,6 +636,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               </button>
               <button
                 type="submit"
+                disabled={identityBusy}
                 className="px-5 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-md transition active:scale-95 cursor-pointer flex items-center gap-1.5"
               >
                 <Save className="w-4 h-4" />
