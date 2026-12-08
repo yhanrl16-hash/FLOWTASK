@@ -206,3 +206,32 @@ assert.match(generateOfficialAdministrativeComment(partialTax),/^PROVISIONADO: R
 assert.match(generateOfficialAdministrativeComment(partialTax),/ABATIMENTOS LIMITADOS AO SALDO:/);
 assert.match(renderToStaticMarkup(<FinancialSummary source={partialTax}/>),/Não coberto/);
 console.log('Saldo insuficiente: IPTU prioritário, custas parciais, restituição zero e dívida original preservada.');
+
+import {calculateDistratoTotals} from '../src/utils/processCalculations';
+const autoRetentionInputs={paidPrincipalAmount:15910.78,contractInterestAmount:9275.71,monetaryCorrectionAmount:177.48,additionAmount:38.17,discountAmount:102.5,assignmentOfRightsAmount:0,retentionPercentage:50,retentionEntries:[{id:'fixed-first',label:'Desconto fixo',mode:'fixed' as const,percentage:0,fixedAmount:151.78}],outstandingIptuAmount:343.09,outstandingIptuSource:'manual' as const,outstandingSaleCostsAmount:840.77,outstandingSaleCostsSource:'manual' as const};
+const autoRetentionData={...autoRetentionInputs,...calculateDistratoTotals(autoRetentionInputs)};
+const savedAutoRetention=synchronizeDistratoToAdministrative(task,autoRetentionData);
+assert.equal(savedAutoRetention.distratoData?.calculatedRetentionAmount,12725.71);
+assert.equal(savedAutoRetention.adminCancellationData?.refundBaseAmount,12573.93);
+assert.equal(savedAutoRetention.adminCancellationData?.provisionedRefundAmount,11390.07);
+assert.equal(buildFinancialSummary(savedAutoRetention).provisioned,11390.07);
+assert.equal(savedAutoRetention.adminCancellationData?.importedFinancials?.provisioned,1620.43);
+assert.equal(savedAutoRetention.paymentAllocations?.provisioned?.paymentProcessNumber,task.paymentAllocations?.provisioned?.paymentProcessNumber);
+
+// Snapshot completo do erro: cálculo correto na ficha, cópia manual e retenção antigas.
+// Deve reconciliar na leitura e no salvamento, sem modificar o histórico financeiro.
+const staleUau={...task,distratoData:{...autoRetentionInputs,retentionCalculationMode:'original' as const,outstandingIptuAmount:1098.60,outstandingSaleCostsSource:'calculated' as const,totalPaidAmount:25299.64,calculatedRetentionAmount:12801.60,totalToReceive:10558.67,outstandingDebtAmount:1939.37,balanceDueAmount:0},adminCancellationData:{...task.adminCancellationData!,saleDate:'2023-01-11',calculationDate:'2025-08-05',iptuYearDivisor:360,iptuAdminRate:10,iptuRevenueItems:[{id:'fiscal',costTypeId:'iptu',year:2025,period:'2025',description:'IPTU',amount:517.44,calculationMode:'integral' as const,useCalculationDate:false}],iptuCostsAmount:518.44,inspectionCost:153.35,cartorioCostsAmount:168.98,refundBaseAmount:12498.04,provisionedRefundAmount:10558.67},paymentEntries:[{id:'old',sourceId:'refund:1',amountCents:1165727,status:'programado'}]} as unknown as ProcessTask;
+const staleUauBefore=JSON.stringify(staleUau);
+assert.deepEqual(canonicalDistratoAllocation(staleUau),{base:12573.93,iptu:343.09,costs:840.77,provisioned:11390.07});
+assert.equal(buildFinancialSummary(staleUau).retained,12725.71);
+assert.equal(buildFinancialSummary(staleUau).provisioned,11390.07);
+assert.equal(getAdministrativeRefund(staleUau).accountingBalance,11390.07);
+assert.equal(getAdministrativeRefund(staleUau).uncoveredCharges?.total,0);
+assert.deepEqual(processPaymentSources(staleUau).map(row=>row.amountCents),[34309,84077,1139007]);
+const savedUau=synchronizeDistratoToAdministrative(staleUau,staleUau.distratoData!);
+assert.equal(savedUau.distratoData?.calculatedRetentionAmount,12725.71);
+assert.equal(savedUau.distratoData?.outstandingIptuAmount,343.09);
+assert.equal(savedUau.adminCancellationData?.provisionedRefundAmount,11390.07);
+assert.equal(savedUau.adminCancellationData?.iptuPendingAmount,343.09);
+assert.deepEqual(savedUau.paymentEntries,staleUau.paymentEntries);
+assert.equal(JSON.stringify(staleUau),staleUauBefore);

@@ -14,7 +14,7 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,d
  const update=(index:number,entry:RetentionEntry)=>{
   if(disabled)return;
   const updated=entries.map((row,i)=>i===index?entry:row);
-  const issue=validateMixedRetention(totalPaid,primary,updated,subtotalBasis);
+  const issue=validateMixedRetention(totalPaid,primary,updated,subtotalBasis||!contractBase);
   if(issue){setError(issue);return;}
   setError('');onEntries(updated);
  };

@@ -2,8 +2,9 @@ import type {ProcessTask,Stage} from '../types';
 import {buildFinancialSummary,FINANCIAL_SUMMARY_RULES} from './financialSummary';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {calculateDistratoTotals,formatBRL} from './processCalculations';
-import {distratoRetentionBase,fixedEntryAmount,retentionSubtotal} from './retentionBreakdown';
+import {distratoRetentionBase,fixedEntryAmount,retentionSubtotal,resolveRetentionCalculationMode} from './retentionBreakdown';
 import {resolvePaymentAllocations} from './paymentAllocations';
+import {reconcileCalculatedDistrato} from './canonicalDistratoAllocation';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
 import type {OfficialFormula} from '../services/officialFormulaSettings';
 import type {SystemCalcSettings} from '../components/RulesAndCalcConfigView';
@@ -117,7 +118,8 @@ export function buildProcessTabSections(
  const summary=buildFinancialSummary(task);
  const fiscal=administrativeChargeSummary(task.adminCancellationData||{});
  const district=task.distratoData;
- const calc=district?calculateDistratoTotals(district):undefined;
+ const effectiveDistrict=reconcileCalculatedDistrato(task)??district;
+ const calc=effectiveDistrict?calculateDistratoTotals(effectiveDistrict):undefined;
  const admin=task.adminCancellationData;
  const alloc=resolvePaymentAllocations(task);
  const entries=task.paymentEntries||[];
@@ -143,9 +145,9 @@ export function buildProcessTabSections(
   field('distratoData.totalPaidAmount',district?.totalPaidAmount),
   field('distratoData.calculatedRetentionAmount',district?.calculatedRetentionAmount),
   field('distratoData.retentionPercentage',district?.retentionPercentage),
-  field('distratoData.retentionCalculationMode',district?.retentionCalculationMode??'original (legado)'),
+  field('distratoData.retentionCalculationMode',district?.retentionCalculationMode??'auto'),
   'Retenções fixas adicionais: '+num(district?fixedEntryAmount(district.retentionEntries):undefined),
-  'Base dos percentuais: '+num(district&&calc?(district.retentionCalculationMode==='subtotal'?retentionSubtotal(distratoRetentionBase(district,calc.totalPaidAmount),district.retentionEntries):distratoRetentionBase(district,calc.totalPaidAmount)):undefined),
+  'Base dos percentuais: '+num(district&&calc?(resolveRetentionCalculationMode(district)==='subtotal'?retentionSubtotal(distratoRetentionBase(district,calc.totalPaidAmount),district.retentionEntries):distratoRetentionBase(district,calc.totalPaidAmount)):undefined),
   field('distratoData.outstandingIptuAmount',district?.outstandingIptuAmount),
   field('distratoData.outstandingSaleCostsAmount',district?.outstandingSaleCostsAmount),
   field('distratoData.totalToReceive',district?.totalToReceive),
@@ -154,6 +156,7 @@ export function buildProcessTabSections(
  ],checks:district&&calc?[
   checkPair('Total pago',district.totalPaidAmount,calc.totalPaidAmount),
   checkPair('Retenção',district.calculatedRetentionAmount,calc.calculatedRetentionAmount),
+  checkPair('IPTU salvo versus fonte vigente',district.outstandingIptuAmount,effectiveDistrict?.outstandingIptuAmount),
   checkPair('Saldo líquido salvo versus cálculo após débitos',district.totalToReceive,calc.totalToReceive),
   checkPair('Débitos salvos versus cálculo',district.outstandingDebtAmount,calc.outstandingDebtAmount),
   checkPair('Saldo de origem do Distrato versus resumo atual',district.totalToReceive,summary.provisioned),
@@ -253,6 +256,10 @@ export function buildProcessTabSections(
    'Planejado versus alocação calculada: '+key,alloc[key]?.amount,
    i===2?summary.provisioned:summary.allocationRows[i]?.amount
   )),
+  ...(['iptu','costs','provisioned'] as const).flatMap((key,i)=>{
+   const linked=entries.filter(e=>e.status!=='cancelado'&&(key==='provisioned'?e.sourceId==='provisioned'||/^refund:\d+$/.test(e.sourceId||''):e.sourceId===key));
+   return linked.length?[checkPair('Registros de pagamento versus alocação vigente: '+key,linked.reduce((sum,e)=>sum+e.amountCents,0)/100,i===2?summary.provisioned:summary.allocationRows[i]?.amount)]:[];
+  }),
   ...(invalidEntries.length?[review(invalidEntries.length+' lançamento(s) com valor em centavos inválido.')]:[]),
   checked('Data prevista não confirma pagamento nem baixa contábil.') ]},
  {id:'maintenance' as const,rows:[

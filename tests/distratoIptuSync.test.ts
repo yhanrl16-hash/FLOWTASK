@@ -12,3 +12,7 @@ assert.equal(distratoIptuSync(task,{outstandingIptuAmount:70,outstandingIptuSour
 assert.equal(distratoIptuSync({category:task.category},{outstandingIptuAmount:90}).amount,90);
 assert.equal(distratoIptuSync({category:task.category},{outstandingIptuAmount:110,outstandingIptuSource:'calculated'}).amount,0);
 assert.equal(JSON.stringify(task),before);
+
+const verified={...task,adminCancellationData:{...task.adminCancellationData!,saleDate:'2025-01-01'}};
+assert.equal(distratoIptuSync(verified,{outstandingIptuAmount:90,outstandingIptuSource:'manual'}).amount,110);
+assert.equal(distratoIptuSync(verified,{outstandingIptuAmount:90,outstandingIptuSource:'manual'}).source,'calculated');
