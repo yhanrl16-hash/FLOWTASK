@@ -21,7 +21,7 @@ export function auditCommentText(text:string){
   // numeric/financial lines may represent separate installments and are never silently removed.
   const safe=key.length>=12&&!/[\d$%\[\]{}]/.test(key);
   const prior=seen.get(key);
-  if(safe&&prior!==undefined){removed.push({line:i+1,retainedLine:prior});continue;}
+  if(safe&&prior!==undefined&&i>0&&duplicateKey(lines[i-1])===key){removed.push({line:i+1,retainedLine:prior});continue;}
   if(key&&prior===undefined)seen.set(key,i+1);
   if(key&&prior!==undefined&&!safe)similar.push({line:i+1,previousLine:prior,score:1});
   else if(key&&prior===undefined){
@@ -37,7 +37,7 @@ export function duplicateCommentCandidates(task:ProcessTask,comment:CommentItem)
 }
 export function safeDuplicateComment(task:ProcessTask,a:CommentItem,b:CommentItem){
  const at=Date.parse(a.createdAt),bt=Date.parse(b.createdAt);
- return standalone(a)&&standalone(b)&&a.authorId===b.authorId&&a.authorRole===b.authorRole&&duplicateKey(a.content)!==''&&duplicateKey(a.content)===duplicateKey(b.content)&&Number.isFinite(at)&&Number.isFinite(bt)&&Math.abs(at-bt)<=120000&&!task.pendings.some(p=>p.description==='[Gerado por comentário] '+a.content.trim()||p.description==='[Gerado por comentário] '+b.content.trim());
+ return standalone(a)&&standalone(b)&&a.authorId===b.authorId&&a.authorRole===b.authorRole&&duplicateKey(a.content)!==''&&duplicateKey(a.content)===duplicateKey(b.content)&&Number.isFinite(at)&&Number.isFinite(bt)&&Math.abs(at-bt)<=120000&&!(task.pendings||[]).some(p=>p.description==='[Gerado por comentário] '+a.content.trim()||p.description==='[Gerado por comentário] '+b.content.trim());
 }
 export function auditDuplicateComment(task:ProcessTask,id:string,actor:User){
  const target=task.comments.find(c=>c.id===id);if(!target)return {task,removed:0};
