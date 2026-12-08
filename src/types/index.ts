@@ -403,8 +403,10 @@ export interface RefundDeduction {
 }
 
 export interface AnnualRevenue {
-  /** Somente linhas marcadas usam o período da data de cálculo. */
+  /** Receitas anuais municipais do exercício usam a data automaticamente; outras respeitam a marcação. */
   useCalculationDate?: boolean;
+  /** Exceção expressa, quando o valor informado já corresponde ao montante devido. */
+  annualCalculationOverride?: 'auto' | 'integral';
   costTypeId?: string;
   calculationMode?: 'annual_proportional' | 'integral';
   id: string;

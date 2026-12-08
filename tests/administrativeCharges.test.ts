@@ -78,4 +78,17 @@ const annual529:AnnualRevenue={id:'annual529',costTypeId:'iptu',description:'IPT
 const proportional529=calc('2025-08-05',0,10,'',[annual529],360,'2023-01-11');
 assert.equal(proportional529.daysElapsed,217);assert.equal(proportional529.proportionalAmount,319.12);assert.equal(proportional529.adminFeeAmount,31.91);assert.equal(proportional529.totalPendingAmount,351.03);
 const integral529=calc('2025-08-05',0,10,'',[{...annual529,calculationMode:'integral',useCalculationDate:false}],360,'2023-01-11');
-assert.equal(integral529.totalPendingAmount,582.36);
+assert.equal(integral529.totalPendingAmount,351.03,'Modo integral legado não impede o cálculo anual da matriz');
+const intentionalIntegral529=calc('2025-08-05',0,10,'',[{...annual529,calculationMode:'integral',useCalculationDate:false,annualCalculationOverride:'integral'}],360,'2023-01-11');
+assert.equal(intentionalIntegral529.totalPendingAmount,582.36,'Exceção integral expressa preserva valor já devido');
+const otherYears529=calc('2025-08-05',0,10,'',[{...annual529,year:2024,amount:100,calculationMode:'integral',useCalculationDate:false},{...annual529,year:2023,amount:100,calculationMode:'integral',useCalculationDate:false}],360,'2023-01-11');
+assert.equal(otherYears529.totalPendingAmount,110);
+for(const kind of ['lixo','cip']){
+ const legacy=calc('2025-08-05',0,10,'',[{...annual529,costTypeId:kind,calculationMode:'integral',useCalculationDate:false}],360,'2023-01-11');
+ assert.equal(legacy.totalPendingAmount,351.03);
+}
+for(const kind of ['iptu-cost','honorarios']){
+ const fee=calc('2025-08-05',0,10,'',[{...annual529,costTypeId:kind,calculationMode:'integral',useCalculationDate:false}],360,'2023-01-11');
+ assert.equal(fee.totalPendingAmount,582.36);
+}
+
