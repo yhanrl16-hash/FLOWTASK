@@ -9,7 +9,7 @@ import {useAccess} from './AccessGate';
 import {useTechnicalFailure} from './TechnicalLogsPanel';
 import {INITIAL_ADMIN_EMAIL} from '../services/accessPolicy';
 import type {AccessInvitation,AccountProfile} from '../services/accessPolicy';
-import {authorizeAccount,updateAccount,updateProtectedAdministratorDetails,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
+import {authorizeAccount,updateAccount,updateProtectedAdministratorDetails,addDepartment,setDepartmentActive,renameDepartment,deleteDepartment,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
 import type {AccessRequest} from '../services/accountAccess';
 import {OrganizationAccessOverview,OrganizationActivity} from './accounts/OrganizationOverview';
 import {JobTitlesSection,useJobTitles} from './accounts/JobTitlesSection';
@@ -143,7 +143,7 @@ export function AccountManagementView({stages=[],sharedParticipants,sharedPartic
   onCreate={input=>{setUsernameCredentials(null);void action(async()=>{setUsernameCredentials(await createUsernameAccount(input));},'Usuário provisionado. Entregue a senha temporária por canal seguro.');}}
   onDismiss={()=>setUsernameCredentials(null)}
  />}
- {createMode==='participant'&&<IdentityViewportDialog key={participantEditing?.id||'new'} label={participantEditing?'Editar cadastro operacional':'Cadastrar pessoa sem login'} wide><WorkflowParticipantsSection actor={profile} accounts={users} jobTitles={jobTitles} initialParticipant={participantEditing} formOnly onClose={()=>{setCreateMode('none');setParticipantEditing(null);}}/></IdentityViewportDialog>}
+ {createMode==='participant'&&<IdentityViewportDialog key={participantEditing?.id||'new'} label={participantEditing?'Editar cadastro operacional':'Cadastrar pessoa sem login'} wide><WorkflowParticipantsSection actor={profile} accounts={users} departments={departments} jobTitles={jobTitles} initialParticipant={participantEditing} formOnly onClose={()=>{setCreateMode('none');setParticipantEditing(null);}}/></IdentityViewportDialog>}
  {participantError&&<p role="alert" className="text-sm text-rose-700">Não foi possível carregar todos os participantes: {participantError}</p>}
  <AccountUsersTable users={users} participants={participants} currentUid={profile.id} busy={busy}
    onEditParticipant={person=>{setEditing(null);setParticipantEditing(person);setCreateMode('participant');}}
@@ -163,6 +163,8 @@ export function AccountManagementView({stages=[],sharedParticipants,sharedPartic
      await addDepartment(newDepartment);setNewDepartment('');
    },'Departamento criado.')}
    onToggle={d=>action(()=>setDepartmentActive(d,!d.active),'Departamento atualizado. Usuários de departamento desativado não podem entrar.')}
+   onRename={(d,value)=>action(()=>renameDepartment(d,value),'Departamento renomeado; vínculos atualizados.')}
+   onDelete={d=>action(()=>deleteDepartment(d),'Departamento excluído do catálogo. Histórico preservado.')}
  />}
  {tab==='jobs'&&<JobTitlesSection users={users} data={jobTitles} actor={profile}/>}
  {tab==='profiles'&&<OrganizationAccessOverview users={users} onEdit={startEdit}/>}

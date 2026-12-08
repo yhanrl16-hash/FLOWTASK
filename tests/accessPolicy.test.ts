@@ -9,3 +9,10 @@ assert.equal(canAccess({...user,department:'Financeiro',departmentId:'fin'},true
 assert.doesNotThrow(()=>validateAccount(user,departments));assert.throws(()=>validateAccount({...user,email:'inválido'},departments));assert.throws(()=>validateAccount({...user,role:'Root' as any},departments));assert.throws(()=>validateAccount({...user,department:'Financeiro'},departments));
 assert.equal(INITIAL_ADMIN_EMAIL,'yhanrl16@gmail.com');assert.ok(INITIAL_DEPARTMENTS.includes('Jurídico'));assert.ok(INITIAL_DEPARTMENTS.includes('Financeiro & Contas a Pagar'));
 console.log('Política de acesso: e-mail normalizado, usuário ativo, verificação, departamento ativo, perfis e validação de cadastro: OK. Não substitui testes das regras no emulador Firebase.');
+
+import {validateDepartmentName,selectableDepartments,departmentProtected} from '../src/services/accessPolicy';
+assert.equal(validateDepartmentName('  Novo   setor ',departments),'Novo setor');
+assert.throws(()=>validateDepartmentName(' gestão geral ',departments));
+assert.equal(validateDepartmentName('Gestão Geral',departments,'initial-0'),'Gestão Geral');
+assert.deepEqual(selectableDepartments([...departments,{id:'deleted',name:'Excluído',active:false,deletedAt:'2026-12-08'}]).map(d=>d.id),['initial-0']);
+assert.equal(departmentProtected(departments[0],[]),true);

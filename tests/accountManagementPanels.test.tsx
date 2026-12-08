@@ -75,3 +75,6 @@ assert.ok(combined.includes('Pessoa sem login')&&combined.includes('Arquivista')
 assert.ok(combined.includes('Editar / vincular login')&&combined.includes('Editar vínculo: Referência vinculada'));
 assert.equal((combined.match(/<tr(?:\s|>)/g)||[]).length,4,'Cabeçalho e três pessoas, sem duplicação do vínculo');
 assert.equal((combined.match(/Excluir usuário/g)||[]).length,1,'Participante sem login não usa ações de autenticação');
+
+const departmentActions=renderToStaticMarkup(<AccountDepartmentsSection departments={[...departments,{id:'gone',name:'Excluído',active:false,deletedAt:'2026-12-08',deletedBy:'admin'}]} name="" busy={false} onNameChange={noop} onCreate={noop} onToggle={noop} onRename={noop} onDelete={noop}/>);
+assert.match(departmentActions,/Editar departamento Operações/);assert.match(departmentActions,/Excluir departamento Operações/);assert.doesNotMatch(departmentActions,/Excluir departamento Excluído/);

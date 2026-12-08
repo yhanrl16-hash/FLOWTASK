@@ -1,10 +1,10 @@
-import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc,serverTimestamp} from 'firebase/firestore';
+import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc,serverTimestamp,getDocsFromServer} from 'firebase/firestore';
 import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'firebase/auth';
 import {auth,signInGoogleAccount} from './googleAuth';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {usernameAuthEmail,normalizeUsername,strongUsernamePassword,usernameFromAuthEmail} from '../utils/usernameCredentials';
 import { clearSessionDraftsForUser } from '../hooks/useSessionDraftState';
-import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
+import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount,validateDepartmentName,departmentNameKey,departmentProtected} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
 export const accessDb=getFirestore(auth.app);
 export const loginGoogle=signInGoogleAccount;
@@ -80,7 +80,7 @@ export async function approveAccessRequest(request:AccessRequest,role:AccountPro
 }
 export const rejectAccessRequest=(request:AccessRequest)=>updateDoc(doc(accessDb,'flowtaskAccessRequests',request.uid),{status:'rejected',updatedAt:new Date().toISOString()});
 export const watchProfile=(uid:string,next:(p:AccountProfile|null)=>void,error:(e:Error)=>void)=>onSnapshot(doc(accessDb,'flowtaskAccounts',uid),s=>next(s.exists()?s.data() as AccountProfile:null),error);
-export const watchDepartments=(next:(d:Department[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskDepartments'),s=>next(s.docs.map(d=>d.data() as Department)),error);
+export const watchDepartments=(next:(d:Department[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskDepartments'),s=>next(s.docs.map(d=>d.data() as Department).filter(d=>!d.deletedAt)),error);
 export const watchDirectory=(admin:boolean,department:string,next:(users:AccountProfile[])=>void,error:(e:Error)=>void,canTransfer=false)=>onSnapshot(admin?collection(accessDb,'flowtaskAccounts'):canTransfer?query(collection(accessDb,'flowtaskAccounts'),where('active','==',true)):query(collection(accessDb,'flowtaskAccounts'),where('department','==',department),where('active','==',true)),s=>next(s.docs.map(d=>d.data() as AccountProfile)),error);
 export const watchInvitations=(next:(items:AccessInvitation[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskInvitations'),s=>next(s.docs.map(d=>d.data() as AccessInvitation)),error);
 export async function authorizeAccount(data:Omit<AccessInvitation,'claimedUid'|'updatedAt'|'departmentId'>,departments:Department[]){
@@ -147,8 +147,48 @@ export async function updateProtectedAdministratorDetails(profile:AccountProfile
  });
 }
 export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
-export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}
+export async function addDepartment(name:string){
+ const existing=await getDocsFromServer(collection(accessDb,'flowtaskDepartments'));
+ const clean=validateDepartmentName(name,existing.docs.map(d=>d.data() as Department));
+ const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:clean,active:true});
+}
 export const setDepartmentActive=(department:Department,active:boolean)=>updateDoc(doc(accessDb,'flowtaskDepartments',department.id),{active});
+async function departmentDependencies(department:Department){
+ const [accounts,invites,participants]=await Promise.all([
+  getDocsFromServer(query(collection(accessDb,'flowtaskAccounts'),where('departmentId','==',department.id))),
+  getDocsFromServer(query(collection(accessDb,'flowtaskInvitations'),where('departmentId','==',department.id))),
+  getDocsFromServer(collection(accessDb,'flowtaskParticipants')),
+ ]);
+ return {accounts:accounts.docs,invites:invites.docs,participants:participants.docs.filter(p=>departmentNameKey(String(p.data().department||''))===departmentNameKey(department.name))};
+}
+export async function renameDepartment(department:Department,name:string){
+ const catalog=await getDocsFromServer(collection(accessDb,'flowtaskDepartments'));
+ const clean=validateDepartmentName(name,catalog.docs.map(d=>d.data() as Department),department.id);
+ const linked=await departmentDependencies(department);
+ if(departmentProtected(department,linked.accounts.map(a=>a.data() as AccountProfile)))throw Error('Departamento do administrador principal protegido.');
+ const refs=[...linked.accounts,...linked.invites,...linked.participants].map(d=>d.ref);
+ if(refs.length>400)throw Error('Muitos vínculos para uma alteração atômica. Solicite manutenção administrativa.');
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(accessDb,'flowtaskDepartments',department.id);
+  const [current,...records]=await Promise.all([tx.get(ref),...refs.map(r=>tx.get(r))]);
+  if(!current.exists()||current.data().deletedAt||current.data().name!==department.name)throw Error('Departamento alterado. Atualize a lista.');
+  if(records.some((r,i)=>!r.exists()||(i<linked.accounts.length+linked.invites.length?r.data()?.departmentId!==department.id:departmentNameKey(String(r.data()?.department||''))!==departmentNameKey(department.name))))throw Error('Vínculos alterados durante a edição. Tente novamente.');
+  tx.update(ref,{name:clean});
+  const now=new Date().toISOString();
+  records.forEach(r=>tx.update(r.ref,{department:clean,updatedAt:now}));
+ });
+}
+export async function deleteDepartment(department:Department){
+ const actor=auth.currentUser;if(!actor)throw Error('Sessão inválida.');
+ const linked=await departmentDependencies(department);
+ if(departmentProtected(department,linked.accounts.map(a=>a.data() as AccountProfile)))throw Error('Departamento do administrador principal protegido.');
+ if(linked.accounts.length||linked.invites.length||linked.participants.length)throw Error('Departamento possui usuários, convites ou participantes vinculados. Transfira ou desvincule os cadastros antes de excluir.');
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(accessDb,'flowtaskDepartments',department.id),current=await tx.get(ref);
+  if(!current.exists()||current.data().deletedAt||current.data().name!==department.name)throw Error('Departamento alterado. Atualize a lista.');
+  tx.update(ref,{active:false,deletedAt:new Date().toISOString(),deletedBy:actor.uid});
+ });
+}
 
 /** Removes FLOWTASK authorization and invitation atomically. Firebase Auth identity requires privileged server-side deletion. */
 export async function removeFlowtaskUser(profile:AccountProfile){

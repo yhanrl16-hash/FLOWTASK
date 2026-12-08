@@ -4,7 +4,20 @@ export const SECOND_ADMIN_EMAIL='analistadetributos@fixurbanismo.com.br';
 export const ACCESS_ROLES:UserRole[]=['Administrador','Gestor','Responsável','Aprovador','Visualização'];
 export const INITIAL_DEPARTMENTS=['Gestão Geral','Conferência & Escrituração','Diretoria & Controladoria','Financeiro & Contas a Pagar','Operações Administrativas','Auditoria Interna','Jurídico','Atendimento & Contratos'];
 export type AccountProfile=User&{processPermissions?:ProcessPermission[];canEditProcesses?:boolean;departmentId:string;active:boolean;createdAt:string;updatedAt:string};
-export type Department={id:string;name:string;active:boolean};
+export type Department={id:string;name:string;active:boolean;deletedAt?:string;deletedBy?:string};
+export const departmentNameKey=(name:string)=>name.trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+export function validateDepartmentName(name:string,departments:Department[],excludeId?:string){
+ const clean=name.trim().replace(/\s+/g,' ');
+ if(!clean||clean.length>120)throw Error('Informe um nome de departamento com até 120 caracteres.');
+ if(departments.some(d=>d.id!==excludeId&&!d.deletedAt&&departmentNameKey(d.name)===departmentNameKey(clean)))throw Error('Este departamento já existe.');
+ return clean;
+}
+export function selectableDepartments(departments:Department[]){
+ return departments.filter(d=>d.active&&!d.deletedAt).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+}
+export function departmentProtected(department:Department,users:Pick<AccountProfile,'email'|'departmentId'>[]){
+ return department.id==='initial-0'||users.some(u=>normalizeEmail(u.email)===INITIAL_ADMIN_EMAIL&&u.departmentId===department.id);
+}
 export type AccessInvitation={email:string;name:string;role:UserRole;department:string;jobTitle?:string;departmentId:string;active:boolean;processPermissions?:ProcessPermission[];canEditProcesses?:boolean;claimedUid:string|null;updatedAt:string};
 export const normalizeEmail=(value:string)=>value.trim().toLowerCase();
 export function validateAccount(value:{name:string;email:string;role:UserRole;department:string;jobTitle?:string},departments:Department[]){
