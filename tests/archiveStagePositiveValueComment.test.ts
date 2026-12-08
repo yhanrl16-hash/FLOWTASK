@@ -51,5 +51,5 @@ assert.deepEqual(task.comments,[]);
 const detailSource=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.ok(detailSource.includes("appendStageTransitionComment(task,'archive-'"));
 const sharedSource=readFileSync('src/services/sharedProcesses.ts','utf8');
-assert.ok(sharedSource.includes("remitted,'remittance-'")&&sharedSource.includes("buildFinalHandoffComment(remitted,destination==='Depto Financeiro'?'pagamento':'auto')"));
+assert.ok(sharedSource.includes("remitted,'remittance-'")&&sharedSource.includes("destination==='Depto Financeiro'?buildFinalHandoffComment(remitted,'pagamento'):undefined"));
 console.log('Comentário único de finalização, arquivo e pagamento: OK.');

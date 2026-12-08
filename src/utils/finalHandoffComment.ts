@@ -6,6 +6,8 @@ import {resolvePaymentAllocations} from './paymentAllocations';
 import {taskNameWithSale,standardTaskName} from './processIdentity';
 import {validPaymentDay,validPaymentReference} from './paymentEntries';
 import {formatBRL} from './processCalculations';
+import {administrativeChargeSummary} from './administrativeCharges';
+import {isOutsideClientResponsibility,normalizeSaleDate} from './revenueResponsibility';
 
 const clean=(v:unknown)=>typeof v==='string'?v.trim().replace(/\s+/g,' '):'';
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
@@ -61,6 +63,35 @@ const renderLabels=(items:RevenueLabel[])=>mergeLabels(items).map(item=>{
  const period=formatPeriods(item.periods);
  return item.name+(period?' ('+period+')':'');
 }).join(', ');
+/** Classificação comprovada pela ficha, não pelo número de pagamento. */
+function responsibilityLabels(task:Partial<ProcessTask>){
+ const a=task.adminCancellationData;
+ const client:RevenueLabel[]=[],company:RevenueLabel[]=[],shared:RevenueLabel[]=[];
+ if(!a||!normalizeSaleDate(a.saleDate))return {client,company,shared};
+ const fiscal=administrativeChargeSummary(a).iptu;
+ for(const item of fiscal.itemResults){
+  if(!item.responsibilityConfirmed||item.future||cents(item.totalAmount)<=0)continue;
+  const labels=itemLabels([{...item,period:String(item.year)}]);
+  (cents(item.clientAmount)>0&&cents(item.companyAmount)>0?shared:cents(item.clientAmount)>0?client:company).push(...labels);
+ }
+ for(const item of a.additionalRevenues||[]){
+  if(!cents(item.amount))continue;
+  if(isOutsideClientResponsibility(item,a.saleDate))company.push(...itemLabels([item]));
+  else if(item.discountFromRefund)client.push(...itemLabels([item]));
+ }
+ return {client,company,shared};
+}
+/** Une referências idênticas, incluindo listas e intervalos numéricos inequívocos. */
+function referenceParts(value:string):string[]{
+ const tokens=value.trim().split(/\s*(?:,|;|\bE\b)\s*/i);
+ if(!tokens.length||!tokens.every(t=>/^\d+(?:\s+A\s+\d+)?$/i.test(t)))return [value];
+ const parts:string[]=[];
+ for(const t of tokens){const [a,b]=t.split(/\s+A\s+/i);if(!b){parts.push(a);continue;}
+  const start=Number(a),end=Number(b);if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<start||end-start>250||a.startsWith('0')||b.startsWith('0'))return [value];
+  for(let i=start;i<=end;i++)parts.push(String(i));
+ }
+ return unique(parts);
+}
 export function isFinalCommentStage(stage:Pick<Stage,'name'>&Partial<Stage>):boolean{
  if(stage.isCanceled)return false;
  if(/^(?:PROCESSO )?(?:FINALIZAD[OA]S?|CONCLUID[OA]S?)$/.test(norm(stage.name.trim())))return true;
@@ -120,8 +151,15 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto
  const needsPayment=refund>0||iptu>0||costs>0||waste>0||fees>0||fiscalItems.length>0||entries.length>0||sources.length>0;
  const lines=[refundKnown?(refund>0?'VALOR A RECEBER: '+formatBRL(refund/100):'TITULAR SEM VALORES A RECEBER'):'VALOR A RECEBER: NÃO CONFIRMADO'];
  // O cabeçalho só complementa receitas/períodos que não aparecem nas linhas de pagamento.
+ const responsibility=responsibilityLabels(task);
+ const covered=mergeLabels([...responsibility.client,...responsibility.company,...responsibility.shared]);
+ const coveredByResponsibility=(item:RevenueLabel)=>covered.some(row=>norm(row.name)===norm(item.name)&&(!item.periods.length||formatPeriods([...row.periods,...item.periods])===formatPeriods(row.periods)));
+ if(responsibility.client.length)lines.push('RESPONSABILIDADE DO CLIENTE: '+renderLabels(responsibility.client));
+ if(responsibility.company.length)lines.push('RESPONSABILIDADE DA EMPRESA: '+renderLabels(responsibility.company));
+ if(responsibility.shared.length)lines.push('RESPONSABILIDADE COMPARTILHADA (PROPORCIONAL): '+renderLabels(responsibility.shared));
  const scheduledLabels=mergeLabels(schedule.flatMap(row=>row.kinds));
  const unscheduledLabels=labels.filter(item=>{
+  if(coveredByResponsibility(item))return false;
   const scheduled=scheduledLabels.find(row=>norm(row.name)===norm(item.name));
   return !scheduled||Boolean(item.periods.length&&formatPeriods([...scheduled.periods,...item.periods])!==formatPeriods(scheduled.periods));
  });
@@ -136,9 +174,11 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto
  for(const row of schedule){
   const dates=byStatus.get(row.paid)||new Map<string,Map<string,Schedule>>();
   const references=dates.get(row.day)||new Map<string,Schedule>();
-  const key=norm(row.number),previous=references.get(key);
-  if(previous)previous.kinds=mergeLabels([...previous.kinds,...row.kinds]);
-  else references.set(key,{...row,kinds:mergeLabels(row.kinds)});
+  for(const number of referenceParts(row.number)){
+   const key=norm(number),previous=references.get(key);
+   if(previous)previous.kinds=mergeLabels([...previous.kinds,...row.kinds]);
+   else references.set(key,{...row,number,kinds:mergeLabels(row.kinds)});
+  }
   dates.set(row.day,references);byStatus.set(row.paid,dates);
  }
  const dateKey=(day:string)=>day?day.split('/').reverse().join('-'):'9999-99-99';
@@ -147,9 +187,16 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>,outcome:'auto
   if(!dates?.size)continue;
   lines.push('',paid?'PAGAMENTOS COMPROVADOS:':'PAGAMENTOS PREVISTOS:');
   for(const [day,references] of [...dates].sort(([a],[b])=>dateKey(a).localeCompare(dateKey(b)))){
-   const details=[...references.values()].map(row=>
-    (row.number?'PROC. '+row.number:'PROC. NÃO INFORMADO')+' — '+renderLabels(row.kinds)
-   );
+   const byKinds=new Map<string,string[]>();
+   for(const row of references.values()){
+    const kinds=renderLabels(row.kinds.map(item=>{
+     const related=schedule.flatMap(s=>s.kinds).filter(k=>norm(k.name)===norm(item.name));
+     const uniform=related.every(k=>formatPeriods(k.periods)===formatPeriods(item.periods));
+     return uniform&&coveredByResponsibility(item)?{...item,periods:[]}:item;
+    }));
+    const refs=byKinds.get(kinds)||[];refs.push(row.number);byKinds.set(kinds,refs);
+   }
+   const details=[...byKinds].map(([kinds,refs])=>(refs.every(Boolean)?'PROC. '+unique(refs).join(', '):'PROC. NÃO INFORMADO')+' — '+kinds);
    lines.push((day||'DATA NÃO INFORMADA')+': '+details.join('; '));
   }
  }

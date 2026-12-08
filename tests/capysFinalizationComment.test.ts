@@ -25,3 +25,16 @@ assert.ok(unknown.includes('VALOR A RECEBER: NÃO CONFIRMADO'));
 assert.ok(unknown.includes('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA'));
 assert.ok(!buildCapysFinalizationComment({...refund,paymentEntries:[{...entry,status:'cancelado'}]}).includes('PROC. 123'));
 console.log('Comentário de finalização CAPYS: OK');
+
+import {confirmedFinalizationComment} from '../src/utils/capysFinalizationComment';
+import {stageTransitionSuggestion,appendStageTransitionComment} from '../src/utils/stageTransitionComment';
+const done={...refund,pendings:[{id:'post-approval:capys-responsible-comment',status:'concluida',completedAt:'2026-12-08T12:00:00Z',notes:'Destinatário CAPYS: Operador'}]} as ProcessTask;
+assert.equal(confirmedFinalizationComment(done),true);
+assert.equal(stageTransitionSuggestion({name:'Arquivo'},done),'PROCESSO ENCAMINHADO PARA ARQUIVO.');
+assert.equal(stageTransitionSuggestion({name:'Arquivo'},refund),buildCapysFinalizationComment(refund));
+assert.equal(appendStageTransitionComment({...done,comments:[]},'test','Arquivo',{id:'u',name:'Operador',role:'Administrador'},'2026-12-08T12:00:00Z')[0].content,'PROCESSO ENCAMINHADO PARA ARQUIVO.');
+const classified={...refund,adminCancellationData:{...refund.adminCancellationData!,saleDate:'2023-01-01',calculationDate:'2026-06-30',iptuRevenueItems:[2023,2024,2026].map(year=>({id:'iptu-'+year,year,period:String(year),description:'IPTU',costTypeId:'iptu',amount:100}))}} as ProcessTask;
+const divided=buildCapysFinalizationComment(classified);
+assert.match(divided,/RESPONSABILIDADE DO CLIENTE: IPTU \(2024\)/);
+assert.match(divided,/RESPONSABILIDADE DA EMPRESA: IPTU \(2023\)/);
+assert.match(divided,/RESPONSABILIDADE COMPARTILHADA \(PROPORCIONAL\): IPTU \(2026\)/);
