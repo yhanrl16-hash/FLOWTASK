@@ -1,6 +1,6 @@
 import type {ProcessTask} from '../types';
 import {standardTaskName} from './processIdentity';
-import {companyKey,companyWorkAlias,companyWorkMetadata,findCompanyWorkByLoteamento,type CompanyWork} from '../services/companyWorks';
+import {companyKey,companyWorkAlias,companyWorkMetadata,findCompanyWorkByLoteamento,isCommissionWork,type CompanyWork} from '../services/companyWorks';
 import {canonicalKeyPart,taskZohoProcessKey,zohoProcessKey} from '../services/zohoSyncKey';
 
 /** Preserva a identidade de venda quando existe uma chave explícita de origem. */
@@ -22,6 +22,8 @@ export function companyCorrectionForTask(task:ProcessTask,catalog:readonly Compa
  const enterprise=task.enterprise||'';
  const code=companyKey(enterprise);
  const matches=catalog.filter(row=>code&&[row.workCode,companyWorkAlias(row)].some(value=>companyKey(value)===code));
+ // A obra da comissão não pode ser substituída automaticamente pela SPE do imóvel.
+ if(matches.length===1&&isCommissionWork(matches[0]))return null;
  const row=lot?findCompanyWorkByLoteamento(lot,catalog):
   findCompanyWorkByLoteamento(enterprise,catalog)||
   findCompanyWorkByLoteamento(fields['Loteamento cadastrado']||'',catalog)||

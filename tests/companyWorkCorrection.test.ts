@@ -31,3 +31,6 @@ assert.equal(planCompanyWorkCorrections([other],COMPANY_WORKS).length,0);
 assert.equal(planCompanyWorkCorrections([{...other,taskName:task.taskName}],COMPANY_WORKS)[0].after.taskName,correction.after.taskName);
 assert.equal(planCompanyWorkCorrections([task,other],COMPANY_WORKS)[0].blocked,true);
 console.log('Correção Obra/SPE: prioridade do loteamento, alias, ambiguidade, idempotência e proteção da chave verificadas.');
+
+const commission=COMPANY_WORKS.find(row=>row.workCode==='FINAR')!;
+assert.equal(planCompanyWorkCorrections([{...task,enterprise:'FINAR',companySpe:commission.company,loteamento:'JARDIM DOS IPES I (A3)'}],COMPANY_WORKS).length,0,'A obra de comissão não pode ser substituída pela SPE do imóvel');

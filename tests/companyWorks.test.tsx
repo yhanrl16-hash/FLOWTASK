@@ -3,9 +3,9 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {COMPANY_WORKS,findCompanyWork,companyWorkMetadata,lookupWorkCode} from '../src/services/companyWorks';
 import {CompanyWorkFields,CompanyWorkSelect} from '../src/components/CompanyWorkFields';
-assert.equal(COMPANY_WORKS.length,16);
-assert.equal(new Set(COMPANY_WORKS.map(row=>row.workCode)).size,16);
-assert.equal(new Set(COMPANY_WORKS.map(row=>row.companyCode)).size,16);
+assert.equal(COMPANY_WORKS.length,22);
+assert.equal(new Set(COMPANY_WORKS.map(row=>row.workCode)).size,22);
+assert.equal(new Set(COMPANY_WORKS.map(row=>row.companyCode).filter(Boolean)).size,16);
 for(const row of COMPANY_WORKS){
  assert.match(row.cnpj,/^\d{14}$/);
  assert.equal(findCompanyWork(row.workCode,'workCode'),row);
@@ -54,4 +54,12 @@ const legacy={work:'PG2',company:'PG2',loteamento:'LOTEAMENTO CAMPO BELLO LUZIMA
 assert.ok(correctionButton(legacy));
 assert.doesNotMatch(correctionButton(legacy)!,/disabled=""/);
 assert.match(correctionButton({...legacy,loteamento:'LOTEAMENTO DESCONHECIDO'})!,/disabled=""/);
-console.log('16 empresas/obras, metadados, zeros de CNPJ, seletores vinculados e valores legados: OK');
+console.log('22 empresas/obras, metadados, zeros de CNPJ, seletores vinculados e valores legados: OK');
+
+import {isCommissionWork,resolveCompanyWorkSelection,companyWorkSelectionValue,validateCompanyWorks} from '../src/services/companyWorks';
+const commissionWorks=COMPANY_WORKS.filter(isCommissionWork);
+assert.equal(commissionWorks.length,6);assert.ok(validateCompanyWorks(COMPANY_WORKS));
+assert.equal(findCompanyWork(commissionWorks[0].company,'company'),undefined);
+for(const row of commissionWorks){assert.equal(resolveCompanyWorkSelection(companyWorkSelectionValue(row)),row);assert.equal(companyWorkMetadata(row)['Tipo de venda'],'Comissão');}
+const commissionFields=renderToStaticMarkup(<CompanyWorkFields company={commissionWorks[2].company} work="FINAR" loteamento="JARDIM DOS IPES I (A3)" onCompanyChange={()=>{}} onWorkChange={()=>{}} onLoteamentoChange={()=>{}} onSelect={()=>{}}/>);
+assert.match(commissionFields,/VENDA DE COMISSÃO/);assert.match(commissionFields,/FINAR/);assert.match(commissionFields,/04695914000337/);

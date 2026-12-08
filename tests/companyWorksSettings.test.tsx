@@ -25,7 +25,10 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
  setItem:(key:string,value:string)=>{memory.set(key,value);},
  removeItem:(key:string)=>{memory.delete(key);},
 }});
-assert.equal(getCompanyWorks().length,16);
+assert.equal(getCompanyWorks().length,22);
+memory.set(COMPANY_WORKS_SETTINGS_KEY,JSON.stringify(COMPANY_WORKS.filter(row=>row.companyCode).map(row=>({...row,workName:undefined}))));
+assert.equal(getCompanyWorks().length,22,'Catálogo antigo recebe as seis unidades sem reset');
+assert.equal(getCompanyWorks().filter(row=>row.workCode==='FINAR').length,1);
 assert.deepEqual(getLoteamentoOptions(),[...DEFAULT_LOTEAMENTOS]);
 assert.equal(findCompanyWork('B1','workCode')?.city,'Araporã');
 assert.equal(findCompanyWork('G6','workCode')?.city,'Sorriso');
@@ -83,7 +86,7 @@ assert.throws(()=>saveCompanyWorks(configured.map((row,i)=>i===0?{...row,city:''
 assert.throws(()=>saveCompanyWorks(configured.map((row,i)=>i===0?{...row,uf:'XX0'}:row)),/Confira/);
 assert.equal(findCompanyWork('ITAGY','workCode')?.city,'Gurupi','Configuração anterior preservada após erro');
 memory.set(COMPANY_WORKS_SETTINGS_KEY,'{"invalid":true}');
-assert.equal(getCompanyWorks().length,16,'Armazenamento inválido deve cair no catálogo original sem quebrar o app');
+assert.equal(getCompanyWorks().length,22,'Armazenamento inválido deve cair no catálogo original sem quebrar o app');
 saveCompanyWorks(configured);
 resetCompanyWorks();
 assert.equal(memory.has(COMPANY_WORKS_SETTINGS_KEY),false);

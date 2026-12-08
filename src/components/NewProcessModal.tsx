@@ -13,7 +13,7 @@ import {standardTaskName} from '../utils/processIdentity';
 import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {CompanyWorkFields} from './CompanyWorkFields';
-import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
+import {companyWorkMetadata,getCompanyWorks,findCompanyWork,isCommissionWork,isCommissionCompany} from '../services/companyWorks';
 import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
@@ -294,6 +294,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     if(personState?.ready===false){setFormError('Aguarde a confirmação do diretório de responsáveis.');return;}
     if(!categoryAssignee&&!chosenPerson){setFormError('Selecione um responsável ativo no diretório.');return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
+    const selectedWork=findCompanyWork(enterprise||lookupWork,'workCode');
+    if(isCommissionCompany(companySpe)&&(!selectedWork||!isCommissionWork(selectedWork))){setFormError('Selecione a unidade IPARATYH pelo código de obra antes de salvar a venda de comissão.');return;}
+    const saleClassification=selectedWork?{'Tipo de venda':isCommissionWork(selectedWork)?'Comissão':'SPE'}:{};
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
       customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
     if(companyError){setFormError(companyError);return;}
@@ -319,7 +322,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
-      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'CCI':cci.trim(), 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(saleDate?{'Data da venda':saleDate}:{}) },
+      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, ...saleClassification, 'CCI':cci.trim(), 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(saleDate?{'Data da venda':saleDate}:{}) },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim() || `PROCESSO ${processNumber.trim()}`,
       category,
@@ -485,8 +488,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <div className="ft-compact-lookup-fields grid gap-2">
               <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Nº da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;clearPreviousSheetMatch();setSaleNumber(e.target.value);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <div>
-                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
-                <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={row.loteamento||row.company}/>)}</datalist>
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);const row=findCompanyWork(code,'workCode');if(row&&isCommissionWork(row)&&!lookupConfirmed){setEnterprise(row.workCode);setCompanySpe(row.company);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
+                <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={(row.workName||row.loteamento||row.company)+(isCommissionWork(row)?' — COMISSÃO':'')}/>)}</datalist>
                 
               </div>
               <button type="button" disabled={lookupLoading||!saleNumber.trim()||!lookupWork.trim()} onClick={()=>void handleLookup()} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar'}</button>

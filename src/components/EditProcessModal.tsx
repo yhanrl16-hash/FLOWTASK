@@ -8,7 +8,7 @@ import {standardTaskName} from '../utils/processIdentity';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {CompanyWorkFields} from './CompanyWorkFields';
-import {companyWorkMetadata,lookupWorkCode} from '../services/companyWorks';
+import {companyWorkMetadata,lookupWorkCode,findCompanyWork,isCommissionCompany,isCommissionWork} from '../services/companyWorks';
 import {companyCorrectionConflictsWithSale} from '../utils/companyWorkCorrection';
 import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import { CpfCnpjInput } from './CpfCnpjInput';
@@ -146,6 +146,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       setError('A obra identificada pelo loteamento diverge da chave de venda registrada. Confira a origem da venda antes de alterar a obra.');
       return;
     }
+    const selectedWork=findCompanyWork(enterprise,'workCode');
+    const identityChanged=enterprise!==task.enterprise||companySpe!==task.companySpe;
+    if(identityChanged&&isCommissionCompany(companySpe)&&(!selectedWork||!isCommissionWork(selectedWork))){setError('Selecione a unidade IPARATYH pelo código da obra.');return;}
+    const saleClassification=selectedWork&&(identityChanged||isCommissionCompany(companySpe)===isCommissionWork(selectedWork))?{'Tipo de venda':isCommissionWork(selectedWork)?'Comissão':'SPE'}:{};
     const companyError=invalidNewCompanyWorkLink({enterprise,companySpe,loteamento},task);
     if(companyError){setError(companyError);return;}
     if (loteamentoKey(loteamento) !== loteamentoKey(task.loteamento || '') && !isConfiguredLoteamento(loteamento)) {
@@ -242,7 +246,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
     const updatedTask: ProcessTask = {
       ...task,
-      customFields: {...Object.fromEntries(Object.entries({...task.customFields,...customValues}).filter(([key])=>key.trim().toUpperCase()!=='CCI')),CCI:cci.trim()},
+      customFields: {...Object.fromEntries(Object.entries({...task.customFields,...customValues}).filter(([key])=>key.trim().toUpperCase()!=='CCI')),CCI:cci.trim(),...saleClassification},
       clientBlocks: selectedClientBlocks,
       customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
       taskName: savedTaskName,
