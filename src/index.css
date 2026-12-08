@@ -4705,3 +4705,30 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
   overflow-wrap:anywhere;
  }
 }
+
+/* Identidade semântica da divisão Cliente / Empresa: cores de fundo e texto
+   contrastantes, independentes da cor do exercício e da paleta geral. */
+.flowtask-app .iptu-calculation-sheet [data-revenue-share="client"],
+.iptu-calculation-sheet [data-revenue-share="client"] {
+ --ft-revenue-share-bg:#064e3b;
+ --ft-revenue-share-ink:#d1fae5;
+ --ft-revenue-share-border:#34d399;
+}
+.flowtask-app .iptu-calculation-sheet [data-revenue-share="company"],
+.iptu-calculation-sheet [data-revenue-share="company"] {
+ --ft-revenue-share-bg:#1e3a8a;
+ --ft-revenue-share-ink:#dbeafe;
+ --ft-revenue-share-border:#60a5fa;
+}
+.flowtask-app .iptu-calculation-sheet [data-revenue-share],
+.iptu-calculation-sheet [data-revenue-share] {
+ background:var(--ft-revenue-share-bg)!important;
+ border-color:var(--ft-revenue-share-border)!important;
+ color:var(--ft-revenue-share-ink)!important;
+ -webkit-text-fill-color:var(--ft-revenue-share-ink)!important;
+}
+.flowtask-app .iptu-calculation-sheet [data-revenue-share] :is(span,output,strong),
+.iptu-calculation-sheet [data-revenue-share] :is(span,output,strong) {
+ color:var(--ft-revenue-share-ink)!important;
+ -webkit-text-fill-color:var(--ft-revenue-share-ink)!important;
+}

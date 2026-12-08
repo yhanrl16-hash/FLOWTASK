@@ -33,7 +33,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
   {calculation&&!calculation.responsibilityConfirmed&&<p role="status" className="text-xs font-semibold text-amber-600">Informe datas válidas de venda e cálculo para confirmar a divisão Cliente/Empresa.</p>}
   <div className="max-h-96 overflow-auto rounded border border-slate-300">
    <table className="w-full min-w-[960px] border-collapse bg-white text-xs">
-    <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)<span className="block text-[10px] font-normal">Total informado</span><span className="mt-1 grid grid-cols-2 gap-1 text-[10px]"><span>Cliente</span><span>Empresa</span></span></th>)}</tr></thead>
+    <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)<span className="block text-[10px] font-normal">Total informado</span><span className="mt-1 grid grid-cols-2 gap-1 text-[10px]"><span className="rounded border px-1 py-0.5" data-revenue-share="client">Cliente</span><span className="rounded border px-1 py-0.5" data-revenue-share="company">Empresa</span></span></th>)}</tr></thead>
     <tbody>{years.map(year=>{
      const responsibility=!normalizeSaleDate(saleDate)?'unknown':isOutsideClientResponsibility({year},saleDate)?'outside':'client';
      return <tr key={year} className="ft-revenue-responsibility-row" data-responsibility={responsibility} data-calculation-year={year===currentYear?'true':undefined}>
@@ -54,8 +54,8 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
          if(Number.isFinite(value)&&value>=0)onChange?.(updateMunicipalRevenue(items,year,kind,value,currentYear,annualBase,item?.id));
         }} className="w-full min-w-0 rounded border border-transparent bg-transparent p-1.5 text-right text-xs text-slate-900 hover:border-slate-400 focus:border-blue-500 focus:bg-white"/></QuickSumInput>
         <div className="mt-1 grid grid-cols-2 gap-1 text-[10px] tabular-nums">
-         <div className="min-w-0 rounded border border-emerald-500/50 p-1 text-center" data-revenue-share="client"><span className="block font-semibold">Cliente</span><output aria-label={amountLabel+' — Cliente'} className="block font-bold">{confirmed&&split?formatBRL(split.clientAmount):'—'}</output></div>
-         <div className="min-w-0 rounded border border-sky-500/50 p-1 text-center" data-revenue-share="company"><span className="block font-semibold">Empresa</span><output aria-label={amountLabel+' — Empresa'} className="block font-bold">{confirmed&&split?formatBRL(split.companyAmount):'—'}</output></div>
+         <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="client"><span className="block font-semibold">Cliente</span><output aria-label={amountLabel+' — Cliente'} className="block font-bold">{confirmed&&split?formatBRL(split.clientAmount):'—'}</output></div>
+         <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="company"><span className="block font-semibold">Empresa</span><output aria-label={amountLabel+' — Empresa'} className="block font-bold">{confirmed&&split?formatBRL(split.companyAmount):'—'}</output></div>
         </div>
        </div>})}
       </td>;
