@@ -6,6 +6,9 @@ import {distratoRetentionBase,fixedEntryAmount,retentionSubtotal,resolveRetentio
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {reconcileCalculatedDistrato} from './canonicalDistratoAllocation';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
+import {processPaymentSources} from './processPaymentSources';
+import {paymentBudget} from './paymentBudget';
+import {paymentDisplayTotals,operationalPaymentStatus,paymentRowState} from './paymentEntries';
 import type {OfficialFormula} from '../services/officialFormulaSettings';
 import type {SystemCalcSettings} from '../components/RulesAndCalcConfigView';
 
@@ -113,7 +116,7 @@ const configLines=(config:ProcessDiagnosticConfigurationSnapshot|undefined,id:Pr
  * pendências: apropriadas para anexar a um issue ou enviar ao editor de código.
  */
 export function buildProcessTabSections(
- task:ProcessTask,stages:readonly Stage[]=[],config?:ProcessDiagnosticConfigurationSnapshot
+ task:ProcessTask,stages:readonly Stage[]=[],config?:ProcessDiagnosticConfigurationSnapshot,observedAt=new Date()
 ):DiagnosticSection[]{
  const summary=buildFinancialSummary(task);
  const fiscal=administrativeChargeSummary(task.adminCancellationData||{});
@@ -123,6 +126,10 @@ export function buildProcessTabSections(
  const admin=task.adminCancellationData;
  const alloc=resolvePaymentAllocations(task);
  const entries=task.paymentEntries||[];
+ const paymentSources=processPaymentSources(task);
+ const budget=paymentBudget(paymentSources,entries);
+ const operational=paymentDisplayTotals(entries,observedAt,task.category);
+ const linkedSource=(sourceId:string|undefined)=>sourceId?paymentSources.findIndex(s=>s.id===sourceId)+1:null;
  const invalidEntries=entries.filter(entry=>!Number.isSafeInteger(entry.amountCents)||entry.amountCents<0);
  const activeStage=stages.find(s=>s.id===task.currentStageId);
  const stageChecks=[
@@ -231,6 +238,11 @@ export function buildProcessTabSections(
  ],checks:[task.approvalForwardedAt?checked('Existe data/hora explícita de encaminhamento.'):absent('Sem data/hora de encaminhamento registrada')]},
  {id:'pagamento' as const,rows:[
   'Registro legado de pagamento: '+(task.payment?'SIM':'NÃO'),
+  'Instante de recálculo: '+observedAt.toISOString(),
+  'Funções de origem: processPaymentSources, paymentBudget, paymentDisplayTotals e paymentRowState. Valores em centavos.',
+  'Totais recalculados: '+JSON.stringify({...budget,...operational}),
+  'A baixa operacional por data não comprova quitação efetiva; excedente é indicador de conferência, não teto de lançamento.',
+  ...paymentSources.map((source,index)=>{const linked=entries.map((entry,i)=>({entry,i})).filter(({entry})=>entry.sourceId===source.id);const allocated=linked.filter(({entry})=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0).reduce((n,{entry})=>n+entry.amountCents,0);return 'Origem #'+(index+1)+': '+JSON.stringify({parcel:source.parcel,amountCents:source.amountCents,dueDate:pickDate(source.dueDate),referencePresent:!!source.processNumber,linkedRows:linked.map(({i})=>i+1),allocatedCents:allocated,balanceCents:source.amountCents-allocated});}),
   field('ProcessTask.paymentEntries.length',entries.length),
   ...entries.flatMap((entry,index)=>{
    const path='paymentEntries['+index+']';
@@ -242,6 +254,9 @@ export function buildProcessTabSections(
     path+'.paidDate = '+pickDate(entry.paidDate),
     path+'.updatedAt = '+pickDate(entry.updatedAt),
     field(path+'.sourceId presente',Boolean(entry.sourceId)),
+    field(path+'.origem ordinal (0 = não localizada)',linkedSource(entry.sourceId)),
+    field(path+'.situação visual recalculada',operationalPaymentStatus(entry,observedAt,task.category)),
+    field(path+'.cor semântica recalculada',paymentRowState(entry,observedAt,task.category)),
     field(path+'.processNumber presente',Boolean(entry.processNumber)),
     field(path+'.proof presente',Boolean(entry.proof)),
     field(path+'.notes presente',Boolean(entry.notes)),
@@ -299,9 +314,9 @@ export function buildProcessTabSections(
 }
 export function renderProcessTabDiagnostics(
  task:ProcessTask,stages:readonly Stage[]=[],
- config?:ProcessDiagnosticConfigurationSnapshot,selectedTab?:ProcessDiagnosticTabId
+ config?:ProcessDiagnosticConfigurationSnapshot,selectedTab?:ProcessDiagnosticTabId,observedAt=new Date()
 ):string{
- const sections=buildProcessTabSections(task,stages,config)
+ const sections=buildProcessTabSections(task,stages,config,observedAt)
   .filter(s=>!selectedTab||selectedTab===s.id);
  return sections.flatMap((section,index)=>[
   '========== '+(index+1)+'. ABA: '+section.label+' ['+section.id+'] ==========',
