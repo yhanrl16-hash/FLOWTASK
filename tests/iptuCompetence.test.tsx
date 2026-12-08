@@ -47,8 +47,9 @@ assert.doesNotMatch(withOtherYear,/Valor correspondente à empresa/);
 console.log('IPTU: comparação visual removida; cálculo histórico, divisor, venda, centavos e financeiro preservados OK.');
 
 const integralYear=renderToStaticMarkup(<IptuPeriodFields {...props} date="2025-08-05" annualBase={0} saleDate="2023-01-11" onItems={()=>{}} items={[{id:'saved-integral',costTypeId:'iptu',description:'IPTU',period:'2025',year:2025,amount:529.42,calculationMode:'integral',useCalculationDate:false}]}/>);
-assert.match(integralYear,/IPTU \+ lixo — valor aplicado/);
-assert.match(integralYear,/Há lançamento\(s\) do exercício em modo integral/);
-assert.doesNotMatch(integralYear,/IPTU \+ lixo proporcional/);
+assert.match(integralYear,/IPTU \+ lixo proporcional/);
+assert.match(integralYear,/319,12/);
+assert.match(integralYear,/351,03/);
+assert.doesNotMatch(integralYear,/Há lançamento\(s\) do exercício em modo integral/);
 const toggleMarkup=integralYear.match(/<input[^>]*aria-label="Usar data de cálculo IPTU 1"[^>]*>/)?.[0];
 assert.ok(toggleMarkup);assert.doesNotMatch(toggleMarkup,/disabled=""/,'IPTU anual salvo como integral pode ser alterado explicitamente');

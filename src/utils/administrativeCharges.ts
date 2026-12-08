@@ -17,6 +17,13 @@ export function normalizeIptuCalculationDay(input:string):string{
  const day=date.slice(0,10);
  return utcDate(day)!==null?day:'';
 }
+/** Linhas anuais tipadas da matriz municipal usam automaticamente a competência
+ * do exercício de cálculo. Flags integrais antigas não desativam essa regra.
+ * Uma exceção integral explícita distingue valores já proporcionados. */
+export function isAutomaticAnnualMunicipalRevenue(item:AnnualRevenue):boolean{
+ const type=(item.costTypeId||'').trim().toLowerCase();
+ return ['iptu','iptu-base','lixo','taxa-lixo','waste','waste-fee','cip','iluminacao-publica','contribuicao-iluminacao'].includes(type);
+}
 export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _legacyStartDate = '', items: AnnualRevenue[] = [], divisor = 360, saleDate = '') {
   const calculationDay=normalizeIptuCalculationDay(date);
   const end = utcDate(calculationDay);
@@ -34,7 +41,8 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const fractionOfYear = valid ? daysInLastYear / calculationYearDays : 0;
   const itemResults = items.map(item => {
     const itemYear = item.year ?? (normalizeSaleDate(saleDate)?revenueYear(item):undefined) ?? year;
-    const integral = item.useCalculationDate !== true || item.calculationMode === 'integral';
+    const automaticAnnual = valid && itemYear === year && isAutomaticAnnualMunicipalRevenue(item);
+    const integral = item.annualCalculationOverride==='integral' || (automaticAnnual ? false : item.useCalculationDate !== true || item.calculationMode === 'integral');
     const isProportional = !integral && itemYear === year;
     const future = !integral && itemYear > year;
     const outsideClientResponsibility = item.costTypeId==='iptu-cost' ? false : isOutsideClientResponsibility({...item,year:itemYear},saleDate);

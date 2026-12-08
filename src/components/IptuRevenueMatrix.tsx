@@ -20,7 +20,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onCh
  const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900).sort((a,b)=>b-a);
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
   <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo, CIP e honorários</h5>
-  <p className="text-xs text-slate-600">O exercício atual permite proporcional por dias para IPTU, lixo e CIP; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
+  <p className="text-xs text-slate-600">O exercício da data de cálculo aplica automaticamente o proporcional por dias para IPTU, lixo e CIP anuais; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="text-xs text-slate-700">Outro exercício (se necessário)
     <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" value={yearDraft} onChange={e=>setYearDraft(e.target.value)} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
