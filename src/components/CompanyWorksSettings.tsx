@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {getCompanyWorks,saveCompanyWorks,resetCompanyWorks,companyKey} from '../services/companyWorks';
+import {getCompanyWorks,saveCompanyWorks,resetCompanyWorks,companyKey,isCommissionWork} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 import {MUNICIPAL_PREFEITURAS} from '../utils/municipalTransferFee';
 
@@ -51,7 +51,7 @@ export function CompanyWorksSettings({isAdmin}:{isAdmin:boolean}){
      <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" className="text-left text-sm font-bold text-indigo-800" aria-expanded={expanded===String(row.index)}
        onClick={()=>setExpanded(current=>current===String(row.index)?null:String(row.index))}>
-       {row.loteamento||'Novo empreendimento'} · {row.city||'Município não informado'} / {row.uf||'UF'} · {row.workCode||'sem código'}
+       {row.workName||row.loteamento||'Novo empreendimento'} · {row.city||'Município não informado'} / {row.uf||'UF'} · {row.officialWorkCode||row.workCode||'sem código'}{isCommissionWork(row)?' · VENDA DE COMISSÃO':''}
       </button>
       <button type="button" className="rounded border border-rose-300 px-2 py-1 text-xs font-bold text-rose-800"
        onClick={()=>{setRows(previous=>previous.filter((_,i)=>i!==row.index));setNotice('Empreendimento removido da edição. Salve para confirmar.');setExpanded(null);}}>
@@ -61,6 +61,9 @@ export function CompanyWorksSettings({isAdmin}:{isAdmin:boolean}){
      {expanded===String(row.index)&&<div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-xs font-semibold text-slate-800">Nome oficial do loteamento
        <input aria-label={'Nome do loteamento '+row.index} value={row.loteamento||''} onChange={e=>patch(row.index,'loteamento',e.target.value)} placeholder="LAGUNA II (ITAGY)" className={field}/>
+      </label>
+      <label className="text-xs font-semibold text-slate-800">Descrição oficial da obra
+       <input value={row.workName||''} onChange={e=>patch(row.index,'workName',e.target.value)} className={field}/>
       </label>
       <label className="text-xs font-semibold text-slate-800">Código da obra *
        <input aria-label={'Código da obra '+row.index} value={row.workCode} onChange={e=>patch(row.index,'workCode',e.target.value)} placeholder="ITAGY" className={field}/>
@@ -77,7 +80,7 @@ export function CompanyWorksSettings({isAdmin}:{isAdmin:boolean}){
        <input aria-label={'Empresa SPE '+row.index} value={row.company}
         onChange={e=>patch(row.index,'company',e.target.value)} className={field}/>
       </label>
-      <label className="text-xs font-semibold text-slate-800">Código da empresa *
+      <label className="text-xs font-semibold text-slate-800">Código da empresa {isCommissionWork(row)?'(não informado no cadastro de referência)':'*'}
        <input aria-label={'Código da empresa '+row.index} value={row.companyCode}
         onChange={e=>patch(row.index,'companyCode',e.target.value)} className={field}/>
       </label>
