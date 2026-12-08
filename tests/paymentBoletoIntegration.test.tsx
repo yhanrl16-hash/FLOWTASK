@@ -94,7 +94,12 @@ assert.ok(html.includes('ft-payment-comment-preview'),'As prévias usam estilos 
 const css=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
 assert.match(css,/\.ft-payment-desk\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
 assert.match(css,/\.ft-payment-parameter-groups\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,260px\),1fr\)\)/);
-assert.match(css,/\.ft-payment-results-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/\.ft-payment-results-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+assert.match(css,/\.ft-payment-results-grid\{[^}]*align-items:stretch/);
+assert.match(css,/\.ft-comment-center \.ft-payment-results-grid\{align-items:stretch\}/);
+assert.match(css,/@container payment-results \(max-width:840px\)\{[^}]*repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/@container payment-results \(max-width:520px\)\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+assert.deepEqual([...html.matchAll(/data-preview-kind="([^"]+)"/g)].map(m=>m[1]),['publico','aPagar','pago','arquivo','boleto','tributos'],'Seis resultados em ordem de leitura: três por linha em área ampla.');
 assert.match(css,/\.ft-payment-pane-content\{[^}]*max-height:none;overflow:visible/);
 assert.match(css,/\.ft-payment-results-grid\{[^}]*grid-auto-rows:minmax\(150px,auto\)/);
 assert.doesNotMatch(css,/\.ft-payment-results-grid\{[^}]*contain:size/);
