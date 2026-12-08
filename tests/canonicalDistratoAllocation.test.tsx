@@ -235,3 +235,21 @@ assert.equal(savedUau.adminCancellationData?.provisionedRefundAmount,11390.07);
 assert.equal(savedUau.adminCancellationData?.iptuPendingAmount,343.09);
 assert.deepEqual(savedUau.paymentEntries,staleUau.paymentEntries);
 assert.equal(JSON.stringify(staleUau),staleUauBefore);
+
+// Retenção explicitamente zero: preservar o valor a restituir, sem alocar IPTU/custas.
+for(const category of ['Distrato Unilateral','Distrato Bilateral'] as const){
+ const zeroData={...d,retentionPercentage:0,calculatedRetentionAmount:0,totalToReceive:1960};
+ const zeroTask={...task,category,distratoData:zeroData};
+ assert.equal(calculateDistratoTotals(zeroData).totalToReceive,2400);
+ assert.deepEqual(canonicalDistratoAllocation(zeroTask),{base:2400,iptu:0,costs:0,provisioned:2400});
+ const result=getAdministrativeRefund(zeroTask);
+ assert.equal(result.deductionsTotal,0);assert.equal(result.automaticCharges,0);assert.equal(result.finalAmount,2400);
+ assert.equal(result.accountingBalance,2400);
+ assert.equal(buildFinancialSummary(zeroTask).provisioned,2400);
+ assert.ok(buildFinancialSummary(zeroTask).revenueGroups.every(g=>g.deducted===0));
+ const saved=synchronizeDistratoToAdministrative(zeroTask,zeroData as NonNullable<ProcessTask['distratoData']>);
+ assert.equal(saved.distratoData?.totalToReceive,2400);
+ assert.equal(saved.distratoData?.outstandingIptuAmount,260.45,'Preserva o débito de origem');
+ assert.equal(saved.paymentAllocations?.iptu?.amount,0);
+}
+assert.notEqual(calculateDistratoTotals({...d,retentionPercentage:0,retentionEntries:[{id:'fixed',label:'ATO',mode:'fixed',fixedAmount:10,percentage:0}]}).calculatedRetentionAmount,0);

@@ -1,4 +1,4 @@
-import {calculateDistratoTotals} from './processCalculations';
+import {calculateDistratoTotals,hasExplicitZeroRetention} from './processCalculations';
 import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
 import type {ProcessTask,DistratoScreenData,AdministrativeCancellationData} from '../types';
 import {administrativeChargeSummary,administrativeCostItems,additionalRevenueTotal} from './administrativeCharges';
@@ -70,6 +70,7 @@ export function reconcileCalculatedDistrato(source:LinkedChargesSource&{distrato
   const paid=cents(d.totalPaidAmount!),retained=cents(d.calculatedRetentionAmount!),iptu=cents(d.outstandingIptuAmount!),costs=cents(d.outstandingSaleCostsAmount!);
   if(paid!==cents(totals.totalPaidAmount))return undefined;
   const oldBase=paid-retained,oldNet=Math.max(0,oldBase-iptu-costs);
+  if(hasExplicitZeroRetention(d,totals.calculatedRetentionAmount)&&retained===0)return {...d,...totals};
   if(cents(d.totalToReceive!)!==oldNet&&!(cents(d.totalToReceive!)===oldBase&&(d.outstandingDebtAmount===undefined||cents(d.outstandingDebtAmount)===iptu+costs)))return undefined;
   const fixed=fixedEntryAmount(d.retentionEntries),pct=totalRetentionPercent(d.retentionPercentage!,d.retentionEntries);
   const oldOriginalRetention=Math.round(distratoRetentionBase(d,totals.totalPaidAmount)*pct+1e-8)+cents(fixed)+cents(distratoFruition(d));
@@ -100,7 +101,15 @@ export function canonicalDistratoAllocation(
  source:LinkedChargesSource&{distratoData?:Partial<DistratoScreenData>}
 ):CanonicalDistratoAllocation|undefined{
  if(source.category!=='Distrato Unilateral'&&source.category!=='Distrato Bilateral')return undefined;
- const d=reconcileCalculatedDistrato(source)??source.distratoData;
+ const original=source.distratoData;
+ // A restituição integral tem precedência sobre IPTU, custas e alocações antigas.
+ // Sem base conhecida, não inventar valor nem tratar retenção ausente como zero.
+ if(original&&hasExplicitZeroRetention(original)){
+  const amount=finiteNonnegative(original.totalPaidAmount)&&original.totalPaidAmount>0?original.totalPaidAmount:
+   finiteNonnegative(original.totalToReceive)?original.totalToReceive:undefined;
+  if(amount!==undefined){const base=cents(amount)/100;return {base,iptu:0,costs:0,provisioned:base};}
+ }
+ const d=reconcileCalculatedDistrato(source)??original;
  if(!d||![d.totalPaidAmount,d.calculatedRetentionAmount,
   d.outstandingIptuAmount,d.outstandingSaleCostsAmount,d.totalToReceive]
   .every(finiteNonnegative))return undefined;
@@ -188,5 +197,5 @@ export function synchronizeDistratoToAdministrative(
  // Espelho anterior da Manutenção não pode sobrepor um Distrato alterado.
  if(admin.maintenanceFinancialAllocation)delete admin.maintenanceFinancialAllocation;
  const planned=alignPaymentsWithDistrato(resolvePaymentAllocations(task),split);
- return {...updated,distratoData:{...distratoData,totalToReceive:split.provisioned,outstandingDebtAmount:(cents(distratoData.outstandingIptuAmount)+cents(distratoData.outstandingSaleCostsAmount))/100,balanceDueAmount:Math.max(0,cents(distratoData.calculatedRetentionAmount)+cents(distratoData.outstandingIptuAmount)+cents(distratoData.outstandingSaleCostsAmount)-cents(distratoData.totalPaidAmount))/100},adminCancellationData:admin,paymentAllocations:planned};
+ return {...updated,distratoData:{...distratoData,totalToReceive:split.provisioned,outstandingDebtAmount:hasExplicitZeroRetention(distratoData)?0:(cents(distratoData.outstandingIptuAmount)+cents(distratoData.outstandingSaleCostsAmount))/100,balanceDueAmount:hasExplicitZeroRetention(distratoData)?0:Math.max(0,cents(distratoData.calculatedRetentionAmount)+cents(distratoData.outstandingIptuAmount)+cents(distratoData.outstandingSaleCostsAmount)-cents(distratoData.totalPaidAmount))/100},adminCancellationData:admin,paymentAllocations:planned};
 }

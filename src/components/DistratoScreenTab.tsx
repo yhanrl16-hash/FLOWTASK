@@ -22,7 +22,7 @@ import {
   Save,
 } from 'lucide-react';
 import { DistratoScreenData, ProcessTask } from '../types';
-import { calculateDistratoTotals, calculateRetentionForTarget, formatBRL } from '../utils/processCalculations';
+import { calculateDistratoTotals, calculateRetentionForTarget, formatBRL, hasExplicitZeroRetention } from '../utils/processCalculations';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
 import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention,distratoRetentionBase,contractualRetentionAmount,validateBilateralRetention,resolveRetentionCalculationMode} from '../utils/retentionBreakdown';
@@ -135,6 +135,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     outstandingSaleCostsAmount: outstandingSaleCosts,
   };
   const totals=calculateDistratoTotals(calculationData);
+  const noRetention=hasExplicitZeroRetention(calculationData,totals.calculatedRetentionAmount);
   // Saldo contábil assinado para exibição; a restituição efetiva permanece não negativa.
   const signedBalance=Math.round((totals.totalToReceive-totals.balanceDueAmount)*100)/100;
   const adminSuggestion=adminRetentionSuggestion(task.category,calculationData);
@@ -302,7 +303,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(signedBalance,'saldo líquido do distrato','net')}
           </div>
           <p className="text-xs text-emerald-700/80 mt-1">
-            {signedBalance<0?'Saldo contábil negativo — não há valor a restituir ao cliente.':'Valor líquido final disponível para devolução ao cliente'}
+            {signedBalance<0?'Saldo contábil negativo — não há valor a restituir ao cliente.':noRetention?'Restituição integral — sem retenção e sem descontos':'Valor líquido final disponível para devolução ao cliente'}
           </p>
         </div>
       </div>
@@ -366,7 +367,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
           <div id={'distrato-balance-'+task.id} tabIndex={-1} className="scroll-mt-24">
-            {(!contractBase||contractAmount>0)?<DistratoPaidDistributionChart totals={totals} iptu={outstandingIptu} costs={outstandingSaleCosts} onNavigate={openAmountOrigin} fruition={bilateral?fruitionAmount:undefined} />:<p role="status" className="text-xs font-semibold text-amber-500">Informe o valor do contrato para visualizar a distribuição bilateral.</p>}
+            {(!contractBase||contractAmount>0)?<DistratoPaidDistributionChart totals={totals} iptu={noRetention?0:outstandingIptu} costs={noRetention?0:outstandingSaleCosts} onNavigate={openAmountOrigin} fruition={bilateral?fruitionAmount:undefined} />:<p role="status" className="text-xs font-semibold text-amber-500">Informe o valor do contrato para visualizar a distribuição bilateral.</p>}
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">

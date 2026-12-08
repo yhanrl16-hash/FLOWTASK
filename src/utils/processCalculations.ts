@@ -135,6 +135,17 @@ export function validateInspectionPhotoDate(
  * Retenção = Valor Pago * (X / 100)
  * Total a Receber / Restituir = Valor Pago - Retenção
  */
+/** Zero explícito, não ausência de dados. Inclui retenções fixas, adicionais e fruição. */
+export function hasExplicitZeroRetention(data:Partial<DistratoScreenData>,effectiveRetention?:number):boolean{
+ const fixed=data.retentionMode==='fixed';
+ const declared=fixed?data.fixedRetentionAmount===0:data.retentionPercentage===0;
+ if(!declared&&data.calculatedRetentionAmount!==0)return false;
+ if(fixed&&data.fixedRetentionAmount!==0)return false;
+ if(!fixed&&(!Number.isFinite(totalRetentionPercent(data.retentionPercentage??0,data.retentionEntries))||totalRetentionPercent(data.retentionPercentage??0,data.retentionEntries)!==0||fixedEntryAmount(data.retentionEntries)!==0))return false;
+ if(distratoFruition(data)!==0)return false;
+ const effective=effectiveRetention??data.calculatedRetentionAmount;
+ return effective===undefined?declared:Number.isFinite(effective)&&Math.round(effective*100)===0;
+}
 export function calculateDistratoTotals(
   data: Partial<DistratoScreenData>
 ): {
@@ -165,8 +176,10 @@ export function calculateDistratoTotals(
   const retentionVal=data.bilateralRetention?Math.round((contractualRetention+distratoFruition(data))*100)/100:contractualRetention;
   const iptu = Math.max(0, Number(data.outstandingIptuAmount) || 0);
   const saleCosts = Math.max(0, Number(data.outstandingSaleCostsAmount) || 0);
-  const outstandingDebtAmount = evaluateOfficialFormula('debt', { iptu, saleCosts }) ?? 0;
-  const balance = evaluateOfficialFormula('balance', { totalPaid, retention: retentionVal, debt: outstandingDebtAmount }) ?? 0;
+  const noRetention=hasExplicitZeroRetention(data,retentionVal);
+  // Sem retenção, os débitos são informativos: não diminuem a restituição.
+  const outstandingDebtAmount = noRetention?0:evaluateOfficialFormula('debt', { iptu, saleCosts }) ?? 0;
+  const balance = noRetention?totalPaid:evaluateOfficialFormula('balance', { totalPaid, retention: retentionVal, debt: outstandingDebtAmount }) ?? 0;
   const toReceive = Math.max(0, balance);
   const balanceDueAmount = Math.max(0, -balance);
 
@@ -194,7 +207,7 @@ export function calculateRetentionForTarget(
   const additional=totalRetentionPercent(0,data.retentionEntries);
   const percentageBase=resolveRetentionCalculationMode(data)==='subtotal'?retentionSubtotal(retentionBase,data.retentionEntries):retentionBase;
   if(percentageBase<=0)return null;
-  const totalPercentage=(cents(totals.totalPaidAmount)-cents(totals.outstandingDebtAmount)-cents(fixedEntryAmount(data.retentionEntries))-cents(distratoFruition(data))-wanted)/cents(percentageBase)*100;
+  const totalPercentage=(cents(totals.totalPaidAmount)-cents(evaluateOfficialFormula('debt',{iptu:Math.max(0,Number(data.outstandingIptuAmount)||0),saleCosts:Math.max(0,Number(data.outstandingSaleCostsAmount)||0)})??0)-cents(fixedEntryAmount(data.retentionEntries))-cents(distratoFruition(data))-wanted)/cents(percentageBase)*100;
   const percentage=Math.max(0,totalPercentage-additional);
   if(!Number.isFinite(totalRetentionPercent(percentage,data.retentionEntries)))return null;
   const result=calculateDistratoTotals({...data,retentionPercentage:percentage});
