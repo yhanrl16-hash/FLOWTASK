@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const ops=readFileSync('src/components/OperationsCenter.tsx','utf8'),dash=readFileSync('src/components/DashboardView.tsx','utf8'),app=readFileSync('src/App.tsx','utf8');
+const ops=readFileSync('src/components/OperationsCenter.tsx','utf8'),app=readFileSync('src/App.tsx','utf8');
+// The user explicitly replaced the previously integrated long page with a unique compact overview.
 assert.equal((ops.match(/<DashboardView\b/g)||[]).length,1);
-assert.match(ops,/section="integrated"/);
-assert.doesNotMatch(ops,/selected===['"](?:overview|flow|deadlines|productivity|analytics|risk|reports|automation)['"]&&/);
-assert.match(ops,/scrollIntoView/);
-for(const id of ['overview','risk','reports','automation'])assert.ok(ops.includes('id="ops-section-'+id+'"'));
-for(const id of ['flow','deadlines','productivity','analytics'])assert.ok(dash.includes('id="ops-section-'+id+'"'));
+assert.doesNotMatch(ops,/section="integrated"/);
+assert.ok(ops.includes("tab==='overview'&&<div")&&ops.includes("tab!=='overview'&&<section"));
+for(const id of ['ops-base','ops-entries','ops-workflow','ops-gauge','ops-attention','ops-analytics','ops-finance'])assert.equal(ops.split('data-dashboard-window="'+id+'"').length-1,1,id);
+for(const id of ['ops-stage-volume','ops-priority'])assert.ok(!ops.includes('data-dashboard-window="'+id+'"'));
 assert.ok(ops.includes("renderIntelligence('risk',tasks)")&&ops.includes("renderIntelligence('analytics',scope)")&&ops.includes("renderIntelligence('rules',tasks)"));
-assert.match(ops,/dataReady&&clockReady\?<DashboardView/);
 assert.equal((app.match(/<ReportsView\b/g)||[]).length,1);
 assert.match(app,/reports=\{<ReportsView/);
 assert.match(app,/onBulkStageAdvance=\{authorizeProcessAction\(currentUser,'approve'\)/);
 assert.ok(app.includes("if(view==='reports')"));
 assert.doesNotMatch(app,/reportsVisited/);
-console.log('Visão geral integral: conteúdo, atalhos, filtros e fontes existentes.');
+console.log('FlowCommand: seven unique windows, existing detailed modules and authorizations preserved.');
