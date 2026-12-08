@@ -99,10 +99,25 @@ assert.equal(await mod.exports.standardizeExistingProcesses(actor),0);
 const rules=readFileSync('firestore.rules','utf8');assert.match(rules,/match \/flowtaskProcessSequences\/\{yearId\}/);assert.match(rules,/lastNumber>=resource.data.lastNumber/);assert.match(rules,/allow delete: if false/);
 console.log('Identificação: título único manual/CSV, sequência por ano, concorrência, exclusão sem reutilizar, falha atômica, histórico, releitura, idempotência e regras OK.');
 
-import {initialRegistrationStage,ProcessCreationError,describeProcessCreationFailure} from '../src/utils/processRegistration';
-const registrationStages=[{id:'final',name:'Finalizado',order:0,isFinal:true},{id:'other',name:'Montagem',order:1},{id:'initial',name:'Cadastro',order:2,isInitial:true}] as import('../src/types').Stage[];
-assert.equal(initialRegistrationStage(registrationStages)?.id,'initial');
-assert.equal(initialRegistrationStage([registrationStages[0]]),undefined);
+import {initialRegistrationStage,registrationStages,resolveRegistrationStage,canRegisterCompletedManually,ProcessCreationError,describeProcessCreationFailure} from '../src/utils/processRegistration';
+const registrationStageFixtures=[{id:'final',name:'Finalizado',order:0,isFinal:true},{id:'other',name:'Montagem',order:1},{id:'initial',name:'Cadastro',order:2,isInitial:true}] as import('../src/types').Stage[];
+assert.equal(initialRegistrationStage(registrationStageFixtures)?.id,'initial');
+assert.equal(initialRegistrationStage([registrationStageFixtures[0]]),undefined);
 const denied=Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});
 assert.match(describeProcessCreationFailure(new ProcessCreationError('reserva da sequência',denied)),/PERMISSION_DENIED/);
 assert.match(describeProcessCreationFailure(new Error('Finalização bloqueada: Corrigir dados financeiros de origem')),/Finalização bloqueada/);
+
+// Rascunhos antigos não podem encaminhar novos cadastros para finalização.
+assert.equal(resolveRegistrationStage(registrationStageFixtures,'final')?.id,'initial');
+assert.equal(resolveRegistrationStage(registrationStageFixtures,'missing')?.id,'initial');
+assert.equal(resolveRegistrationStage(registrationStageFixtures,'other')?.id,'other');
+assert.equal(registrationStageFixtures[0].id,'final');
+assert.equal(canRegisterCompletedManually('Distrato Unilateral'),false);
+assert.equal(canRegisterCompletedManually('Distrato Bilateral'),true);
+assert.equal(canRegisterCompletedManually('Acordo Jurídico'),true);
+assert.deepEqual(registrationStages(registrationStageFixtures).map(s=>s.id),['other','initial']);
+const registrationUi=readFileSync('src/components/NewProcessModal.tsx','utf8');
+assert.match(registrationUi,/const registerCompleted=completionAllowed&&completionRequested/);
+assert.doesNotMatch(registrationUi,/useSessionDraftState\(currentUser.id,draftScope,'registerCompleted'/);
+assert.match(registrationUi,/currentStageId: stageObj.id/);
+assert.match(registrationUi,/stageId: stageObj.id/);

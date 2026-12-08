@@ -1,4 +1,4 @@
-import {initialRegistrationStage,describeProcessCreationFailure} from '../utils/processRegistration';
+import {initialRegistrationStage,registrationStages,resolveRegistrationStage,canRegisterCompletedManually,describeProcessCreationFailure} from '../utils/processRegistration';
 import './newProcessCompact.css';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {addWorkingMs} from '../utils/slaWorkSchedule';
@@ -126,7 +126,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');setCsvSource(null);}
   };
   const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');let committed:ProcessTask;try{committed=await onCreateTask(process);}catch(error){throw Error('Cadastro interrompido após '+done+' registro(s) confirmado(s). '+describeProcessCreationFailure(error));}created.push(committed);done++;}return done;}finally{setCsvImporting(false);}};
-  const [registerCompleted,setRegisterCompleted]=useSessionDraftState(currentUser.id,draftScope,'registerCompleted',false);
+  // Concluir é uma intenção explícita da abertura atual, nunca restaurada de rascunho antigo.
+  const [completionRequested,setRegisterCompleted]=useState(false);
+  const completionAllowed=canRegisterCompletedManually(category);
+  const registerCompleted=completionAllowed&&completionRequested;
+  useEffect(()=>{if(!completionAllowed)setRegisterCompleted(false);},[completionAllowed]);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [selectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',[]);
 
@@ -167,10 +171,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     ''
   );
   const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',initialRegistrationStage(stages)?.id||'');
+  const eligibleRegistrationStages=registrationStages(stages);
+  const resolvedRegistrationStage=resolveRegistrationStage(stages,currentStageId);
   useEffect(()=>{
-    const fallback=initialRegistrationStage(stages);
-    if(fallback&&!stages.some(stage=>stage.id===currentStageId))setCurrentStageId(fallback.id);
-  },[stages,currentStageId,setCurrentStageId]);
+    if(resolvedRegistrationStage&&resolvedRegistrationStage.id!==currentStageId)setCurrentStageId(resolvedRegistrationStage.id);
+  },[resolvedRegistrationStage,currentStageId,setCurrentStageId]);
   const [description] = useSessionDraftState(currentUser.id,draftScope,'description','');
   const [notes] = useSessionDraftState(currentUser.id,draftScope,'notes','');
 
@@ -308,8 +313,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
     const nowIso = new Date().toISOString();
     const deadline48hIso = addWorkingMs(new Date(nowIso),48*60*60*1000).toISOString();
-    const stageObj = stages.find((s) => s.id === currentStageId);
-    if(!stageObj){setFormError('Selecione uma etapa inicial existente no catálogo.');return;}
+    const stageObj = resolveRegistrationStage(stages,currentStageId);
+    if(!stageObj){setFormError('Configure uma etapa de cadastro em aberto antes de cadastrar. Etapas finais, canceladas, de aprovação, pagamento ou arquivo não podem ser a etapa inicial.');return;}
 
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
@@ -344,14 +349,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           : '',
       description: description.trim(),
       notes: notes.trim() || undefined,
-      currentStageId,
+      currentStageId: stageObj.id,
       currentStageStartedAt: nowIso,
       currentStageDeadlineAt: deadline48hIso,
       isOverdueEver: false,
       timers: [
         {
           id: `timer-${Date.now()}`,
-          stageId: currentStageId,
+          stageId: stageObj.id,
           stageName: stageObj?.name || 'Início',
           startedAt: nowIso,
           deadlineAt: deadline48hIso,
@@ -491,8 +496,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
                   onSelect={row=>{++zohoLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /></div><div className="ft-compact-property-fields"><label className="ft-matrix-field"><span>Quadra</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Lote</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></div><label className="ft-matrix-field"><span>Data da venda</span><input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)}  className="rounded border p-1 text-xs"/></label></section></div>
-            <details className="ft-compact-details rounded-lg border"><summary>Opções complementares · operação e prazos</summary><div className="ft-compact-extra-grid"><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={currentStageId} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{[...stages].sort((a,b)=>a.order-b.order).map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.id||chosenPerson?.id||''} disabled={Boolean(categoryAssignee)||personState?.ready===false} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs"><option value="" disabled>Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div></details>
-            <div className="ft-matrix-status border rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Pendente'}</span><span>Duplicidades: {duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span><label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label></div>
+            <details className="ft-compact-details rounded-lg border"><summary>Opções complementares · operação e prazos</summary><div className="ft-compact-extra-grid"><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={resolvedRegistrationStage?.id||''} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{eligibleRegistrationStages.map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.id||chosenPerson?.id||''} disabled={Boolean(categoryAssignee)||personState?.ready===false} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs"><option value="" disabled>Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div></details>
+            <div className="ft-matrix-status border rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Pendente'}</span><span>Duplicidades: {duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span>{completionAllowed?<label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label>:<span className="ml-auto font-semibold">Cadastro em aberto — a conferência financeira será exigida somente na finalização.</span>}</div>
             {duplicateCandidates.length>0&&<section role="alert" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 space-y-2">
             <div className="flex items-center gap-2 font-black text-sm"><AlertTriangle className="h-5 w-5" aria-hidden="true"/> Processo já cadastrado — novo cadastro bloqueado</div>
             <p className="text-xs">Identidade forte encontrada (ex.: Obra + Venda ou imóvel + titular). As coincidências adicionais aumentam o índice de semelhança, mas não são motivo de bloqueio isoladamente.</p>
