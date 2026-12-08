@@ -121,7 +121,7 @@ export function GitHistoryView(){
   if(!history)return;
   try{
    setDownloadError('');
-   const selected=selection();
+   const selected:TechnicalHistorySelection={...selection(),viewEvidence:{category,status,area,from,to,order,searchPresent:!!search.trim(),matchedCount:filtered.length,page:currentPage,pageSize:PER_PAGE,visibleReferences:category==='prs'?(visible as PR[]).map(pr=>pr.number):(visible as Commit[]).map(commit=>commit.sha)}};
    const content=extension==='txt'?
     buildTechnicalHistoryEditorReport(history,selected):
     buildTechnicalHistoryStructuredLogs(history,selected);
