@@ -2,7 +2,7 @@ import {IdentityOverview,IdentitySimulator,IdentitySessions,IdentityPlanning,Ide
 import {IDENTITY_POLICY_KINDS,type IdentityPolicyKind,type AccountAccessEvent} from '../services/identityGovernance';
 import {ProcessAssigneeSettings} from './ProcessAssigneeSettings';
 import {WorkflowParticipantsSection} from './accounts/WorkflowParticipantsSection';
-import {watchWorkflowParticipants,saveWorkflowParticipant} from '../services/workflowParticipants';
+import {watchWorkflowParticipants,saveWorkflowParticipant,deleteWorkflowParticipant} from '../services/workflowParticipants';
 import type {WorkflowParticipant} from '../utils/workflowParticipants';
 import React, {useState, useEffect} from 'react';
 import {useAccess} from './AccessGate';
@@ -146,6 +146,7 @@ export function AccountManagementView({stages=[],sharedParticipants,sharedPartic
  {createMode==='participant'&&<IdentityViewportDialog key={participantEditing?.id||'new'} label={participantEditing?'Editar cadastro operacional':'Cadastrar pessoa sem login'} wide><WorkflowParticipantsSection actor={profile} accounts={users} departments={departments} jobTitles={jobTitles} initialParticipant={participantEditing} formOnly onClose={()=>{setCreateMode('none');setParticipantEditing(null);}}/></IdentityViewportDialog>}
  {participantError&&<p role="alert" className="text-sm text-rose-700">Não foi possível carregar todos os participantes: {participantError}</p>}
  <AccountUsersTable users={users} participants={participants} currentUid={profile.id} busy={busy}
+   onRemoveParticipant={person=>{setError('');setMessage('');setConfirmation('');setRemoving({kind:'participant',name:person.name,participantId:person.id,updatedAt:person.updatedAt});}}
    onEditParticipant={person=>{setEditing(null);setParticipantEditing(person);setCreateMode('participant');}}
    onToggleParticipant={person=>action(()=>saveWorkflowParticipant({...person,jobTitle:undefined,active:!person.active},profile),'Situação atualizada; vínculos e referências preservados.')}
    onEdit={startEdit}
@@ -172,7 +173,7 @@ export function AccountManagementView({stages=[],sharedParticipants,sharedPartic
  {removing&&<AccountRemovalDialog
    target={removing} confirmation={confirmation} busy={busy} error={error}
    onConfirmationChange={setConfirmation}
-   onRemove={()=>action(async()=>{await removeManagedAccess(removing);setRemoving(null);setConfirmation('');},'Registro removido. Contas e solicitações também têm sua identidade Firebase excluída pelo serviço administrativo.')}
+   onRemove={()=>action(async()=>{if(confirmation.trim()!=='EXCLUIR')throw Error('Confirme a exclusão.');if(removing.kind==='participant')await deleteWorkflowParticipant(removing.participantId,removing.updatedAt,profile);else await removeManagedAccess(removing);setRemoving(null);setConfirmation('');},removing.kind==='participant'?'Cadastro operacional excluído. Histórico e conta vinculada preservados.':'Registro removido. Contas e solicitações também têm sua identidade Firebase excluída pelo serviço administrativo.')}
    onCancel={()=>{setRemoving(null);setConfirmation('');}}
  />}
  {editing&&<IdentityViewportDialog label="Editar usuário" onDismiss={()=>{if(!busy)setEditing(null);}}>{error&&<p role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}

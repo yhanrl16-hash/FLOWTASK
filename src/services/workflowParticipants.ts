@@ -11,11 +11,11 @@ export async function readWorkflowParticipantFromServer(id:string):Promise<Workf
 }
 export const watchWorkflowParticipants=(next:(items:WorkflowParticipant[])=>void,error:(error:Error)=>void,confirmedOnly=false)=>onSnapshot(participants,{includeMetadataChanges:true},snapshot=>{
  if(confirmedOnly&&(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites))return;
- next(snapshot.docs.map(d=>({...d.data() as WorkflowParticipant,id:d.id})));
+ next(snapshot.docs.map(d=>({...d.data() as WorkflowParticipant,id:d.id})).filter(p=>!p.deletedAt));
 },error);
 export async function readWorkflowParticipantsFromServer():Promise<WorkflowParticipant[]>{
  const snapshot=await getDocsFromServer(participants);
- return snapshot.docs.map(d=>({...d.data() as WorkflowParticipant,id:d.id}));
+ return snapshot.docs.map(d=>({...d.data() as WorkflowParticipant,id:d.id})).filter(p=>!p.deletedAt);
 }
 export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id'|'name'|'department'|'jobTitle'|'functions'|'active'|'linkedUserId'>,actor:AccountProfile){
  if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores podem cadastrar ou vincular participantes.');
@@ -27,9 +27,24 @@ export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id
    if(!account.exists()||account.data().active!==true)throw Error('Selecione uma conta real e ativa para o vínculo.');
   }
   const prior=current.exists()?current.data() as WorkflowParticipant:undefined;
+  if(prior?.deletedAt)throw Error('Este participante foi excluído. Cadastre uma nova referência, se necessário.');
   const value:WorkflowParticipant={id:input.id,active:input.active,linkedUserId:input.linkedUserId,name:input.name.trim(),department:input.department.trim(),...(input.jobTitle!==undefined?{jobTitle:input.jobTitle.trim()}:prior?.jobTitle!==undefined?{jobTitle:prior.jobTitle}:{}),functions:[...input.functions],createdAt:prior?.createdAt||now,createdBy:prior?.createdBy||actor.id,updatedAt:now};
   validateWorkflowParticipant(value);
   tx.set(ref,value);
+ });
+}
+/** Exclusão lógica irreversível no catálogo: não altera processos nem a conta vinculada. */
+export async function deleteWorkflowParticipant(id:string,expectedUpdatedAt:string,actor:AccountProfile){
+ if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores podem excluir participantes.');
+ if(!id||id.includes('/'))throw Error('Identificador inválido.');
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(participants,id),snapshot=await tx.get(ref);
+  if(!snapshot.exists())throw Error('Participante não encontrado.');
+  const current=snapshot.data() as WorkflowParticipant;
+  if(current.deletedAt)return;
+  if(current.updatedAt!==expectedUpdatedAt)throw Error('O cadastro mudou. Reabra a exclusão e confira os dados.');
+  const now=new Date().toISOString();
+  tx.update(ref,{active:false,linkedUserId:'',deletedAt:now,deletedBy:actor.id,updatedAt:now});
  });
 }
 /** Atualiza somente o cargo, sem sobrescrever responsabilidades ou criar uma conta. */

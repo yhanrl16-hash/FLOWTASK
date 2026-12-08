@@ -78,3 +78,8 @@ assert.equal((combined.match(/Excluir usuário/g)||[]).length,1,'Participante se
 
 const departmentActions=renderToStaticMarkup(<AccountDepartmentsSection departments={[...departments,{id:'gone',name:'Excluído',active:false,deletedAt:'2026-12-08',deletedBy:'admin'}]} name="" busy={false} onNameChange={noop} onCreate={noop} onToggle={noop} onRename={noop} onDelete={noop}/>);
 assert.match(departmentActions,/Editar departamento Operações/);assert.match(departmentActions,/Excluir departamento Operações/);assert.doesNotMatch(departmentActions,/Excluir departamento Excluído/);
+
+const removableParticipants=renderToStaticMarkup(<AccountUsersTable users={[member,root]} participants={[participant,linked,{...participant,id:'deleted-person',name:'Cadastro excluído',active:false,deletedAt:'2026-12-08'}]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop} onResetUsername={noop} onRemoveParticipant={noop}/>);
+assert.match(removableParticipants,/Excluir participante/);assert.match(removableParticipants,/Excluir cadastro operacional: Referência vinculada/);assert.doesNotMatch(removableParticipants,/Cadastro excluído/);
+const participantRemoval=renderToStaticMarkup(<AccountRemovalDialog target={{kind:'participant',name:participant.name,participantId:participant.id,updatedAt:participant.updatedAt}} confirmation="EXCLUIR" busy={false} error="" onConfirmationChange={noop} onRemove={noop} onCancel={noop}/>);
+assert.match(participantRemoval,/Não exclui uma eventual conta de login vinculada/);

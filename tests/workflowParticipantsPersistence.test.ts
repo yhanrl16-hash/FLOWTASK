@@ -82,3 +82,15 @@ const assignedAccount=await mod.exports.assignWorkflowParticipants('task',{finan
 assert.equal(assignedAccount.workflowParticipants?.financeiro?.participantId,'account:operational-account');
 assert.equal(assignedAccount.workflowParticipants?.financeiro?.jobTitle,'Analista');
 assert.equal(records.has('flowtaskParticipants/account:operational-account'),false);
+
+const removalRecord=records.get('flowtaskParticipants/reference-janayna');
+const processBeforeRemoval=JSON.stringify(records.get('flowtaskProcesses/task'));
+await assert.rejects(()=>mod.exports.deleteWorkflowParticipant(input.id,'stale',admin),/cadastro mudou/);
+await assert.rejects(()=>mod.exports.deleteWorkflowParticipant(input.id,removalRecord.updatedAt,{...admin,role:'Responsável'}),/administradores/);
+await mod.exports.deleteWorkflowParticipant(input.id,removalRecord.updatedAt,admin);
+const removed=records.get('flowtaskParticipants/reference-janayna');
+assert.equal(removed.active,false);assert.equal(removed.deletedBy,admin.id);assert.ok(removed.deletedAt);assert.equal(removed.linkedUserId,'');
+assert.equal(JSON.stringify(records.get('flowtaskProcesses/task')),processBeforeRemoval);
+assert.equal(JSON.stringify(records.get('flowtaskAccounts/real-account')),accountBefore);
+assert.ok(!(await mod.exports.readWorkflowParticipantsFromServer()).some(p=>p.id===input.id));
+await assert.rejects(()=>mod.exports.saveWorkflowParticipant(input,admin),/excluído/);

@@ -327,7 +327,7 @@ service cloud.firestore {
   // Operational references have no login or access role. Only an administrator may maintain them.
   match /flowtaskParticipants/{participantId} {
    function validParticipant(d){
-    return d.keys().hasOnly(['id','name','department','jobTitle','functions','active','linkedUserId','createdAt','createdBy','updatedAt'])
+    return d.keys().hasOnly(['id','name','department','jobTitle','functions','active','linkedUserId','createdAt','createdBy','updatedAt','deletedAt','deletedBy'])
      && d.keys().hasAll(['id','name','department','functions','active','linkedUserId','createdAt','createdBy','updatedAt'])
      && d.id==participantId && d.name is string && d.name.size()>0 && d.name.size()<=120
      && d.department is string && d.department.size()<=120 && d.active is bool
@@ -335,12 +335,15 @@ service cloud.firestore {
      && d.functions is list && d.functions.size()<=10 && d.functions.hasOnly(['montagem','conferencia','aprovacao','financeiro','correcao','assinatura','pagamento','entrega','arquivo','auditoria'])
      && d.linkedUserId is string
      && (d.linkedUserId=='' || (exists(/databases/$(database)/documents/flowtaskAccounts/$(d.linkedUserId)) && get(/databases/$(database)/documents/flowtaskAccounts/$(d.linkedUserId)).data.active==true))
-     && d.createdAt is string && d.createdBy is string && d.updatedAt is string;
+     && d.createdAt is string && d.createdBy is string && d.updatedAt is string
+     && ((!('deletedAt' in d)&&!('deletedBy' in d))||('deletedAt' in d&&'deletedBy' in d&&d.deletedAt is string&&d.deletedAt.size()>0&&d.deletedBy is string&&d.active==false&&d.linkedUserId==''));
    }
    allow read: if active();
-   allow create: if admin() && validParticipant(request.resource.data) && request.resource.data.createdBy==request.auth.uid;
+   allow create: if admin() && validParticipant(request.resource.data) && request.resource.data.createdBy==request.auth.uid && !('deletedAt' in request.resource.data);
    allow update: if admin() && validParticipant(request.resource.data)
-    && request.resource.data.createdBy==resource.data.createdBy && request.resource.data.createdAt==resource.data.createdAt;
+    && !('deletedAt' in resource.data)
+    && request.resource.data.createdBy==resource.data.createdBy && request.resource.data.createdAt==resource.data.createdAt
+    && (!('deletedAt' in request.resource.data)||(request.resource.data.deletedBy==request.auth.uid&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','linkedUserId','deletedAt','deletedBy','updatedAt'])));
    allow delete: if false;
   }
   // Shared workflow catalog: read-only for active members; only admins can update.

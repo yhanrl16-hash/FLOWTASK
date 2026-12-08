@@ -2,7 +2,7 @@ import type {ProcessTask} from '../types';
 import type {AccountProfile} from '../services/accessPolicy';
 export const WORKFLOW_FUNCTIONS=[{id:'montagem',label:'Montagem do processo'},{id:'conferencia',label:'Conferência'},{id:'aprovacao',label:'Aprovação'},{id:'financeiro',label:'Responsável financeiro'},{id:'correcao',label:'Correção de pendências'},{id:'assinatura',label:'Coleta de assinaturas'},{id:'pagamento',label:'Programação e controle de pagamentos'},{id:'entrega',label:'Entrega ao Arquivo'},{id:'arquivo',label:'Recebimento e arquivamento'},{id:'auditoria',label:'Auditoria e controle'}] as const;
 export type WorkflowFunction=typeof WORKFLOW_FUNCTIONS[number]['id'];
-export type WorkflowParticipant={id:string;name:string;department:string;jobTitle?:string;functions:WorkflowFunction[];active:boolean;linkedUserId:string;createdAt:string;createdBy:string;updatedAt:string};
+export type WorkflowParticipant={id:string;name:string;department:string;jobTitle?:string;functions:WorkflowFunction[];active:boolean;linkedUserId:string;createdAt:string;createdBy:string;updatedAt:string;deletedAt?:string;deletedBy?:string};
 export type ParticipantSelection=Partial<Record<WorkflowFunction,{participantId:string;name:string;department:string;jobTitle?:string}>>;
 /** Account identities share operational selectors without creating participant documents. */
 export const workflowAccountId=(uid:string)=>'account:'+uid;
