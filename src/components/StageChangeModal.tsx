@@ -10,7 +10,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ProcessTask, Stage, User as UserType } from '../types';
-import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled, formatDateTime } from '../utils/sla';
+import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isTaskCanceled, isStageSlaEnabled, formatDateTime } from '../utils/sla';
 
 interface StageChangeModalProps {
   task: ProcessTask;
@@ -52,8 +52,10 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const [comment,setComment]=useState(()=>stageTransitionSuggestion(initialStage,task));
   const [error, setError] = useState<{ message: string; transitionFailed?: boolean } | null>(null);
   const [saving,setSaving]=useState(false);
+  const [cancellationReason,setCancellationReason]=useState('');
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
+  const cancellationDestination=isTaskCanceled(selectedStageId,stages);
   const destinationRequirements=nextStageObj?stageRecallBlocks(task,nextStageObj):[];
   const nextHasSla = isStageSlaEnabled(selectedStageId,stages) && !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
@@ -64,6 +66,10 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       setError({ message: 'Escolha uma etapa de destino diferente da etapa atual.' });
       return;
     }
+    if(cancellationDestination&&!cancellationReason.trim()){
+      setError({message:'Informe a justificativa obrigatória do cancelamento.'});
+      return;
+    }
     if (!comment.trim()) {
       setError({ message: 'Informe o comentário de encaminhamento ou edite o texto sugerido.' });
       return;
@@ -72,10 +78,11 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     setSaving(true);
     try {
       const finalComment=finalStageCommentText(nextStageObj,comment.trim());
+      const justification=cancellationReason.trim();
       const confirmed=await onConfirmStageChange(
         selectedStageId,
-        finalComment,
-        finalComment,undefined,undefined
+        cancellationDestination?justification:finalComment,
+        cancellationDestination?`${finalComment}\n\nJUSTIFICATIVA DO CANCELAMENTO: ${justification}`:finalComment,undefined,undefined
       );
       if(confirmed)onClose();
       else setError({
@@ -193,6 +200,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             <p className="mt-1 text-[11px] text-slate-600">A sugestão aparece nesta caixa e pode ser editada. Os dados registrados são sugeridos conforme a etapa; pagamentos devem ser mantidos na aba Pagamento.</p>
           </div>
 
+          {cancellationDestination&&<div className="rounded-lg border border-rose-300 p-3 space-y-2"><label htmlFor="cancellation-reason" className="block text-xs font-bold text-rose-700">Justificativa do cancelamento *</label><textarea id="cancellation-reason" value={cancellationReason} onChange={e=>{setCancellationReason(e.target.value);setError(null);}} required rows={3} placeholder="Descreva o motivo real do cancelamento." className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"/><p className="text-xs text-slate-600">A justificativa será registrada no histórico, no comentário de encaminhamento e na auditoria do processo.</p></div>}
           {assigneeRulesWarning&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">{assigneeRulesWarning}</p>}
           <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
             O responsável é definido em <strong>Configurações → Preferências administrativas → Processos</strong>,
@@ -226,10 +234,10 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving||(cancellationDestination&&!cancellationReason.trim())}
                 className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
               >
-                {saving?'Confirmando no Firestore…':nextHasSla ? 'Confirmar Transição & Iniciar SLA' : 'Confirmar Transição & Registrar Tempo'}
+                {saving?'Confirmando no Firestore…':cancellationDestination?'Confirmar cancelamento':nextHasSla ? 'Confirmar Transição & Iniciar SLA' : 'Confirmar Transição & Registrar Tempo'}
               </button>
             </div>
           </div>
