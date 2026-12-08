@@ -56,3 +56,8 @@ const subtotalHtml=renderToStaticMarkup(<DistratoScreenTab task={subtotalTask} c
 assert.match(subtotalHtml,/aria-label="Base de aplicação dos percentuais"/);
 assert.match(subtotalHtml,/value="subtotal" selected=""/);
 assert.match(subtotalHtml,/subtotal após descontos fixos/);
+
+const autoTask={...detailTask,distratoData:{...detailTask.distratoData!,retentionEntries:[{id:'fixed-first',label:'Desconto fixo',mode:'fixed' as const,percentage:0,fixedAmount:100}]}};
+const autoHtml=renderToStaticMarkup(<DistratoScreenTab task={autoTask} canEdit onUpdateDistrato={()=>{}}/>);
+assert.match(autoHtml,/value="auto" selected=""/);
+assert.match(autoHtml,/Base em uso: subtotal após descontos fixos/);

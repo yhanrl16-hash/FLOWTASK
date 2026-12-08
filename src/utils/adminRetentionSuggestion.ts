@@ -1,6 +1,6 @@
 import type {DistratoScreenData,ProcessTask} from '../types';
 import {calculateDistratoTotals,calculateRetentionForTarget} from './processCalculations';
-import {validateMixedRetention,validateFixedRetention} from './retentionBreakdown';
+import {validateMixedRetention,validateFixedRetention,resolveRetentionCalculationMode} from './retentionBreakdown';
 const cents=(v:number)=>Math.round(v*100);
 type Recommendation={mode:'percentage'|'fixed';percentage:number;retentionAmount:number;balance:number;totalPercentage:number};
 export type AdminRetentionSuggestion={status:'ok'|'unavailable'|'suggestion';reason:string;recommendation?:Recommendation};
@@ -24,7 +24,7 @@ export function adminRetentionSuggestion(category:ProcessTask['category'],data:P
   next={...data,fixedRetentionAmount:desired/100};
  }else{
   const result=calculateRetentionForTarget(data,target);
-  if(!result||validateMixedRetention(current.totalPaidAmount,result.percentage,data.retentionEntries,data.retentionCalculationMode==='subtotal'))return {status:'unavailable',reason:'Não foi possível atingir o saldo desejado mantendo as retenções adicionais e as fórmulas oficiais. Confira a composição.'};
+  if(!result||validateMixedRetention(current.totalPaidAmount,result.percentage,data.retentionEntries,resolveRetentionCalculationMode(data)==='subtotal'))return {status:'unavailable',reason:'Não foi possível atingir o saldo desejado mantendo as retenções adicionais e as fórmulas oficiais. Confira a composição.'};
   percentage=result.percentage;
   next={...data,retentionPercentage:percentage};
  }
