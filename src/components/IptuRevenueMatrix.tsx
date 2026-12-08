@@ -1,7 +1,7 @@
 import {isOutsideClientResponsibility,normalizeSaleDate} from '../utils/revenueResponsibility';
 import React from 'react';
 import type {AnnualRevenue} from '../types';
-import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue} from '../utils/iptuRevenueMatrix';
+import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue,revenueShareDisplay} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
 import type {optionalIptuPeriod} from '../utils/administrativeCharges';
 import {formatBRL} from '../utils/processCalculations';
@@ -23,7 +23,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
  const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900).sort((a,b)=>b-a);
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
   <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo, CIP e honorários</h5>
-  <p className="text-xs text-slate-600">O exercício da data de cálculo aplica automaticamente o proporcional por dias para IPTU, lixo e CIP anuais; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Informe o valor total de cada receita uma única vez. Cliente e Empresa são calculados automaticamente, antes da taxa administrativa. A parte da empresa não reduz a restituição. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
+  <p className="text-xs text-slate-600">O exercício da data de cálculo aplica automaticamente o proporcional por dias para IPTU, lixo e CIP anuais; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Informe o valor total de cada receita uma única vez. A divisão Cliente/Empresa aparece somente quando ambos possuem valor. Receitas integrais usam a cor do responsável. Exercícios vermelhos são informativos para a empresa e não reduzem a restituição. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="text-xs text-slate-700">Outro exercício (se necessário)
     <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" value={yearDraft} onChange={e=>setYearDraft(e.target.value)} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
@@ -33,7 +33,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
   {calculation&&!calculation.responsibilityConfirmed&&<p role="status" className="text-xs font-semibold text-amber-600">Informe datas válidas de venda e cálculo para confirmar a divisão Cliente/Empresa.</p>}
   <div className="max-h-96 overflow-auto rounded border border-slate-300">
    <table className="w-full min-w-[960px] border-collapse bg-white text-xs">
-    <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)<span className="block text-[10px] font-normal">Total informado</span><span className="mt-1 grid grid-cols-2 gap-1 text-[10px]"><span className="rounded border px-1 py-0.5" data-revenue-share="client">Cliente</span><span className="rounded border px-1 py-0.5" data-revenue-share="company">Empresa</span></span></th>)}</tr></thead>
+    <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)<span className="block text-[10px] font-normal">Total informado</span></th>)}</tr></thead>
     <tbody>{years.map(year=>{
      const responsibility=!normalizeSaleDate(saleDate)?'unknown':isOutsideClientResponsibility({year},saleDate)?'outside':'client';
      return <tr key={year} className="ft-revenue-responsibility-row" data-responsibility={responsibility} data-calculation-year={year===currentYear?'true':undefined}>
@@ -45,18 +45,20 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
        {/* A primeira célula existe antes de receber ID. Sua chave deve permanecer estável após a primeira digitação. */}
        {(rows.length?rows:[null]).map((item,i)=>{
         const split=item?calculation?.itemResults.find(r=>r.id===item.id):showLegacy?calculation:undefined;
-        const confirmed=Boolean(split?.responsibilityConfirmed);
+        const display=revenueShareDisplay(split&&responsibility==='outside'&&!item?{...split,outsideClientResponsibility:true}:split);
         const amountLabel=label+' '+year+(rows.length>1?' lançamento '+(i+1):'');
         return <div key={i===0?'primary-'+kind+'-'+year:item?.id||kind+year+i} className="mb-1">
         {rows.length>1&&<span className="text-[10px] text-slate-500">{item?.description||label} {i+1}</span>}
-        <QuickSumInput><input aria-label={`${label} ${year}${rows.length>1?' lançamento '+(i+1):''}`} type="number" inputMode="decimal" step="0.01" min="0" disabled={disabled||!onChange} placeholder="—" value={item?.amount??(showLegacy?annualBase:'')} onChange={e=>{
+        <div className="rounded" data-revenue-share={display==='client'||display==='company'?display:undefined}><QuickSumInput><input aria-label={`${label} ${year}${rows.length>1?' lançamento '+(i+1):''}`} type="number" inputMode="decimal" step="0.01" min="0" disabled={disabled||!onChange} placeholder="—" value={item?.amount??(showLegacy?annualBase:'')} onChange={e=>{
          const value=e.target.value===''?0:Number(e.target.value);
          if(Number.isFinite(value)&&value>=0)onChange?.(updateMunicipalRevenue(items,year,kind,value,currentYear,annualBase,item?.id));
-        }} className="w-full min-w-0 rounded border border-transparent bg-transparent p-1.5 text-right text-xs text-slate-900 hover:border-slate-400 focus:border-blue-500 focus:bg-white"/></QuickSumInput>
-        <div className="mt-1 grid grid-cols-2 gap-1 text-[10px] tabular-nums">
-         <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="client"><span className="block font-semibold">Cliente</span><output aria-label={amountLabel+' — Cliente'} className="block font-bold">{confirmed&&split?formatBRL(split.clientAmount):'—'}</output></div>
-         <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="company"><span className="block font-semibold">Empresa</span><output aria-label={amountLabel+' — Empresa'} className="block font-bold">{confirmed&&split?formatBRL(split.companyAmount):'—'}</output></div>
-        </div>
+        }} className="w-full min-w-0 rounded border border-transparent bg-transparent p-1.5 text-right text-xs text-slate-900 hover:border-slate-400 focus:border-blue-500 focus:bg-white"/></QuickSumInput></div>
+        {display==='split'&&split&&<div className="mt-1 grid grid-cols-2 gap-1 text-[10px] tabular-nums" data-revenue-split="true">
+         <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="client"><span className="block font-semibold">Cliente</span><output aria-label={amountLabel+' — Cliente'} className="block font-bold">{formatBRL(split.clientAmount)}</output></div>
+         <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="company"><span className="block font-semibold">Empresa</span><output aria-label={amountLabel+' — Empresa'} className="block font-bold">{formatBRL(split.companyAmount)}</output></div>
+        </div>}
+        {display==='client'&&<span className="block text-[10px] font-semibold" data-revenue-owner="client">{item?.costTypeId==='iptu-cost'?'Custa integral do cliente':'Cliente — integral'}</span>}
+        {display==='company'&&split&&<p className="mt-1 rounded border p-1 text-[10px]" data-revenue-share="company" data-company-note="true">Empresa: <strong>{formatBRL(split.companyAmount)}</strong> — não descontado.</p>}
        </div>})}
       </td>;
      })}

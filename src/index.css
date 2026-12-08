@@ -4732,3 +4732,12 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
  color:var(--ft-revenue-share-ink)!important;
  -webkit-text-fill-color:var(--ft-revenue-share-ink)!important;
 }
+
+/* Single-owner amounts retain their owner's color in the editable input. */
+.flowtask-app .iptu-calculation-sheet [data-revenue-share] input,
+.iptu-calculation-sheet [data-revenue-share] input {
+ background:var(--ft-revenue-share-bg)!important;
+ color:var(--ft-revenue-share-ink)!important;
+ -webkit-text-fill-color:var(--ft-revenue-share-ink)!important;
+ border-color:var(--ft-revenue-share-border)!important;
+}
