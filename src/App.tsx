@@ -1,3 +1,4 @@
+import {recordTechnicalEvent,classifyTechnicalFailure} from './utils/technicalLogs';
 import {effectiveInspectionPendings} from './utils/reviewPendings';
 import {validateRemittanceDay} from './utils/processRemittance';
 import type {ArchiveDispatchExpectation} from './utils/archiveDispatchReversal';
@@ -1437,19 +1438,24 @@ export function App() {
     setTaskForTransfer(null);
   };
 
-  const handleCreateTask = async (newTask: ProcessTask):Promise<boolean> => {
-    if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
-    if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
-    if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
+  const handleCreateTask = async (newTask: ProcessTask):Promise<ProcessTask> => {
+    if (!authorizeProcessAction(currentUser, 'create')) throw Error('Você não possui permissão para cadastrar processos.');
+    if(!sharedReady||clearingShared.current)throw Error('Conexão com o Firestore ainda não confirmada. Verifique a conexão e tente novamente.');
+    if(!sharedStagesReady||sharedStagesError||!stages.some(stage=>stage.id===newTask.currentStageId))throw Error('O catálogo de etapas ainda não está confirmado ou a etapa selecionada não existe. Confira a etapa inicial.');
+    if(assigneeRulesPending)throw Error('A configuração de responsáveis ainda não foi carregada.');
+    if(creatingIds.current.has(newTask.id))throw Error('Este cadastro já está sendo enviado.');
     newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},assigneeDirectory,new Date().toISOString(),
       stages.find(stage=>stage.id===newTask.currentStageId));
     newTask={...newTask,priority:resolveProcessPriority(newTask,stages,new Date()).level};
     creatingIds.current.add(newTask.id);
     try {
-      newTask=(await saveSharedProcess(newTask,false,currentUser.name,undefined,{stages}))!;
+      const committed=await saveSharedProcess(newTask,false,currentUser.name,undefined,{stages});
+      if(!committed)throw Error('O banco não retornou a confirmação do cadastro.');
+      newTask=committed;
+      remoteBaseline.current.set(newTask.id,JSON.stringify(newTask));
     } catch(err) {
-      setSharedError('Falha ao criar processo no Firestore: '+(err instanceof Error?err.message:String(err)));
-      return false;
+      recordTechnicalEvent(currentUser.id,'all_tasks/new-process','create-process','error',classifyTechnicalFailure(err),true);
+      throw err;
     } finally {
       creatingIds.current.delete(newTask.id);
     }
@@ -1497,7 +1503,7 @@ export function App() {
       severity: 'success',
     };
     setNotifications((prev) => [newNotif, ...prev]);
-    return true;
+    return newTask;
   };
 
   const handleBulkStageAdvance=async(ids:string[],stageId:string,reason:string)=>{
