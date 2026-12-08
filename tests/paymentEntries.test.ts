@@ -124,3 +124,15 @@ assert.equal(paymentRowState(mixedCategories[0],afterDate),'pending');assert.equ
 assert.equal(paymentRowState(mixedCategories[2],afterDate),'cleared');
 assert.equal(paymentRowState(confirmedProvisioned,afterDate,'Distrato Unilateral'),'cleared');
 assert.equal(paymentRowState({...provisioned,status:'cancelado'},afterDate,'Distrato Bilateral'),'canceled');
+
+import {manualClearanceAlertDays} from '../src/utils/paymentEntries';
+const five=new Date('2026-12-05T12:00:00-03:00'),six=new Date('2026-12-04T12:00:00-03:00');
+assert.equal(manualClearanceAlertDays(provisioned,six,'Distrato Unilateral'),undefined);
+assert.equal(manualClearanceAlertDays(provisioned,five,'Distrato Unilateral'),5);
+assert.equal(manualClearanceAlertDays(provisioned,onDate,'Distrato Unilateral'),0);
+assert.equal(manualClearanceAlertDays(provisioned,afterDate,'Distrato Unilateral'),-10);
+assert.equal(manualClearanceAlertDays(provisioned,five,'Distrato Bilateral'),undefined);
+assert.equal(manualClearanceAlertDays(row(),five,'Distrato Unilateral'),undefined);
+assert.equal(manualClearanceAlertDays(confirmedProvisioned,five,'Distrato Unilateral'),undefined);
+assert.equal(manualClearanceAlertDays({...provisioned,status:'cancelado'},five,'Distrato Unilateral'),undefined);
+assert.equal(manualClearanceAlertDays({...provisioned,plannedDate:'2027-01-10'},five,'Distrato Unilateral'),undefined);

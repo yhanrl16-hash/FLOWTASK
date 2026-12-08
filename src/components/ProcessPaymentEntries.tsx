@@ -7,7 +7,7 @@ import {processPaymentSources,type PaymentSourceRow} from '../utils/processPayme
 import {planPaymentReferenceSave,planSelectedPaymentReferences,selectablePaymentReferenceSources} from '../utils/paymentReferenceReplication';
 import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
-import {summarizePaymentEntries,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries,paymentRowState,paymentSourceRowState,paymentDisplayTotals} from '../utils/paymentEntries';
+import {summarizePaymentEntries,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries,paymentRowState,paymentSourceRowState,paymentDisplayTotals,manualClearanceAlertDays,manualClearanceAlertText} from '../utils/paymentEntries';
 import {formatBRL} from '../utils/processCalculations';
 import {paymentBudget,paymentBudgetIssue,paymentDeletionIssue,paymentExcessIncrease} from '../utils/paymentBudget';
 const money=(c:number)=>formatBRL(c/100);
@@ -155,6 +155,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const sourceIds=new Set(sources.map(s=>s.id));
  const standalone=records.filter(r=>!r.sourceId||!sourceIds.has(r.sourceId));
  const statusLabel=(r:ProcessPaymentEntry)=>operationalPaymentStatus(r,undefined,task.category);
+ const clearanceAlerts=records.flatMap(r=>{const days=manualClearanceAlertDays(r,undefined,task.category);return days===undefined?[]:[{r,days}];});
  const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<span className="text-xs"> · Em {day(r.paidDate)}</span>}</>;
  const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
   {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft||!!bulk} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
@@ -181,6 +182,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <h3 className="font-bold">Controle de pagamentos</h3>
   {onSave&&<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!!draft||!!bulk||!eligible.length} className="rounded border border-sky-400 px-3 py-2 font-semibold" onClick={openBulk}>Replicar número</button><button type="button" disabled={busy||!!draft||!!bulk} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button></div>}
  </div>
+ {clearanceAlerts.map(({r,days})=><section key={r.id} role="status" className="rounded border border-amber-400 bg-amber-950/70 p-3 text-xs space-y-1"><strong>Conferir baixa ou prorrogar despesa — parcela {r.parcel} · {r.purpose} · {money(r.amountCents)}</strong><p>Data prevista: {day(r.plannedDate)}. {manualClearanceAlertText(days)}</p>{onSave&&<button type="button" disabled={busy||!!draft||!!bulk} onClick={()=>start(r)} className="rounded border border-amber-400 px-2 py-1 font-bold">Editar data / registrar baixa</button>}</section>)}
  <PaymentCommentSelector key={task.id} task={task}/>
  <PaymentAdvancedQueries references={records.filter(r=>r.status!=='cancelado').map(r=>r.processNumber)}/>
  {bulk&&onSave&&<section aria-label="Replicação de número de pagamento" className="rounded-xl border p-3 space-y-2">

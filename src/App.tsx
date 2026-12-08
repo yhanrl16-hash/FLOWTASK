@@ -1,3 +1,5 @@
+import {manualClearanceNotices,reconcileManualClearanceNotices} from './utils/manualClearanceNotices';
+import {paymentCalendarDay as manualAlertCalendarDay} from './utils/paymentDataValidation';
 import {findDuplicateProcesses,formatDuplicateProcessMessage} from './utils/processDuplicateGuard';
 import {recordTechnicalEvent,classifyTechnicalFailure} from './utils/technicalLogs';
 import {effectiveInspectionPendings} from './utils/reviewPendings';
@@ -824,6 +826,12 @@ export function App() {
   }, []);
 
   const [now, setNow] = useState<Date>(new Date());
+  const manualAlertDay=manualAlertCalendarDay(now);
+  useEffect(()=>{
+    if(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0)return;
+    const active=manualClearanceNotices(tasks,stages,new Date(manualAlertDay+'T12:00:00-03:00'));
+    setNotifications(previous=>reconcileManualClearanceNotices(previous,active));
+  },[tasks,stages,manualAlertDay,sharedReady,sharedStagesReady,sharedError,sharedStagesError,processSyncPending]);
   const seasonalAppearance = useSeasonalAppearance(currentUser.id);
   const scheduledSeason = activeSeason(now, seasonalAppearance.settings);
   const displayedSeason = seasonalAppearance.hidden ? undefined : scheduledSeason;

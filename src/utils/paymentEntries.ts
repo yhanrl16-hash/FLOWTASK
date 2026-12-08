@@ -1,6 +1,6 @@
 import type {ProcessPaymentEntry,ProcessTask} from '../types';
 import {resolvePaymentAllocations} from './paymentAllocations';
-import {validPaymentDay,validPaymentReference,paymentDateReached} from './paymentDataValidation';
+import {validPaymentDay,validPaymentReference,paymentDateReached,paymentCalendarDay} from './paymentDataValidation';
 export {validPaymentDay,validPaymentReference} from './paymentDataValidation';
 export const hasRegisteredPaymentData=(entry:ProcessPaymentEntry)=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0&&validPaymentReference(entry.processNumber)&&(validPaymentDay(entry.plannedDate)||(entry.status==='pago'&&validPaymentDay(entry.paidDate)));
 /** Restituição provisionada não equivale a pagamento realizado. O vínculo de
@@ -108,4 +108,16 @@ export function paymentDisplayTotals(entries:readonly PaymentContextEntry[],now:
  const settledCents=valid.filter(e=>e.status==='pago').reduce((sum,e)=>sum+e.amountCents,0);
  const {confirmedByDateCents,awaitingCents}=summarizeOperationalPaymentEntries(valid,now,category);
  return {paidCents:settledCents+confirmedByDateCents,settledCents,confirmedByDateCents,awaitingCents};
+}
+
+/** Cinco dias corridos de antecedência, no calendário civil da operação.
+ * O aviso permanece ativo até pagamento, cancelamento ou reagendamento fora da janela. */
+export function manualClearanceAlertDays(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']):number|undefined{
+ if((category??entry.task?.category)!=='Distrato Unilateral'||entry.status!=='programado'||!requiresManualProvisionedClearance(entry,category)||!Number.isSafeInteger(entry.amountCents)||entry.amountCents<=0||!validPaymentDay(entry.plannedDate))return undefined;
+ const today=paymentCalendarDay(now);if(!validPaymentDay(today))return undefined;
+ const days=(Date.parse(entry.plannedDate)-Date.parse(today))/86400000;
+ return days<=5?days:undefined;
+}
+export function manualClearanceAlertText(days:number):string{
+ return (days<0?'Data de pagamento ultrapassada há '+Math.abs(days)+' dia(s).':days===0?'Pagamento previsto para hoje.':'Pagamento previsto em '+days+' dia(s).')+' Confira a baixa ou prorrogue a despesa caso não seja paga.';
 }
