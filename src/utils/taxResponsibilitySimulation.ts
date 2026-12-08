@@ -3,7 +3,8 @@ import {optionalIptuPeriod,normalizeIptuCalculationDay} from './administrativeCh
 import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS} from './iptuRevenueMatrix';
 import {revenueYear,normalizeSaleDate} from './revenueResponsibility';
 
-export type TaxRow={id:string;year:number|undefined;revenue:string;periods:string[];sourceCents:number;clientCents:number;billCents:number;confirmed:boolean};
+export type TaxTrace={ordinal:number;year:number|undefined;calculatedYear:number;sourceCents:number|null;clientCents:number|null;proportional:boolean;outsideClientResponsibility:boolean;future:boolean;confirmed:boolean;fraction:number};
+export type TaxRow={id:string;year:number|undefined;revenue:string;periods:string[];sourceCents:number;clientCents:number;billCents:number;confirmed:boolean;trace?:TaxTrace[]};
 export const toTaxCents=(amount:number):number|null=>{
  const cents=Math.round((amount+Number.EPSILON)*100);
  return Number.isFinite(amount)&&amount>=0&&Number.isSafeInteger(cents)?cents:null;
@@ -37,6 +38,7 @@ export function buildTaxResponsibility(admin:Partial<AdministrativeCancellationD
   row.billCents+=source??0;
   row.clientCents+=client??0;
   row.confirmed=row.confirmed&&Boolean(year&&share.year===year&&share.responsibilityConfirmed&&!share.future&&source!==null&&client!==null&&client<=source);
+  (row.trace??=[]).push({ordinal:index+1,year,calculatedYear:share.year,sourceCents:source,clientCents:client,proportional:share.isProportional,outsideClientResponsibility:share.outsideClientResponsibility,future:share.future,confirmed:share.responsibilityConfirmed,fraction:share.outsideClientResponsibility?0:share.isProportional?calc.fractionOfYear:1});
   groups.set(key,row);
  });
  rows.push(...groups.values());
