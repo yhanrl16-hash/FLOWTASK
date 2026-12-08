@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "FLOWTASK — Controle de Tarefas e Processos",
+  "short_name": "FLOWTASK",
+  "description": "Gestão de processos administrativos, pagamentos e prazos.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/flowtask-icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/flowtask-icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "prefer_related_applications": false
+}
