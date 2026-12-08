@@ -3,13 +3,20 @@ import {resolvePaymentAllocations} from './paymentAllocations';
 import {validPaymentDay,validPaymentReference,paymentDateReached} from './paymentDataValidation';
 export {validPaymentDay,validPaymentReference} from './paymentDataValidation';
 export const hasRegisteredPaymentData=(entry:ProcessPaymentEntry)=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0&&validPaymentReference(entry.processNumber)&&(validPaymentDay(entry.plannedDate)||(entry.status==='pago'&&validPaymentDay(entry.paidDate)));
+/** Restituição provisionada não equivale a pagamento realizado. O vínculo de
+ * origem também identifica parcelas provisionadas cuja descrição foi editada. */
+export function isProvisionedPayment(entry:Pick<ProcessPaymentEntry,'purpose'|'sourceId'>):boolean{
+ const purpose=(entry.purpose||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
+ return /^(?:provisionad[oa]s?|valor(?:es)? provisionad[oa]s?)(?:\s*[-–—:/]\s*.*)?$/.test(purpose)||/^refund:\d+$/.test(entry.sourceId||'');
+}
 /** Confirmação por data é derivada, reversível ao reagendar e não inventa recibo. */
 export function isPaymentConfirmedByDate(entry:ProcessPaymentEntry,now:Date=new Date()):boolean{
- return entry.status==='programado'&&hasRegisteredPaymentData(entry)&&paymentDateReached(entry.plannedDate,now);
+ return entry.status==='programado'&&!isProvisionedPayment(entry)&&hasRegisteredPaymentData(entry)&&paymentDateReached(entry.plannedDate,now);
 }
 export function operationalPaymentStatus(entry:ProcessPaymentEntry,now:Date=new Date()):string{
  if(entry.status==='pago')return 'Pago';
  if(entry.status==='cancelado')return 'Cancelado';
+ if(isProvisionedPayment(entry)&&hasRegisteredPaymentData(entry))return 'Provisionado — aguardando baixa manual';
  if(isPaymentConfirmedByDate(entry,now))return 'Confirmado automaticamente por data';
  return !hasRegisteredPaymentData(entry)?'Dados pendentes':'Programado';
 }
