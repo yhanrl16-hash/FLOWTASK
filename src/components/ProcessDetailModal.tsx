@@ -1,3 +1,4 @@
+import {FinalizationCommentSuggestion} from './FinalizationCommentSuggestion';
 import {officialCommentDestination} from '../utils/judicialReviewChecklist';
 import {formatRemittanceDelivery,validRecordedDelivery} from '../utils/processRemittance';
 import {stageReviewMode,paymentSchedulingRequirements,PAYMENT_SCHEDULING_PENDING_PREFIX} from '../utils/postApprovalRequirements';
@@ -2055,7 +2056,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
                       }`}
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-2">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
@@ -2076,6 +2077,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           <span><strong>Responsável:</strong> {resolveDirectoryPerson(personDirectory,p.assigneeId||p.assignee)?.name||p.assignee}</span>
                           <span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>
                         </div>
+                        {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">

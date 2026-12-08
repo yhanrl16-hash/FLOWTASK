@@ -1,3 +1,4 @@
+import {confirmedFinalizationComment} from './capysFinalizationComment';
 import {isArchiveFinanceStageName} from './archiveStageCatalog';
 import {buildFinalHandoffComment,isFinalCommentStage} from './finalHandoffComment';
 import {stageRecordedContext} from './stageRecordedContext';
@@ -174,7 +175,7 @@ export function stageTransitionSuggestion(
  if(!stage?.name.trim())return '';
  // Campo ausente ou vazio mantém o comportamento padrão já aceito.
  const custom=stage.commentSuggestionTemplate?.trim();
- if(isArchiveDestination(stage.name))return buildFinalHandoffComment(task);
+ if(isArchiveDestination(stage.name))return confirmedFinalizationComment(task)?stageTransitionCommentText(stage.name):buildFinalHandoffComment(task);
  if(isFinalCommentStage(stage))return buildFinalHandoffComment(task,'finalizado');
  const template=custom||(isApprovalDestination(stage)?APPROVAL_STAGE_COMMENT_TEMPLATE:DEFAULT_STAGE_COMMENT_TEMPLATE);
  return [renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
@@ -198,7 +199,7 @@ export function appendStageTransitionComment(
  task:Pick<ProcessTask,'comments'> & Partial<ProcessTask>,
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem[]{
- const suggestion=!content?(isArchiveDestination(stageName)?buildFinalHandoffComment(task):isFinalCommentStage({name:stageName})?buildFinalHandoffComment(task,'finalizado'):[stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n')):undefined;
+ const suggestion=!content?(isArchiveDestination(stageName)?(confirmedFinalizationComment(task)?stageTransitionCommentText(stageName):buildFinalHandoffComment(task)):isFinalCommentStage({name:stageName})?buildFinalHandoffComment(task,'finalizado'):[stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n')):undefined;
  const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content?finalStageCommentText({name:stageName},content):suggestion);
  const previous=task.comments||[];
  return previous.some(entry=>entry.id===automatic.id)?previous:[automatic,...previous];

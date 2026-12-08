@@ -145,7 +145,7 @@ const multiReference={id:'compact-test',taskName:'ID: 999 - TITULAR TESTE - CAMP
 ]} as unknown as ProcessTask;
 const compact=buildFinalHandoffComment(multiReference,'finalizado');
 assert.equal((compact.match(/09\/12\/2026/g)||[]).length,1);
-assert.match(compact,/09\/12\/2026: PROC\. 6364 — IPTU; PROC\. 6447 — IPTU/);
+assert.match(compact,/09\/12\/2026: PROC\. 6364, 6447 — IPTU/);
 assert.equal((compact.match(/ICONE/g)||[]).length,1);
 assert.match(compact,/11\/01\/2027: PROC\. 6364 — CUSTAS/);
 assert.match(compact,/10\/01\/2029: PROC\. 6364 — RESTITUIÇÃO AO TITULAR/);

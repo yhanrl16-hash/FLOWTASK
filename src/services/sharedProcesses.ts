@@ -311,7 +311,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    if(remitted===task)return remitted;
    return {...remitted,comments:appendStageTransitionComment(
     remitted,'remittance-'+entry.id,destination==='Depto Financeiro'?'Pagamento':'Arquivo',
-    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,buildFinalHandoffComment(remitted,destination==='Depto Financeiro'?'pagamento':'auto'),
+    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,destination==='Depto Financeiro'?buildFinalHandoffComment(remitted,'pagamento'):undefined,
    )};
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
