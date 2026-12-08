@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {downloadExport} from '../utils/exportDownload';
 import {classifyTechnicalFailure,clearTechnicalEvents,isTechnicalEnabled,readTechnicalStore,recordTechnicalEvent,recordTechnicalFailure,setTechnicalCapture,subscribeTechnicalLogs,technicalEventsForScope,type TechnicalLevel} from '../utils/technicalLogs';
 import {APP_VERSION} from '../services/releaseNotes';
+import {safeEditorScreen,EDITOR_REPRODUCTION_GUIDE} from '../utils/editorScreenEvidence';
 import {PARAMETER_SECTIONS} from './ConfigurationParametersView';
 
 export const TECHNICAL_SCOPES=[
@@ -39,7 +40,7 @@ export function TechnicalLogCapture({uid,scope,processOpen=false}:{uid:string;sc
 export function useTechnicalFailure(uid:string,scope:string,operation:string,error:unknown){
  useEffect(()=>{if(error)recordTechnicalFailure(uid,scope,operation,error);},[uid,scope,operation,error]);
 }
-export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[],fixedScope=false,diagnostics}:{uid:string;initialScope?:string;compact?:boolean;health?:{label:string;state:'confirmado'|'pendente'|'falha'}[];fixedScope?:boolean;diagnostics?:()=>Record<string,unknown>}){
+export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[],fixedScope=false,diagnostics,activeScreenScope}:{uid:string;initialScope?:string;compact?:boolean;health?:{label:string;state:'confirmado'|'pendente'|'falha'}[];fixedScope?:boolean;diagnostics?:()=>Record<string,unknown>;activeScreenScope?:string}){
  const [store,setStore]=useState(()=>readTechnicalStore(uid)),[scope,setScope]=useState(initialScope),[level,setLevel]=useState<TechnicalLevel|'all'>('all'),[feedback,setFeedback]=useState('');
  useEffect(()=>{const update=()=>setStore(readTechnicalStore(uid));update();return subscribeTechnicalLogs(update);},[uid]);
  useEffect(()=>setScope(initialScope),[initialScope]);
@@ -49,12 +50,14 @@ export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[]
  const options=[...new Map<string,string>([...TECHNICAL_SCOPES,[initialScope,initialScope],...store.enabled.map(s=>[s,s]),...store.events.map(e=>[e.scope,e.scope])].map(([id,label])=>[id,label] as [string,string])).entries()];
  const act=(fn:()=>void)=>{setFeedback('');try{fn();}catch{setFeedback('Não foi possível gravar ou exportar o log neste navegador.');}};
  const exportLog=()=>act(()=>{
-  const report={format:'FLOWTASK_TECHNICAL_LOG_V1',capturedAt:new Date().toISOString(),appVersion:APP_VERSION,scope,level,storage:'browser-local',online:navigator.onLine,health,...(diagnostics?{diagnostics:diagnostics()}:{}),events:entries};
+  const active=activeScreenScope??(fixedScope?initialScope:undefined);
+  const screen=active&&(scope==='*'||active===scope||active.startsWith(scope+'/'))?safeEditorScreen(active):{status:'not-captured',reason:'O filtro selecionado não corresponde à tela atual; abra a aba e gere seu log.'};
+  const report={format:'FLOWTASK_TECHNICAL_LOG_V1',evidenceVersion:2,activeScreen:active??null,screen,reproductionGuide:EDITOR_REPRODUCTION_GUIDE,coverage:{events:'eventos locais retidos e filtrados',screen:'somente tela atual; não representa todas as abas',captureEnabled:store.enabled,retentionLimit:1000},capturedAt:new Date().toISOString(),appVersion:APP_VERSION,scope,level,storage:'browser-local',online:navigator.onLine,health,...(diagnostics&&active&&(scope==='*'||active===scope||active.startsWith(scope+'/'))?{diagnostics:diagnostics()}:{}),events:entries};
   downloadExport(new Blob([JSON.stringify(report,null,2)],{type:'application/json;charset=utf-8'}),'FLOWTASK_Log_'+scope.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.json');
   setFeedback('Arquivo de diagnóstico gerado.');
  });
- const controls=<div className="space-y-3 pt-3">
-  <p className="text-xs">Captura opcional neste navegador e nesta conta. Registra códigos de falha, origem, data e versão; não registra senhas, tokens, mensagens brutas, conteúdo de processos ou nomes de clientes. Limite: 1.000 eventos mais recentes.</p>
+ const controls=<div data-editor-log-exclude="true" className="space-y-3 pt-3">
+  <p className="text-xs">Captura opcional neste navegador e nesta conta. Registra códigos de falha, origem, data e versão; não registra senhas, tokens, mensagens brutas, conteúdo de processos ou nomes de clientes. Limite: 1.000 eventos mais recentes. O download também inclui evidência numérica da tela atual, quando corresponde ao escopo, e limitações de cobertura. Não copia texto livre ou campos pessoais.</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="min-w-0 flex-1 text-xs">Aba ou módulo<select aria-label="Aba do log técnico" disabled={fixedScope} value={scope} onChange={e=>setScope(e.target.value)} className="mt-1 block w-full rounded border p-2 text-sm">{options.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
    <label className="text-xs">Nível<select value={level} onChange={e=>setLevel(e.target.value as TechnicalLevel|'all')} className="mt-1 block rounded border p-2 text-sm"><option value="all">Todos</option><option value="error">Falhas</option><option value="warning">Alertas</option><option value="info">Informações</option></select></label>
