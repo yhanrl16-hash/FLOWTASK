@@ -45,8 +45,8 @@ const fire={collection:(_db:unknown,path:string)=>({path}),doc:(collection:{path
   return result;
  });queue=run.then(()=>undefined,()=>undefined);return run;
 }};
-const mod={exports:{} as {createProcessesWithIdentity:(rows:ProcessTask[],actor:string)=>Promise<ProcessTask[]>;standardizeExistingProcesses:(actor:{role:string;name:string})=>Promise<number>;changeProcessIdentity:(id:string,input:any,actor:any)=>Promise<ProcessTask>}};
-const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accessPolicy'?{canEditProcess:(actor:any)=>Boolean(actor?.active)}:id==='./accountAccess'?{accessDb:{}}:id==='../utils/processIdentity'?{allocateProcessIdentities,standardTaskName,officialProcessNumber,sequenceMaximum}:(()=>{throw Error(id)})();
+const mod={exports:{} as {createProcessesWithIdentity:(rows:ProcessTask[],actor:string,forceNew?:boolean,validateExisting?:(existing:ProcessTask[])=>void)=>Promise<ProcessTask[]>;standardizeExistingProcesses:(actor:{role:string;name:string})=>Promise<number>;changeProcessIdentity:(id:string,input:any,actor:any)=>Promise<ProcessTask>}};
+const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accessPolicy'?{canEditProcess:(actor:any)=>Boolean(actor?.active)}:id==='./accountAccess'?{accessDb:{}}:id==='../utils/processIdentity'?{allocateProcessIdentities,standardTaskName,officialProcessNumber,sequenceMaximum}:id==='../utils/processRegistration'?{ProcessCreationError:class extends Error{constructor(_phase:string,cause:unknown){super(cause instanceof Error?cause.message:String(cause));}}}:(()=>{throw Error(id)})();
 new Function('module','exports','require',transformSync(readFileSync('src/services/processIdentity.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
 const counter=`flowtaskProcessSequences/${year}`;
 rows.set('flowtaskProcesses/legacy',{task:base('legacy',number(40))});
@@ -121,3 +121,13 @@ assert.match(registrationUi,/const registerCompleted=completionAllowed&&completi
 assert.doesNotMatch(registrationUi,/useSessionDraftState\(currentUser.id,draftScope,'registerCompleted'/);
 assert.match(registrationUi,/currentStageId: stageObj.id/);
 assert.match(registrationUi,/stageId: stageObj.id/);
+
+const beforeRejected=JSON.stringify([...rows]);
+await assert.rejects(()=>mod.exports.createProcessesWithIdentity([base('duplicate-preflight')],'Operador',true,existing=>{
+ assert.ok(existing.some(t=>t.id==='manual'));throw Error('Duplicidade confirmada no servidor');
+}),/Duplicidade confirmada/);
+assert.equal(JSON.stringify([...rows]),beforeRejected,'Validação de identidade não consome sequência nem cria processo');
+const appRegistration=readFileSync('src/App.tsx','utf8');
+assert.match(appRegistration,/validateNewRegistration:existing=>/);
+assert.match(appRegistration,/\[sharedConnectionRevision\]/);
+assert.doesNotMatch(appRegistration,/if\(!sharedReady\|\|clearingShared\.current\)throw Error\('Conexão com o Firestore ainda não confirmada/);

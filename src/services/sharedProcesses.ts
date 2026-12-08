@@ -54,7 +54,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{requireUnchangedPaymentEntries?:boolean;recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];stageException?:{actor:AccountProfile;reason:string}}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{requireUnchangedPaymentEntries?:boolean;recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -191,7 +191,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
   const prepared=options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task);
   if(options.stages&&isFormalFinalStage(options.stages.find(s=>s.id===prepared.currentStageId))||prepared.completionRegistration)assertUnilateralFinancialRequirements(prepared);
   if(prepared.isArchived||options.stages&&explicitlyInArchive(prepared,options.stages))assertArchiveRequirements(prepared);
-  return (await createProcessesWithIdentity([prepared],actor,true))[0];
+  return (await createProcessesWithIdentity([prepared],actor,true,options.validateNewRegistration))[0];
  }
 }
 /** Grava somente o registro factual e auditoria; não realiza uma decisão. */
