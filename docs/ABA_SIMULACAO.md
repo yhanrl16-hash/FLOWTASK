@@ -1,10 +1,11 @@
 # Aba Simulação
 
-O menu lateral reúne três ferramentas em **Simulação**, nesta ordem:
+O menu lateral reúne quatro ferramentas em **Simulação**, nesta ordem:
 
 1. Gerador de comentários.
 2. Manutenção de parcelas.
 3. Simulador em tempo real.
+4. Composição proporcional de tributos.
 
 As ferramentas continuam montadas ao alternar entre as abas internas, preservando os campos preenchidos durante essa navegação. A aba interna escolhida é guardada no rascunho de navegação da sessão por usuário. Os antigos acessos de Gerador e Manutenção são redirecionados para a aba correspondente, sem deixar uma tela vazia. As abas aceitam setas, Home e End, além de mouse/toque, e têm indicação visual de seleção e atributos acessíveis.
 
@@ -12,4 +13,6 @@ O simulador foi extraído de `RulesAndCalcConfigView` para `RealTimeSimulatorVie
 
 Configurações mantém o manual, regras e ajustes administrativos. Logo, parâmetros e botões administrativos não são expostos dentro do simulador. A presença dos usuários mantém códigos já aceitos no Firestore: comentários, manutenção e a categoria legada de regras/cálculos para o simulador; não é necessário publicar novas regras por essa reorganização.
 
-Validação: `npm run check` (TypeScript, testes e build). O teste `simulationNavigation.test.tsx` verifica o menu unificado, rotas anteriores, três painéis mantidos, seleção, navegação por teclado, presença, preservação dos resultados numéricos de referência e separação das configurações administrativas.
+Validação: `npm run check` (TypeScript, testes e build). O teste `simulationNavigation.test.tsx` verifica o menu unificado, rotas anteriores, quatro painéis mantidos, seleção, navegação por teclado, presença, preservação dos resultados numéricos de referência e separação das configurações administrativas.
+
+A composição de tributos reutiliza as competências por exercício do cálculo de IPTU, exclui a taxa administrativa, permite ajustar localmente o boleto integral e a parte do cliente, e calcula a empresa por diferença em centavos. O integral atualizado cadastrado é aplicado somente ao IPTU do exercício de cálculo. Valores agregados legados sem exercício não são distribuídos. A cópia dos lançamentos exige conferência das receitas; a ferramenta não altera processos ou pagamentos.

@@ -69,7 +69,7 @@ export function resolvePresenceLocation(state: {
   if (state.editingTask) return 'task_edit';
   if (state.showNewTaskModal) return 'task_create';
   if (state.viewingTask) return 'task_view';
-  if(state.currentView==='simulation')return state.simulationTab==='installments'?'installment_maintenance':state.simulationTab==='realtime'?'settings_rules':'comment_generator';
+  if(state.currentView==='simulation')return state.simulationTab==='installments'?'installment_maintenance':(state.simulationTab==='realtime'||state.simulationTab==='taxes')?'settings_rules':'comment_generator';
   if (['advanced_settings', 'accounts', 'rules_config', 'stage_config'].includes(state.currentView)) {
     const location = `settings_${state.settingsTab}`;
     return isPresenceLocation(location) ? location : 'settings_general';

@@ -22,9 +22,9 @@ for(const currentView of ['simulation','comment_generator','installment_maintena
 }
 for(const tab of SIMULATION_TABS){
  const html=renderToStaticMarkup(<SimulationView tasks={[]} userId="u" tab={tab.id} onTabChange={()=>{}}/>);
- assert.equal((html.match(/role="tab"/g)||[]).length,3);
- assert.equal((html.match(/role="tabpanel"/g)||[]).length,3,'Ferramentas permanecem montadas ao alternar');
- assert.equal((html.match(/hidden=""/g)||[]).length,2);
+ assert.equal((html.match(/role="tab"/g)||[]).length,4);
+ assert.equal((html.match(/role="tabpanel"/g)||[]).length,4,'Ferramentas permanecem montadas ao alternar');
+ assert.equal((html.match(/hidden=""/g)||[]).length,3);
  assert.match(html,new RegExp('id="simulation-tab-'+tab.id+'"[^>]*aria-selected="true"'));
  assert.ok(!html.includes('Salvar Configurações Globais'));
 }
@@ -38,6 +38,8 @@ assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'gene
 assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'general',simulationTab:'installments'}),'installment_maintenance');
 assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'general',simulationTab:'realtime'}),'settings_rules');
 assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'general',simulationTab:'realtime',editingTask:true}),'task_edit');
+assert.equal(resolveSimulationTab('simulation','taxes'),'taxes');
+assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'general',simulationTab:'taxes'}),'settings_rules');
 const live=renderToStaticMarkup(<RealTimeSimulatorView/>);
 for(const amount of ['53.500,00','10.700,00','42.800,00'])assert.ok(!live.includes(amount),`Não reintroduzir valores de demonstração: ${amount}`);
 assert.match(live,/aria-label="Data da venda"/);
@@ -47,6 +49,6 @@ assert.ok(settings.includes('Manual de Regras'));assert.ok(!settings.includes('S
 // O painel movido continua usando os utilitários financeiros compartilhados.
 const source=readFileSync('src/components/RealTimeSimulatorView.tsx','utf8');
 assert.ok(source.includes('calculateDistratoTotals('));assert.ok(source.includes('calculateInstallmentsSchedule('));assert.ok(!source.includes('saveSharedProcess'));
-console.log('Simulação: menu único, rotas legadas, três abas, estado montado, teclado, presença e cálculos preservados OK.');
+console.log('Simulação: menu único, rotas legadas, quatro abas, estado montado, teclado, presença e cálculos preservados OK.');
 
 delete (globalThis as any).localStorage;
