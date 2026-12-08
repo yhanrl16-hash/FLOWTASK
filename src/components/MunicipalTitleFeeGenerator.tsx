@@ -270,6 +270,12 @@ field.key==='fornecedor'
     <h3 className="ft-payment-desk-heading"><SlidersHorizontal size={15}/> Dados compartilhados para comentários e renomeação de boletos</h3>
     <div className="ft-payment-pane-content space-y-2">
      <div className="ft-payment-parameter-groups">
+     <div className="ft-payment-parameter-column" data-parameter-column="payment">
+      {parameterGroups.filter(group=>group.id==='payment').map(renderParameterGroup)}
+     </div>
+     <div className="ft-payment-parameter-column" data-parameter-column="property-document">
+      {['property','document'].map(id=>parameterGroups.find(group=>group.id===id)!).map(renderParameterGroup)}
+     </div>
      <div className="ft-payment-parameter-column" data-parameter-column="complements">
      <section aria-label="Informações complementares" className="ft-payment-parameter-module rounded-lg border p-2">
       <h4 className="flex items-center gap-2 text-xs font-bold"><SlidersHorizontal size={15}/> Informações complementares {sharedObservation.trim()?'· OBS preenchida':''}</h4>
@@ -287,12 +293,6 @@ field.key==='fornecedor'
      </section>
 
      {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
-     </div>
-     <div className="ft-payment-parameter-column" data-parameter-column="property-payment">
-      {['property','payment'].map(id=>parameterGroups.find(group=>group.id===id)!).map(renderParameterGroup)}
-     </div>
-     <div className="ft-payment-parameter-column" data-parameter-column="document">
-      {parameterGroups.filter(group=>group.id==='document').map(renderParameterGroup)}
      </div>
      </div>
     </div>
