@@ -2,6 +2,7 @@ import type {ProcessTask,Stage} from '../types';
 import {buildFinancialSummary,FINANCIAL_SUMMARY_RULES} from './financialSummary';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {calculateDistratoTotals,formatBRL} from './processCalculations';
+import {distratoRetentionBase,fixedEntryAmount,retentionSubtotal} from './retentionBreakdown';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
 import type {OfficialFormula} from '../services/officialFormulaSettings';
@@ -142,6 +143,9 @@ export function buildProcessTabSections(
   field('distratoData.totalPaidAmount',district?.totalPaidAmount),
   field('distratoData.calculatedRetentionAmount',district?.calculatedRetentionAmount),
   field('distratoData.retentionPercentage',district?.retentionPercentage),
+  field('distratoData.retentionCalculationMode',district?.retentionCalculationMode??'original (legado)'),
+  'Retenções fixas adicionais: '+num(district?fixedEntryAmount(district.retentionEntries):undefined),
+  'Base dos percentuais: '+num(district&&calc?(district.retentionCalculationMode==='subtotal'?retentionSubtotal(distratoRetentionBase(district,calc.totalPaidAmount),district.retentionEntries):distratoRetentionBase(district,calc.totalPaidAmount)):undefined),
   field('distratoData.outstandingIptuAmount',district?.outstandingIptuAmount),
   field('distratoData.outstandingSaleCostsAmount',district?.outstandingSaleCostsAmount),
   field('distratoData.totalToReceive',district?.totalToReceive),

@@ -24,7 +24,7 @@ export function adminRetentionSuggestion(category:ProcessTask['category'],data:P
   next={...data,fixedRetentionAmount:desired/100};
  }else{
   const result=calculateRetentionForTarget(data,target);
-  if(!result||validateMixedRetention(current.totalPaidAmount,result.percentage,data.retentionEntries))return {status:'unavailable',reason:'Não foi possível atingir o saldo desejado mantendo as retenções adicionais e as fórmulas oficiais. Confira a composição.'};
+  if(!result||validateMixedRetention(current.totalPaidAmount,result.percentage,data.retentionEntries,data.retentionCalculationMode==='subtotal'))return {status:'unavailable',reason:'Não foi possível atingir o saldo desejado mantendo as retenções adicionais e as fórmulas oficiais. Confira a composição.'};
   percentage=result.percentage;
   next={...data,retentionPercentage:percentage};
  }
