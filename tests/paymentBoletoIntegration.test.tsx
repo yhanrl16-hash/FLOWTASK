@@ -66,7 +66,8 @@ assert.match(html,/ft-payment-pane-content/);
 assert.doesNotMatch(html,/ft-payment-pane-scroll/);
 assert.match(html,/ft-payment-parameter-groups/);
 assert.doesNotMatch(html,/--ft-payment-result-rows/);
-assert.ok(html.indexOf('data-parameter-group="payment"')<html.indexOf('data-parameter-group="property"')&&html.indexOf('data-parameter-group="property"')<html.indexOf('data-parameter-group="document"')&&html.indexOf('data-parameter-group="document"')<html.indexOf('aria-label="Resultados gerados"'),'Os três grupos de dados devem preceder os resultados.');
+const paymentColumn=html.indexOf('data-parameter-column="payment"'),middleColumn=html.indexOf('data-parameter-column="property-document"'),complementsColumn=html.indexOf('data-parameter-column="complements"');
+assert.ok(paymentColumn>=0&&paymentColumn<html.indexOf('data-parameter-group="payment"')&&html.indexOf('data-parameter-group="payment"')<middleColumn&&middleColumn<html.indexOf('data-parameter-group="property"')&&html.indexOf('data-parameter-group="property"')<html.indexOf('data-parameter-group="document"')&&html.indexOf('data-parameter-group="document"')<complementsColumn&&complementsColumn<html.indexOf('aria-label="Informações complementares"')&&html.indexOf('aria-label="Observação compartilhada para todos os comentários"')<html.indexOf('aria-label="Resultados gerados"'),'Pagamento à esquerda; imóvel acima da documentação na coluna central; complementos à direita.');
 assert.match(html,/Texto completo; use Expandir para leitura em janela dedicada/);
 assert.equal((html.match(/data-parameter-group=/g)||[]).length,3);
 assert.equal((html.match(/ft-payment-result-card/g)||[]).length,6);
@@ -116,3 +117,9 @@ for(const prop of [
 }
 assert.equal((html.match(/aria-label="Caixa de texto — /g)||[]).length,4,'Quatro caixas coloridas de comentários.');
 console.log('Gerador de Comentários: 4 prévias com cores distintas, boleto colorido e data de pagamento sem duplicação OK.');
+
+assert.match(css,/\.ft-payment-parameter-groups\{[^}]*align-items:stretch/);
+assert.match(css,/\.ft-payment-parameter-column\{[^}]*align-self:stretch/);
+assert.match(css,/\.ft-payment-parameter-column > section\{[^}]*flex:1 1 auto/);
+assert.match(css,/\.ft-payment-parameter-column \.ft-payment-complement-fields\{[^}]*justify-content:space-between/);
+assert.match(html,/ft-payment-complement-fields/);
