@@ -19,6 +19,7 @@ import { ProcessTask, Stage } from '../types';
 import { formatBRL, validateInspectionPhotoDate, calculateJudicialAgreementComposition } from './processCalculations';
 import { formatDateTime, calculateProcessSLA, isStageAfterApproval } from './sla';
 import { getGeneratedCommentsForTask } from './processCommentGenerator';
+import {appendExecutiveSummary,appendExecutivePayments,appendExecutiveHistory} from './executiveProcessReport';
 
 /**
  * Gera e baixa o Relatório Oficial em PDF Completo do Processo
@@ -35,11 +36,15 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const emitedAt = new Date().toLocaleString('pt-BR');
+  const issuedAt = new Date();
+  const emitedAt = issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
 
   let currentY = drawReportHeader(doc, 'RELATÓRIO COMPLETO DO PROCESSO', [
     `Emissão: ${emitedAt}`,
   ],true,false);
+
+  currentY = appendExecutiveSummary(doc,task,stages,currentY,issuedAt);
+  if (currentY > pageHeight - 55) { doc.addPage(); currentY = 20; }
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
   doc.setTextColor(15, 23, 42);
@@ -420,6 +425,10 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     currentY = (doc as any).lastAutoTable.finalY + 4;
   }
 
+  currentY = appendFinancialSummary(doc, task, currentY);
+  currentY = appendExecutivePayments(doc, task, currentY, issuedAt);
+  currentY = appendProcessChecklist(doc, task, currentY);
+
   // 5. STATUS ATUAL, SLA DE 48H E HISTÓRICO
   if (currentY > pageHeight - 50) {
     doc.addPage();
@@ -427,7 +436,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   }
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
-  const sla = calculateProcessSLA(task,stages,new Date());
+  const sla = calculateProcessSLA(task,stages,issuedAt);
   const postApprovalStage=isStageAfterApproval(task.currentStageId,stages);
 
   doc.setFontSize(9);
@@ -474,6 +483,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   currentY = (doc as any).lastAutoTable.finalY + 4;
 
+  currentY = appendExecutiveHistory(doc,task,currentY);
+
   // 6. COMENTÁRIO OFICIAL PADRONIZADO DO PROCESSO
   const commentsGenerated = getGeneratedCommentsForTask(task);
   // Atualiza somente a linha factual ausente, preservando comentários personalizados.
@@ -519,14 +530,16 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     writeComment('Comentário para Processo de Pagamento / Tesouraria:', paymentCommentText, [30, 58, 138]);
   }
 
+  for (const [model,content] of Object.entries(task.generatedFinancialComments||{})) {
+    if (content.trim()) writeComment('Registro contábil salvo: '+model,content,[15,23,42]);
+  }
+
   // Campo de Assinaturas e Autenticação
   if (currentY > pageHeight - 40) {
     doc.addPage();
     currentY = 20;
   }
 
-  currentY = appendProcessChecklist(doc, task, currentY);
-  currentY = appendFinancialSummary(doc, task, currentY);
   if (currentY > pageHeight - 55) { doc.addPage(); currentY = 20; }
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
@@ -552,14 +565,14 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `Relatório Oficial de Processo • Página ${i} de ${totalPages} • Emissão Eletrônica`,
+      `FLOWREPORT EPR | Página ${i} de ${totalPages} | Emissão Eletrônica`,
       pageWidth / 2,
       pageHeight - 6,
       { align: 'center' }
     );
   }
 
-  downloadPdf(doc, `Relatorio_Processo_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Relatorio_Processo_${(task.processNumber||'sem_numero').replace(/[^a-zA-Z0-9_-]/g,'_')}_${issuedAt.toISOString().slice(0, 10)}.pdf`);
 }
 
 /**
