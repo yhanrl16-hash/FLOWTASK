@@ -4077,8 +4077,9 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-comment-model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:5px;max-height:none;overflow:visible;}
 .flowtask-app .ft-comment-model-grid .ft-comment-model-row{margin:0;min-width:0;}
 .flowtask-app .ft-payment-desk{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;}
-.flowtask-app .ft-payment-parameter-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;align-items:stretch;}
-.flowtask-app .ft-payment-parameter-groups > section{min-width:0;}
+.flowtask-app .ft-payment-parameter-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;align-items:start;}
+.flowtask-app .ft-payment-parameter-column{display:flex;flex-direction:column;gap:8px;min-width:0;align-self:start;}
+.flowtask-app .ft-payment-parameter-column > section{min-width:0;}
 .flowtask-app .ft-payment-desk > section{min-width:0;display:flex;flex-direction:column;gap:6px;}
 .flowtask-app .ft-payment-desk-heading{display:flex;align-items:center;gap:6px;min-height:34px;font-size:12px;font-weight:800;}
 .flowtask-app .ft-payment-pane-content{min-height:0;min-width:0;max-height:none;overflow:visible;padding:2px;}

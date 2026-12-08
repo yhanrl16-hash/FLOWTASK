@@ -232,6 +232,14 @@ field.key==='fornecedor'
   {id:'property',title:'Dados do imóvel',icon:MapPin,keys:['loteamento','quadra','lote','venda']},
   {id:'document',title:'Documentação e pagamento',icon:FileText,keys:['dataPagamento','numeroProcessoPagamento','numeroDocumento']},
  ];
+ const renderParameterGroup=(group:typeof parameterGroups[number])=><section key={group.id} className="ft-payment-parameter-module rounded-lg border p-2" data-parameter-group={group.id}>
+      <h4 className="mb-2 flex items-center gap-2 text-xs font-bold"><group.icon size={15}/>{group.title}</h4>
+      <div className="ft-payment-field-grid">{group.keys.map(key=>{
+       const field=MUNICIPAL_FEE_FIELDS.find(item=>item.key===key);
+       return field?<div key={key} data-payment-field={key}>{renderField(field)}</div>:null;
+      })}</div>
+      {group.id==='document'&&<PaymentReferenceFilter value={values.numeroProcessoPagamento} tasks={tasks} baseReady={baseReady} onChange={value=>change('numeroProcessoPagamento',value)} onOpenTask={onOpenTask}/>}
+     </section>;
  const resultItems=[
   ...outputs.map(item=>({id:item.id,label:item.label,text:modelText(item.id,item.text),ready:Boolean(item.text.trim())&&!item.missing.length,detail:item.missing.length?'Confira: '+item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · '):item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados necessários.',copyLabel:item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'})),
   {id:'boleto',label:'Renomeação dos boletos — no mesmo pagamento',text:boletoResult.name,ready:Boolean(boletoResult.name),detail:boletoResult.error||(!boletoResult.name?'Informe a Data de pagamento e os dados da receita.':'Nome pronto para conferência e cópia.'),copyLabel:'Copiar nome do boleto'},
@@ -262,18 +270,9 @@ field.key==='fornecedor'
     <h3 className="ft-payment-desk-heading"><SlidersHorizontal size={15}/> Dados compartilhados para comentários e renomeação de boletos</h3>
     <div className="ft-payment-pane-content space-y-2">
      <div className="ft-payment-parameter-groups">
-     {parameterGroups.map(group=><section key={group.id} className="ft-payment-parameter-module rounded-lg border p-2" data-parameter-group={group.id}>
-      <h4 className="mb-2 flex items-center gap-2 text-xs font-bold"><group.icon size={15}/>{group.title}</h4>
-      <div className="ft-payment-field-grid">{group.keys.map(key=>{
-       const field=MUNICIPAL_FEE_FIELDS.find(item=>item.key===key);
-       return field?<div key={key} data-payment-field={key}>{renderField(field)}</div>:null;
-      })}</div>
-      {group.id==='document'&&<PaymentReferenceFilter value={values.numeroProcessoPagamento} tasks={tasks} baseReady={baseReady} onChange={value=>change('numeroProcessoPagamento',value)} onOpenTask={onOpenTask}/>}
-     </section>)}
-     </div>
-     {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
-     <details className="ft-payment-parameter-module rounded-lg border p-2">
-      <summary className="cursor-pointer text-xs font-bold">Complementos e observação compartilhada {sharedObservation.trim()?'· OBS preenchida':''}</summary>
+     <div className="ft-payment-parameter-column" data-parameter-column="complements">
+     <section aria-label="Informações complementares" className="ft-payment-parameter-module rounded-lg border p-2">
+      <h4 className="flex items-center gap-2 text-xs font-bold"><SlidersHorizontal size={15}/> Informações complementares {sharedObservation.trim()?'· OBS preenchida':''}</h4>
       <div className="mt-2 space-y-2">
        <label className="block text-xs font-semibold" htmlFor="ft-payment-shared-observation">OBS / Informações manuais — única para todos os comentários (opcional)
         <textarea id="ft-payment-shared-observation" aria-label="Observação compartilhada para todos os comentários" rows={2} maxLength={2500} value={sharedObservation} onChange={event=>updateSharedObservation(event.target.value)} className="mt-1 block w-full rounded border p-2 text-xs"/>
@@ -283,9 +282,19 @@ field.key==='fornecedor'
        <label className="block text-xs font-semibold">Complemento opcional do nome de Controle de Tributos<input aria-label="Complemento do nome de Controle de Tributos" maxLength={120} value={taxControlComplement} onChange={event=>{setTaxControlComplement(event.target.value);setSaveFeedback(null);}} className="mt-1 block w-full rounded border p-2 text-xs"/></label>
        <label className="block text-xs font-semibold">Nome manual de Controle de Tributos (opcional)<input aria-label="Nome manual de Controle de Tributos" maxLength={220} value={taxControlCustomName} onChange={event=>{setTaxControlCustomName(event.target.value);setSaveFeedback(null);}} className="mt-1 block w-full rounded border p-2 text-xs"/></label>
        <p className="text-[11px]">Data utilizada no nome do boleto: a mesma Data de pagamento. Preserve a extensão original do arquivo.</p>
+       <label className="flex items-center gap-2 rounded-lg border p-2 text-xs font-semibold"><input type="checkbox" checked={extraIptuModel} onChange={event=>{setExtraIptuModel(event.target.checked);setSaveFeedback(null);}}/> Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL</label>
       </div>
-     </details>
-     <label className="ft-payment-parameter-module flex items-center gap-2 rounded-lg border p-2 text-xs font-semibold"><input type="checkbox" checked={extraIptuModel} onChange={event=>{setExtraIptuModel(event.target.checked);setSaveFeedback(null);}}/> Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL</label>
+     </section>
+
+     {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
+     </div>
+     <div className="ft-payment-parameter-column" data-parameter-column="property-payment">
+      {['property','payment'].map(id=>parameterGroups.find(group=>group.id===id)!).map(renderParameterGroup)}
+     </div>
+     <div className="ft-payment-parameter-column" data-parameter-column="document">
+      {parameterGroups.filter(group=>group.id==='document').map(renderParameterGroup)}
+     </div>
+     </div>
     </div>
    </section>
    <section className="ft-payment-results" aria-label="Resultados gerados">
