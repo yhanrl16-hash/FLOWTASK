@@ -40,10 +40,12 @@ export function paymentReferenceOccurrences(value:string){
 
 /** UAU: Num_Proc é numérico. Não extrair dígitos de referências inválidas
  * nem permitir operadores ou texto digitados pelo usuário dentro da expressão. */
-export function buildUauPaymentFilter(value:string){
+export type UauPaymentFilterField='Dados_Proc.Num_Proc'|'NumProc_Pag';
+export function buildUauPaymentFilter(value:string,field:UauPaymentFilterField='Dados_Proc.Num_Proc'){
  const tokens=value.split(/\s*(?:[,;\n\r|]+|\s+E\s+|\s+OU\s+|\s+OR\s+|\s+\/\s+)\s*/i).map(v=>v.trim()).filter(Boolean);
  const invalid=tokens.filter(v=>!/^\d+$/.test(v)||/^0+$/.test(v));
  const numbers=[...new Set(tokens.filter(v=>/^\d+$/.test(v)&&!/^0+$/.test(v)).map(v=>v.replace(/^0+/,'') ))].sort((a,b)=>a.length-b.length||a.localeCompare(b));
- const expression=invalid.length?'':numbers.map(n=>'( Dados_Proc.Num_Proc = '+n+' )').join(' OR ');
+ const column=field==='NumProc_Pag'?'NumProc_Pag':'Dados_Proc.Num_Proc';
+ const expression=invalid.length?'':numbers.map(n=>'( '+column+' = '+n+' )').join(' OR ');
  return {numbers,invalid,expression};
 }

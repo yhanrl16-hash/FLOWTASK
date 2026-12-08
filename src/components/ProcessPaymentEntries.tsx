@@ -1,3 +1,4 @@
+import {PaymentAdvancedQueries} from './PaymentAdvancedQueries';
 import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
 import {InlinePaymentNumber} from './InlinePaymentNumber';
 import {InlinePaymentField} from './InlinePaymentField';
@@ -181,6 +182,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   {onSave&&<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!!draft||!!bulk||!eligible.length} className="rounded border border-sky-400 px-3 py-2 font-semibold" onClick={openBulk}>Replicar número</button><button type="button" disabled={busy||!!draft||!!bulk} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button></div>}
  </div>
  <PaymentCommentSelector key={task.id} task={task}/>
+ <PaymentAdvancedQueries references={records.filter(r=>r.status!=='cancelado').map(r=>r.processNumber)}/>
  {bulk&&onSave&&<section aria-label="Replicação de número de pagamento" className="rounded-xl border p-3 space-y-2">
   <h4 className="font-bold">Replicar número nas parcelas selecionadas</h4><p className="text-xs">As parcelas com número existente só serão alteradas se você as selecionar explicitamente. Pagamentos parciais, cancelados e pagos ficam fora da seleção.</p>
   <label className="block text-xs font-semibold">Número do processo de pagamento<input className={field} value={bulk.number} maxLength={120} disabled={busy} onChange={e=>setBulk({...bulk,number:e.target.value})}/></label>
