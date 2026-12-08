@@ -1,3 +1,4 @@
+import {useArchiveSignerDefaults} from '../hooks/useArchiveSignerDefaults';
 import React,{useState} from 'react';
 import type {ProcessTask,Stage} from '../types';
 import type {AssigneeDirectoryEntry} from '../utils/processAssigneeRouting';
@@ -10,9 +11,12 @@ import {exportFinanceDispatchPdf} from '../utils/financeDispatchReport';
 import {formatRemittanceDelivery,validateRemittanceDateTime} from '../utils/processRemittance';
 import {SearchableSelect} from './SearchableSelect';
 const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-type Props={tasks:ProcessTask[];stages:Stage[];directory:AssigneeDirectoryEntry[];signatures:(tasks:ProcessTask[],selection:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>;onForward?:ForwardProcesses;onReturn?:(expected:FinanceDispatchExpectation[])=>Promise<void>;onOpen:(task:ProcessTask)=>void};
-export function FinanceDispatchView({tasks,stages,directory,signatures,onForward,onReturn,onOpen}:Props){
- const [tab,setTab]=useState<'pending'|'sent'>('pending'),[search,setSearch]=useState(''),[selected,setSelected]=useState<string[]>([]),[focus,setFocus]=useState(''),[senderId,setSender]=useState(''),[receiverId,setReceiver]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+type Props={userId?:string;tasks:ProcessTask[];stages:Stage[];directory:AssigneeDirectoryEntry[];signatures:(tasks:ProcessTask[],selection:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>;onForward?:ForwardProcesses;onReturn?:(expected:FinanceDispatchExpectation[])=>Promise<void>;onOpen:(task:ProcessTask)=>void};
+export function FinanceDispatchView({userId='',tasks,stages,directory,signatures,onForward,onReturn,onOpen}:Props){
+ const [tab,setTab]=useState<'pending'|'sent'>('pending'),[search,setSearch]=useState(''),[selected,setSelected]=useState<string[]>([]),[focus,setFocus]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+ const {selection,update,storageError}=useArchiveSignerDefaults(userId,'finance');
+ const senderId=selection.senderId||'',receiverId=selection.receiverId||'';
+ const setSender=(value:string)=>update('senderId',value),setReceiver=(value:string)=>update('receiverId',value);
  const buckets=financeDispatchBuckets(tasks,stages);
  const rows=buckets[tab].filter(t=>[t.clientName,t.processNumber,t.enterprise,t.quadra,t.lote].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
  const chosen=rows.filter(t=>selected.includes(t.id)),current=rows.find(t=>t.id===focus)||rows[0];
@@ -66,7 +70,8 @@ export function FinanceDispatchView({tasks,stages,directory,signatures,onForward
    </aside>
   </div>
   <div className="grid gap-3 rounded-xl border border-slate-400/30 p-3 sm:grid-cols-2">
-   {([{label:'Responsável pelo envio',value:senderId,set:setSender},{label:'Responsável pelo recebimento',value:receiverId,set:setReceiver}]).map(f=><label key={f.label} className="text-xs font-semibold">{f.label}<SearchableSelect value={f.value} onChange={e=>f.set(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Selecione</option>{people.map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label>)}
+   {([{label:'Responsável pelo envio',value:senderId,set:setSender},{label:'Responsável pelo recebimento',value:receiverId,set:setReceiver}]).map(f=><label key={f.label} className="text-xs font-semibold">{f.label}<SearchableSelect value={f.value} onChange={e=>f.set(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Selecione</option>{people.map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}{f.value&&!people.some(p=>p.id===f.value)&&<option value={f.value} disabled>Cadastro indisponível; selecione novamente</option>}</SearchableSelect></label>)}
+   <p className="text-xs sm:col-span-2">Os responsáveis selecionados permanecem como padrão neste navegador até a próxima edição.</p>{storageError&&<p role="alert" className="text-xs text-rose-600 sm:col-span-2">Não foi possível salvar o padrão neste navegador.</p>}
    {tab==='pending'&&onForward&&<label className="text-xs">Data e hora efetivas da entrega<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)} className="mt-1 block w-full rounded border border-slate-400/30 bg-transparent p-2"/></label>}
    <div className="flex flex-wrap items-end gap-2"><button type="button" disabled={busy||!rows.length} onClick={()=>void run(()=>report(chosen.length?chosen:rows))} className="rounded border border-slate-400/40 px-3 py-2 text-xs font-semibold disabled:opacity-50">Emitir relatório (PDF)</button>{tab==='pending'&&onForward&&<button type="button" disabled={busy||!chosen.length||chosen.length>50||!date||chosen.some(t=>!financeDispatchEligible(t,stages))} onClick={()=>void submit()} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Confirmar entrega e emitir protocolo</button>}{tab==='pending'&&onForward&&<button type="button" disabled={busy||!chosen.length||chosen.length>50||!date||chosen.some(t=>!financeDispatchEligible(t,stages))} onClick={()=>void submit(true)} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Dar baixa — já entregue</button>}</div>
    {tab==='pending'&&onForward&&<p className="text-xs sm:col-span-2">A baixa de processos já entregues registra a data e hora reais, sem exigir assinaturas para novo relatório ou gerar PDF. Não altera pagamentos nem a entrega ao Arquivo Geral.</p>}
