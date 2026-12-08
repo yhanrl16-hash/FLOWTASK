@@ -354,7 +354,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           ? new Date(expectedEndAt).toISOString()
           : '',
       description: description.trim(),
-      terminationReason:terminationReason.trim()||importedTerminationReason(lookupConfirmed?registry||{}:{}),
+      terminationReason:terminationReason.trim(),
       notes: notes.trim() || undefined,
       currentStageId: stageObj.id,
       currentStageStartedAt: nowIso,
