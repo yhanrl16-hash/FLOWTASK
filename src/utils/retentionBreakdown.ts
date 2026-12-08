@@ -98,10 +98,11 @@ export function validateBilateralRetention(data:BilateralRetentionData):string|u
 /** Subtotal em centavos após as retenções fixas. */
 export const retentionSubtotal=(base:number,entries:readonly RetentionEntry[]|undefined)=>Math.max(0,Math.round(base*100)-Math.round(fixedEntryAmount(entries)*100))/100;
 
-/** Desconto fixo antecede os percentuais por padrão no distrato sobre valor pago.
- * Contrato bilateral conserva a regra original salvo escolha expressa.
- * A modalidade original explícita continua disponível para contratos distintos. */
-export function resolveRetentionCalculationMode(data:{retentionCalculationMode?:'auto'|'original'|'subtotal';retentionEntries?:readonly RetentionEntry[];bilateralRetention?:unknown}):'original'|'subtotal'{
- if(data.retentionCalculationMode==='subtotal'||data.retentionCalculationMode==='original')return data.retentionCalculationMode;
- return !data.bilateralRetention&&Boolean(data.retentionEntries?.some(entry=>entry.mode==='fixed'&&(entry.fixedAmount??0)>0))?'subtotal':'original';
+/** Regra UAU: retenções fixas antecedem os percentuais quando a base é o valor pago.
+ * A configuração original antiga não pode impedir a regra. Base contratual bilateral
+ * continua separada, pois não equivale aos valores pagos. */
+export function resolveRetentionCalculationMode(data:{retentionCalculationMode?:'auto'|'original'|'subtotal';retentionEntries?:readonly RetentionEntry[];bilateralRetention?:{base?:'contract'|'paid'}}):'original'|'subtotal'{
+ const paidBasis=!data.bilateralRetention||data.bilateralRetention.base==='paid';
+ if(paidBasis&&data.retentionEntries?.some(entry=>entry.mode==='fixed'&&(entry.fixedAmount??0)>0))return 'subtotal';
+ return data.retentionCalculationMode==='subtotal'?'subtotal':'original';
 }

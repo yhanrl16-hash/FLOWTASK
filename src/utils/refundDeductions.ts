@@ -1,7 +1,7 @@
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {activeImportedFinancials} from './importedFinancials';
 import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
-import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
+import {canonicalDistratoAllocation,reconcileCalculatedDistrato} from './canonicalDistratoAllocation';
 import { additionalRevenueTotal,administrativeChargeSummary,administrativeCostItems } from './administrativeCharges';
 import {allowedCostItems} from '../services/formCatalog';
 import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory, InstallmentMaintenanceData } from '../types';
@@ -60,9 +60,10 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
     // uma vez o IPTU e as custas declarados. Essa distribuição prevalece
     // sobre valores históricos do CSV e rascunhos da Manutenção; o snapshot
     // original continua em admin.importedFinancials para auditoria.
-    const originalIptu=cents(task.distratoData?.outstandingIptuAmount),originalCosts=cents(task.distratoData?.outstandingSaleCostsAmount);
+    const effective=reconcileCalculatedDistrato(task)??task.distratoData;
+    const originalIptu=cents(effective?.outstandingIptuAmount),originalCosts=cents(effective?.outstandingSaleCostsAmount);
     const uncoveredIptu=Math.max(0,originalIptu-cents(canonical.iptu)),uncoveredCosts=Math.max(0,originalCosts-cents(canonical.costs));
-    const accountingBalance=(cents(task.distratoData?.totalPaidAmount)-cents(task.distratoData?.calculatedRetentionAmount)-originalIptu-originalCosts)/100;
+    const accountingBalance=(cents(effective?.totalPaidAmount)-cents(effective?.calculatedRetentionAmount)-originalIptu-originalCosts)/100;
     return {
       base:canonical.base,chargeItems,effectiveDeductions,
       allocationRows:[
