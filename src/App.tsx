@@ -1,3 +1,4 @@
+import {findDuplicateProcesses,formatDuplicateProcessMessage} from './utils/processDuplicateGuard';
 import {recordTechnicalEvent,classifyTechnicalFailure} from './utils/technicalLogs';
 import {effectiveInspectionPendings} from './utils/reviewPendings';
 import {validateRemittanceDay} from './utils/processRemittance';
@@ -208,6 +209,8 @@ export function App() {
     }
     return INITIAL_STAGES;
   });
+  const [sharedConnectionRevision,reconnectShared]=useState(0);
+  useEffect(()=>{const online=()=>reconnectShared(v=>v+1);window.addEventListener('online',online);return ()=>window.removeEventListener('online',online);},[]);
   const [sharedStagesReady,setSharedStagesReady]=useState(false);
   const [sharedStagesExists,setSharedStagesExists]=useState(false);
   const [sharedStagesError,setSharedStagesError]=useState('');
@@ -230,7 +233,7 @@ export function App() {
         });
       }
     },error=>{setSharedStagesReady(false);setSharedStagesError('Falha ao carregar as etapas compartilhadas: '+error.message);});
-  },[]);
+  },[sharedConnectionRevision]);
   const [transferParticipants,setTransferParticipants]=useState<WorkflowParticipant[]>([]);
   const [participantDirectoryError,setParticipantDirectoryError]=useState('');
   const [participantDirectoryReady,setParticipantDirectoryReady]=useState(false);
@@ -577,9 +580,11 @@ export function App() {
   const initialLocal=useRef<ProcessTask[]>(tasks);
   const [legacyCount]=useState(()=>initialLocal.current.length);
   useEffect(()=>{
-    if(!localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup')){
-      localStorage.setItem('gestaofluxo_tasks_pre_firestore_backup',JSON.stringify(initialLocal.current));
-    }
+    try{
+      if(!localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup')){
+        localStorage.setItem('gestaofluxo_tasks_pre_firestore_backup',JSON.stringify(initialLocal.current));
+      }
+    }catch{/* Falha de armazenamento local não impede a conexão com o banco. */}
     const unsubscribe=watchSharedProcesses(remote=>{
       remoteBaseline.current=new Map(remote.map(t=>[t.id,JSON.stringify(t)]));
       // A remote deletion must never be interpreted as a new local process.
@@ -590,7 +595,7 @@ export function App() {
       setSharedError('');
     },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);},setConfirmedBackupTasks,setConfirmedDriveBackupSource);
     return unsubscribe;
-  },[]);
+  },[sharedConnectionRevision]);
   useEffect(()=>{
     if(clearingShared.current)return;
     if(!sharedReady||skipRemoteWrite.current){skipRemoteWrite.current=false;return;}
@@ -1440,8 +1445,11 @@ export function App() {
 
   const handleCreateTask = async (newTask: ProcessTask):Promise<ProcessTask> => {
     if (!authorizeProcessAction(currentUser, 'create')) throw Error('Você não possui permissão para cadastrar processos.');
-    if(!sharedReady||clearingShared.current)throw Error('Conexão com o Firestore ainda não confirmada. Verifique a conexão e tente novamente.');
-    if(!sharedStagesReady||sharedStagesError||!stages.some(stage=>stage.id===newTask.currentStageId))throw Error('O catálogo de etapas ainda não está confirmado ou a etapa selecionada não existe. Confira a etapa inicial.');
+    if(clearingShared.current)throw Error('A base está em manutenção. Aguarde a conclusão da operação antes de cadastrar.');
+    // O cadastro consulta o servidor independentemente do primeiro snapshot do painel.
+    if(!sharedReady||sharedError||!sharedStagesReady||sharedStagesError)reconnectShared(v=>v+1);
+    if(!sharedStagesReady||sharedStagesError)throw Error('O catálogo de etapas ainda não foi confirmado. A reconexão foi solicitada; tente cadastrar novamente quando as etapas forem carregadas.');
+    if(!stages.some(stage=>stage.id===newTask.currentStageId))throw Error('A etapa selecionada não existe. Confira a etapa inicial.');
     if(assigneeRulesPending)throw Error('A configuração de responsáveis ainda não foi carregada.');
     if(creatingIds.current.has(newTask.id))throw Error('Este cadastro já está sendo enviado.');
     newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},assigneeDirectory,new Date().toISOString(),
@@ -1449,7 +1457,11 @@ export function App() {
     newTask={...newTask,priority:resolveProcessPriority(newTask,stages,new Date()).level};
     creatingIds.current.add(newTask.id);
     try {
-      const committed=await saveSharedProcess(newTask,false,currentUser.name,undefined,{stages});
+      const committed=await saveSharedProcess(newTask,false,currentUser.name,undefined,{stages,validateNewRegistration:existing=>{
+        const duplicate=findDuplicateProcesses(newTask,existing,stages)[0];
+        if(duplicate)throw Error(formatDuplicateProcessMessage(duplicate));
+        if(newTask.csvImport?.key&&existing.some(t=>t.csvImport?.key===newTask.csvImport?.key))throw Error('O registro de importação já está cadastrado.');
+      }});
       if(!committed)throw Error('O banco não retornou a confirmação do cadastro.');
       newTask=committed;
       remoteBaseline.current.set(newTask.id,JSON.stringify(newTask));

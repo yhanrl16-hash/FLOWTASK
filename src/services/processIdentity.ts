@@ -9,10 +9,11 @@ const processes=collection(accessDb,'flowtaskProcesses');
 const sequences=collection(accessDb,'flowtaskProcessSequences');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
 /** One transaction reserves sequence and creates the whole batch. Failed writes consume no numbers. */
-export async function createProcessesWithIdentity(incoming:ProcessTask[],actor:string,forceNew=true):Promise<ProcessTask[]>{
+export async function createProcessesWithIdentity(incoming:ProcessTask[],actor:string,forceNew=true,validateExisting?:(existing:ProcessTask[])=>void):Promise<ProcessTask[]>{
  if(!incoming.length||incoming.length>100||new Set(incoming.map(t=>t.id)).size!==incoming.length)throw Error('Lote de identificação inválido (1 a 100 processos distintos).');
  const snapshot=await getDocsFromServer(processes).catch(error=>{throw new ProcessCreationError('consulta de identificadores existentes',error);});
  const existing=snapshot.docs.flatMap(d=>d.data().task?[d.data().task as ProcessTask]:[]);
+ validateExisting?.(existing);
  const year=Number(new Intl.DateTimeFormat('en',{timeZone:'America/Araguaina',year:'numeric'}).format(new Date()));
  return runTransaction(accessDb,async tx=>{
   const counterRef=doc(sequences,String(year)),counter=await tx.get(counterRef);
