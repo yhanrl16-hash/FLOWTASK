@@ -4,13 +4,14 @@ import {collection,doc,getDocsFromServer,runTransaction} from 'firebase/firestor
 import {accessDb} from './accountAccess';
 import type {ProcessTask} from '../types';
 import {allocateProcessIdentities} from '../utils/processIdentity';
+import {ProcessCreationError} from '../utils/processRegistration';
 const processes=collection(accessDb,'flowtaskProcesses');
 const sequences=collection(accessDb,'flowtaskProcessSequences');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
 /** One transaction reserves sequence and creates the whole batch. Failed writes consume no numbers. */
 export async function createProcessesWithIdentity(incoming:ProcessTask[],actor:string,forceNew=true):Promise<ProcessTask[]>{
  if(!incoming.length||incoming.length>100||new Set(incoming.map(t=>t.id)).size!==incoming.length)throw Error('Lote de identificação inválido (1 a 100 processos distintos).');
- const snapshot=await getDocsFromServer(processes);
+ const snapshot=await getDocsFromServer(processes).catch(error=>{throw new ProcessCreationError('consulta de identificadores existentes',error);});
  const existing=snapshot.docs.flatMap(d=>d.data().task?[d.data().task as ProcessTask]:[]);
  const year=Number(new Intl.DateTimeFormat('en',{timeZone:'America/Araguaina',year:'numeric'}).format(new Date()));
  return runTransaction(accessDb,async tx=>{
@@ -22,7 +23,7 @@ export async function createProcessesWithIdentity(incoming:ProcessTask[],actor:s
   for(let i=0;i<result.tasks.length;i++)tx.set(refs[i],{task:clean(result.tasks[i]),updatedAt:new Date().toISOString()});
   tx.set(counterRef,{year,lastNumber:result.lastNumber,updatedAt:new Date().toISOString()});
   return result.tasks;
- });
+ }).catch(error=>{throw new ProcessCreationError('reserva da sequência anual e gravação do processo',error);});
 }
 /** Re-read each historical row before changing only its name, number and audit. */
 export async function standardizeExistingProcesses(actor:{name:string;role:string}):Promise<number>{

@@ -98,3 +98,11 @@ assert.equal(rows.get('flowtaskProcesses/manual').task.taskName,standardTaskName
 assert.equal(await mod.exports.standardizeExistingProcesses(actor),0);
 const rules=readFileSync('firestore.rules','utf8');assert.match(rules,/match \/flowtaskProcessSequences\/\{yearId\}/);assert.match(rules,/lastNumber>=resource.data.lastNumber/);assert.match(rules,/allow delete: if false/);
 console.log('Identificação: título único manual/CSV, sequência por ano, concorrência, exclusão sem reutilizar, falha atômica, histórico, releitura, idempotência e regras OK.');
+
+import {initialRegistrationStage,ProcessCreationError,describeProcessCreationFailure} from '../src/utils/processRegistration';
+const registrationStages=[{id:'final',name:'Finalizado',order:0,isFinal:true},{id:'other',name:'Montagem',order:1},{id:'initial',name:'Cadastro',order:2,isInitial:true}] as import('../src/types').Stage[];
+assert.equal(initialRegistrationStage(registrationStages)?.id,'initial');
+assert.equal(initialRegistrationStage([registrationStages[0]]),undefined);
+const denied=Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});
+assert.match(describeProcessCreationFailure(new ProcessCreationError('reserva da sequência',denied)),/PERMISSION_DENIED/);
+assert.match(describeProcessCreationFailure(new Error('Finalização bloqueada: Corrigir dados financeiros de origem')),/Finalização bloqueada/);

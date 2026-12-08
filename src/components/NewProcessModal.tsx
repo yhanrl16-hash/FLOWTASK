@@ -1,3 +1,4 @@
+import {initialRegistrationStage,describeProcessCreationFailure} from '../utils/processRegistration';
 import './newProcessCompact.css';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {addWorkingMs} from '../utils/slaWorkSchedule';
@@ -61,7 +62,7 @@ interface NewProcessModalProps {
   spreadsheetId: string | null;
   accessToken: string | null;
   onClose: () => void;
-  onCreateTask: (newTask: ProcessTask) => Promise<boolean>;
+  onCreateTask: (newTask: ProcessTask) => Promise<ProcessTask>;
   onOpenExistingTask?: (task: ProcessTask) => void;
 }
 
@@ -124,7 +125,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     try{validateCsvSource(decodeCsvBytes(await file.arrayBuffer()));}
     catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');setCsvSource(null);}
   };
-  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');if(!await onCreateTask(process))throw Error('Não foi possível salvar '+process.processNumber+'. '+done+' registro(s) incluído(s).');created.push(process);done++;}return done;}finally{setCsvImporting(false);}};
+  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');let committed:ProcessTask;try{committed=await onCreateTask(process);}catch(error){throw Error('Cadastro interrompido após '+done+' registro(s) confirmado(s). '+describeProcessCreationFailure(error));}created.push(committed);done++;}return done;}finally{setCsvImporting(false);}};
   const [registerCompleted,setRegisterCompleted]=useSessionDraftState(currentUser.id,draftScope,'registerCompleted',false);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [selectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',[]);
@@ -165,7 +166,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',
     ''
   );
-  const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',stages[0]?.id || 'stage-1');
+  const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',initialRegistrationStage(stages)?.id||'');
+  useEffect(()=>{
+    const fallback=initialRegistrationStage(stages);
+    if(fallback&&!stages.some(stage=>stage.id===currentStageId))setCurrentStageId(fallback.id);
+  },[stages,currentStageId,setCurrentStageId]);
   const [description] = useSessionDraftState(currentUser.id,draftScope,'description','');
   const [notes] = useSessionDraftState(currentUser.id,draftScope,'notes','');
 
@@ -304,6 +309,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const nowIso = new Date().toISOString();
     const deadline48hIso = addWorkingMs(new Date(nowIso),48*60*60*1000).toISOString();
     const stageObj = stages.find((s) => s.id === currentStageId);
+    if(!stageObj){setFormError('Selecione uma etapa inicial existente no catálogo.');return;}
 
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
@@ -406,12 +412,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     setSaving(true);
     try{
       const record=registerCompleted?completeProcessRecord(newTask,stages,currentUser):newTask;
-      const accepted=await onCreateTask(record);
-      if(!accepted){setFormError('Não foi possível salvar no banco. O rascunho foi mantido nesta aba.');return;}
+      const committed=await onCreateTask(record);
       clearSessionDraftScope(currentUser.id,draftScope);
-      if(openAfterSave.current&&onOpenExistingTask)onOpenExistingTask(record);else onClose();
+      if(openAfterSave.current&&onOpenExistingTask)onOpenExistingTask(committed);else onClose();
     }catch(err){
-      setFormError('Falha ao salvar: '+(err instanceof Error?err.message:String(err))+'. Seu rascunho continua disponível.');
+      setFormError(describeProcessCreationFailure(err)+' O rascunho foi mantido nesta aba.');
     }finally{setSaving(false);}
   };
 
