@@ -1,11 +1,25 @@
-import type {Stage} from '../types';
+import type {Stage,ProcessCategory} from '../types';
+import {isTaskClosed} from './sla';
 import {isFormalFinalStage} from './unilateralFinancialFinalization';
 import {isArchiveStage} from './postApprovalRequirements';
 import {classifyTechnicalFailure} from './technicalLogs';
 
+/** Cadastro em aberto nunca equivale a conclusão, arquivamento ou pagamento. */
+export function registrationStages(stages:readonly Stage[]):Stage[]{
+ return stages.filter(s=>!isTaskClosed(s.id,[...stages])&&!isFormalFinalStage(s)&&!isArchiveStage(s)&&!s.isApprovalStage&&!s.isPaymentStage&&!/^(?:processo )?(?:aprovad[oa]s?|cancelad[oa]s?|pagamento realizado|pagamento conclu[ií]do)$/i.test(s.name.trim())).sort((a,b)=>a.order-b.order);
+}
 export function initialRegistrationStage(stages:readonly Stage[]):Stage|undefined{
- const eligible=stages.filter(s=>!s.isCanceled&&!isFormalFinalStage(s)&&!isArchiveStage(s)&&!s.isApprovalStage&&!s.isPaymentStage);
- return [...eligible].sort((a,b)=>Number(Boolean(b.isInitial))-Number(Boolean(a.isInitial))||a.order-b.order)[0];
+ const eligible=registrationStages(stages);
+ return eligible.find(s=>s.isInitial)||eligible[0];
+}
+export function resolveRegistrationStage(stages:readonly Stage[],selectedId:string):Stage|undefined{
+ return registrationStages(stages).find(s=>s.id===selectedId)||initialRegistrationStage(stages);
+}
+/** A ficha financeira do unilateral só é preenchida após o cadastro manual.
+ * A conclusão permanece disponível na tela do processo, com todas as validações.
+ * Importações com dados financeiros seguem as regras de persistência existentes. */
+export function canRegisterCompletedManually(category:ProcessCategory):boolean{
+ return category!=='Distrato Unilateral';
 }
 export class ProcessCreationError extends Error{
  readonly code?:string;
