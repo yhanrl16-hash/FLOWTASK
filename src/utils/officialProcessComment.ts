@@ -1,3 +1,4 @@
+import {processTerminationReason} from './terminationReason';
 import {classifyMunicipalRevenue, MUNICIPAL_REVENUE_COLUMNS} from './iptuRevenueMatrix';
 import {compactJudicialCommentLines} from './judicialCommentFormatting';
 import {taskNameWithSale} from './processIdentity';
@@ -68,7 +69,7 @@ function withoutPendingReviewBlock(text:string):string{
 }
 
 export function bilateralTerminationReason(task:ProcessTask):string{
- return upper(task.adminCancellationData?.terminationReason).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.+$/,'').trim();
+ return upper(processTerminationReason(task)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.+$/,'').trim();
 }
 const bilateralReasonLine=(task:ProcessTask)=>reasonHeading+' '+(bilateralTerminationReason(task)||'NAO INFORMADO — PREENCHER NO SISTEMA.');
 export function officialCommentBody(task:ProcessTask,text:string):string{
@@ -185,7 +186,7 @@ function iptuPayment(task:ProcessTask){
  return 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.';
 }
 export function judicialTerminationReason(task:ProcessTask):string{
- const value=task.agreementData?.terminationReason?.trim()||task.adminCancellationData?.terminationReason?.trim()||Object.entries(task.customFields||{}).find(([key])=>key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()==='MOTIVO DO DISTRATO')?.[1]||'';
+ const value=processTerminationReason(task);
  return upper(withoutPendingReviewBlock(value.replace(/(?:&#x20;|&#32;|&nbsp;)/gi,' '))).replace(/^MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE:\s*/i,'').replace(/\.+$/,'').trim();
 }
 const judicialReasonLine=(task:ProcessTask)=>judicialTerminationReason(task)?reasonHeading+' '+judicialTerminationReason(task)+'.':'MOTIVO DO CANCELAMENTO NÃO INFORMADO.';

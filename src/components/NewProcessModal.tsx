@@ -18,7 +18,8 @@ import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { nextProcessNumber } from '../utils/processNumber';
-import {ConfiguredDataLists} from './ConfiguredProcessFields';
+import {ConfiguredDataLists,TerminationReasonSelect} from './ConfiguredProcessFields';
+import {importedTerminationReason} from '../utils/terminationReason';
 import {CATEGORIES,catalogListId,snapshotFieldLabels,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import { NewBadge } from './NewBadge';
 import React, { useEffect, useRef, useState } from 'react';
@@ -177,6 +178,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     if(resolvedRegistrationStage&&resolvedRegistrationStage.id!==currentStageId)setCurrentStageId(resolvedRegistrationStage.id);
   },[resolvedRegistrationStage,currentStageId,setCurrentStageId]);
   const [description] = useSessionDraftState(currentUser.id,draftScope,'description','');
+  const [terminationReason,setTerminationReason]=useSessionDraftState(currentUser.id,draftScope,'terminationReason','');
   const [notes] = useSessionDraftState(currentUser.id,draftScope,'notes','');
 
   // Datas de identificação permanecem automáticas e disponíveis às abas especializadas.
@@ -200,7 +202,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       sheetFilledFields.current=[];
       setClientId('');setClientName('');setClientDoc('');
       setEnterprise('');setCompanySpe('');setLoteamento('');
-      setQuadra('');setLote('');setSaleDate('');setCci('');
+      setQuadra('');setLote('');setSaleDate('');setCci('');setTerminationReason('');
     }
     setRegistry(null);setSyncedMatch(null);
   };
@@ -240,6 +242,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setLote(found.lote);
       setSaleDate(found.saleDate?normalizeSaleDate(found.saleDate):'');
       setRegistry(fields);
+      setTerminationReason(importedTerminationReason(fields));
       setSyncedMatch({key:[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|'),source:found.source});
       setZohoHint(found.source+': Venda '+found.sale+' / Obra '+found.work+' localizada. Dados cadastrais preenchidos a partir da linha correspondente; confira antes de salvar.');
     }catch(error){
@@ -351,6 +354,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           ? new Date(expectedEndAt).toISOString()
           : '',
       description: description.trim(),
+      terminationReason:terminationReason.trim()||importedTerminationReason(lookupConfirmed?registry||{}:{}),
       notes: notes.trim() || undefined,
       currentStageId: stageObj.id,
       currentStageStartedAt: nowIso,
@@ -488,7 +492,16 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <div className="ft-compact-lookup-fields grid gap-2">
               <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Nº da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;clearPreviousSheetMatch();setSaleNumber(e.target.value);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <div>
-                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);const row=findCompanyWork(code,'workCode');if(row&&isCommissionWork(row)&&!lookupConfirmed){setEnterprise(row.workCode);setCompanySpe(row.company);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{
+                  const code=lookupWorkCode(lookupWork);
+                  if(code&&code!==lookupWork)setLookupWork(code);
+                  const row=findCompanyWork(code,'workCode');
+                  if(row&&isCommissionWork(row)&&!lookupConfirmed){
+                    setEnterprise(row.workCode);
+                    setCompanySpe(row.company);
+                    setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));
+                  }
+                }} className="w-full p-2 rounded border border-indigo-200 text-sm" />
                 <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={(row.workName||row.loteamento||row.company)+(isCommissionWork(row)?' — COMISSÃO':'')}/>)}</datalist>
                 
               </div>
@@ -499,6 +512,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
                   onSelect={row=>{++zohoLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /></div><div className="ft-compact-property-fields"><label className="ft-matrix-field"><span>Quadra</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Lote</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></div><label className="ft-matrix-field"><span>Data da venda</span><input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)}  className="rounded border p-1 text-xs"/></label></section></div>
+            <label className="ft-matrix-field rounded-lg border p-2"><span>Motivo do distrato</span><TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
             <details className="ft-compact-details rounded-lg border"><summary>Opções complementares · operação e prazos</summary><div className="ft-compact-extra-grid"><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={resolvedRegistrationStage?.id||''} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{eligibleRegistrationStages.map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.id||chosenPerson?.id||''} disabled={Boolean(categoryAssignee)||personState?.ready===false} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs"><option value="" disabled>Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div></details>
             <div className="ft-matrix-status border rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Pendente'}</span><span>Duplicidades: {duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span>{completionAllowed?<label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label>:<span className="ml-auto font-semibold">Cadastro em aberto — a conferência financeira será exigida somente na finalização.</span>}</div>
             {duplicateCandidates.length>0&&<section role="alert" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 space-y-2">

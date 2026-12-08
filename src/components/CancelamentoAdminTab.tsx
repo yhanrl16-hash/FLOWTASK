@@ -1,3 +1,5 @@
+import {TerminationReasonSelect} from './ConfiguredProcessFields';
+import {processTerminationReason,terminationReasonPatch} from '../utils/terminationReason';
 import {mergeJudicialDocuments,judicialReviewRuleApplies,reviewClientBlocksApply,officialCommentDestination} from '../utils/judicialReviewChecklist';
 import {paymentAllocationsFromEntries,isSplitPaymentAllocation} from '../utils/adminPaymentSynchronization';
 import './reviewDocumentGrid.css';
@@ -392,7 +394,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.iptuPaymentAmount ?? (task.agreementData?.iptuPaymentAmount || 0)
   );
   const [terminationReason, setTerminationReason] = useSessionDraftState<string>(userId,draftScope,'terminationReason',
-    initial.terminationReason || (task.category==='Distrato Bilateral'?'':task.agreementData?.terminationReason || task.description || '')
+    processTerminationReason(task)
   );
   const [sublote, setSublote] = useSessionDraftState<string>(userId,draftScope,'sublote',task.sublote || initial.sublote || '');
   const [forwardingStatusText, setForwardingStatusText] = useSessionDraftState<string>(userId,draftScope,'forwardingStatusText',
@@ -819,7 +821,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     // A fonte real dos lançamentos é preservada para revisão sem sobrescrever CSV.
     const scheduled=canonicalDistrato?alignPaymentsWithDistrato(paymentAllocations,canonicalDistrato):paymentAllocations;
     const confirmed=await onUpdateAdminCancellation(checkedData, {
-      processCalculationDate:calculationDate,sublote,paymentAllocations:scheduled,
+      ...terminationReasonPatch(task,terminationReason),processCalculationDate:calculationDate,sublote,paymentAllocations:scheduled,
       ...legacyProvisionedPayment(scheduled),
     });
     if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
@@ -2215,14 +2217,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Motivo do Cancelamento Relatado pelo Cliente *
                 </label>
-                <input
-                  type="text"
-                  value={terminationReason}
-                  required={task.category==='Distrato Bilateral'} aria-required={task.category==='Distrato Bilateral'} disabled={!canEdit}
-                  onChange={(e) => setTerminationReason(e.target.value)}
-                  placeholder="Ex: 69 - JR - DESISTENCIA DO LOTE"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"
-                />
+                <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
               </div>
 
               <div className="sm:col-span-2">
@@ -2243,6 +2238,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           <ProcessStandardCommentCard
             task={{
               ...task,
+              terminationReason,
               sublote,
               adminCancellationData: {
                 ...initial,
