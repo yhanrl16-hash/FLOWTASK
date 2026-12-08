@@ -64,8 +64,8 @@ assert.match(splitMatrix,/data-revenue-share="client"/);assert.match(splitMatrix
 
 import {readFileSync} from 'node:fs';
 const responsibilityCss=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
-assert.match(responsibilityCss,/\[data-revenue-share="client"\]\s*\{[^}]*--ft-revenue-share-bg:#064e3b/);
-assert.match(responsibilityCss,/\[data-revenue-share="company"\]\s*\{[^}]*--ft-revenue-share-bg:#1e3a8a/);
+assert.match(responsibilityCss,/\[data-revenue-share="client"\]\s*\{[^}]*--ft-revenue-share-bg:#08754e/);
+assert.match(responsibilityCss,/\[data-revenue-share="company"\]\s*\{[^}]*--ft-revenue-share-bg:#184fa8/);
 assert.equal((splitMatrix.match(/data-revenue-split="true"/g)||[]).length,1);
 assert.doesNotMatch(matrix,/data-revenue-share=/,'Receitas sem valor não exibem células de responsabilidade');
 const coloredSheet=renderToStaticMarkup(<IptuPeriodFields date="2025-08-05" annualBase={0} rate={10} saleDate="2023-01-11" items={[splitItem]} onDate={()=>{}} onBase={()=>{}} onRate={()=>{}}/>);
@@ -86,3 +86,7 @@ assert.match(threeMatrix,/data-company-note="true">Empresa: <strong>R\$[^<]*300,
 assert.match(threeMatrix,/data-revenue-owner="client">Cliente — integral/);
 assert.equal(revenueShareDisplay({clientAmount:0,companyAmount:0,responsibilityConfirmed:true}),'none');
 assert.equal(revenueShareDisplay({clientAmount:0,companyAmount:300,responsibilityConfirmed:false,outsideClientResponsibility:true}),'company');
+
+assert.match(responsibilityCss,/--ft-revenue-share-border:#4df7a7/);
+assert.match(responsibilityCss,/--ft-revenue-share-border:#69b9ff/);
+assert.match(responsibilityCss,/box-shadow:inset 0 0 0 1px var\(--ft-revenue-share-border\)!important/);
