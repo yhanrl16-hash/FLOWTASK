@@ -29,3 +29,12 @@ assert.equal(buildUauPaymentFilter('0').expression,'');
 const filterUi=readFileSync('src/components/PaymentReferenceFilter.tsx','utf8');
 assert.ok(filterUi.includes('Copiar filtro avançado'));
 assert.ok(filterUi.includes('value={generated.expression}'));
+
+// Mesmo conjunto de processos para consultar a situação nos dois módulos.
+assert.equal(buildUauPaymentFilter('6447 E 6364','NumProc_Pag').expression,'( NumProc_Pag = 6364 ) OR ( NumProc_Pag = 6447 )');
+assert.equal(buildUauPaymentFilter('0012, 12, 12','NumProc_Pag').expression,'( NumProc_Pag = 12 )');
+assert.equal(buildUauPaymentFilter('6447 OR texto','NumProc_Pag').expression,'');
+assert.equal(buildUauPaymentFilter('0','NumProc_Pag').expression,'');
+assert.equal(buildUauPaymentFilter('','NumProc_Pag').expression,'');
+assert.ok(readFileSync('src/components/ProcessPaymentEntries.tsx','utf8').includes('<PaymentAdvancedQueries references='));
+assert.ok(readFileSync('src/components/PaymentCenter.tsx','utf8').includes('<PaymentAdvancedQueries references='));
