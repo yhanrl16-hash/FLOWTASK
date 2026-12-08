@@ -54,7 +54,8 @@ export const SearchableSelect=forwardRef<HTMLSelectElement,Props>(function Searc
  const label=String(props['aria-label']||props.name||'lista');
  const filtered=filterSelectChildren(children,open?query:'',value??uncontrolled);
  const results=open?directSelectResults(children,query):[];
- const selected=new Set((Array.isArray(value??uncontrolled)?value??uncontrolled:[value??uncontrolled]).map(String));
+ const currentValue=value??uncontrolled;
+ const selected=new Set((Array.isArray(currentValue)?currentValue:[currentValue]).filter(v=>v!==undefined&&v!==null).map(String));
  useEffect(()=>{if(open&&!disabled)searchRef.current?.focus();},[open,disabled]);
  const close=()=>{setOpen(false);setQuery('');setLimit(80);nativeRef.current?.focus();};
  const choose=(next:string)=>{
@@ -63,7 +64,7 @@ export const SearchableSelect=forwardRef<HTMLSelectElement,Props>(function Searc
   if(!option)return;
   if(!props.multiple&&select.value===next){close();return;}
   directChange.current=true;
-  try{if(props.multiple)option.selected=!option.selected;else select.value=next;
+  try{if(props.multiple)option.selected=!option.selected;else select.selectedIndex=option.index;
    // Preserve the real native change event, including target, selectedOptions and form behavior.
    select.dispatchEvent(new Event('change',{bubbles:true}));
   }finally{directChange.current=false;}
@@ -78,7 +79,7 @@ export const SearchableSelect=forwardRef<HTMLSelectElement,Props>(function Searc
     <input ref={searchRef} type="search" aria-label={`Filtrar opções: ${label}`} aria-describedby={searchId+'-status'} data-collab-field={props['data-collab-field']} autoComplete="off" value={query} placeholder="Digite parte do nome para pesquisar…" onChange={event=>{setQuery(event.target.value);setLimit(80);}} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}else if(event.key==='Enter'||event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();if(event.key==='Enter'&&results.length===1)choose(results[0].value);else resultButtons()[0]?.focus();}}} className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 px-2 py-1.5 text-sm font-normal text-white placeholder:text-slate-400"/>
     <button type="button" aria-label="Fechar pesquisa" onClick={event=>{event.preventDefault();event.stopPropagation();close();}} className="rounded p-1 text-slate-200 hover:bg-slate-700"><X size={14} aria-hidden="true"/></button>
    </span>
-   <span id={searchId+'-status'} role="status" className="mt-1 block text-[11px] font-normal text-slate-200">{filtered.matches?`${filtered.matches} opção(ões) encontrada(s).`:'Nenhuma opção encontrada.'} Selecione diretamente nos resultados abaixo.</span>
+   <span id={searchId+'-status'} role="status" className="mt-1 block text-[11px] font-normal text-slate-200">{results.length?`${results.length} opção(ões) encontrada(s). Selecione diretamente nos resultados abaixo.`:'Nenhuma opção encontrada.'}</span>
    <span ref={resultList} role="group" aria-label={`Resultados da pesquisa: ${label}`} className="mt-2 block max-h-56 overflow-y-auto overscroll-contain rounded border border-slate-600" onKeyDown={event=>{const buttons=resultButtons(),index=buttons.indexOf(document.activeElement as HTMLButtonElement);if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();event.stopPropagation();if(event.key==='ArrowUp'&&index===0)searchRef.current?.focus();else buttons[Math.max(0,Math.min(buttons.length-1,index+(event.key==='ArrowDown'?1:-1)))]?.focus();}}}>
     {results.slice(0,limit).map(item=><button key={item.value} type="button" data-select-result="true" aria-pressed={selected.has(item.value)} onClick={event=>{event.preventDefault();event.stopPropagation();choose(item.value);}} className="ft-select-search-result flex w-full items-center justify-between gap-2 border-b border-slate-600 px-2 py-2 text-left text-xs font-normal text-slate-100 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-blue-400" ><span className="min-w-0 break-words">{item.group&&<span className="block text-[10px] text-slate-300">{item.group}</span>}{item.label}</span>{selected.has(item.value)&&<span className="shrink-0 text-emerald-300" aria-hidden="true">✓</span>}</button>)}
     {!results.length&&<span className="block p-2 text-xs">Nenhum resultado para esta pesquisa.</span>}
