@@ -31,7 +31,6 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
- const [extraIptuModel,setExtraIptuModel]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'include-iptu-nonrecoverable',false);
  // Rascunhos anteriores continuam acessíveis ao iniciar a OBS compartilhada.
  const [legacyModelNotes]=useSessionDraftState<Record<string,string>>(userId,`municipal-fee:${task?.id||'manual'}`,'manual-model-notes',{});
  const [sharedObservation,setSharedObservation]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'shared-observation',
@@ -92,17 +91,6 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
   try{return {name:buildPaymentBoletoName(boletoPaymentValues,boletoFields,task,boletoSettings.template),error:''};}
   catch(error){return {name:'',error:error instanceof Error?error.message:'Não foi possível gerar o nome do boleto.'};}
  },[values,loteamentoSelecionado,boletoFields,task,boletoSettings.template,boletoAttempted]);
- const nonrecoverableText=extraIptuModel?[
-  'TITULAR SEM VALORES A RECEBER',
-  '',
-  ['PAGAMENTO DE IPTU E LIXO',values.ano.trim(),'NÃO RECUPERÁVEL'].filter(Boolean).join(' '),
-  '',
-  values.numeroProcessoPagamento.trim()?'PROC. DE PGTO '+values.numeroProcessoPagamento.trim():'',
-  values.numeroProcessoPagamento.trim()?'':'',
-  values.dataPagamento&&/^\d{4}-\d{2}-\d{2}$/.test(values.dataPagamento)?'DATA DE PAGAMENTO '+values.dataPagamento.split('-').reverse().join('/'):'' ,
-  '',
-  'PROCESSO ENCAMINHADO PARA ARQUIVO',
- ].filter((line,index,array)=>line!==''||array[index-1]!=='').join('\n').trim():'';
  const modelText=(id:string,base:string)=>id==='arquivo'?base:insertSharedPaymentObservation(base,values.ano,sharedObservation);
  const taxControlGenerated=buildTaxControlRename(loteamentoSelecionado||values.loteamento,values.descricaoTaxa,taxControlComplement);
  const taxControlName=taxControlCustomName.trim()
@@ -115,7 +103,6 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
   ...outputs.map(item=>({model:item.label,content:modelText(item.id,item.text)})),
   ...(boletoResult.name?[{model:'Renomeação — boleto de receita',content:boletoResult.name}]:[]),
   ...(taxControlName?[{model:'Renomeação para Controle de Tributos',content:taxControlName}]:[]),
-  ...(extraIptuModel&&nonrecoverableText?[{model:'IPTU/LIXO NÃO RECUPERÁVEL',content:modelText('iptu',nonrecoverableText)}]:[]),
  ];
  // Não impedir o salvamento dos quatro textos por dados incompletos do boleto, exceto quando um complemento específico foi fornecido.
  const saveBlocked=outputs.length!==4||outputs.some(item=>!item.text.trim())||(Boolean(boletoFields.complemento?.trim())&&!boletoResult.name);
@@ -244,10 +231,9 @@ field.key==='fornecedor'
   ...outputs.map(item=>({id:item.id,label:item.label,text:modelText(item.id,item.text),ready:Boolean(item.text.trim())&&!item.missing.length,detail:item.missing.length?'Confira: '+item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · '):item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados necessários.',copyLabel:item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'})),
   {id:'boleto',label:'Renomeação dos boletos — no mesmo pagamento',text:boletoResult.name,ready:Boolean(boletoResult.name),detail:boletoResult.error||(!boletoResult.name?'Informe a Data de pagamento e os dados da receita.':'Nome pronto para conferência e cópia.'),copyLabel:'Copiar nome do boleto'},
   {id:'tributos',label:'Renomeação para Controle de Tributos',text:taxControlName,ready:Boolean(taxControlName),detail:taxControlName?'Nome pronto para conferência e cópia.':'Informe o loteamento e a natureza do pagamento ou um nome manual.',copyLabel:'Copiar nome'},
-  ...(extraIptuModel?[{id:'iptu',label:'IPTU/LIXO NÃO RECUPERÁVEL',text:modelText('iptu',nonrecoverableText),ready:Boolean(nonrecoverableText.trim()),detail:'Modelo adicional selecionado.',copyLabel:'Copiar modelo IPTU/LIXO'}]:[]),
  ];
  const selectedResult=resultItems.find(item=>item.id===expandedResult);
- const readyCount=resultItems.filter(item=>item.id!=='iptu'&&item.ready).length;
+ const readyCount=resultItems.filter(item=>item.ready).length;
  const restore=()=>{setValues(defaultMunicipalFeeValues(task));setBoletoFields(emptyPaymentBoletoFields());setFeedback('Campos restaurados com os dados disponíveis do processo.');setSaveFeedback(null);};
  const copyAll=()=>void copy('Textos gerados',savedEntries.filter(e=>e.content.trim()).map(e=>e.model+'\\n'+e.content).join('\\n\\n'));
  return <div className="ft-payment-workbench space-y-2">
@@ -288,7 +274,6 @@ field.key==='fornecedor'
        <label className="block text-xs font-semibold">Complemento opcional do nome de Controle de Tributos<input aria-label="Complemento do nome de Controle de Tributos" maxLength={120} value={taxControlComplement} onChange={event=>{setTaxControlComplement(event.target.value);setSaveFeedback(null);}} className="mt-1 block w-full rounded border p-2 text-xs"/></label>
        <label className="block text-xs font-semibold">Nome manual de Controle de Tributos (opcional)<input aria-label="Nome manual de Controle de Tributos" maxLength={220} value={taxControlCustomName} onChange={event=>{setTaxControlCustomName(event.target.value);setSaveFeedback(null);}} className="mt-1 block w-full rounded border p-2 text-xs"/></label>
        <p className="text-[11px]">Data utilizada no nome do boleto: a mesma Data de pagamento. Preserve a extensão original do arquivo.</p>
-       <label className="flex items-center gap-2 rounded-lg border p-2 text-xs font-semibold"><input type="checkbox" checked={extraIptuModel} onChange={event=>{setExtraIptuModel(event.target.checked);setSaveFeedback(null);}}/> Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL</label>
       </div>
      </section>
 

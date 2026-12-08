@@ -86,8 +86,9 @@ for(const [label,kind] of [
  assert.ok(html.includes('Caixa de texto — '+label),'Caixa distinta para '+label);
  assert.ok(html.includes('data-preview-kind="'+kind+'"'),'Identidade visual para '+label);
 }
-assert.ok(html.includes("Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL"),"Modelo opcional disponível na parametrização.");
-assert.ok(!html.includes('data-preview-kind="iptu"'),"Modelo opcional não ocupa a grade até ser selecionado.");
+assert.ok(!html.includes("Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL"),"O modelo adicional foi removido da parametrização.");
+assert.ok(!html.includes('data-preview-kind="iptu"'),"O modelo removido não deve aparecer entre os resultados.");
+assert.doesNotMatch(html,/Copiar modelo IPTU\/LIXO/);
 assert.ok(html.includes('data-preview-kind="boleto"'),'Renomeação do boleto tem cor específica.');
 assert.ok(html.includes('ft-payment-comment-preview'),'As prévias usam estilos semânticos, não somente utilitários.');
 const css=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
