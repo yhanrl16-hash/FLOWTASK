@@ -2444,7 +2444,7 @@ export function App() {
                   {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{archiveBuckets[tab.id].length}</span>
                 </button>)}
               </nav>
-              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
+              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva ou dê baixa nos que já foram entregues.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
               <div className={archiveTab==='pending'?"min-w-0":"grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}>
               <div className="min-w-0">
               <ProcessListView key={'archive-'+archiveTab}

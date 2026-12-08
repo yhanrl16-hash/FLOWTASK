@@ -25,6 +25,8 @@ const readonly=renderToStaticMarkup(<ProcessListView tasks={[task]} stages={[]} 
 assert.ok(!readonly.includes('Selecionar processo'));
 const panel=renderToStaticMarkup(<BatchRemittancePanel tasks={[task]} onForward={async()=>[]} onClear={()=>{}}/>);
 assert.match(panel,/Data e hora efetivas da entrega/);assert.match(panel,/datetime-local/);assert.equal(validateRemittanceDateTime('2026-11-01T14:30',new Date('2026-11-02T12:00:00Z')),'2026-11-01T17:30:00.000Z');assert.throws(()=>validateRemittanceDateTime('2026-11-01T25:30'));assert.equal(validateRemittanceDay('2026-11-01',new Date('2026-11-02T12:00:00Z')),'2026-11-01');assert.throws(()=>validateRemittanceDay('2026-02-30'));assert.throws(()=>validateRemittanceDay('2026-11-03',new Date('2026-11-02T12:00:00Z')));assert.match(panel,/1 processo/);assert.match(panel,/ADM-001/);assert.match(panel,/Arquivo Geral/);assert.match(panel,/Depto Financeiro/);
+const archivePanel=renderToStaticMarkup(<BatchRemittancePanel archiveOnly tasks={[task]} onForward={async()=>[]} onClear={()=>{}}/>);
+assert.match(archivePanel,/Dar baixa — já entregue/);assert.ok(!panel.includes('Dar baixa — já entregue'),'Ação específica do Arquivo');
 console.log('Remessas: destinos, seleção visível, histórico, idempotência, limites e preservação de etapa/financeiro OK.');
 // A guia aceita processos ativos explicitamente selecionados e usa o saldo final.
 const {exportArchiveRemittancePDF}=await import('../src/utils/processPdfExport');
