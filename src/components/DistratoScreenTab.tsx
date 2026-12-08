@@ -66,8 +66,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   onUpdateDistrato,
   canEdit = true,
 }) => {
-  const subtotalBasis=task.category==='Acordo Jurídico';
-  const legacyDistrato=(()=>{if(!subtotalBasis||task.distratoData)return undefined;try{const legacy=judicialCalculationFromTask(task);return legacy?buildJudicialDistratoData(legacy):undefined;}catch{return undefined;}})();
+  const judicial=task.category==='Acordo Jurídico';
+  const legacyDistrato=(()=>{if(!judicial||task.distratoData)return undefined;try{const legacy=judicialCalculationFromTask(task);return legacy?buildJudicialDistratoData(legacy):undefined;}catch{return undefined;}})();
   const initial = task.distratoData || legacyDistrato || {
     paidPrincipalAmount: 0,
     contractInterestAmount: 0,
@@ -92,6 +92,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [retentionEntries,setRetentionEntries]=useState<RetentionEntry[]>(initial.retentionEntries||[]);
   const [retentionMode,setRetentionMode]=useState<'percentage'|'fixed'>((task.distratoData||legacyDistrato)?.retentionMode||'percentage');
   const [fixedRetention,setFixedRetention]=useState((task.distratoData||legacyDistrato)?.fixedRetentionAmount??0);
+  const [retentionBasisMode,setRetentionBasisMode]=useState<'original'|'subtotal'>(task.distratoData?.retentionCalculationMode??(judicial?'subtotal':'original'));
+  const subtotalBasis=judicial||retentionBasisMode==='subtotal';
   const fixedMode=retentionMode==='fixed';
   const [contractAmount,setContractAmount]=useState(task.distratoData?.bilateralRetention?.contractAmount??0);
   const [fruitionAmount,setFruitionAmount]=useState(task.distratoData?.bilateralRetention?.fruitionAmount??0);
@@ -128,7 +130,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     retentionPercentage: retentionPct,
     retentionEntries,
     retentionMode,fixedRetentionAmount:fixedRetention,...bilateralFields,
-    ...(subtotalBasis?{retentionCalculationMode:'subtotal' as const}:{}),
+    retentionCalculationMode:subtotalBasis?'subtotal':'original',
     outstandingIptuAmount: outstandingIptu,
     outstandingSaleCostsAmount: outstandingSaleCosts,
   };
@@ -159,7 +161,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     if (!onUpdateDistrato) return;
     const issue=validateBilateralRetention(bilateralFields)||(fixedMode?validateFixedRetention(retentionBase,fixedRetention):validateMixedRetention(retentionBase,retentionPct,retentionEntries,subtotalBasis));if(issue){window.alert(issue);return;}
     const updated: DistratoScreenData = {
-      ...(subtotalBasis?{retentionCalculationMode:'subtotal' as const}:{}),
+      retentionCalculationMode:subtotalBasis?'subtotal':'original',
       ...((task.distratoData||legacyDistrato)?.judicialCalculation?{judicialCalculation:(task.distratoData||legacyDistrato)!.judicialCalculation}:{}),
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
@@ -390,6 +392,13 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {bilateral&&<BilateralRetentionFields base={bilateralBase} paidAmount={totals.totalPaidAmount} onBase={value=>{setBilateralBase(value);setRetentionModeError('');}} contractAmount={contractAmount} fruitionAmount={fruitionAmount} onContract={setContractAmount} onFruition={setFruitionAmount} disabled={!canEdit} legacy={!task.distratoData?.bilateralRetention}/>}
           {<label className="block text-xs font-semibold">Modalidade de retenção
             <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select>
+          </label>}
+          {!fixedMode&&!judicial&&<label className="block text-xs font-semibold">Base de aplicação dos percentuais
+            <select aria-label="Base de aplicação dos percentuais" className="block w-full rounded border p-2" value={retentionBasisMode} disabled={!canEdit} onChange={e=>{const value=e.target.value as 'original'|'subtotal';const issue=validateMixedRetention(retentionBase,retentionPct,retentionEntries,value==='subtotal');if(issue){setRetentionModeError(issue);return;}setRetentionBasisMode(value);setRetentionModeError('');}}>
+              <option value="original">Base original — somar descontos fixos depois</option>
+              <option value="subtotal">Subtotal — descontar valores fixos antes dos percentuais</option>
+            </select>
+            <span className="block mt-1">Escolha a mesma ordem do demonstrativo UAU. Alterar a base recalcula a prévia; salve para aplicar ao processo.</span>
           </label>}
           {adminSuggestion&&<section aria-label="Sugestão de retenção para cancelamento administrativo" className="space-y-2 rounded-lg border border-slate-500 p-3 text-xs">
             <h4 className="font-bold">Referência preferencial: até 50% de retenção</h4>

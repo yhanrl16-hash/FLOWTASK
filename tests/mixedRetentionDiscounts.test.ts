@@ -28,3 +28,10 @@ assert.equal(suggested?.retentionAmount,5000.09);
 const converted=primaryForEquivalentRetention(10000,5009.09,[percentage,fixed]);
 assert.equal(calculateDistratoTotals({...base,retentionPercentage:converted!,retentionEntries:[percentage,fixed]}).calculatedRetentionAmount,5009.09);
 console.log('Independent mixed discount rows, original base, cents, totals and legacy records.');
+
+// UAU: primeiro a parcela ATO, depois 50% do subtotal.
+const uau={paidPrincipalAmount:15910.78,contractInterestAmount:9275.71,monetaryCorrectionAmount:177.48,additionAmount:38.17,discountAmount:102.5,assignmentOfRightsAmount:0,retentionPercentage:50,retentionEntries:[{...fixed,fixedAmount:151.78}],outstandingIptuAmount:343.09,outstandingSaleCostsAmount:840.77};
+const subtotalUau=calculateDistratoTotals({...uau,retentionCalculationMode:'subtotal'});
+assert.equal(subtotalUau.totalPaidAmount,25299.64);assert.equal(subtotalUau.calculatedRetentionAmount,12725.71);assert.equal(subtotalUau.totalToReceive,11390.07);
+assert.equal(calculateDistratoTotals({...uau,retentionCalculationMode:'original'}).calculatedRetentionAmount,12801.60);
+assert.equal(calculateDistratoTotals(uau).calculatedRetentionAmount,12801.60);

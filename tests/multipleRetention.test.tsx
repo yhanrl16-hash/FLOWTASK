@@ -50,3 +50,9 @@ assert.match(detailHtml,/Adicionar percentual de retenção/,'Dedicated process 
 assert.match(detailHtml,/ft-retention-slider/);
 assert.match(detailHtml,/Retenção \(35%\)/,'Dedicated process screen shows combined rate, not the old primary rate');
 console.log('Retenção múltipla: compatibilidade, percentuais distintos, centavos, limites e campos OK.');
+
+const subtotalTask={...detailTask,distratoData:{...detailTask.distratoData!,retentionCalculationMode:'subtotal' as const}};
+const subtotalHtml=renderToStaticMarkup(<DistratoScreenTab task={subtotalTask} canEdit onUpdateDistrato={()=>{}}/>);
+assert.match(subtotalHtml,/aria-label="Base de aplicação dos percentuais"/);
+assert.match(subtotalHtml,/value="subtotal" selected=""/);
+assert.match(subtotalHtml,/subtotal após descontos fixos/);

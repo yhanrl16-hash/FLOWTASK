@@ -301,8 +301,8 @@ export interface BankAccountDetails {
 }
 
 export interface DistratoScreenData {
-  /** Acordo Jurídico: valores fixos são abatidos antes da retenção percentual. */
-  retentionCalculationMode?: 'subtotal';
+  /** Ordem contratual: subtotal após fixos ou base original; ausência preserva cálculo legado. */
+  retentionCalculationMode?: 'subtotal' | 'original';
   /** Fonte única dos demonstrativos jurídicos; o campo legado em agreementData permanece apenas para leitura. */
   judicialCalculation?: import('../utils/judicialRetentionCalculation').JudicialCalculation;
   // Tela de Distrato: Valor pago pelo cliente de onde deverá calcular
