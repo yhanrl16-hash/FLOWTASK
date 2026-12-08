@@ -8,3 +8,20 @@
 .ft-flowtax .ft-tax-warn{color:inherit;border-left:3px solid #f59e0b;padding:5px 8px}
 .ft-flowtax .ft-tax-panel details{border-top:1px solid var(--ft-border-color,#8495aa);padding-top:6px}
 .ft-flowtax .ft-tax-action:focus-visible,.ft-flowtax summary:focus-visible{outline:2px solid #579bff;outline-offset:2px}
+
+/* One compact matrix; headers and total remain visible in the scroll region. */
+.ft-flowtax .ft-tax-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ft-flowtax .ft-tax-toolbar .ft-tax-action,.ft-flowtax .ft-tax-toolbar .ft-tax-input{padding:4px 7px;font-size:12px}
+.ft-flowtax .ft-tax-search{flex:1;min-width:140px}
+.ft-flowtax .ft-tax-matrix-scroll{overflow:auto;max-height:min(54dvh,480px);scrollbar-width:thin;overscroll-behavior:contain}
+.ft-flowtax .ft-tax-matrix{width:100%;min-width:720px;border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
+.ft-flowtax .ft-tax-matrix :is(th,td){padding:6px 8px;border-bottom:1px solid var(--ft-border-color,#8495aa);text-align:right;white-space:nowrap}
+.ft-flowtax .ft-tax-matrix :is(th,td):first-child{text-align:left;white-space:normal;min-width:145px}
+.ft-flowtax .ft-tax-matrix thead,.ft-flowtax .ft-tax-matrix tfoot{position:sticky;z-index:2;background:var(--ft-surface,#1b293d);color:var(--ft-font-color,#e2e8f0)}
+.ft-flowtax .ft-tax-matrix thead{top:0}.ft-flowtax .ft-tax-matrix tfoot{bottom:0;font-weight:700}
+.ft-flowtax .ft-tax-year-row{background:color-mix(in srgb,var(--ft-accent,#579bff) 13%,transparent);font-weight:700}
+.ft-flowtax .ft-tax-year-button,.ft-flowtax .ft-tax-revenue-button{text-align:left;cursor:pointer;max-width:240px}
+.ft-flowtax .ft-tax-matrix .ft-tax-cell-input{width:112px;padding:3px 5px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.ft-flowtax .ft-tax-selected-row{outline:1px solid var(--ft-accent,#579bff);outline-offset:-1px}
+.ft-flowtax .ft-tax-inspector{max-height:30dvh;overflow:auto;scrollbar-width:thin}
+.ft-flowtax .ft-tax-matrix button:focus-visible{outline:2px solid #579bff;outline-offset:2px}
