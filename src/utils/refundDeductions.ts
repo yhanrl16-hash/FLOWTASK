@@ -1,3 +1,4 @@
+import {hasExplicitZeroRetention} from './processCalculations';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {activeImportedFinancials} from './importedFinancials';
 import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
@@ -61,11 +62,12 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
     // sobre valores históricos do CSV e rascunhos da Manutenção; o snapshot
     // original continua em admin.importedFinancials para auditoria.
     const effective=reconcileCalculatedDistrato(task)??task.distratoData;
-    const originalIptu=cents(effective?.outstandingIptuAmount),originalCosts=cents(effective?.outstandingSaleCostsAmount);
+    const noRetention=!!effective&&hasExplicitZeroRetention(effective);
+    const originalIptu=noRetention?0:cents(effective?.outstandingIptuAmount),originalCosts=noRetention?0:cents(effective?.outstandingSaleCostsAmount);
     const uncoveredIptu=Math.max(0,originalIptu-cents(canonical.iptu)),uncoveredCosts=Math.max(0,originalCosts-cents(canonical.costs));
-    const accountingBalance=(cents(effective?.totalPaidAmount)-cents(effective?.calculatedRetentionAmount)-originalIptu-originalCosts)/100;
+    const accountingBalance=noRetention?canonical.provisioned:(cents(effective?.totalPaidAmount)-cents(effective?.calculatedRetentionAmount)-originalIptu-originalCosts)/100;
     return {
-      base:canonical.base,chargeItems,effectiveDeductions,
+      base:canonical.base,chargeItems,effectiveDeductions:noRetention?effectiveDeductions.map(item=>({...item,includedInCharges:true})):effectiveDeductions,
       allocationRows:[
        {number:1,label:'IPTU em aberto — Tela de Distrato',amount:canonical.iptu},
        {number:2,label:'Soma das custas — Tela de Distrato',amount:canonical.costs},
