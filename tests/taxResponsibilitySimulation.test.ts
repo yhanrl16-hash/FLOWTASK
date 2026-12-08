@@ -20,3 +20,17 @@ assert.equal(buildTaxResponsibility({iptuPendingAmount:150}).rows.length,0);
 assert.ok(buildTaxResponsibility({iptuPendingAmount:150}).warnings.length>0);
 assert.equal(buildTaxResponsibility({saleDate:'2023-05-01',calculationDate:'2026-07-20',iptuBaseValue:600.67}).rows[0].clientCents,33537);
 console.log('Composição tributária: exercícios, receitas, taxa excluída, boleto atualizado e centavos OK.');
+
+import {taxViewRows,taxTotals,taxReady,taxGroups,taxDiagnostic} from '../src/utils/flowTaxModel';
+const view=taxViewRows(rows,{});
+assert.equal(taxReady(view,warnings),true);
+assert.equal(taxGroups(view).length,3);
+const invalid=taxViewRows(rows,{[get(2026,'HONORÁRIOS').id]:{bill:'38'}});
+assert.equal(taxReady(invalid,warnings),false);
+assert.equal(taxTotals(invalid).company,null);
+assert.equal(taxReady(taxViewRows(rows,{[get(2026,'IPTU').id]:{bill:''}}),warnings),false);
+const report=taxDiagnostic(view,warnings,{}, {},{tab:'composition',year:'2026'},'test');
+assert.equal(report.rows.length,rows.length);
+assert.equal(report.adminFeeIncluded,false);
+assert.ok(report.rows.some(r=>r.trace.length>0));
+assert.equal(report.totals.company,report.totals.bill!-report.totals.client!);
