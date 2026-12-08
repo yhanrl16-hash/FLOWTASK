@@ -3,7 +3,7 @@ import {calculateDistratoTotals,calculateRetentionForTarget} from '../src/utils/
 import {validateMixedRetention,retentionEquivalentPercent,totalRetentionPercent,fixedEntryAmount,primaryForEquivalentRetention} from '../src/utils/retentionBreakdown';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
 import type {RetentionEntry} from '../src/utils/retentionBreakdown';
-const base={paidPrincipalAmount:10000,retentionPercentage:50};
+const base={paidPrincipalAmount:10000,retentionPercentage:50,retentionCalculationMode:'original' as const};
 const percentage:RetentionEntry={id:'p',label:'Desconto percentual',percentage:0.09,mode:'percentage'};
 const fixed:RetentionEntry={id:'f',label:'Desconto fixo',percentage:0,mode:'fixed',fixedAmount:0.09};
 assert.equal(calculateDistratoTotals({...base,retentionEntries:[percentage]}).calculatedRetentionAmount,5009);
@@ -19,7 +19,7 @@ assert.ok(validateMixedRetention(10000,50,[{...fixed,fixedAmount:-1}]));
 assert.ok(validateMixedRetention(0,0,[fixed]));
 assert.ok(validateMixedRetention(10000,50,[fixed,{...percentage,id:fixed.id}]));
 assert.equal(calculateDistratoTotals({...base,retentionMode:'fixed',fixedRetentionAmount:123.45,retentionEntries:[percentage,fixed]}).calculatedRetentionAmount,123.45,'Preserve legacy total-fixed semantics');
-assert.equal(calculateDistratoTotals({paidPrincipalAmount:400.33,retentionPercentage:12.345,retentionEntries:[{...fixed,fixedAmount:3.17}]}).calculatedRetentionAmount,52.59);
+assert.equal(calculateDistratoTotals({paidPrincipalAmount:400.33,retentionPercentage:12.345,retentionCalculationMode:'original',retentionEntries:[{...fixed,fixedAmount:3.17}]}).calculatedRetentionAmount,52.59);
 const summary=buildFinancialSummary({category:'Distrato Unilateral',distratoData:{...base,...combined,retentionEntries:[percentage,fixed]}});
 assert.equal(summary.retained,5009.09);
 assert.ok(Math.abs(summary.retentionPercentage-retentionEquivalentPercent(10000,5009.09)!)<1e-9);
@@ -34,4 +34,8 @@ const uau={paidPrincipalAmount:15910.78,contractInterestAmount:9275.71,monetaryC
 const subtotalUau=calculateDistratoTotals({...uau,retentionCalculationMode:'subtotal'});
 assert.equal(subtotalUau.totalPaidAmount,25299.64);assert.equal(subtotalUau.calculatedRetentionAmount,12725.71);assert.equal(subtotalUau.totalToReceive,11390.07);
 assert.equal(calculateDistratoTotals({...uau,retentionCalculationMode:'original'}).calculatedRetentionAmount,12801.60);
-assert.equal(calculateDistratoTotals(uau).calculatedRetentionAmount,12801.60);
+assert.equal(calculateDistratoTotals(uau).calculatedRetentionAmount,12725.71);
+assert.equal(calculateDistratoTotals({...uau,retentionCalculationMode:'auto'}).totalToReceive,11390.07);
+assert.equal(calculateDistratoTotals({...uau,outstandingIptuAmount:1098.60}).totalToReceive,10634.56);
+assert.equal(calculateRetentionForTarget(uau,11390.07)?.retentionAmount,12725.71);
+assert.equal(calculateDistratoTotals({...uau,retentionMode:'fixed',fixedRetentionAmount:100}).calculatedRetentionAmount,100);

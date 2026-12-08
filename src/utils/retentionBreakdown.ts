@@ -1,5 +1,4 @@
-/** Retenções independentes sobre a mesma base: nunca aplicar percentual sobre
- * saldo já reduzido nem acumular arredondamentos de cada linha no total.
+/** Percentuais somados sobre uma base comum, original ou após retenções fixas.
  * A coluna retentionPercentage permanece compatível com processos antigos.
  */
 export type RetentionEntry={id:string;label:string;percentage:number;mode?:'percentage'|'fixed';fixedAmount?:number;coefficient?:number};
@@ -98,3 +97,11 @@ export function validateBilateralRetention(data:BilateralRetentionData):string|u
 
 /** Subtotal em centavos após as retenções fixas. */
 export const retentionSubtotal=(base:number,entries:readonly RetentionEntry[]|undefined)=>Math.max(0,Math.round(base*100)-Math.round(fixedEntryAmount(entries)*100))/100;
+
+/** Desconto fixo antecede os percentuais por padrão no distrato sobre valor pago.
+ * Contrato bilateral conserva a regra original salvo escolha expressa.
+ * A modalidade original explícita continua disponível para contratos distintos. */
+export function resolveRetentionCalculationMode(data:{retentionCalculationMode?:'auto'|'original'|'subtotal';retentionEntries?:readonly RetentionEntry[];bilateralRetention?:unknown}):'original'|'subtotal'{
+ if(data.retentionCalculationMode==='subtotal'||data.retentionCalculationMode==='original')return data.retentionCalculationMode;
+ return !data.bilateralRetention&&Boolean(data.retentionEntries?.some(entry=>entry.mode==='fixed'&&(entry.fixedAmount??0)>0))?'subtotal':'original';
+}

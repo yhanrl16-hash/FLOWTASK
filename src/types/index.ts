@@ -301,8 +301,8 @@ export interface BankAccountDetails {
 }
 
 export interface DistratoScreenData {
-  /** Ordem contratual: subtotal após fixos ou base original; ausência preserva cálculo legado. */
-  retentionCalculationMode?: 'subtotal' | 'original';
+  /** Automático: fixos antes dos percentuais sobre valor pago; original explícito preserva regra alternativa. */
+  retentionCalculationMode?: 'auto' | 'subtotal' | 'original';
   /** Fonte única dos demonstrativos jurídicos; o campo legado em agreementData permanece apenas para leitura. */
   judicialCalculation?: import('../utils/judicialRetentionCalculation').JudicialCalculation;
   // Tela de Distrato: Valor pago pelo cliente de onde deverá calcular
