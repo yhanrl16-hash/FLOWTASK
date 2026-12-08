@@ -52,6 +52,7 @@ import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 
 interface EditProcessModalProps {
   task: ProcessTask;
+  inline?: boolean;
   stages: Stage[];
   users: UserType[];
   currentUser: UserType;
@@ -74,6 +75,7 @@ function safeIsoSlice(val?: string): string {
 
 export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   task,
+  inline=false,
   stages,
   users,
   currentUser,
@@ -304,12 +306,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     onClose();
   };
 
-  return (
-    <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
-        <CollaborativeProcessScope user={currentUser} processId={task.id}>
+  const formContent=(
+    <>
+        { !inline && <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <span className="font-mono text-sm sm:text-base font-black px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-xs">
               {task.processNumber}
@@ -336,12 +336,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             <X className="w-5 h-5" />
           </button>
           </div>
-        </div>
-
-        <div className="border-b border-slate-200 px-4 py-2 text-xs font-bold">Resumo e dados do cliente</div>
-
+        </div>}
+        {inline&&<div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-amber-400 px-3 py-2 text-xs"><strong className="mr-auto">Modo de edição — cadastro do processo</strong>{onReloadFromShared&&<button type="button" onClick={()=>{if(window.confirm('Descartar alterações não salvas e recarregar o cadastro atual?'))onReloadFromShared();}} className="rounded border px-2 py-1 font-semibold">Recarregar cadastro atual</button>}</div>}
+        {!inline&&<div className="border-b border-slate-200 px-4 py-2 text-xs font-bold">Resumo e dados do cliente</div>}
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <form onSubmit={handleSubmit} aria-label="Editar cadastro do processo" className={inline?'ft-summary-inline-edit space-y-3 min-w-0':'flex-1 overflow-y-auto p-4 sm:p-6 space-y-4'}>
           <ConfiguredDataLists/>
           <label className="block text-xs font-semibold text-slate-700">Departamento<input data-collab-field="department" list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
           <label className="block text-xs font-semibold">Motivo do distrato<TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
@@ -507,6 +506,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg"
                 />
               </div>
+              <label className="block text-xs font-semibold">Observações<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} className="w-full rounded border p-2 text-xs"/></label>
             </div>
           )}
 
@@ -607,7 +607,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             <strong>Dados operacionais e financeiros</strong>
             <p className="mt-1">Edite os valores, retenções, IPTU, custas, vistoria, documentos, acordo e pagamentos nas abas do processo. Salvar o cadastro preserva os dados já informados nesses módulos.</p>
           </section>
-          {(task.distratoData||task.agreementData||task.adminCancellationData)&&<details className="rounded-xl border p-3">
+          {!inline&&(task.distratoData||task.agreementData||task.adminCancellationData)&&<details className="rounded-xl border p-3">
             <summary className="cursor-pointer text-xs font-bold">Resumo financeiro automático — somente leitura</summary>
             <div className="mt-2"><FinancialSummary source={task} paymentAllocations={resolvePaymentAllocations(task)}/></div>
           </details>}
@@ -647,7 +647,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
         {/* Modal de confirmação de exclusão */}
         {showDeleteConfirm && (
-          <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className={inline?'mt-3 rounded border border-rose-500 p-2':'fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4'}>
             <div className="ft-globe-shell bg-white rounded-xl p-5 max-w-md w-full shadow-2xl border border-slate-200 text-center space-y-4">
               <div className="flex justify-end"><WindowGlobe/></div>
               <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 mx-auto flex items-center justify-center">
@@ -677,9 +677,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             </div>
           </div>
         )}
-        </CollaborativeProcessScope>
-      </div>
-    </div>
+    </>
   );
+  if(inline)return formContent;
+  return <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"><div className="ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto"><CollaborativeProcessScope user={currentUser} processId={task.id}>{formContent}</CollaborativeProcessScope></div></div>;
 };
 

@@ -83,6 +83,7 @@ export function ProcessOverviewTab({task,userId,stages,now,onNavigate,onExportFu
   :show(imported.property);
  const dateRows=[
   ['Abertura',date(task.openedAt)],
+  ['Data de cálculo / processo',day(task.processCalculationDate||task.adminCancellationData?.calculationDate)],
   ['Última movimentação',date(lastMovement?.timestamp)],
   ...(firstDue?[['Pagamento da 1ª parcela',day(firstDue)]]:task.paymentDate?[['Pagamento previsto',day(task.paymentDate)]]:[]),
   ['Previsão de conclusão',date(task.expectedEndAt)],
@@ -93,6 +94,7 @@ export function ProcessOverviewTab({task,userId,stages,now,onNavigate,onExportFu
  };
  return <section aria-label="Resumo operacional do processo" className="ft-process-compact-overview ft-summary-grid text-slate-100">
   <div className={panel+' ft-summary-identity grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.8fr_auto] xl:items-center'}>
+   <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-500/30 pb-1 text-xs"><span><span className={field}>Nome da tarefa</span><strong className="break-words">{show(task.taskName)}</strong></span><span><span className={field}>Identificador do processo</span><strong>{show(task.processNumber)}</strong></span></div>
    <div className="min-w-0"><span className={field}>Titular do contrato · {task.category}</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
    <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Imóvel</span><strong className="block break-words text-sm">{show(task.loteamento||imported.loteamento)}</strong><p className="break-words text-xs text-slate-300">{property}{task.enterprise||imported.enterprise?' · '+(task.enterprise||imported.enterprise):''}</p></div>
    <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Etapa atual</span><strong className="block break-words text-sm text-sky-200">{statusPresentation.label}</strong><p className="break-words text-xs text-slate-300">Responsável atual: {show(task.currentAssignee)}{task.department?' · '+task.department:''}</p></div>

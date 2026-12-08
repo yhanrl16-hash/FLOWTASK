@@ -4,6 +4,7 @@ import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
 import {spcReviewStatusLabel} from '../utils/spcReviewStatus';
+import {processTerminationReason} from '../utils/terminationReason';
 import {auditProcessCompanyWork} from '../utils/companyWorkAudit';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean;onSaveSaleModality?:(task:ProcessTask,value:NonNullable<ProcessTask['saleModality']>)=>Promise<boolean>};
@@ -36,6 +37,11 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
   {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')},
+  {title:'CPF / CNPJ',value:task.clientDoc?task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):'Não informado',readOnly:true},
+  {title:'Motivo do distrato',value:processTerminationReason(task)||'Não informado',readOnly:true},
+  {title:'Bloqueios no Sistema S',value:task.clientBlocks?.length?task.clientBlocks.join(' · '):'Nenhum bloqueio registrado',readOnly:true},
+  {title:'Comissão em aberto',value:task.customFields?.['Comissão em aberto']||'Não informado',readOnly:true},
+  ...(task.customFields?.['Comissão em aberto']==='Sim'?[{title:'Inscrição no SPC — comissão em aberto',value:task.customFields?.['Inscrição no SPC — comissão em aberto']||'Consulta pendente',readOnly:true}]:[]),
   {title:'Cliente incluído no SPC (Revisão)',value:spcReviewStatusLabel(task),readOnly:true}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">

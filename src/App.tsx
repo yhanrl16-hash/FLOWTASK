@@ -865,6 +865,12 @@ export function App() {
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
   const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
   const [editDraftRevision,setEditDraftRevision]=useState(0);
+  const openProcessEditor=(task:ProcessTask)=>{
+    if(!canEditProcess(currentUser)){window.alert('Edição restrita. Solicite permissão ao administrador.');return;}
+    const latest=tasks.find(row=>row.id===task.id)||task;
+    setTaskForEdit(latest);setSelectedTask(latest);setCommentRequestedTab('cliente');
+  };
+  useEffect(()=>{if(taskForEdit&&selectedTask?.id!==taskForEdit.id)setTaskForEdit(null);},[selectedTask?.id,taskForEdit?.id]);
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
   const [showStageManagerModal, setShowStageManagerModal] = useState(false);
 
@@ -2286,7 +2292,7 @@ export function App() {
               onOpenTask={(task) => setSelectedTask(task)}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               onDeleteDuplicateTask={handleDeleteDuplicateTask}
               onOpenNewTask={authorizeProcessAction(currentUser,'create')?()=>setShowNewTaskModal(true):undefined}
@@ -2298,7 +2304,7 @@ export function App() {
             />
           )}
 
-          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={dockQueues.conference} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name}/>)}
+          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={dockQueues.conference} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={openProcessEditor} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name}/>)}
           {currentView === 'my_tasks' && (
             <ProcessListView
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
@@ -2310,13 +2316,13 @@ export function App() {
               onOpenTask={(task) => setSelectedTask(task)}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               title={`Minhas Tarefas (${currentUser.name})`}
             />
           )}
 
-          {currentView==='correction'&&<section className="space-y-4"><nav aria-label="Subabas de correção" className="flex flex-wrap gap-2">{([['waiting','Aguardando correção'],['working','Em correção'],['recheck','Aguardando reconferência'],['history','Histórico de correções']] as const).map(([id,label])=><button key={id} className="ft-navigation-tab rounded-lg px-4 py-2" aria-current={correctionTab===id?'page':undefined} onClick={()=>setCorrectionTab(id)}>{label}</button>)}</nav>{!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando dados confirmados.</p>:correctionTab==='history'?<div className="space-y-2">{correctionProcesses(tasks,stages,'history').map(task=><details key={task.id} className="rounded-xl border p-3"><summary>{task.processNumber} · {task.taskName}</summary><button className="rounded border px-3 py-1" onClick={()=>setSelectedTask(task)}>Abrir processo</button>{correctionHistory(task).map(h=><p key={h.id} className="text-xs py-2">{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.user} {h.reason?'· '+h.reason:''}</p>)}</details>)}</div>:<><ProcessListView tasks={correctionProcesses(tasks,stages,correctionTab)} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} title="Processos em correção"/><div className="space-y-2">{correctionProcesses(tasks,stages,correctionTab).map(task=><details key={task.id} className="rounded border p-3"><summary>{task.processNumber} · Pendências e devoluções</summary>{effectiveInspectionPendings(task,task.pendings||[],stages).filter(p=>!['concluida','cancelada'].includes(p.status)).map(p=><p key={p.id} className="text-xs">{p.description} · {p.assignee}</p>)}{correctionHistory(task).slice(-3).map(h=><p className="text-xs" key={h.id}>{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.reason||'Motivo não registrado'}</p>)}</details>)}</div></>}</section>}
+          {currentView==='correction'&&<section className="space-y-4"><nav aria-label="Subabas de correção" className="flex flex-wrap gap-2">{([['waiting','Aguardando correção'],['working','Em correção'],['recheck','Aguardando reconferência'],['history','Histórico de correções']] as const).map(([id,label])=><button key={id} className="ft-navigation-tab rounded-lg px-4 py-2" aria-current={correctionTab===id?'page':undefined} onClick={()=>setCorrectionTab(id)}>{label}</button>)}</nav>{!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando dados confirmados.</p>:correctionTab==='history'?<div className="space-y-2">{correctionProcesses(tasks,stages,'history').map(task=><details key={task.id} className="rounded-xl border p-3"><summary>{task.processNumber} · {task.taskName}</summary><button className="rounded border px-3 py-1" onClick={()=>setSelectedTask(task)}>Abrir processo</button>{correctionHistory(task).map(h=><p key={h.id} className="text-xs py-2">{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.user} {h.reason?'· '+h.reason:''}</p>)}</details>)}</div>:<><ProcessListView tasks={correctionProcesses(tasks,stages,correctionTab)} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={openProcessEditor} onDeleteTask={handleDeleteTask} title="Processos em correção"/><div className="space-y-2">{correctionProcesses(tasks,stages,correctionTab).map(task=><details key={task.id} className="rounded border p-3"><summary>{task.processNumber} · Pendências e devoluções</summary>{effectiveInspectionPendings(task,task.pendings||[],stages).filter(p=>!['concluida','cancelada'].includes(p.status)).map(p=><p key={p.id} className="text-xs">{p.description} · {p.assignee}</p>)}{correctionHistory(task).slice(-3).map(h=><p className="text-xs" key={h.id}>{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.reason||'Motivo não registrado'}</p>)}</details>)}</div></>}</section>}
           {currentView==='overdue'&&<nav aria-label="Subabas de Processos Vencidos" className="mb-5 flex flex-wrap gap-2">{([['list','Processos vencidos'],['risk','Flow Risk']] as const).map(([id,label])=><button type="button" key={id} aria-current={overdueTab===id?'page':undefined} onClick={()=>setOverdueTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(overdueTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
           {currentView==='overdue'&&overdueTab==='risk'&&renderFlowSection('risk')}
           {currentView === 'overdue' && overdueTab!=='risk' && (!sharedReady||!sharedStagesReady) && (
@@ -2335,7 +2341,7 @@ export function App() {
               onOpenTask={(task) => setSelectedTask(task)}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               title="Processos com Prazo de 48h Vencido"
               enableOverdueOrder
@@ -2369,7 +2375,7 @@ export function App() {
               onOpenApprovalPending={task=>{setCommentRequestedTab('aprovacao');setSelectedTask(task);}}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               enableApprovalSummary={approvalTab==='pending'}
               onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
@@ -2393,7 +2399,7 @@ export function App() {
               onOpenTask={(task) => setSelectedTask(task)}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               title="Controle de Pagamento & Liquidação"
             />
@@ -2426,7 +2432,7 @@ export function App() {
               onOpenTask={(task) => setSelectedTask(task)}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               title="Processos Finalizados"
             />
@@ -2489,7 +2495,7 @@ export function App() {
                 onOpenTask={task=>setArchivePreviewId(task.id)}
                 onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);else window.alert('Sem permissão para alterar etapas.');}}
                 onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
-                onOpenEdit={task=>setTaskForEdit(task)}
+                onOpenEdit={openProcessEditor}
                 onDeleteTask={handleDeleteTask}
                 title={'Arquivo — '+ARCHIVE_NAVIGATION_TABS.find(tab=>tab.id===archiveTab)!.label}
               />
@@ -2514,7 +2520,7 @@ export function App() {
               onOpenTask={task=>setSelectedTask(task)}
               onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);else window.alert('Sem permissão para alterar etapas.');}}
               onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
-              onOpenEdit={task=>setTaskForEdit(task)}
+              onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               title={category}
             />;
@@ -2621,32 +2627,11 @@ export function App() {
           canEditAdmin={canEditProcess(currentUser)}
           canPauseSla={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'pause_sla')}
           canDecideApproval={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
-          clockCoveredByModal={Boolean(taskForEdit||taskForStageChange||taskForTransfer)}
+          clockCoveredByModal={Boolean(taskForStageChange||taskForTransfer)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onProcessNotification={handleProcessNotification}
-          onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(tasks.find(row=>row.id===t.id)||t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
-          onDeleteTask={handleDeleteTask}
-        />
-      )}
-
-      {showNewTaskModal && authorizeProcessAction(currentUser, 'create') && (
-        <NewProcessModal
-          stages={stages}
-          users={users}
-          assignedByCategory={assignedByCategory}
-          currentUser={currentUser}
-          existingCount={tasks.length}
-          existingTasks={tasks}
-          spreadsheetId={linkedSpreadsheetId}
-          accessToken={accessToken}
-          onClose={() => setShowNewTaskModal(false)}
-          onCreateTask={handleCreateTask}
-          onOpenExistingTask={task=>{setShowNewTaskModal(false);setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
-        />
-      )}
-
-      {taskForEdit && canEditProcess(currentUser) && (
-        <EditProcessModal
+          onOpenEdit={canEditProcess(currentUser)?openProcessEditor:undefined}
+          inlineRegistrationEditor={taskForEdit?.id===selectedTask.id&&canEditProcess(currentUser)?<EditProcessModal inline
           key={taskForEdit.id+':'+editDraftRevision}
           task={taskForEdit}
           stages={stages}
@@ -2664,9 +2649,9 @@ export function App() {
             // Não gravar um editor baseado em Obra/SPE desatualizadas de outra sessão.
             const latest=tasks.find(row=>row.id===updatedTask.id);
             if(!latest){window.alert('Processo não encontrado na base compartilhada. Reabra a lista antes de editar.');return false;}
-            const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','quadra','lote'] as const;
+            const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','clientDoc','quadra','lote','taskName','processNumber','category','currentStageId','currentAssignee','currentAssigneeId','department','processCalculationDate','description','notes','terminationReason'] as const;
             if(identityFields.some(field=>latest[field]!==taskForEdit[field])||
-              JSON.stringify(latest.customFields||{})!==JSON.stringify(taskForEdit.customFields||{})){
+              JSON.stringify(latest.customFields||{})!==JSON.stringify(taskForEdit.customFields||{})||JSON.stringify(latest.clientBlocks||[])!==JSON.stringify(taskForEdit.clientBlocks||[])){
               window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Use “Recarregar cadastro atual” para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');
               return false;
             }
@@ -2687,6 +2672,24 @@ export function App() {
             return true;
           }}
           onDeleteTask={handleDeleteTask}
+        />:undefined}
+          onDeleteTask={handleDeleteTask}
+        />
+      )}
+
+      {showNewTaskModal && authorizeProcessAction(currentUser, 'create') && (
+        <NewProcessModal
+          stages={stages}
+          users={users}
+          assignedByCategory={assignedByCategory}
+          currentUser={currentUser}
+          existingCount={tasks.length}
+          existingTasks={tasks}
+          spreadsheetId={linkedSpreadsheetId}
+          accessToken={accessToken}
+          onClose={() => setShowNewTaskModal(false)}
+          onCreateTask={handleCreateTask}
+          onOpenExistingTask={task=>{setShowNewTaskModal(false);setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
         />
       )}
 
