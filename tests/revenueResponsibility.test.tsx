@@ -61,3 +61,13 @@ const splitMatrix=renderToStaticMarkup(<IptuRevenueMatrix saleDate="2023-01-11" 
 assert.match(splitMatrix,/aria-label="IPTU 2025 — Cliente"[^>]*>R\$[^<]*319,12/);
 assert.match(splitMatrix,/aria-label="IPTU 2025 — Empresa"[^>]*>R\$[^<]*210,30/);
 assert.match(splitMatrix,/data-revenue-share="client"/);assert.match(splitMatrix,/data-revenue-share="company"/);
+
+import {readFileSync} from 'node:fs';
+const responsibilityCss=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
+assert.match(responsibilityCss,/\[data-revenue-share="client"\]\s*\{[^}]*--ft-revenue-share-bg:#064e3b/);
+assert.match(responsibilityCss,/\[data-revenue-share="company"\]\s*\{[^}]*--ft-revenue-share-bg:#1e3a8a/);
+assert.match(splitMatrix,/data-revenue-share="client">Cliente<\/span>/);
+assert.match(splitMatrix,/data-revenue-share="company">Empresa<\/span>/);
+const coloredSheet=renderToStaticMarkup(<IptuPeriodFields date="2025-08-05" annualBase={0} rate={10} saleDate="2023-01-11" items={[splitItem]} onDate={()=>{}} onBase={()=>{}} onRate={()=>{}}/>);
+assert.match(coloredSheet,/data-revenue-share="client">Cliente — antes da taxa/);
+assert.match(coloredSheet,/data-revenue-share="company">Empresa — sem desconto na restituição/);
