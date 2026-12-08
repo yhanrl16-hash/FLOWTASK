@@ -2436,7 +2436,7 @@ export function App() {
                 <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
               </nav>
               {archiveModelEditorOpen&&<div className="mb-4"><BlankReportTemplateSettings key={dispatchDestination} initialGroup={dispatchDestination} modelsOnly/></div>}
-              {dispatchDestination==='finance'?<FinanceDispatchView tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onReturn={canEditProcess(currentUser)?expected=>handleFinanceQueueAction(expected,'return'):undefined} onOpen={task=>setSelectedTask(task)}/>:<>
+              {dispatchDestination==='finance'?<FinanceDispatchView userId={currentUser.id} tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onReturn={canEditProcess(currentUser)?expected=>handleFinanceQueueAction(expected,'return'):undefined} onOpen={task=>setSelectedTask(task)}/>:<>
               <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
                 {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
                   onClick={()=>setArchiveNavigationTab(tab.id)}
@@ -2451,6 +2451,7 @@ export function App() {
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}
                 enableArchiveReport={archiveTab==='sent'}
+                archiveSignerUserId={currentUser.id}
                 archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
                 archiveReportDirectory={assigneeDirectory}
                 archiveDirectoryReady={participantDirectoryReady}

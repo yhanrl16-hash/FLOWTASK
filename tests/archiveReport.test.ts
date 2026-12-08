@@ -222,3 +222,16 @@ assert.ok(sharedArchiveIdentity.includes('const participants=sharedParticipants?
 assert.ok(sharedArchiveApp.includes('readWorkflowParticipantsFromServer()'));
 assert.ok(archivePanel.includes('Atualizar cadastros'));
 assert.ok(archivePanel.includes('Cargo aguardando atualização'));
+
+// Padrões de assinatura persistem entre montagens, sem misturar usuários ou destinos.
+import {readArchiveSignerDefaults,saveArchiveSignerDefaults} from '../src/utils/archiveSignerDefaults';
+const savedSigners=new Map<string,string>();
+const signerStorage={getItem:(key:string)=>savedSigners.get(key)||null,setItem:(key:string,value:string)=>{savedSigners.set(key,value);}};
+assert.equal(saveArchiveSignerDefaults(signerStorage,'user-a','archive',{senderId:'sender',receiverId:'receiver'}),true);
+assert.deepEqual(readArchiveSignerDefaults(signerStorage,'user-a','archive'),{senderId:'sender',receiverId:'receiver'});
+assert.equal(readArchiveSignerDefaults(signerStorage,'user-a','finance').receiverId,undefined);
+assert.equal(readArchiveSignerDefaults(signerStorage,'user-b','archive').senderId,undefined);
+assert.equal(saveArchiveSignerDefaults(signerStorage,'user-a','finance',{receiverId:'finance-receiver'}),true);
+assert.equal(saveArchiveSignerDefaults(signerStorage,'user-a','archive',{senderId:'sender',receiverId:undefined}),true);
+assert.equal(readArchiveSignerDefaults(signerStorage,'user-a','archive').receiverId,undefined);
+assert.equal(readArchiveSignerDefaults(signerStorage,'user-a','finance').receiverId,'finance-receiver');
