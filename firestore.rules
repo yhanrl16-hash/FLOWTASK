@@ -30,7 +30,8 @@ service cloud.firestore {
   function validRole(role){return role in ['Administrador','Gestor','Responsável','Aprovador','Visualização'];}
   function validProfile(d,uid){return d.keys().hasOnly(['id','name','email','role','department','departmentId','jobTitle','active','avatar','createdAt','updatedAt','canEditProcesses','processPermissions']) && d.id==uid && d.name is string && d.name.size()>0 && d.name.size()<=120 && d.email is string && validRole(d.role) && d.department is string && d.departmentId is string && (!('jobTitle' in d) || (d.jobTitle is string && d.jobTitle.size()<=120)) && d.active is bool && (!('canEditProcesses' in d) || d.canEditProcesses is bool) && (!('processPermissions' in d) || (d.processPermissions is list && d.processPermissions.hasOnly(['create','edit','delete','approve','decide_approval','pause_sla','transfer','view_financial']))) && d.avatar is string && d.createdAt is string && d.updatedAt is string;}
   function validInvite(d,key){return d.keys().hasOnly(['email','name','role','department','departmentId','jobTitle','active','claimedUid','updatedAt','canEditProcesses','processPermissions']) && d.email==key && d.name is string && d.name.size()>0 && d.name.size()<=120 && validRole(d.role) && d.department is string && d.departmentId is string && (!('jobTitle' in d) || (d.jobTitle is string && d.jobTitle.size()<=120)) && d.active is bool && (!('canEditProcesses' in d) || d.canEditProcesses is bool) && (!('processPermissions' in d) || (d.processPermissions is list && d.processPermissions.hasOnly(['create','edit','delete','approve','decide_approval','pause_sla','transfer','view_financial']))) && (d.claimedUid==null || d.claimedUid is string) && d.updatedAt is string;}
-  function validDepartment(d,id){return d.keys().hasOnly(['id','name','active']) && d.id==id && d.name is string && d.name.size()>0 && d.name.size()<=120 && d.active is bool;}
+  function validDepartment(d,id){return d.keys().hasOnly(['id','name','active','deletedAt','deletedBy']) && d.id==id && d.name is string && d.name.size()>0 && d.name.size()<=120 && d.active is bool
+   && ((!('deletedAt' in d)&&!('deletedBy' in d))||('deletedAt' in d&&'deletedBy' in d&&d.deletedAt is string&&d.deletedAt.size()>0&&d.deletedBy is string&&d.active==false));}
   // Short-lived presence sessions. Distinct browser tabs use distinct IDs.
   // Only active authorized users can see presence; a member can update/delete only
   // their own session. Records should be removed by Firestore TTL on expiresAt.
@@ -221,8 +222,11 @@ service cloud.firestore {
   }
   match /flowtaskDepartments/{id} {
    allow read: if (verified() && exists(memberPath())) || bootstrap();
-   allow create: if (admin() || bootstrap()) && validDepartment(request.resource.data,id);
-   allow update: if admin() && validDepartment(request.resource.data,id) && request.resource.data.name==resource.data.name && (id!='initial-0' || request.resource.data.active==true) && (request.resource.data.active==true || !existsAfter(protectedAdminDepartmentPath()) || getAfter(protectedAdminDepartmentPath()).data.departmentId!=id);
+   allow create: if (admin() || bootstrap()) && validDepartment(request.resource.data,id) && !('deletedAt' in request.resource.data);
+   allow update: if admin() && validDepartment(request.resource.data,id) && !('deletedAt' in resource.data)
+    && (id!='initial-0' || (request.resource.data.active==true && request.resource.data.name==resource.data.name))
+    && ((request.resource.data.active==true && request.resource.data.name==resource.data.name) || !existsAfter(protectedAdminDepartmentPath()) || getAfter(protectedAdminDepartmentPath()).data.departmentId!=id)
+    && (!('deletedAt' in request.resource.data) || (request.resource.data.deletedBy==request.auth.uid && request.resource.data.name==resource.data.name));
    allow delete: if false;
   }
   function validFeedback(d) {
