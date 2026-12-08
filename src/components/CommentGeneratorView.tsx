@@ -1,3 +1,4 @@
+import {auditCommentText} from '../utils/commentDuplicateAudit';
 import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import React,{useEffect,useState} from 'react';
 import {ChevronDown,Search,Star} from 'lucide-react';
@@ -123,8 +124,9 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
   setManualTexts(prev=>({...prev,[currentKey(id)]:text}));
   setSaveFeedback(null);
  };
- const effectiveOutput=normalizeOfficial(effectiveText('comment',output));
- const effectiveHistories=histories.map(item=>({...item,text:effectiveText(item.id,item.text)}));
+ const outputAudit=auditCommentText(normalizeOfficial(effectiveText('comment',output)));
+ const effectiveOutput=outputAudit.text;
+ const effectiveHistories=histories.map(item=>{const audit=auditCommentText(effectiveText(item.id,item.text));return {...item,text:audit.text,audit};});
  const manualOutputValid=manualMode('comment');
  const unresolvedManualTokens=[...effectiveOutput.matchAll(/\[([^\]\r\n]+)\]/g)]
   .map(match=>match[1]).filter(key=>!/^(?:preencher|não informado)$/i.test(key));
@@ -279,6 +281,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
       </section>)}</div>
      </section>}
      </div>
+     <details className="rounded border p-2 text-xs"><summary className="cursor-pointer font-bold">Auditoria do comentário e históricos</summary><p>Repetições textuais consecutivas sem números são removidas da prévia, cópia e salvamento. Trechos semelhantes ou financeiros ficam preservados.</p><p>Comentário: {outputAudit.removed.length} repetição(ões) removida(s) · {outputAudit.similar.length} semelhança(s) para revisão.</p>{effectiveHistories.map(item=><p key={item.id}>{item.label}: {item.audit.removed.length} repetição(ões) removida(s) · {item.audit.similar.length} semelhança(s).</p>)}</details>
      <div className="ft-comment-actions flex flex-wrap gap-2">
       <button type="button" disabled={!complete} onClick={()=>void copyAll()} className="rounded border px-3 py-2 text-xs font-bold disabled:opacity-40">Copiar todos</button>
       <button type="button" disabled={!complete} onClick={()=>void copy(effectiveOutput,'Comentário')}
