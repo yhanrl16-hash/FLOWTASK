@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {buildTaxResponsibility,reconcileTaxRow} from '../src/utils/taxResponsibilitySimulation';
 import type {AnnualRevenue} from '../src/types';
-const item=(id:string,kind:string,year:number,amount:number):AnnualRevenue=>({id,costTypeId:kind,description:kind,year,period:String(year),amount,useCalculationDate:true,calculationMode:'annual_proportional'});
+const item=(id:string,kind:string,year:number,amount:number):AnnualRevenue=>({id,costTypeId:kind,description:kind,year,period:String(year),amount,useCalculationDate:kind!=='honorarios',calculationMode:kind==='honorarios'?'integral':'annual_proportional'});
 const admin={saleDate:'2023-05-01',calculationDate:'2026-07-20',iptuYearDivisor:360,iptuAdminRate:10,iptuOriginalPeriodAmount:625.49,iptuRevenueItems:[item('a','iptu',2026,600.67),item('b','lixo',2026,360),item('c','iptu',2023,200),item('d','iptu',2025,100),item('e','iptu',2025,50),item('f','honorarios',2026,80)]};
 const {rows,warnings}=buildTaxResponsibility(admin);
 assert.deepEqual(warnings,[]);
