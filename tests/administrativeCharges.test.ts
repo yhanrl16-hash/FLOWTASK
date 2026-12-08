@@ -7,7 +7,7 @@ assert.equal(calc('2026-01-01',360,0,'2026-01-01').daysElapsed,1);
 assert.equal(calc('2026-01-01',360,0,'2026-01-01').totalPendingAmount,1);
 assert.equal(calc('2026-03-01',360,0,'2026-02-01').totalPendingAmount,60);
 assert.equal(calc('2024-02-29',3600,10,'2024-01-01').totalPendingAmount,660);
-assert.equal(calc('2026-12-31',3600,10,'2026-01-01').totalPendingAmount,4015);
+assert.equal(calc('2026-12-31',3600,10,'2026-01-01').totalPendingAmount,3960);
 const annual=calc('2026-10-14',99999,10,'2026-01-01',[row(2025,1000),row(2026,3600)]);
 assert.equal(annual.daysElapsed,287);assert.equal(annual.proportionalAmount,3870);assert.equal(annual.totalPendingAmount,4257);
 assert.equal(annual.itemResults[0].calculatedAmount,1000);assert.equal(annual.itemResults[1].calculatedAmount,2870);
@@ -43,7 +43,7 @@ console.log('Proporcional explícito por linha: demais receitas integrais, taxa 
 
 const commercial=calc('2026-10-07',691.92,10,'',[row(2026,691.92),row(2025,732.90),row(2024,713.93),row(2023,94.77)]);
 assert.equal(commercial.daysElapsed,280);assert.equal(commercial.calculationYearDays,360);assert.equal(commercial.itemResults[0].calculatedAmount,538.16);assert.equal(commercial.proportionalAmount,2079.76);assert.equal(commercial.adminFeeAmount,207.98);assert.equal(commercial.totalPendingAmount,2287.74);
-assert.equal(calc('2024-12-31',360,0).totalPendingAmount,366);
+assert.equal(calc('2024-12-31',360,0).totalPendingAmount,360);
 console.log('Base comercial 360 com dias corridos inclusivos: exemplo impresso R$ 2.287,74 validado.');
 assert.equal(calc('2026-10-07',691.92,0,'',[],365).proportionalAmount,530.79);
 assert.equal(calc('2026-10-07',691.92,0,'',[],360).proportionalAmount,538.16);
@@ -92,3 +92,13 @@ for(const kind of ['iptu-cost','honorarios']){
  assert.equal(fee.totalPendingAmount,582.36);
 }
 
+
+// A divisão usa centavos e nunca desconta a parcela da empresa.
+const splitRows=calc('2025-08-05',0,10,'',[annual529,{...annual529,id:'prev',year:2024,amount:100},{...annual529,id:'sale',year:2023,amount:200}],360,'2023-01-11');
+assert.deepEqual(splitRows.itemResults.map(r=>[r.totalAmount,r.clientAmount,r.companyAmount]),[[529.42,319.12,210.30],[100,100,0],[200,0,200]]);
+assert.equal(splitRows.totalRevenueAmount,829.42);assert.equal(splitRows.clientAmount,419.12);assert.equal(splitRows.companyAmount,410.30);assert.equal(splitRows.totalPendingAmount,461.03);
+assert.equal(splitRows.responsibilityConfirmed,true);
+assert.equal(calc('2025-08-05',529.42,10,'',[],360,'2023-01-11').companyAmount,210.30);
+assert.equal(calc('2025-08-05',529.42,10).responsibilityConfirmed,false);
+assert.equal(calc('2025-12-31',0,0,'',[annual529],360,'2023-01-11').itemResults[0].companyAmount,0);
+for(const row of splitRows.itemResults)assert.equal(Math.round(row.clientAmount*100)+Math.round(row.companyAmount*100),Math.round(row.totalAmount*100));

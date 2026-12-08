@@ -38,7 +38,8 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const daysElapsed = valid ? (end - start) / 86400000 + 1 : 0;
   const daysInLastYear = valid ? Math.max(0, (end - Math.max(start, yearStart)) / 86400000 + 1) : 0;
   const calculationYearDays = divisor;
-  const fractionOfYear = valid ? daysInLastYear / calculationYearDays : 0;
+  // A divisão de responsabilidade não pode atribuir mais de 100% da receita ao cliente.
+  const fractionOfYear = valid ? Math.min(1,daysInLastYear / calculationYearDays) : 0;
   const itemResults = items.map(item => {
     const itemYear = item.year ?? (normalizeSaleDate(saleDate)?revenueYear(item):undefined) ?? year;
     const automaticAnnual = valid && itemYear === year && isAutomaticAnnualMunicipalRevenue(item);
@@ -47,12 +48,19 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
     const future = !integral && itemYear > year;
     const outsideClientResponsibility = item.costTypeId==='iptu-cost' ? false : isOutsideClientResponsibility({...item,year:itemYear},saleDate);
     const amount = outsideClientResponsibility ? 0 : integral ? money(positive(item.amount)) : valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
-    return { ...item, year: itemYear, isProportional, future, outsideClientResponsibility, calculatedAmount: amount };
+    const totalAmount=money(positive(item.amount));
+    const clientAmount=amount;
+    const companyAmount=(Math.round(totalAmount*100)-Math.round(clientAmount*100))/100;
+    const responsibilityConfirmed=Boolean(normalizeSaleDate(saleDate)&&valid);
+    return { ...item, year: itemYear, isProportional, future, outsideClientResponsibility, calculatedAmount: amount, totalAmount, clientAmount, companyAmount, responsibilityConfirmed };
   });
   const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : (isOutsideClientResponsibility({year},saleDate)?0:money(positive(annualBase) * fractionOfYear));
+  const totalRevenueAmount=items.length?itemResults.reduce((sum,item)=>sum+Math.round(item.totalAmount*100),0)/100:money(positive(annualBase));
+  const companyAmount=(Math.round(totalRevenueAmount*100)-Math.round(proportionalAmount*100))/100;
+  const responsibilityConfirmed=Boolean(normalizeSaleDate(saleDate)&&valid);
   const adminFeeAmount = money(proportionalAmount * positive(rate) / 100);
   const br = (v: string) => v.split('-').reverse().join('/');
-  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(calculationDay), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
+  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(calculationDay), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, clientAmount:proportionalAmount, companyAmount,totalRevenueAmount,responsibilityConfirmed,adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
 }
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false, saleDate = '') => items.reduce((sum, item) => sum + (isOutsideClientResponsibility(item,saleDate) || (onlyDiscounts && !item.discountFromRefund) ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], _saleDate = '') => money(positive(base) + items.reduce((total,item)=>total+Math.round(positive(item.amount)*100),0)/100);
