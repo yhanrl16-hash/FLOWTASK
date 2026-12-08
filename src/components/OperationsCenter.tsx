@@ -11,6 +11,7 @@ import {OPERATIONS_TYPES,OPERATIONS_PERIODS,operationsTrend,operationsStageVolum
 import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {TechnicalLogsPanel} from './TechnicalLogsPanel';
 import {downloadDashboardDataAudit} from '../utils/dashboardDataAudit';
+import {captureEditorScreen} from '../utils/editorScreenEvidence';
 import {recordTechnicalFailure} from '../utils/technicalLogs';
 import {DashboardView} from './DashboardView';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
@@ -33,7 +34,7 @@ export function OperationsCenter(p:Props){
  const exportDataAudit=()=>{
   if(!p.isAdmin||!dataReady)return;
   try{
-   const report=downloadDashboardDataAudit({tasks,stages,users,now,category,period,dataReady,clockReady});
+   const report=downloadDashboardDataAudit({tasks,stages,users,now,category,period,dataReady,clockReady,screen:captureEditorScreen(root.current,'dashboard'),renderedModel:dashboardRenderedModel()});
    setAuditMessage('Arquivo gerado: '+report.processRows.length+' processos, '+report.checks.filter(c=>c.status==='divergente').length+' divergências de conciliação. Confira também as suspeitas de duplicidade.');
   }catch(e){recordTechnicalFailure(p.currentUserId,'dashboard','data-audit-export',e);setAuditMessage('Não foi possível gerar a auditoria de dados.');}
  };
@@ -66,7 +67,7 @@ export function OperationsCenter(p:Props){
   const grid=mosaic.current, bounds=grid?.getBoundingClientRect();
   const allowed=new Set(['ops-entries','ops-gauge','ops-attention','ops-stage-volume','ops-priority','ops-analytics','ops-workflow']);
   const round=(n:number)=>Math.round(n);
-  return {view:'dashboard',dataReady,clockReady,viewport:{width:window.innerWidth,height:window.innerHeight},mosaic:{active:grid?.dataset.mosaicReady==='true',width:bounds?round(bounds.width):null,columns:grid?getComputedStyle(grid).gridTemplateColumns:null,cards:grid&&bounds?Array.from(grid.children).filter((node):node is HTMLElement=>node instanceof HTMLElement&&allowed.has(node.dataset.dashboardWindow||'')).map(card=>{
+  return {view:'dashboard',dataReady,clockReady,renderedModel:dashboardRenderedModel(),viewport:{width:window.innerWidth,height:window.innerHeight},mosaic:{active:grid?.dataset.mosaicReady==='true',width:bounds?round(bounds.width):null,columns:grid?getComputedStyle(grid).gridTemplateColumns:null,cards:grid&&bounds?Array.from(grid.children).filter((node):node is HTMLElement=>node instanceof HTMLElement&&allowed.has(node.dataset.dashboardWindow||'')).map(card=>{
    const rect=card.getBoundingClientRect();
    return {id:card.dataset.dashboardWindow,x:round(rect.left-bounds.left),y:round(rect.top-bounds.top),width:round(rect.width),height:round(rect.height),scrollHeight:card.scrollHeight,clientHeight:card.clientHeight,order:getComputedStyle(card).order};
   }):[]}};
@@ -93,6 +94,7 @@ export function OperationsCenter(p:Props){
  const show=(title:string,rows:ProcessTask[])=>setDrill({title,ids:rows.map(t=>t.id)});
  const style=(id:DashboardCardId)=>colors[id]?{'--ops-custom-bg':colors[id],'--ops-custom-text':bestCardTextColor(colors[id]!)} as React.CSSProperties:undefined;
  const cards=[{id:'kpi-total',label:'Processos cadastrados',value:snap?fmt(snap.totalTasks):'—',Icon:FileText,tone:'blue',items:scope},{id:'kpi-active',label:'Em andamento',value:snap?fmt(snap.activeCount):'—',Icon:PlayCircle,tone:'green',items:active},{id:'kpi-completed',label:'Em etapa final',value:snap?fmt(snap.emEtapaFinalCount):'—',Icon:CheckCircle2,tone:'purple',items:final},{id:'sla-overdue',label:'Vencidos',value:health?fmt(health.overdue):'—',Icon:AlertTriangle,tone:'red',items:overdue},{id:'panel-gauge',label:'Saúde do SLA',value:health?.percent!=null?pct(health.percent):'—',Icon:ShieldCheck,tone:'green',items:[]}] as const;
+ const dashboardRenderedModel=()=>({category,period,tab,mode,operationalTime:now.toISOString(),cards:cards.map(({id,label,value,items})=>({id,label,displayed:value,sourceCount:dataReady?items.length:null})),health:health??null,stageVolume:volume.map(({stage,count})=>({stageId:stage.id,count,percent:count/Math.max(1,active.length)*100,displayed:pct(count/Math.max(1,active.length)*100)})),trend,priorityCount:dataReady?priority.length:null,attentionCount:dataReady?Math.min(3,riskRows.length):null,drillCount:drill?drill.ids.length:null});
  const top=[...volume].sort((a,b)=>b.count-a.count).slice(0,5),max=Math.max(1,...top.map(r=>r.count));
  const legacy={tasks:scope,stages,users,now,currentUserId:p.currentUserId,isDashboardAdmin:p.isAdmin,showMoveControls:p.showMoveControls,onOpenTask,onNavigateToFilter:p.onNavigateToFilter};
  const historyProps={tasks:scope,stages,now};
