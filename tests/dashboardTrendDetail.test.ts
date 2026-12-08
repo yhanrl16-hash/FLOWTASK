@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import type {ProcessTask} from '../src/types';
+import {detailedTrend,initialTrendFilter,trendRange} from '../src/utils/dashboardTrendDetail';
+import {operationsTrend} from '../src/utils/operationsCenter';
+const now=new Date(2026,11,8,12);
+const task=(id:string,openedAt:string,registeredAt?:string)=>({id,openedAt,completionRegistration:registeredAt?{registeredAt}:undefined}) as ProcessTask;
+const tasks=[task('a','2026-11-15T12:00:00','2026-12-02T12:00:00'),task('b','2026-12-03T12:00:00'),task('future','2026-12-31T12:00:00'),task('no-date','')];
+const current=initialTrendFilter(now,'month');
+const detail=detailedTrend(tasks,current,now);
+assert.equal(detail.events.length,2);
+assert.deepEqual(detail.buckets.map(r=>[r.entries,r.completed]),operationsTrend(tasks,now,'month').map(r=>[r.entries,r.completed]));
+const november=detailedTrend(tasks,{...current,mode:'customMonth',month:'2026-11'},now);
+assert.equal(november.events.length,1);
+assert.equal(november.events[0].kind,'entries');
+assert.equal(detailedTrend(tasks,{...current,mode:'customYear',year:'2026'},now).events.length,3);
+assert.equal(trendRange({...current,mode:'range',from:'2026-12-05',to:'2026-12-01'},now),null);
+assert.equal(detailedTrend(tasks,{...current,mode:'range',from:'2026-12-02',to:'2026-12-02'},now).events.length,1);
+console.log('Dashboard: dates, historical months, entries and recorded completions.');
