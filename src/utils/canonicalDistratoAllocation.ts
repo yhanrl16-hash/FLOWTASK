@@ -78,7 +78,7 @@ export function reconcileCalculatedDistrato(source:LinkedChargesSource&{distrato
   const cost=distratoCostsSync(source,d);
   // Se ambos os encargos estão zerados e não há fonte fiscal/custos vinculada,
   // deixa o fluxo administrativo legado determinar outras receitas.
-  if(iptu===0&&costs===0&&tax.source!=='calculated'&&cost.source!=='calculated'&&retained===cents(totals.calculatedRetentionAmount))return undefined;
+  if(iptu===0&&costs===0&&d.outstandingIptuSource!=='calculated'&&d.outstandingSaleCostsSource!=='calculated'&&!(tax.source==='calculated'&&tax.calculated!==undefined&&tax.amount>0)&&retained===cents(totals.calculatedRetentionAmount))return undefined;
   const next={...d,outstandingIptuAmount:tax.amount,outstandingSaleCostsAmount:cost.amount,...(tax.source?{outstandingIptuSource:tax.source}:{}),...(cost.source?{outstandingSaleCostsSource:cost.source}:{})};
   return {...next,...calculateDistratoTotals(next)};
  }catch{return undefined;}
