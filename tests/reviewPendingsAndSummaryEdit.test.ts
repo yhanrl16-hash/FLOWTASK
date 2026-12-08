@@ -102,3 +102,11 @@ assert.ok(modal.includes('visiblePendings.map'),'Pendências salvas/derivadas ex
 assert.ok(admin.includes("handleToggleRuleNotApplicable"),'Pode dispensar regras não aplicáveis');
 assert.ok(admin.includes("handleToggleBlockNotApplicable"),'Pode dispensar verificações não aplicáveis');
 console.log('Revisão: pendências, dispensas, conclusão, ausência de duplicidade, revisões antigas e lápis único: OK.');
+
+const app=readFileSync('src/App.tsx','utf8');const editor=readFileSync('src/components/EditProcessModal.tsx','utf8');
+assert.match(app,/inlineRegistrationEditor=\{taskForEdit\?\.id===selectedTask\.id/);
+assert.match(app,/<EditProcessModal inline/);
+assert.doesNotMatch(app,/\{taskForEdit && canEditProcess\(currentUser\) && \(/);
+assert.match(summary,/\{inlineRegistrationEditor\|\|<>/);
+assert.match(editor,/if\(inline\)return formContent/);
+assert.match(editor,/ft-summary-inline-edit/);

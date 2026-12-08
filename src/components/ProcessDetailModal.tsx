@@ -187,6 +187,7 @@ interface ProcessDetailModalProps {
   zohoStatus?:ZohoSyncStatus;
   onProcessNotification?: (notification: NotificationItem) => void;
   onOpenEdit?: (task: ProcessTask) => void;
+  inlineRegistrationEditor?: React.ReactNode;
   onDeleteTask?: (taskId: string) => void;
 }
 
@@ -220,6 +221,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   canDecideApproval = false,
   clockCoveredByModal = false,
   onOpenEdit,
+  inlineRegistrationEditor,
   onDeleteTask,
 }) => {
   const newFeatures = useNewFeatures();
@@ -295,6 +297,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   React.useEffect(()=>{
     if(initialTab)setActiveTab(initialTab);
   },[task.id,initialTab]);
+  React.useEffect(()=>{if(inlineRegistrationEditor)setActiveTab('cliente');},[Boolean(inlineRegistrationEditor),task.id]);
 
   const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|'layout'|null>(null);
   const fusionRef=React.useRef<HTMLDivElement>(null);
@@ -1495,7 +1498,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
                   :undefined}
                 isExportingPdf={isExportingPdf}
-                editAction={onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)}
+                editAction={inlineRegistrationEditor?<span role="status" className="rounded border border-amber-400 px-2 py-1.5 text-xs font-bold text-amber-200">Modo de edição</span>:onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)}
                   aria-label="Editar todas as informações do resumo" title="Editar cadastro e corrigir Obra/SPE"
                   className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-500 px-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
                   <Pencil className="h-3.5 w-3.5"/> Editar cadastro
@@ -1503,10 +1506,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <section aria-label="Dados cadastrais complementares e auditoria" className="ft-summary-cadastral rounded-lg border border-slate-500/40 bg-slate-900/85 p-3 text-slate-100">
                   <h3 className="ft-summary-section-title">Dados cadastrais complementares e auditoria</h3>
                   <div className="ft-summary-cadastral-body mt-2 p-2">
+                    {inlineRegistrationEditor||<>
                     <ProcessClientTab task={task} showCustomFields={false} onSaveSaleModality={canEditAdmin?onSaveSaleModality:undefined}/>
                     {task.customFields&&Object.keys(task.customFields).length>0&&<div className="ft-summary-specific mt-3 border-t border-slate-500/40 pt-3">
                       <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields/>
                     </div>}
+                    </>}
                   </div>
                 </section>
               </ProcessOverviewTab>

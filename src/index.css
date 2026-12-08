@@ -4741,3 +4741,9 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
  -webkit-text-fill-color:var(--ft-revenue-share-ink)!important;
  border-color:var(--ft-revenue-share-border)!important;
 }
+
+/* Cadastro editável dentro da janela já existente do Resumo. */
+.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit {min-width:0;container-type:inline-size;}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(input:not([type="checkbox"]),select,textarea) {min-width:0;max-width:100%;color:var(--ft-input-text);background:var(--ft-input-bg);border-color:var(--ft-border-color);}
+.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(input,select,textarea):focus-visible {outline:2px solid var(--ft-accent);outline-offset:1px;}
+@container (max-width:520px){.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(.sm\\:grid-cols-2,.sm\\:grid-cols-3,.xl\\:grid-cols-3){grid-template-columns:minmax(0,1fr);}.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit .sm\\:col-span-2{grid-column:auto;}}

@@ -26,3 +26,6 @@ assert.ok(!withSublote.includes('Sublote / Etapa'),'Sublote legado não aparece 
 const source=readFileSync('src/components/ProcessClientTab.tsx','utf8');
 assert.match(source,/onClick=\{\(\)=>onOpenEdit\(task\)\}/,'Lápis mantém fluxo de edição cadastral com validações existentes');
 console.log('Edição por lápis: controles individuais, dados visíveis e fluxo existente preservados.');
+
+const complete=renderToStaticMarkup(<ProcessClientTab task={{...task,terminationReason:'Desistência',clientBlocks:['Bloqueio 11'],customFields:{'Comissão em aberto':'Sim','Inscrição no SPC — comissão em aberto':'Não'}}}/>);
+assert.match(complete,/Motivo do distrato/);assert.match(complete,/Desistência/);assert.match(complete,/Bloqueio 11/);assert.match(complete,/Comissão em aberto/);assert.match(complete,/Inscrição no SPC/);
