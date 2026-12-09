@@ -15,14 +15,15 @@ import { optionalIptuPeriod, calculationDateFromDays, additionalRevenueTotal, is
 import { formatBRL } from '../utils/processCalculations';
 import { NewBadge } from './NewBadge';
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-800';
-type IptuProps = { originalPeriodAmount?:number; originalPeriodAsOf?:string; onOriginalPeriod?:(amount:number|undefined,asOf:string)=>void; saleDate?:string; onSaleDate?:(value:string)=>void; divisor?:number; onDivisor?:(value:number)=>void; clientName?:string; enterprise?:string; sale?:string; category?: ProcessCategory; date: string; startDate?: string; items?: AnnualRevenue[]; annualBase: number; rate: number; onDate: (v: string) => void; onStartDate?: (v: string) => void; onItems?: (v: AnnualRevenue[]) => void; onBase: (v: number) => void; onRate: (v: number) => void; disabled?: boolean };
-export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor, clientName,enterprise,sale, category, date, startDate = '', items = [], annualBase, rate, onDate, onStartDate, onItems, onBase, onRate, disabled = false }: IptuProps) {
+type IptuProps = { originalPeriodAmount?:number; originalPeriodAsOf?:string; onOriginalPeriod?:(amount:number|undefined,asOf:string)=>void; saleDate?:string; onSaleDate?:(value:string)=>void; divisor?:number; onDivisor?:(value:number)=>void; clientName?:string; enterprise?:string; sale?:string; category?: ProcessCategory; date: string; startDate?: string; items?: AnnualRevenue[]; annualBase: number; rate: number; includeAdminFee?:boolean; onIncludeAdminFee?:(checked:boolean)=>void; onDate: (v: string) => void; onStartDate?: (v: string) => void; onItems?: (v: AnnualRevenue[]) => void; onBase: (v: number) => void; onRate: (v: number) => void; disabled?: boolean };
+export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor, clientName,enterprise,sale, category, date, startDate = '', items = [], annualBase, rate, includeAdminFee=true,onIncludeAdminFee, onDate, onStartDate, onItems, onBase, onRate, disabled = false }: IptuProps) {
   const catalog=useFormCatalog();
   const options=allowedCostTypes('iptu',category,catalog);
   const [selectedType,setSelectedType]=React.useState('iptu');
   const newType=options.find(t=>t.id===selectedType)||options[0];
   const visibleAnnualItems=category?allowedCostItems(items,category):items;
-  const result = optionalIptuPeriod(date, annualBase, rate, startDate, visibleAnnualItems,divisor,saleDate);
+  const effectiveRate=includeAdminFee?rate:0;
+  const result = optionalIptuPeriod(date, annualBase, effectiveRate, startDate, visibleAnnualItems,divisor,saleDate);
   const [daysDraft,setDaysDraft]=React.useState(date?String(result.daysElapsed):'');
   const [daysError,setDaysError]=React.useState('');
   React.useEffect(()=>{setDaysDraft(date&&!result.error?String(result.daysElapsed):'');setDaysError('');},[date,result.daysElapsed,result.error]);
@@ -66,12 +67,15 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
       <label className="text-xs text-slate-600">Quantidade de dias (inclui o primeiro)<NewBadge feature="editable-calculation-days-v1" label="Dias e data de cálculo sincronizados"/><input data-collab-field="admin.calculationDays" aria-label="Quantidade de dias do cálculo IPTU" type="number" min="1" max={result.totalDaysInYear} step="1" value={daysDraft} disabled={disabled} onChange={e=>changeDays(e.target.value)} aria-invalid={Boolean(daysError)} className={input}/><span className="mt-1 block text-[11px]">Data = 01/01/{result.year} + (dias − 1). Limite: {result.totalDaysInYear} dias.</span></label>
       {!items.length && <label className="text-xs text-slate-600">Valor base anual (R$)<QuickSumInput><input data-collab-field="admin.iptuAnnualBase" aria-label="Valor base anual do IPTU" type="number" min="0" step="0.01" value={annualBase} disabled={disabled} onChange={e => onBase(Math.max(0, Number(e.target.value) || 0))} className={input} /></QuickSumInput></label>}
       <label className="text-xs text-slate-600">Divisor do proporcional (dias)<NewBadge feature="editable-iptu-divisor-v1" label="Divisor configurável por processo"/><input data-collab-field="admin.iptuDivisor" aria-label="Divisor do proporcional IPTU" type="number" min="0.01" step="any" value={divisor} disabled={disabled||!onDivisor} onChange={e=>{const value=Number(e.target.value);if(Number.isFinite(value)&&value>0)onDivisor?.(value);}} className={input}/><span className="mt-1 block text-[11px]">Padrão: 360 dias (comercial); 365 ou 366 também são permitidos. Não altera a contagem de dias entre as datas.</span>{onDivisor&&<button type="button" disabled={disabled} onClick={()=>onDivisor(360)} className="mt-1 text-xs font-semibold text-blue-700 underline">Usar ano comercial: 360 dias</button>}</label>
-      <label className="text-xs text-slate-600">Taxa administrativa (%) — definida nas Configurações<input aria-label="Taxa administrativa do IPTU" type="number" value={rate} readOnly disabled className={input} /></label>
+      <div className="space-y-1"><label className="text-xs text-slate-600">Taxa administrativa (%) — definida nas Configurações<input aria-label="Taxa administrativa do IPTU" type="number" value={rate} readOnly disabled className={input} /></label>
+      {onIncludeAdminFee&&<label className="flex items-center gap-2 text-xs font-semibold text-slate-800"><input type="checkbox" aria-label="Incluir taxa administrativa no cálculo do IPTU" checked={includeAdminFee} disabled={disabled} onChange={e=>onIncludeAdminFee(e.target.checked)}/>Incluir taxa administrativa no cálculo do IPTU</label>}
+      {onIncludeAdminFee&&<p className="text-xs"> {includeAdminFee?'Taxa incluída conforme o percentual configurado.':'Taxa não incluída — 0% aplicado neste processo.'}</p>}
+      </div>
     </div>
     <p className="text-xs font-semibold">Diferença entre as datas + 1 (divisor {divisor} dias): <output aria-label="Dias inclusivos do IPTU">{result.daysElapsed} dias</output></p>
     {daysError && <p role="alert" className="text-xs text-rose-700">{daysError} A data anterior foi mantida.</p>}
     {result.error && <p role="alert" className="text-xs text-rose-700">{result.error}</p>}
-    <p className="text-xs text-slate-600">IPTU, lixo e CIP anuais do exercício da data de cálculo são proporcionais automaticamente. Nos detalhes avançados, desmarque “Usar data de cálculo” somente se o valor já for o montante devido. Exercícios anteriores e honorários permanecem integrais; outras receitas respeitam sua marcação. O proporcional usa os dias corridos inclusivos divididos pelo divisor informado ({divisor} dias), limitado a 100% da receita. A parcela da empresa é o complemento do valor informado. A taxa administrativa incide somente sobre a parcela do cliente. Valores não preenchidos não são lançados. Campos opcionais.</p>
+    <p className="text-xs text-slate-600">IPTU, lixo e CIP anuais do exercício da data de cálculo são proporcionais automaticamente. Nos detalhes avançados, desmarque “Usar data de cálculo” somente se o valor já for o montante devido. Exercícios anteriores e honorários permanecem integrais; outras receitas respeitam sua marcação. O proporcional usa os dias corridos inclusivos divididos pelo divisor informado ({divisor} dias), limitado a 100% da receita. A parcela da empresa é o complemento do valor informado. Quando incluída, a taxa administrativa incide somente sobre a parcela do cliente. Valores não preenchidos não são lançados. Campos opcionais.</p>
     {annualCurrentYear.length>0&&<div className="grid gap-2 rounded-lg border border-blue-300 bg-slate-900/80 p-3 text-xs text-slate-100 sm:grid-cols-3" aria-label="Conferência da base anual da planilha">
       <div><span className="block text-slate-300">IPTU + lixo anual ({result.year})</span><strong className="text-sm">{formatBRL(annualIptuAndWaste)}</strong></div>
       <div><span className="block text-slate-300">Dias proporcionais</span><strong className="text-sm">{result.daysElapsed}/{result.calculationYearDays}</strong></div>
@@ -99,8 +103,8 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
     <table className="w-full border-collapse text-xs"><tbody>{[
       ['Valor devido pelo cliente sem a taxa administrativa',result.proportionalAmount],
       [`Valor competente ao ano do distrato (${result.year})`,currentAmount],
-      [`Taxa administrativa (${rate}%)`,result.adminFeeAmount],
-      ['Valor devido pelo cliente com a taxa administrativa',result.totalPendingAmount],
+      [`Taxa administrativa (${effectiveRate}%)${includeAdminFee?'':' — não incluída'}`,result.adminFeeAmount],
+      [includeAdminFee?'Valor devido pelo cliente com a taxa administrativa':'Valor devido pelo cliente — sem taxa administrativa',result.totalPendingAmount],
     ].map(([label,value],i)=><tr key={String(label)} className={i===3?'border-y-2 border-slate-800 bg-white font-bold text-slate-950':'border-b border-slate-300 bg-white/70 text-slate-700'}><th className="p-2 text-left font-medium">{label}</th><td className="p-2 text-right font-semibold tabular-nums">{formatBRL(Number(value))}</td></tr>)}</tbody></table>
     
     {/* O quadro informativo do IPTU atualizado foi retirado a pedido.
