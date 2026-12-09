@@ -1,3 +1,4 @@
+import {SlaSpeedometer} from './SlaSpeedometer';
 import React from 'react';
 import type {dashboardSnapshot} from '../utils/dashboardSnapshot';
 import {formatBRL} from '../utils/processCalculations';
@@ -46,6 +47,6 @@ export function overviewSlaRows(s:Snapshot|null){
 }
 function DashboardSlaBand({snap,rotation,onFilter,style,onDetails}:{snap:Snapshot|null;rotation:number;onFilter:Props['onFilter'];style:Props['style'];onDetails:()=>void}){
  const percent=snap&&snap.slaCount?100*(snap.slaCount-snap.vencidos)/snap.slaCount:null;
- return <article data-dashboard-window="ops-gauge" data-dashboard-fixed="true" className="ops-card fc-band"><div className="fc-status-heading"><h2>Controle de SLA (48 Horas por Etapa)</h2><div className="fc-base-totals"><span>Saúde do SLA: <strong>{percent===null?'—':percent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'}</strong></span><button type="button" disabled={!snap} onClick={onDetails}>Detalhes ↗</button></div></div>
- <div className="fc-sla-strip" tabIndex={0} aria-label="Indicadores de SLA, faixa horizontal">{rotateIndicators(overviewSlaRows(snap),rotation).map(([label,value,filter,id,tone])=><button key={filter} data-indicator-key={filter} type="button" disabled={!snap} onClick={()=>onFilter('sla',filter)} style={id?style(id):undefined} data-indicator-tone={tone} className="fc-band-tile"><span>{label}</span><strong>{fmt(value)}</strong></button>)}</div><p className="fc-note">48 horas de expediente por etapa. Atrasos de 24h e 48h são subconjuntos dos vencidos.{!snap?' Aguardando base e expediente confirmados.':''}</p></article>;
+ return <article data-dashboard-window="ops-gauge" data-dashboard-fixed="true" className="ops-card fc-band"><div className="fc-status-heading"><h2>Controle de SLA (48 Horas por Etapa)</h2><div className="fc-base-totals"><button type="button" disabled={!snap} onClick={onDetails}>Detalhes ↗</button></div></div>
+ <div className="fc-sla-overview"><div className="fc-sla-speedometer"><SlaSpeedometer percent={percent} className="fc-sla-meter"/></div><div className="fc-sla-strip" tabIndex={0} aria-label="Indicadores de SLA, faixa horizontal">{rotateIndicators(overviewSlaRows(snap),rotation).map(([label,value,filter,id,tone])=><button key={filter} data-indicator-key={filter} type="button" disabled={!snap} onClick={()=>onFilter('sla',filter)} style={id?style(id):undefined} data-indicator-tone={tone} className="fc-band-tile"><span>{label}</span><strong>{fmt(value)}</strong></button>)}</div></div><p className="fc-note">48 horas de expediente por etapa. Atrasos de 24h e 48h são subconjuntos dos vencidos.{!snap?' Aguardando base e expediente confirmados.':''}</p></article>;
 }
