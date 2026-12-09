@@ -36,3 +36,16 @@ assert.match(css,/\.ft-acc-toolbar-row\[data-has-save="true"\]\s*\{display:flex;
 // O status real vem da etapa; não criar despacho fictício por padrão.
 assert.doesNotMatch(editor,/Encaminhamento \/ Status do Despacho|setForwardingStatusText|PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO/);
 assert.match(editor,/const data: AdministrativeCancellationData = \{\s*\.\.\.initial,/,'Preservar registros legados existentes sem edição');
+
+
+// Acesso aos acordos judiciais, inclusive sem dados administrativos anteriores.
+const adminTabStart=modal.indexOf("task.category === 'Distrato Unilateral' ||");
+const adminTabEnd=modal.indexOf("label: 'Cancelamento administrativo'",adminTabStart);
+assert.ok(adminTabStart>=0&&adminTabEnd>adminTabStart);
+assert.match(modal.slice(adminTabStart,adminTabEnd),/task\.category === 'Acordo Jurídico' \|\|\s*task\.adminCancellationData/);
+assert.match(editor,/const isJudicial=task.category==='Acordo Jurídico'/);
+assert.match(editor,/Abrir Acordo Judicial/);
+assert.match(editor,/onPaymentAllocationsChange=\{canEdit&&!isJudicial\?setPaymentAllocations:undefined\}/);
+assert.match(editor,/\.\.\.\(!isJudicial\?\{paymentAllocations:scheduled,\.\.\.legacyProvisionedPayment\(scheduled\)\}:\{\}\)/);
+assert.match(editor,/\.\.\.\(!isJudicial\?\{refundBaseAmount:/);
+assert.match(modal,/const reconciledTask=!savedFromReview&&updatedTask.category!=='Acordo Jurídico'&&updatedTask.distratoData/);

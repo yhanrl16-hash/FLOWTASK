@@ -1087,7 +1087,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     };
     // Salvar ADM reconcilia o saldo líquido conhecido sem alterar a revisão,
     // os lançamentos originais ou os metadados dos pagamentos.
-    const reconciledTask=!savedFromReview&&updatedTask.distratoData
+    const reconciledTask=!savedFromReview&&updatedTask.category!=='Acordo Jurídico'&&updatedTask.distratoData
       ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
     if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(saveStageOfficialComment(reconciledTask,currentStage,currentUser,new Date().toISOString())) : false;
     setReviewOffer(undefined);
@@ -1287,6 +1287,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               : []),
             ...(task.category === 'Distrato Unilateral' ||
             task.category === 'Distrato Bilateral' ||
+            task.category === 'Acordo Jurídico' ||
             task.adminCancellationData
               ? [
                   {
@@ -1569,9 +1570,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {activeTab === 'admin' && (
             <div className="space-y-4" aria-label="Lançamento financeiro único do cancelamento administrativo">
               <p className="rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-950">
-                Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui,
-                na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.
-                Clique nos valores calculados para abrir a aba ou seção de origem.
+                {task.category==='Acordo Jurídico'?'Registre os dados administrativos, IPTU, vistoria e custas nesta aba. Valores, honorários e parcelamento do acordo permanecem na aba Acordo Judicial; o demonstrativo administrativo é complementar e não altera o acordo.':'Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui, na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.'}
+                {' '}Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
                 saveToolbarTarget={adminSaveToolbarTarget}
