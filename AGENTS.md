@@ -81,6 +81,12 @@ O diagnóstico é **somente leitura**: não autoriza alterar dados do processo, 
 
 **Limite real:** instruções em arquivos não obrigam qualquer assistente externo a lê-las; o CI verifica somente os contratos codificados. Nenhum sistema instala uma IA permanente ou executa alterações autonomamente no repositório sem uma solicitação e ferramentas autorizadas.
 
+### 2.6. Diretório de pessoas — incluir participantes sem login
+
+- Toda seleção operacional de pessoas (responsáveis, remetentes, destinatários, assinaturas, relatórios, atribuições e filtros) deve usar o diretório unificado de contas e participantes sem login (`buildAssigneeDirectory` / `usePersonDirectory`), com registros ativos e IDs estáveis, preservando nome, cargo e departamento.
+- Indicar a origem operacional na seleção; não confundir indicação de responsabilidade com autenticação, autorização, aprovação efetiva ou assinatura. Funcionalidades de gestão de acesso continuam restritas a contas autorizadas.
+- Não substituir a lista unificada por uma lista exclusiva de contas em novos componentes. Preservar a alternativa manual quando houver destinatários externos e testar a seleção de um participante sem login.
+
 ### 3. Mapa de dependências: consulte antes de editar
 
 | Quando o pedido afetar... | Inspecione também, conforme o caso... |
