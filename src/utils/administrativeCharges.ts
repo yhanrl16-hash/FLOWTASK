@@ -65,7 +65,7 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false, saleDate = '') => items.reduce((sum, item) => sum + (isOutsideClientResponsibility(item,saleDate) || (onlyDiscounts && !item.discountFromRefund) ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], _saleDate = '') => money(positive(base) + items.reduce((total,item)=>total+Math.round(positive(item.amount)*100),0)/100);
 export function administrativeChargeSummary(admin: Partial<AdministrativeCancellationData>) {
-  const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor,admin.saleDate);
+  const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuIncludeAdminFee===false?0:admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor,admin.saleDate);
   // Uma data de referência sozinha NÃO comprova IPTU: exige base anual
   // positiva ou receitas identificadas. Preservar agregado legado até conferência.
   const hasCalculatedSource=Boolean((admin.iptuRevenueItems?.length||0)>0||
