@@ -203,7 +203,7 @@ export function FinancialSummary({source,paymentAllocations,readOnlyPaymentKeys=
     })}
     {summary.chargesAlreadyIncluded>0&&<tr>
      <td colSpan={5} className="p-2">Já abatido na base — não descontar novamente</td>
-     <td className="p-2 text-right whitespace-nowrap">− {amountLink(summary.chargesAlreadyIncluded,'Custas já incluídas','admin','iptu_calculos')}</td>
+     <td className="p-2 text-right whitespace-nowrap">− {amountLink(summary.chargesAlreadyIncluded,'Custas já incluídas','admin','custas')}</td>
     </tr>}
     {summary.installments.map((p,i)=><tr key={p.id||i} className="border-b border-slate-100">
      <td className="p-2">{p.installment||`Parcela ${i+1}`}{p.includedInCharges&&<span className="block text-[10px]">Já incluída no IPTU/custas — não abate novamente</span>}</td>
@@ -212,7 +212,7 @@ export function FinancialSummary({source,paymentAllocations,readOnlyPaymentKeys=
     </tr>)}
     {Math.round(summary.discountedRevenueTotal*100)!==0&&<tr>
      <td colSpan={5} className="p-2">Outras receitas marcadas para desconto</td>
-     <td className="p-2 text-right whitespace-nowrap">{amountLink(summary.discountedRevenueTotal,'Outras receitas descontadas','admin','comentario')}</td>
+     <td className="p-2 text-right whitespace-nowrap">{amountLink(summary.discountedRevenueTotal,'Outras receitas descontadas','admin','receitas')}</td>
     </tr>}
     <tr className="font-bold">
      <td colSpan={5} className="p-2">Total a descontar</td>
@@ -226,7 +226,7 @@ export function FinancialSummary({source,paymentAllocations,readOnlyPaymentKeys=
      </td>
      <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} lockedAmount={Boolean(canonical)} onChange={readOnlyPaymentKeys.includes('provisioned')?undefined:onPaymentAllocationsChange}/>
      <td className="p-2 text-right whitespace-nowrap text-xl font-extrabold">
-      <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','comentario')}</output>
+      <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','restituicao')}</output>
      </td>
     </tr>
    </tfoot>
