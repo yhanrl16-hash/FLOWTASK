@@ -525,7 +525,7 @@ export function App() {
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
     adminSaveWaiters.current.delete(id);
-    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null)&&
+    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&(JSON.stringify(waiter.before)===JSON.stringify(waiter.expected)||adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null))&&
       (!waiter.reviewCommentId||confirmed.comments.some(comment=>comment.id===waiter.reviewCommentId))&&
       (!waiter.officialComments||waiter.officialComments.every(expected=>confirmed.comments.some(comment=>comment.id===expected.id&&comment.content===expected.content)))&&
       (waiter.distratoExpected===undefined||adminChangesConfirmed(waiter.distratoBefore,waiter.distratoExpected,confirmed.distratoData))));
@@ -629,7 +629,9 @@ export function App() {
         // Somente a confirmação transacional do Firestore libera o feedback de sucesso ADM.
         if(adminSaveWaiters.current.has(candidate.id)){
           const confirmed=Boolean(committed&&adminSaveWaiters.current.get(candidate.id)?.some(waiter=>
-            adminChangesConfirmed(waiter.before,waiter.expected,committed.adminCancellationData||null)));
+            (JSON.stringify(waiter.before)===JSON.stringify(waiter.expected)||adminChangesConfirmed(waiter.before,waiter.expected,committed.adminCancellationData||null))&&
+            (!waiter.officialComments||waiter.officialComments.every(expected=>committed.comments.some(comment=>comment.id===expected.id&&comment.content===expected.content)))&&
+            (waiter.distratoExpected===undefined||adminChangesConfirmed(waiter.distratoBefore,waiter.distratoExpected,committed.distratoData))));
           setNotifications(prev=>[{
             id:'admin-save-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
             processNumber:candidate.processNumber,type:'stage_change',
