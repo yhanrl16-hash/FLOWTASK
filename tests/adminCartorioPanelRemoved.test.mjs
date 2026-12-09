@@ -6,6 +6,6 @@ assert.match(form,/const data: AdministrativeCancellationData = \{\s*\.\.\.initi
 assert.match(form,/cartorioCostsAmount: cartorioCosts,/);
 assert.match(form,/base=\{cartorioCosts\} items=\{costRevenueItems\}/);
 assert.match(form,/Custas de cartório — valor avulso anterior/);
-assert.match(form,/task.category==='Distrato Bilateral'\?'iptu_calculos':'vistoria_cartorio'/);
+assert.match(form,/section==='custas'\?'custas'/);
 assert.match(form,/Notificação extrajudicial \(quando aplicável\)/);
 console.log('Painel cartorário removido; custos, metadados salvos e Revisão preservados.');
