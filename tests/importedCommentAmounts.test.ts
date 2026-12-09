@@ -42,3 +42,12 @@ assert.throws(()=>validateImportedCommentSelection({...task,paymentEntries:[paym
 const exact=[589455,589455,589455,589456].map((amountCents,index)=>({...options[0],id:String(index),amountCents}));
 assert.equal(summarizeImportedCommentSelection(exact,['0','1','3']).amountCents,1768366);
 assert.equal(summarizeImportedCommentSelection(exact,['0','1','2','3']).amountCents,2357821);
+
+const importedSelector=readFileSync('src/components/ImportedCommentAmounts.tsx','utf8');
+const importedCss=readFileSync('src/index.css','utf8');
+assert.match(importedCss,/\.ft-payment-field-grid\s*>\s*:is\([^)]*\[data-payment-field=valor\][^)]*\)\{grid-column:1\/-1;/);
+assert.match(importedSelector,/ft-imported-amounts-row/);
+assert.match(importedSelector,/ft-imported-amounts-list/);
+assert.doesNotMatch(importedSelector,/break-words/);
+assert.match(importedCss,/\.ft-imported-amounts-row\{[^}]*white-space:nowrap/);
+assert.match(importedCss,/\.ft-imported-amounts-list\{[^}]*overflow:auto/);
