@@ -304,6 +304,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|'layout'|null>(null);
   const fusionRef=React.useRef<HTMLDivElement>(null);
+  const [adminSaveToolbarTarget,setAdminSaveToolbarTarget]=useState<HTMLDivElement|null>(null);
   const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
   const [fusionScrolled,setFusionScrolled]=useState(false);
   const [headerIdentityWidth,setHeaderIdentityWidth]=useSessionDraftState<number|null>(currentUser.id,'process-header-layout','identityWidth',null);
@@ -1354,7 +1355,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             );
           })}
         </div>
-          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles à direita">{rightTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
+          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles à direita">{activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot" ref={setAdminSaveToolbarTarget}/>} {rightTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
           {fusionPopup&&<section className="ft-fusion-popover" aria-label={toolbarTitle}>
             <div className="ft-fusion-popover-title"><strong>{toolbarTitle}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
             {fusionPopup==='layout'&&<div className="space-y-3 text-xs"><p>Altere a ordem com as setas. Os controles visíveis são divididos igualmente nos dois lados (diferença máxima de um botão). As abas centrais mantêm a ordem escolhida.</p><details open><summary className="cursor-pointer font-bold mb-2">Botões laterais</summary>{renderToolbarOrder('tools',PROCESS_TOOL_LABELS)}</details><details><summary className="cursor-pointer font-bold mb-2">Abas centrais</summary>{renderToolbarOrder('tabs',PROCESS_TAB_LABELS)}</details><button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>changeToolbarOrder(normalizeProcessToolbar(null))}>Restaurar ordem padrão</button>{toolbarNotice&&<p role="status">{toolbarNotice}</p>}</div>}
@@ -1569,6 +1570,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
+                saveToolbarTarget={adminSaveToolbarTarget}
                 key={`admin:${task.id}:${task.processCalculationDate||''}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}:${JSON.stringify(paymentAllocationsFromEntries(task))}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
