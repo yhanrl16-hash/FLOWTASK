@@ -23,7 +23,11 @@
 }
 
 .ft-acc-save-header {position:static;top:auto;z-index:auto;}
-/* Botão no menu real do processo: participa do fluxo e pode quebrar linha. */
+/* Salvar é irmão do menu, não parte dos controles internos. */
+.ft-acc-toolbar-row {display:contents;}
+.ft-acc-toolbar-row[data-has-save="true"] {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;max-width:100%;min-width:0;width:100%;}
+.ft-acc-toolbar-row[data-has-save="true"] > .ft-fusion-bar {flex:0 1 auto;min-width:0;}
+.ft-acc-toolbar-row > .ft-acc-save-slot {align-self:center;}
 .ft-acc-save-slot {display:flex;flex:0 0 auto;max-width:100%;min-width:0;}
 .ft-acc-save-slot > button {min-height:32px;max-width:100%;white-space:normal;}
 .ft-acc-save-slot > button svg {flex-shrink:0;}
