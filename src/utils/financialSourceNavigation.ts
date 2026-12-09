@@ -9,6 +9,7 @@ export function paymentSourceTab(category:ProcessCategory):FinancialSourceTab{
 }
 export function revenueSourceSection(key:string):AdminFinancialSection{
  if(key==='inspection')return 'vistoria_cartorio';
+ if(key.startsWith('cost:included:'))return 'receitas';
  if(key.startsWith('cost:'))return 'custas';
  if(key.startsWith('other:'))return 'receitas';
  if(key.startsWith('iptu:')||key==='waste')return 'iptu_calculos';
