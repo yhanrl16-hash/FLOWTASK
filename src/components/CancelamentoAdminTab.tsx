@@ -402,9 +402,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     processTerminationReason(task)
   );
   const [sublote, setSublote] = useSessionDraftState<string>(userId,draftScope,'sublote',task.sublote || initial.sublote || '');
-  const [forwardingStatusText, setForwardingStatusText] = useSessionDraftState<string>(userId,draftScope,'forwardingStatusText',
-    initial.forwardingStatusText || 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO'
-  );
 
   // Conferência do Processo de Cancelamento Administrativo
   const speReferences=reviewSpeReferences(task);
@@ -818,7 +815,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuPaymentAmount,
       terminationReason,
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
-      forwardingStatusText,
     };
     const checkedData=withoutStaleMaintenanceAllocation(task,data);
     // Não perpetuar espelho de parcelas se as rubricas-base foram editadas no ADM.
@@ -1621,7 +1617,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuPaymentAmount,
                 terminationReason,
                 iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
-                forwardingStatusText,
               },
             }}
             onInsertCommentIntoTask={onInsertCommentIntoTask}
@@ -1654,18 +1649,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Motivo do Cancelamento Relatado pelo Cliente *
                 </label>
                 <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Encaminhamento / Status do Despacho
-                </label>
-                <input
-                  type="text"
-                  value={forwardingStatusText}
-                  onChange={(e) => setForwardingStatusText(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-xs"
-                />
               </div></div></>)},
 {id:'vistoria',title:'Vistoria e benfeitorias',group:'operacional',summary:(<span>{task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
