@@ -19,3 +19,16 @@ assert.match(workspace,/localStorage.setItem/);
 assert.match(workspace,/panelRefs.current\[target.id\]\?\.scrollIntoView/);
 assert.match(css,/grid-auto-flow:row dense/);
 console.log('ACC: quatro visualizações, módulos únicos, salvamento central, controle administrativo e navegação por origem.');
+
+const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+assert.match(css,/\.ft-acc-save-header\s*\{position:static;top:auto;z-index:auto;/,'Cabeçalho acompanha a rolagem');
+assert.doesNotMatch(css,/\.ft-acc-save-header\s*\{[^}]*position:sticky/);
+assert.match(modal,/activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot" ref=\{setAdminSaveToolbarTarget\}/);
+assert.match(modal,/saveToolbarTarget=\{adminSaveToolbarTarget\}/);
+assert.match(editor,/createPortal\(saveButton,saveToolbarTarget\)/);
+assert.match(editor,/disabled=\{savingAdmin\}/);
+
+assert.match(modal,/<div className="ft-acc-toolbar-row"[^>]*>\s*<div ref=\{fusionRef\} className="ft-fusion-bar">/);
+assert.match(modal,/<\/section>\}\s*<\/div>\s*\{activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot"/);
+assert.doesNotMatch(modal,/className="ft-fusion-tools ft-fusion-aux"[^\n]*ft-acc-save-slot/);
+assert.match(css,/\.ft-acc-toolbar-row\[data-has-save="true"\]\s*\{display:flex;/);

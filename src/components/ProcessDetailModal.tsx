@@ -304,6 +304,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|'layout'|null>(null);
   const fusionRef=React.useRef<HTMLDivElement>(null);
+  const [adminSaveToolbarTarget,setAdminSaveToolbarTarget]=useState<HTMLDivElement|null>(null);
   const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
   const [fusionScrolled,setFusionScrolled]=useState(false);
   const [headerIdentityWidth,setHeaderIdentityWidth]=useSessionDraftState<number|null>(currentUser.id,'process-header-layout','identityWidth',null);
@@ -1273,6 +1274,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </section>
 
           </div>
+        <div className="ft-acc-toolbar-row" data-has-save={activeTab==='admin'&&canEditAdmin}>
         <div ref={fusionRef} className="ft-fusion-bar">
           <div className="ft-fusion-tools" aria-label="Controles à esquerda">{leftTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
         <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-center shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
@@ -1470,6 +1472,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div></div>}
           </section>}
         </div>
+         {activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot" ref={setAdminSaveToolbarTarget}/>}
+         </div>
+         
         </div>
         <div ref={processScrollRef} onScroll={event=>{if(!fusionImmersive)return;const top=event.currentTarget.scrollTop;if(top>120)setFusionScrolled(true);else if(top<20)setFusionScrolled(false);}} className="ft-process-window-shell relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-y-auto">
 
@@ -1569,6 +1574,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
+                saveToolbarTarget={adminSaveToolbarTarget}
                 key={`admin:${task.id}:${task.processCalculationDate||''}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}:${JSON.stringify(paymentAllocationsFromEntries(task))}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}

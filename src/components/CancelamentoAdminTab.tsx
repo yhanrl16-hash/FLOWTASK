@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import {AdminCancellationWorkspace,type AdminWorkspaceView,type AdminPanelId} from './AdminCancellationWorkspace';
 import {isProvisionedPayment,operationalPaymentStatus} from '../utils/paymentEntries';
 import {TerminationReasonSelect} from './ConfiguredProcessFields';
@@ -256,6 +257,7 @@ interface CancelamentoAdminTabProps {
   onSaveCustomComment?: (updatedTask:ProcessTask)=>boolean|void;
   commentEditorUser?: User;
   onNavigateToSource?: (tab:FinancialSourceTab)=>void;
+  saveToolbarTarget?: HTMLElement|null;
 }
 
 function ReviewDocumentGrid({children}:{children:React.ReactNode}){
@@ -293,6 +295,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   onSaveCustomComment,
   commentEditorUser,
   onNavigateToSource,
+  saveToolbarTarget,
 }) => {
   // Rascunhos de Cancelamento ADM e Revisão não podem sobrescrever um ao outro.
   const draftScope=`admin-cancellation:${task.id}:${mode}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
@@ -834,6 +837,18 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   }finally{setSavingAdmin(false);}
   };
 
+  const saveButton=canEdit && onUpdateAdminCancellation ? (
+            <button
+              type="button"
+              onClick={()=>void handleSave()}
+              disabled={savingAdmin}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow transition"
+            >
+              <Save className="w-4 h-4" />
+              {savingAdmin?'Confirmando no Firestore…':mode==='review'?'Salvar Revisão':'Salvar Dados Administrativos'}
+            </button>
+  ):null;
+
   return (
     <div className={`space-y-6 ${mode==='review'?'ft-review-audit':''}`}>
       {/* Banner Principal */}
@@ -862,17 +877,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             {mode==='admin'&&<p className="text-xs text-slate-200 mt-2 break-words">{task.clientName} · QD {task.quadra} LT {task.lote} · {task.enterprise}</p>}
           </div>
 
-          {canEdit && onUpdateAdminCancellation && (
-            <button
-              type="button"
-              onClick={()=>void handleSave()}
-              disabled={savingAdmin}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow transition"
-            >
-              <Save className="w-4 h-4" />
-              {savingAdmin?'Confirmando no Firestore…':mode==='review'?'Salvar Revisão':'Salvar Dados Administrativos'}
-            </button>
-          )}
+          {mode==='admin'&&saveToolbarTarget&&saveButton?createPortal(saveButton,saveToolbarTarget):saveButton}
         </div>
 
         {saveAdminError&&<p role="alert" className="mt-3 rounded border border-rose-300 bg-rose-50 p-3 text-xs font-semibold text-rose-950">{saveAdminError}</p>}

@@ -22,6 +22,14 @@
  .ft-acc-side {position:sticky;top:12px;max-height:calc(100dvh - 155px);overflow:auto;}
 }
 
-.ft-acc-save-header {position:sticky;top:0;z-index:15;}
+.ft-acc-save-header {position:static;top:auto;z-index:auto;}
+/* Salvar é irmão do menu, não parte dos controles internos. */
+.ft-acc-toolbar-row {display:contents;}
+.ft-acc-toolbar-row[data-has-save="true"] {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;max-width:100%;min-width:0;width:100%;}
+.ft-acc-toolbar-row[data-has-save="true"] > .ft-fusion-bar {flex:0 1 auto;min-width:0;}
+.ft-acc-toolbar-row > .ft-acc-save-slot {align-self:center;}
+.ft-acc-save-slot {display:flex;flex:0 0 auto;max-width:100%;min-width:0;}
+.ft-acc-save-slot > button {min-height:32px;max-width:100%;white-space:normal;}
+.ft-acc-save-slot > button svg {flex-shrink:0;}
 .ft-acc-window-content > .grid {padding:8px;}
 @container (min-width:1180px){.ft-acc-grid[data-list="false"] {grid-template-columns:repeat(2,minmax(0,1fr));}}
