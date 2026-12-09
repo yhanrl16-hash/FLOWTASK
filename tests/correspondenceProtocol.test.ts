@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {buildAssigneeDirectory} from '../src/utils/processAssigneeRouting';
 import {emptyCorrespondenceProtocol,validateCorrespondenceProtocol,createCorrespondenceProtocolPdf,correspondenceSentLabel,resolveCorrespondencePeople,correspondencePeople} from '../src/utils/correspondenceProtocol';
 const blank=emptyCorrespondenceProtocol(new Date('2026-08-19T12:00:00Z'));
 assert.equal(blank.sentOn,'2026-08-19');
@@ -33,4 +34,14 @@ assert.match(signed,/ANALISTA/);
 assert.match(signed,/TRIBUTOS/);
 assert.ok(resolveCorrespondencePeople({...value,receiptResponsibleId:'b'},users).errors.length);
 assert.equal(resolveCorrespondencePeople({...value,receiptResponsible:'EXTERNO'},users).value.receiptResponsible,'EXTERNO');
-assert.ok(app.includes('<CorrespondenceProtocolView uid={currentUser.id} users={users}/>'));
+assert.ok(app.includes('<CorrespondenceProtocolView uid={currentUser.id} users={assigneeDirectory} directoryReady={participantDirectoryReady}/>'));
+
+const directory=buildAssigneeDirectory(users,[{id:'sem-login',name:'COLABORADOR TESTE',department:'ARQUIVO',jobTitle:'ASSISTENTE',active:true,linkedUserId:'',functions:[],createdAt:'2026-01-01',updatedAt:'2026-01-01',createdBy:'test'}]);
+const participant=resolveCorrespondencePeople({...value,dispatchResponsibleId:'participant:sem-login',receiptResponsibleId:'participant:sem-login',rows:[{...value.rows[0],senderId:'participant:sem-login',destinationId:'participant:sem-login'}]},directory);
+assert.deepEqual(participant.errors,[]);
+assert.equal(participant.value.dispatchResponsible,'COLABORADOR TESTE');
+assert.equal(participant.value.dispatchJobTitle,'ASSISTENTE');
+assert.equal(participant.value.receiptDepartment,'ARQUIVO');
+assert.equal(participant.value.rows[0].sender,'COLABORADOR TESTE');
+assert.equal(participant.value.rows[0].destination,'COLABORADOR TESTE');
+assert.match(createCorrespondenceProtocolPdf(participant.value).output(),/ASSISTENTE/);
