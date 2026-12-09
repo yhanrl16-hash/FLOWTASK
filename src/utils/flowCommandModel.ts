@@ -8,7 +8,12 @@ export const FLOWCOMMAND_PANELS={
  'ops-entries':['history.opened','history.completed'],
  'ops-workflow':['stage.active','stage.passages','stage.mean','quality.correction'],
  'ops-gauge':['sla.health','sla.onTime12h','sla.attention','sla.due','sla.overdue','sla.overdue24h','sla.overdue48h','sla.paused'],
- 'ops-attention':['risk.nonSla.nonPayment'],
+ 'ops-attention':['risk.audit.records','risk.critical.processes','risk.automated.matches'],
+ 'ops-priorities':['priority.open.highOrUrgent'],
+ 'ops-stalled':['history.inactivity.businessHours'],
+ 'review-work-average':['review.active.localTime'],
+ 'productivity':['responsible.assigned.pending','responsible.assigned.active','responsible.assigned.overdue','responsible.assigned.final','responsible.completion.mean'],
+ 'ops-advanced-analytics':['approval.firstPass','approval.wait','sla.historical','pending.reasons','completion.registrars'],
  'ops-analytics':['history.movements'],
  'ops-finance':['category.unilateral','category.bilateral','category.legal','finance.agreements','finance.refunds','finance.iptu','finance.withheld','finance.costs','finance.lawyer','finance.planned','finance.paid','finance.paymentRisk']
 } as const;
@@ -34,8 +39,11 @@ export function flowCommandRisks(risks:readonly FlowRisk[],scope:ReadonlySet<str
  }
  return {attention:[...attention].map(([taskId,risks])=>({taskId,risks})),paymentIds:[...payment]};
 }
-export function flowCommandMovements(tasks:readonly ProcessTask[],now:Date){
- return Array.from({length:35},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-34+i);return {date:d.toLocaleDateString('pt-BR'),count:tasks.reduce((a,t)=>a+(t.history||[]).filter(h=>{const v=new Date(h.timestamp);return v.toDateString()===d.toDateString()&&v<=now;}).length,0)};});
+export function flowCommandMovements(tasks:readonly ProcessTask[],now:Date,month=''){
+ const matched=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
+ const first=matched?new Date(Number(matched[1]),Number(matched[2])-1,1):new Date(now.getFullYear(),now.getMonth(),now.getDate()-34);
+ const count=matched?new Date(first.getFullYear(),first.getMonth()+1,0).getDate():35;
+ return Array.from({length:count},(_,i)=>{const d=new Date(first.getFullYear(),first.getMonth(),first.getDate()+i);return {date:d.toLocaleDateString('pt-BR'),count:tasks.reduce((a,t)=>a+(t.history||[]).filter(h=>{const v=new Date(h.timestamp);return v.toDateString()===d.toDateString()&&v<=now;}).length,0)};});
 }
 export type PanelBounds={id:string;x:number;y:number;width:number;height:number;scrollHeight:number;clientHeight:number};
 export function inspectFlowCommandLayout(cards:readonly PanelBounds[],gap=6){

@@ -1961,7 +1961,7 @@ export function App() {
 
   // Both the full Settings page and the contextual overlay render the exact same
   // original editors; no duplicated persistence or independent settings state.
-  const renderFlowSection=(section:FlowIntelligenceSection,scopedTasks=tasks)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={scopedTasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
+  const renderFlowSection=(section:FlowIntelligenceSection,scopedTasks=tasks,embeddedOverview=false)=><FlowIntelligenceView embeddedOverview={embeddedOverview} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={scopedTasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
   const openNavigationSettings=(section:string)=>{
     if(['accounts','stages','imports'].includes(section)&&currentUser.role!=='Administrador')return;
     setSelectedTask(null);setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setCustomFilter(undefined);
@@ -2272,7 +2272,7 @@ export function App() {
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
               onSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setDashboardSettingsOpen(true);}}
-              renderIntelligence={(section,scope)=>renderFlowSection(section,scope)}
+              renderIntelligence={(section,scope)=>renderFlowSection(section,scope,true)}
               reports={<ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>}
             />}
  

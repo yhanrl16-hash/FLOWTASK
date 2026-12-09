@@ -49,7 +49,8 @@ interface DashboardViewProps {
   currentUserId?:string;
   isDashboardAdmin?:boolean;
   showMoveControls?:boolean;
-  section?:'all'|'flow'|'deadlines'|'productivity'|'analytics'|'integrated';
+  section?:'all'|'flow'|'deadlines'|'productivity'|'analytics'|'integrated'|'overviewSupplement';
+  clockReady?:boolean;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -66,6 +67,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   isDashboardAdmin=false,
   showMoveControls=true,
   section='all',
+  clockReady=true,
 }) => {
   const dashboardRootRef=React.useRef<HTMLDivElement>(null);
   const [reviewClockVersion,setReviewClockVersion]=useState(0);
@@ -168,7 +170,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </section>
         
       </section></>;
-  const dashboardBlock1=()=> <>      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
+  const dashboardBlock1=()=> <>      <section data-dashboard-window="review-work-average" className={section==='overviewSupplement'?'ops-card fc-review-work':'ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm'} aria-label="Tempo médio de revisão">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-bold flex items-center gap-2"><Clock size={18}/> Tempo médio de revisão</h2><p className="text-xs">Tempo ativo registrado na guia Revisão · usuário atual, neste navegador.</p></div>
           <button type="button" aria-expanded={showReviewDetails} onClick={()=>setShowReviewDetails(v=>!v)} className="rounded border px-3 py-1 text-xs font-semibold">{showReviewDetails?'Ocultar detalhes':'Ver processos'}</button>
@@ -750,7 +752,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div></>;
-  const dashboardBlock12=()=> <>      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
+  const dashboardBlock12=()=> <>      <div data-dashboard-window="productivity" className={section==='overviewSupplement'?'ops-card fc-wide fc-productivity':'ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden'}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -813,12 +815,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <td className="py-3 px-4 text-center">
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-xs ${
-                        stat.vencidas > 0
+                        clockReady&&stat.vencidas > 0
                           ? 'bg-rose-100 text-rose-800 border border-rose-300 animate-pulse'
                           : 'text-slate-400'
                       }`}
                     >
-                      {stat.vencidas}
+                      {clockReady?stat.vencidas:'—'}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-center font-bold text-emerald-700">
@@ -833,6 +835,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </table>
         </div>
       </div></>;
+  if(section==='overviewSupplement')return <>{dashboardBlock1()}{dashboardBlock12()}<article data-dashboard-window="ops-stalled" className="ops-card" aria-label="Processos paralisados"><h2>Processos paralisados</h2>{clockReady?<><label className="text-xs">Sem movimentação em horas úteis <select aria-label="Limite de paralisação" value={stalledHours} onChange={e=>setStalledHours(Number(e.target.value))} className="border rounded p-1 bg-transparent"><option value={24}>24h</option><option value={48}>48h</option><option value={72}>72h</option><option value={96}>96h</option></select></label><div className="fc-line"><span>Processos sem movimentação</span><strong>{stalledTasks.length}</strong></div><div className="fc-scroll">{stalledTasks.map(t=><button key={t.id} type="button" onClick={()=>onOpenTask(t)} className="fc-risk-row"><strong>{t.processNumber}</strong><span>{t.clientName||t.taskName}</span></button>)}</div></>:<p>Expediente SLA ainda não confirmado.</p>}</article></>;
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
       <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>

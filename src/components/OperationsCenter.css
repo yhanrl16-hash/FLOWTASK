@@ -348,3 +348,25 @@
  @media(min-width:1200px){.ft-flowcommand .fc-overview-bands .fc-finance-band{grid-template-columns:repeat(9,minmax(0,1fr))}}
  @media(max-width:600px){.ft-flowcommand .fc-overview-bands .fc-finance-band{grid-template-columns:minmax(0,1fr)}}
 }
+
+/* FLOWCOMMAND-SINGLE-OVERVIEW: keep compact bands, restore gauge, integrate analyses. */
+.ft-flowcommand .fc-sla-overview{display:flex;align-items:stretch;gap:12px;min-width:0}
+.ft-flowcommand .fc-sla-speedometer{display:flex;align-items:center;justify-content:center;flex:0 0 152px}
+.ft-flowcommand .fc-sla-meter{width:100%;max-height:112px;display:block}
+.ft-flowcommand .fc-sla-overview .fc-sla-strip{flex:1;min-width:0;width:auto}
+.ft-flowcommand .ops-mosaic-grid>.fc-wide{grid-column:span 2;max-height:min(680px,78dvh)}
+.ft-flowcommand .fc-map-controls{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:8px}
+.ft-flowcommand .fc-map-controls label{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px}
+.ft-flowcommand .fc-map-controls :is(select,input){max-width:100%;min-width:0;background:var(--ft-surface,#152238);color:inherit;border:1px solid var(--ft-border-color,#64748b);border-radius:6px;padding:5px;font-size:12px}
+.ft-flowcommand .fc-heat-complete button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-3px}
+.ft-flowcommand .fc-review-work .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ft-flowcommand .fc-productivity :is(th,td){padding:6px 8px;color:inherit}
+.ft-flowcommand .fc-productivity :is(th,td) :is(.text-slate-900,.text-slate-400){color:inherit}
+.ft-flowcommand .fc-productivity .overflow-x-auto{max-height:330px;overflow:auto}
+.ft-flowcommand .fc-productivity thead{position:sticky;top:0;z-index:1;background:var(--ft-surface,#152238)}
+.ft-flowcommand .fc-productivity thead tr{background:transparent;color:inherit}
+.ft-flowcommand .fc-embedded-intelligence .ft-intelligence-panel{min-height:0;padding:9px;background:transparent;border-color:var(--ft-border-color,#64748b);color:inherit}
+.ft-flowcommand .fc-embedded-intelligence .text-slate-600{color:inherit}
+.ft-flowcommand .fc-tool-section{width:100%;max-height:none;overflow:visible}
+@container(max-width:710px){.ft-flowcommand .ops-mosaic-grid>.fc-wide{grid-column:span 1}.ft-flowcommand .fc-sla-overview{flex-direction:column}.ft-flowcommand .fc-sla-speedometer{flex:auto}.ft-flowcommand .fc-sla-meter{max-width:170px}.ft-flowcommand .fc-sla-overview .fc-sla-strip{width:100%}}
+@supports not (container-type:inline-size){@media(max-width:760px){.ft-flowcommand .ops-mosaic-grid>.fc-wide{grid-column:span 1}.ft-flowcommand .fc-sla-overview{flex-direction:column}.ft-flowcommand .fc-sla-speedometer{flex:auto}.ft-flowcommand .fc-sla-meter{max-width:170px}.ft-flowcommand .fc-sla-overview .fc-sla-strip{width:100%}}}
