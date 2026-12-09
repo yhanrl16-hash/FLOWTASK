@@ -1,3 +1,4 @@
+import type {ImportedCommentAmount} from '../utils/importedCommentAmounts';
 import {ImportedCommentAmounts} from './ImportedCommentAmounts';
 import {TemporaryCommentShelf,useTemporaryCommentShelf} from './TemporaryCommentShelf';
 import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
@@ -31,6 +32,8 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  */
 export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts,baseReady,onOpenTask}:{baseReady?:boolean;onOpenTask?:(task:ProcessTask)=>void;onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const temporary=useTemporaryCommentShelf(userId,'municipal:'+JSON.stringify(task?.id||'manual'));
+ const [importedSelection,setImportedSelection]=useSessionDraftState<ImportedCommentAmount[]>(userId,`municipal-fee:${task?.id||'manual'}`,'imported-selection',[]);
+ const grouped=importedSelection.length>1;
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
@@ -141,11 +144,11 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
   const entries=savedEntries;
   savingPaymentRef.current=true;setSavingPayment(true);
   try{
-   const success=await onSaveMunicipalPaymentTexts(task.id,entries,values);
+   const success=await onSaveMunicipalPaymentTexts(task.id,entries,grouped?{...values,importedSelection}:values);
    if(success)temporary.save(entries,'registro');
    setFeedback('');
    setSaveFeedback(success
-    ?{type:'success',message:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Dados de pagamento registrados ou conferidos no Controle de Pagamentos. Salvamento confirmado no Firestore; comentários anteriores preservados.`}
+    ?{type:'success',message:grouped?`Todos os ${entries.length} textos com o subtotal selecionado foram salvos no processo ${task.processNumber}, com confirmação do Firestore. As parcelas originais permanecem intactas.`:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Dados de pagamento registrados ou conferidos no Controle de Pagamentos. Salvamento confirmado no Firestore; comentários anteriores preservados.`}
     :{type:'error',message:'O salvamento dos textos e do pagamento não foi confirmado. Confira o processo antes de tentar novamente.'});
   }catch(error){
    setSaveFeedback({type:'error',message:'Erro ao salvar textos e pagamento: '+(error instanceof Error?error.message:String(error))});
@@ -203,10 +206,12 @@ field.key==='fornecedor'
             userId={userId} scope={`municipal-fee:${task?.id||'manual'}`} fieldKey="valor" placeholder={field.placeholder}
             className="w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
           </div>
-          {task&&<ImportedCommentAmounts key={task.id} task={task} onUse={row=>{
-           setValues(prev=>({...prev,valor:(row.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),descricaoTaxa:row.purpose,numeroProcessoPagamento:row.reference,dataPagamento:row.date}));
-           setFeedback('Valor, natureza, referência e data importados para conferência.');setSaveFeedback(null);
+          {task&&<ImportedCommentAmounts key={task.id} task={task} selectedIds={importedSelection.map(row=>row.id)} onUse={selection=>{
+           setImportedSelection(selection.rows);
+           setValues(prev=>({...prev,valor:selection.rows.length?(selection.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'',descricaoTaxa:selection.purpose,numeroProcessoPagamento:selection.reference,dataPagamento:selection.date}));
+           setFeedback(selection.rows.length?'Subtotal das parcelas selecionadas atualizado. Confira natureza, referência e data.':'Seleção limpa.');setSaveFeedback(null);
           }}/>}
+          {grouped&&<p className="text-xs">O subtotal é usado nos textos. Salvar não cria uma nova parcela somada nem altera as parcelas selecionadas.</p>}
          </div>
       : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
@@ -242,7 +247,7 @@ field.key==='fornecedor'
  ];
  const selectedResult=resultItems.find(item=>item.id===expandedResult);
  const readyCount=resultItems.filter(item=>item.ready).length;
- const restore=()=>{setValues(defaultMunicipalFeeValues(task));setBoletoFields(emptyPaymentBoletoFields());setFeedback('Campos restaurados com os dados disponíveis do processo.');setSaveFeedback(null);};
+ const restore=()=>{setImportedSelection([]);setValues(defaultMunicipalFeeValues(task));setBoletoFields(emptyPaymentBoletoFields());setFeedback('Campos restaurados com os dados disponíveis do processo.');setSaveFeedback(null);};
  const copyAll=()=>void copy('Textos gerados',savedEntries.filter(e=>e.content.trim()).map(e=>e.model+'\\n'+e.content).join('\\n\\n'));
  return <div className="ft-payment-workbench space-y-2">
   <header className="flex flex-wrap items-center justify-between gap-2">
@@ -311,7 +316,7 @@ field.key==='fornecedor'
    <div className="flex flex-wrap items-center gap-2">
     <span className="sr-only">Salvar todos os comentários. Um único salvamento inclui os quatro textos e a mesma observação.</span>
     <button type="button" onClick={copyAll} disabled={!savedEntries.some(e=>e.content.trim())} className="rounded border px-3 py-2 text-xs font-semibold">Copiar tudo</button>
-    <button type="button" onClick={saveAll} disabled={!task||!onSaveMunicipalPaymentTexts||saveBlocked||savingPayment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{savingPayment?'Salvando textos e pagamento…':<>Salvar todos os {savedEntries.length} textos no processo</>}</button>
+    <button type="button" onClick={saveAll} disabled={!task||!onSaveMunicipalPaymentTexts||saveBlocked||savingPayment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{savingPayment?(grouped?'Salvando textos…':'Salvando textos e pagamento…'):<>Salvar todos os {savedEntries.length} textos no processo</>}</button>
    </div>
   </div>
   <dialog ref={dialogRef} onClose={()=>setExpandedResult(null)} className="ft-payment-result-dialog rounded-xl border p-4" aria-label="Visualização completa do resultado">
@@ -323,7 +328,7 @@ field.key==='fornecedor'
     <button type="button" disabled={!selectedResult.text.trim()} onClick={()=>void copy(selectedResult.label,selectedResult.text)} className="rounded border px-3 py-2 text-xs font-bold">Copiar texto completo</button>
    </div>}
   </dialog>
-  <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. Salvar todos os textos também registra os dados no Controle de Pagamentos, sem registrar quitação.</p>
+  <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. {grouped?'Com várias parcelas selecionadas, salvar registra somente os textos com subtotal, mantendo as parcelas originais.':'Salvar todos os textos também registra os dados no Controle de Pagamentos, sem registrar quitação.'}</p>
   {feedback&&<p role="status" className="rounded-lg border p-2 text-xs">{feedback}</p>}
   <TemporaryCommentShelf shelf={temporary} entries={savedEntries}/>
   <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
