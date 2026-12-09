@@ -58,7 +58,7 @@ assert.ok(financeCss.includes('.ft-finance-responsibility-table{table-layout:fix
 assert.equal((rules.match(/match \/flowtaskSettings\/dashboardLayout/g)||[]).length,1);
 assert.equal((rules.match(/match \/flowtaskPaymentResponsibilities\/\{companyId\}/g)||[]).length,1);
 assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1);
-assert.ok(rules.includes("id.matches('^participant:[^/:]+$')"));
+assert.ok(!rules.slice(rules.indexOf('function validPaymentResponsibilityPerson'),rules.indexOf('match /flowtaskPaymentResponsibilities/')).includes('flowtaskParticipants'));
 assert.ok(rules.includes("id.matches('^[^/:]+$')"));
 assert.ok(rules.includes('allow create,update: if admin()'));
 const service=readFileSync('src/services/paymentResponsibilities.ts','utf8');
