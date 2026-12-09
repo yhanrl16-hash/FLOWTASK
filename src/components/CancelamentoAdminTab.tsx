@@ -885,7 +885,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       </div>
 
       {/* Barra de Navegação de Módulos da Aba Administrativa */}
-      <div hidden={mode==='admin'} id={'admin-financial-sections-'+task.id} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+      <div hidden={mode==='admin'} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
         {mode==='review'&&<div className="flex items-center gap-2">
           <button
             type="button"
@@ -1535,7 +1535,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         </div>
       )}
 
-      {mode==='admin'&&<AdminCancellationWorkspace
+      {mode==='admin'&&<div id={'admin-financial-sections-'+task.id}><AdminCancellationWorkspace
        userId={userId} isAdmin={commentEditorUser?.role==='Administrador'} view={activeSubTab} onView={setActiveSubTab} target={adminPanelTarget}
        indicators={<>
         <div className="rounded-xl border border-sky-500/40 p-3"><div className="text-xs">IPTU previsto</div><button type="button" className="text-lg font-bold text-sky-600" onClick={()=>openFinancialSource('admin','iptu_calculos')}>{formatBRL(confirmedIptu)}</button></div>
@@ -2193,13 +2193,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         {Math.round(officialFinance.recordedTotal*100)!==maintenanceLinked.costsCents+maintenanceLinked.iptuCents&&<p role="alert" className="mt-2 font-semibold text-amber-900">Conferência necessária: os lançamentos de receitas/custas do processo totalizam {formatBRL(officialFinance.recordedTotal)} e podem não corresponder às parcelas planejadas. Confira as rubricas antes do pagamento.</p>}
       </div>}
       {!canonicalDistrato&&task.adminCancellationData?.maintenanceFinancialAllocation&&!maintenanceLinked&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">As parcelas da Manutenção foram alteradas ou as fontes financeiras mudaram. A sincronização do Cancelamento ADM precisa de nova conferência antes de utilizar esses valores.</p>}
-      {<RefundAllocation source={financialSummarySource}/>}
-    {<FinancialSummary source={financialSummarySource}
+      <RefundAllocation source={financialSummarySource}/>
+    <FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
       readOnlyPaymentKeys={(['iptu','costs','provisioned'] as const).filter(key=>isSplitPaymentAllocation(task,key)||(task.paymentEntries||[]).some(row=>row.status==='pago'&&(key==='provisioned'?row.sourceId?.startsWith('refund:'):row.sourceId===key)))}
       onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}
-      onNavigateToSource={openFinancialSource}/>}</>)}]}
-      />}
+      onNavigateToSource={openFinancialSource}/></>)}]}
+      /></div>}
     </div>
   );
 };
