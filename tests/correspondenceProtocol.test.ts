@@ -53,3 +53,20 @@ assert.equal(participant.value.receiptDepartment,'ARQUIVO');
 assert.equal(participant.value.rows[0].sender,'COLABORADOR TESTE');
 assert.equal(participant.value.rows[0].destination,'COLABORADOR TESTE');
 assert.match(createCorrespondenceProtocolPdf(participant.value).output(),/ASSISTENTE/);
+
+
+// Layout da referência: datas exclusivamente na tabela, nomes com caixa original.
+const referencePdf=createCorrespondenceProtocolPdf({
+ ...value,
+ rows:[{...value.rows[0],sender:'Remetente Teste',destination:'Atendimento',destinationCity:'Cidade Teste - TO'}],
+ dispatchResponsible:'Pessoa de Envio',dispatchJobTitle:'Assistente Administrativo',dispatchDepartment:'Distratos',
+ receiptResponsible:'Pessoa de Recebimento',receiptJobTitle:'Assistente de Atendimento',receiptDepartment:'Atendimento',
+}).output();
+assert.match(referencePdf,/Remetente Teste/);
+assert.match(referencePdf,/Atendimento - Cidade Teste - TO/);
+assert.match(referencePdf,/Pessoa de Envio/);
+assert.match(referencePdf,/Assistente Administrativo.*Distratos/);
+assert.match(referencePdf,/Pessoa de Recebimento/);
+assert.match(referencePdf,/____\/____\/______/);
+assert.equal((referencePdf.match(/____\/____\/______/g)||[]).length,1,'A data manual aparece apenas na linha da tabela');
+assert.doesNotMatch(referencePdf,/Data de Emiss|Data de Envio/i);

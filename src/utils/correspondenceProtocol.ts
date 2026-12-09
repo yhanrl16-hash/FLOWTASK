@@ -1,7 +1,6 @@
 import {jsPDF} from 'jspdf';
 import {reportAutoTable as autoTable,attachReportModel} from './reportModelTable';
-import {institutionalTableStyles,drawInstitutionalFooter} from './institutionalReport';
-import {addReportLogoToPdf} from './reportBranding';
+import {institutionalTableStyles} from './institutionalReport';
 import {readReportModel} from './reportModelPreferences';
 import {validPaymentDay,paymentCalendarDay} from './paymentDataValidation';
 
@@ -57,50 +56,49 @@ export function createCorrespondenceProtocolPdf(value:CorrespondenceProtocol):js
  const errors=validateCorrespondenceProtocol(value);
  if(errors.length)throw Error(errors.join('\n'));
  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
- const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),m=14;
+ const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight(),m=20;
  const model=readReportModel(CORRESPONDENCE_PROTOCOL_TITLE);
  attachReportModel(doc,model);
- const widths=[49,76,70,36,38];
+ const widths=[28,117,52,34,26];
  autoTable(doc,{
   ...institutionalTableStyles(),
-  startY:53,margin:{left:m,right:m,top:53,bottom:69},
+  startY:27,margin:{left:m,right:m,top:27,bottom:60},
   theme:'grid',
   head:[
    [{content:'ENVIADO EM:',styles:{halign:'center'}},{content:correspondenceSentLabel(value.sentOn),colSpan:4,styles:{halign:'center'}}],
    ['REMETENTE','ASSUNTO','DESTINO','DATA DE RECEBIMENTO','ASSINATURA'],
   ],
-  body:value.rows.map(row=>[clean(row.sender).toLocaleUpperCase('pt-BR'),clean(row.subject).toLocaleUpperCase('pt-BR'),[clean(row.destination),clean(row.destinationCity)].filter(Boolean).join('\n').toLocaleUpperCase('pt-BR'),'____/____/______','']),
-  styles:{font:'helvetica',fontSize:9,cellPadding:2.5,minCellHeight:13,lineWidth:.22,lineColor:[15,23,42],textColor:[15,23,42],valign:'middle',overflow:'linebreak'},
-  headStyles:{fillColor:[255,255,255],textColor:[15,23,42],fontStyle:'bold',fontSize:9,halign:'center',lineWidth:.22,lineColor:[15,23,42]},
+  body:value.rows.map(row=>[clean(row.sender),clean(row.subject),[clean(row.destination),clean(row.destinationCity)].filter(Boolean).join(' - '),'____/____/______','']),
+  styles:{font:'helvetica',fontSize:10,cellPadding:2,minCellHeight:10,lineWidth:.22,lineColor:[0,0,0],textColor:[0,0,0],halign:'center',valign:'middle',overflow:'linebreak'},
+  headStyles:{fillColor:[255,255,255],textColor:[0,0,0],fontStyle:'bold',fontSize:10,halign:'center',lineWidth:.22,lineColor:[0,0,0]},
   columnStyles:Object.fromEntries(widths.map((cellWidth,i)=>[i,{cellWidth,...(i>=3?{halign:'center' as const}:{})}])),
   showHead:'everyPage',rowPageBreak:'avoid',
  });
  const pages=doc.getNumberOfPages();
  for(let page=1;page<=pages;page++){
   doc.setPage(page);
-  if(!addReportLogoToPdf(doc,w/2-25,6,50,28)){
-   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(15,23,42);doc.text('FIX URBANISMO',w/2,25,{align:'center'});
-  }
   doc.setFont('helvetica','bold');doc.setFontSize(model.titleSize);doc.setTextColor(15,23,42);
-  doc.text(doc.splitTextToSize(model.title,w-2*m),w/2,42,{align:'center'});
+  doc.text(doc.splitTextToSize(model.title,w-2*m),w/2,12,{align:'center'});
  }
  doc.setPage(pages);
- const block=(w-50)/2,y=h-60;
- const signers=[{x:m,title:'RESPONSÁVEL PELO ENVIO',name:value.dispatchResponsible,jobTitle:value.dispatchJobTitle,department:value.dispatchDepartment},{x:w-m-block,title:'RESPONSÁVEL PELO RECEBIMENTO',name:value.receiptResponsible,jobTitle:value.receiptJobTitle,department:value.receiptDepartment}];
+ const block=92,y=h-50;
+ const signers=[{x:35,title:'RESPONSÁVEL PELO ENVIO',name:value.dispatchResponsible,jobTitle:value.dispatchJobTitle,department:value.dispatchDepartment},{x:w-35-block,title:'RESPONSÁVEL PELO RECEBIMENTO',name:value.receiptResponsible,jobTitle:value.receiptJobTitle,department:value.receiptDepartment}];
  for(const person of signers){
   const center=person.x+block/2;
   doc.setDrawColor(15,23,42);doc.setLineWidth(.25);doc.line(person.x,y,person.x+block,y);
-  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(15,23,42);
-  doc.text(person.title,center,y+6,{align:'center'});
-  let top=y+12;
-  for(const [index,line] of [person.name,person.jobTitle,person.department].entries()){
-   if(!clean(line))continue;
-   doc.setFont('helvetica',index===0?'bold':'normal');doc.setFontSize(8);
-   const lines=doc.splitTextToSize(clean(line).toLocaleUpperCase('pt-BR'),block-4) as string[];
-   for(const text of lines){doc.text(text,center,top,{align:'center'});top+=3.5;}
-   top+=1;
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(0,0,0);
+  doc.text(person.title,center,y+7,{align:'center'});
+  let top=y+14;
+  // Nome e cargo/departamento apenas: as datas constam exclusivamente da tabela.
+  for(const [index,line] of [clean(person.name),[clean(person.jobTitle),clean(person.department)].filter(Boolean).join(' — ')].entries()){
+   if(!line)continue;
+   doc.setFont('helvetica',index===0?'bold':'normal');doc.setFontSize(10);
+   const lines=doc.splitTextToSize(line,block-4) as string[];
+   for(const text of lines){doc.text(text,center,top,{align:'center'});top+=4;}
+   top+=2;
   }
  }
- drawInstitutionalFooter(doc);
+ // Numeração discreta apenas quando houver mais de uma página.
+ if(pages>1){for(let page=1;page<=pages;page++){doc.setPage(page);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('Página '+page+' de '+pages,w-m,h-6,{align:'right'});}}
  return doc;
 }
