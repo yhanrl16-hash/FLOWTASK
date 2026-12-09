@@ -331,3 +331,20 @@
 .ft-flowcommand .fc-overview-bands :is(.fc-status-strip,.fc-sla-strip){overflow-x:auto;overflow-y:hidden;grid-auto-flow:column;grid-template-rows:1fr}
 @container(max-width:560px){.ft-flowcommand .fc-finance-band{grid-template-columns:minmax(0,1fr)}}
 @supports not (container-type:inline-size){@media(max-width:600px){.ft-flowcommand .fc-finance-band{grid-template-columns:minmax(0,1fr)}}}
+
+/* FLOWCOMMAND-FINANCE-DENSITY: nine equal cards in one line when the
+   available width permits. Closed 3×3 or 1×9 grids at narrower widths. */
+.ft-flowcommand .fc-overview-bands .fc-finance-band{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ft-flowcommand .fc-overview-bands .fc-finance-band>.fc-band-tile{
+ display:grid;grid-template-rows:minmax(2.6em,auto) auto 1fr;align-content:start;align-items:start;
+ min-height:0!important;padding:7px;gap:3px;font-size:12px;
+}
+.ft-flowcommand .fc-overview-bands .fc-finance-band>.fc-band-tile>span{font-size:12px;line-height:1.3}
+.ft-flowcommand .fc-overview-bands .fc-finance-band>.fc-band-tile>strong{font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.ft-flowcommand .fc-overview-bands .fc-finance-band>.fc-band-tile>small{font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+@container(min-width:1080px){.ft-flowcommand .fc-overview-bands .fc-finance-band{grid-template-columns:repeat(9,minmax(0,1fr))}}
+@container(max-width:560px){.ft-flowcommand .fc-overview-bands .fc-finance-band{grid-template-columns:minmax(0,1fr)}}
+@supports not (container-type:inline-size){
+ @media(min-width:1200px){.ft-flowcommand .fc-overview-bands .fc-finance-band{grid-template-columns:repeat(9,minmax(0,1fr))}}
+ @media(max-width:600px){.ft-flowcommand .fc-overview-bands .fc-finance-band{grid-template-columns:minmax(0,1fr)}}
+}

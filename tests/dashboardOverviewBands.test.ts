@@ -33,3 +33,10 @@ for(const tone of ['green','amber','orange','red','crimson','burgundy','slate','
 assert.ok(uniform.includes('--fc-tone-bg')&&uniform.includes('--ft-live-glass-alpha'));
 assert.ok(bands.includes("'sla-plus24','crimson'")&&bands.includes("'sla-plus48','burgundy'"));
 assert.ok(ops.includes('indicatorGroups')&&ops.includes('widthSpread')&&ops.includes('heightSpread'));
+
+const financeDensity=css.slice(css.indexOf('/* FLOWCOMMAND-FINANCE-DENSITY:'));
+assert.ok(financeDensity.includes('@container(min-width:1080px)')&&financeDensity.includes('repeat(9,minmax(0,1fr))'));
+assert.ok(financeDensity.includes('repeat(3,minmax(0,1fr))')&&financeDensity.includes('grid-template-columns:minmax(0,1fr)'));
+assert.ok(financeDensity.includes('min-height:0!important;padding:7px;gap:3px'));
+assert.ok(bands.includes('title={label}')&&bands.includes('{shortLabel}'));
+assert.ok(bands.includes('fmt(value.samples)')&&bands.includes('money(value)'));
