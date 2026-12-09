@@ -1,4 +1,4 @@
-import {PendingInformationEditor,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
+import {PendingInformationEditor,pendingInformationField,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
 import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
 import type {SimulationNewItem} from '../utils/simulationValueSources';
 import {saveStageOfficialComment} from '../utils/saveStageOfficialComment';
@@ -719,11 +719,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(isReview&&!conference)return false;
     const nextConference=isReview&&conference?patchPendingConference(conference,pending,value):conference;
     const existing=task.pendings||[];
-    const nextPending={...pending,notes:value};
+    const notePatch=pendingInformationField(pending)==='notes'?{notes:value}:{};
+    const nextPending={...pending,...notePatch};
     const updated:ProcessTask={
      ...task,
      ...(isReview&&nextConference&&task.adminCancellationData?{adminCancellationData:{...task.adminCancellationData,conferenceData:nextConference}}:{}),
-     pendings:existing.some(p=>p.id===pendingId)?existing.map(p=>p.id===pendingId?{...p,notes:value}:p):[...existing,nextPending],
+     pendings:existing.some(p=>p.id===pendingId)?existing.map(p=>p.id===pendingId?{...p,...notePatch}:p):[...existing,nextPending],
      auditLogs:[recordAudit('Informação da pendência atualizada',expected,value,'Pendência: '+pendingId+'; status preservado.'),...(task.auditLogs||[])],
     };
     if(isReview&&nextConference!==conference)return Boolean(await onSaveAdminTaskConfirmed?.(updated));
@@ -2100,7 +2101,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   [...visiblePendings].sort((a,b)=>Number(a.status==='concluida')-Number(b.status==='concluida')).map((p) => (
                     <div
                       key={p.id}
-                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col ${expandedPendingEditor===task.id+':'+p.id?'items-stretch':'sm:flex-row items-start sm:items-center'} justify-between gap-3 ${
                         p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
                       }`}
                     >
