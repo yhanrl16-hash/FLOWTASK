@@ -20,10 +20,20 @@ export function requiresManualProvisionedClearance(entry:PaymentContextEntry,cat
 export function isPaymentConfirmedByDate(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']):boolean{
  return entry.status==='programado'&&!requiresManualProvisionedClearance(entry,category)&&hasRegisteredPaymentData(entry)&&paymentDateReached(entry.plannedDate,now);
 }
+/** Estado civil da parcela provisionada; não modifica o registro de pagamento. */
+export function manualProvisionedStatus(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']){
+ if(entry.status==='pago'||entry.status==='cancelado'||!requiresManualProvisionedClearance(entry,category))return undefined;
+ const today=paymentCalendarDay(now);
+ if(!validPaymentDay(entry.plannedDate)||!validPaymentDay(today))return {label:'Provisionado — aguardando programação',tone:'neutral' as const};
+ if(entry.plannedDate>today)return {label:'Provisionado — pagamento programado',tone:'scheduled' as const};
+ if(entry.plannedDate===today)return {label:'Provisionado — aguardando baixa manual',tone:'due' as const};
+ return {label:'Provisionado — baixa manual em atraso',tone:'overdue' as const};
+}
 export function operationalPaymentStatus(entry:PaymentContextEntry,now:Date=new Date(),category?:ProcessTask['category']):string{
  if(entry.status==='pago')return 'Pago';
  if(entry.status==='cancelado')return 'Cancelado';
- if(requiresManualProvisionedClearance(entry,category)&&hasRegisteredPaymentData(entry))return 'Provisionado — aguardando baixa manual';
+ const provisioned=manualProvisionedStatus(entry,now,category);
+ if(provisioned)return provisioned.label;
  if(isPaymentConfirmedByDate(entry,now,category))return 'Confirmado automaticamente por data';
  return !hasRegisteredPaymentData(entry)?'Dados pendentes':'Programado';
 }

@@ -4755,3 +4755,9 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
 .flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(input:not([type="checkbox"]),select,textarea) {min-width:0;max-width:100%;color:var(--ft-input-text);background:var(--ft-input-bg);border-color:var(--ft-border-color);}
 .flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(input,select,textarea):focus-visible {outline:2px solid var(--ft-accent);outline-offset:1px;}
 @container (max-width:520px){.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit :is(.sm\\:grid-cols-2,.sm\\:grid-cols-3,.xl\\:grid-cols-3){grid-template-columns:minmax(0,1fr);}.flowtask-app [data-command-tab="resumo"] .ft-summary-inline-edit .sm\\:col-span-2{grid-column:auto;}}
+
+/* Provisionado: cor sem modificar a classificação financeira da linha. */
+[data-provisioned-status="neutral"]{color:#64748b;font-weight:600;}
+[data-provisioned-status="scheduled"]{color:#2563eb;font-weight:600;}
+[data-provisioned-status="due"]{color:#a16207;font-weight:700;}
+[data-provisioned-status="overdue"]{color:#dc2626;font-weight:700;}
