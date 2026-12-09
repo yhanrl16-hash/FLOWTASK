@@ -260,7 +260,7 @@
 .ft-flowcommand .fc-band h2{font-size:16px;font-weight:750;margin-bottom:8px;line-height:1.3}
 .ft-flowcommand .fc-category-band,.ft-flowcommand .fc-finance-band{display:grid;gap:8px;align-items:stretch}
 .ft-flowcommand .fc-category-band{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
-.ft-flowcommand .fc-finance-band{grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))}
+.ft-flowcommand .fc-finance-band{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ft-flowcommand .fc-band-tile{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;padding:10px;border-radius:9px;border:1px solid var(--ft-border-color,#64748b);border-top:3px solid var(--fc-tone,#94a3b8);text-align:left;color:var(--ops-custom-text,inherit);background:var(--ops-custom-bg,color-mix(in srgb,var(--ft-surface,#1b293d) calc(var(--ft-live-glass-alpha,.92)*100%),transparent))}
 .ft-flowcommand .fc-band-tile[data-indicator-tone=green]{--fc-tone:#34d399}.ft-flowcommand .fc-band-tile[data-indicator-tone=blue]{--fc-tone:#60a5fa}.ft-flowcommand .fc-band-tile[data-indicator-tone=amber]{--fc-tone:#fbbf24}.ft-flowcommand .fc-band-tile[data-indicator-tone=orange]{--fc-tone:#fb923c}.ft-flowcommand .fc-band-tile[data-indicator-tone=red]{--fc-tone:#fb7185}.ft-flowcommand .fc-band-tile[data-indicator-tone=purple]{--fc-tone:#a78bfa}.ft-flowcommand .fc-band-tile[data-indicator-tone=teal]{--fc-tone:#2dd4bf}
 .ft-flowcommand .fc-band-tile span{font-size:13px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
@@ -273,8 +273,8 @@
 .ft-flowcommand .fc-base-totals{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}
 .ft-flowcommand .fc-base-totals button{border:1px solid var(--ft-border-color,#64748b);border-radius:6px;padding:4px 7px}
 .ft-flowcommand .fc-status-strip,.ft-flowcommand .fc-sla-strip{display:grid;grid-template-rows:auto;grid-auto-flow:column;gap:8px;overflow-x:auto;align-items:stretch;scrollbar-width:thin;padding-bottom:3px}
-.ft-flowcommand .fc-status-strip{grid-template-columns:repeat(8,minmax(132px,1fr))}
-.ft-flowcommand .fc-sla-strip{grid-template-columns:repeat(7,minmax(132px,1fr))}
+.ft-flowcommand .fc-status-strip{grid-template-columns:repeat(8,minmax(108px,1fr))}
+.ft-flowcommand .fc-sla-strip{grid-template-columns:repeat(7,minmax(108px,1fr))}
 .ft-flowcommand .fc-status-strip>.fc-band-tile,.ft-flowcommand .fc-sla-strip>.fc-band-tile{height:100%;box-sizing:border-box;justify-content:space-between}
 .ft-flowcommand .ops-mosaic-grid>.fc-full-map{grid-column:span 2;max-height:none;overflow:visible}
 .ft-flowcommand .fc-heat-complete{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
@@ -290,3 +290,44 @@
 .ft-flowcommand .fc-heat-legend i{width:12px;height:12px;border-radius:3px;border:1px solid #8495aa}
 @container(max-width:710px){.ft-flowcommand .ops-mosaic-grid>.fc-full-map{grid-column:span 1}.ft-flowcommand .fc-category-band{grid-template-columns:repeat(3,minmax(0,1fr))}.ft-flowcommand .fc-category-band .fc-band-tile{padding:6px}.ft-flowcommand .fc-category-band .fc-band-tile span{font-size:11px}}
 @supports not (container-type:inline-size){@media(max-width:760px){.ft-flowcommand .ops-mosaic-grid>.fc-full-map{grid-column:span 1}}}
+
+/* FLOWCOMMAND-UNIFORM-BANDS: the intrinsic mosaic rule applies to windows,
+   not to indicators in a closed grid. No empty financial slots or unequal rows. */
+.ft-flowcommand .fc-overview-bands{width:100%;max-width:100%}
+.ft-flowcommand .fc-overview-bands > .fc-band{box-sizing:border-box;min-width:0;max-width:100%;align-self:stretch!important}
+.ft-flowcommand .fc-overview-bands :is(.fc-category-band,.fc-finance-band,.fc-status-strip,.fc-sla-strip){
+ width:100%;min-width:0;max-width:100%;grid-auto-rows:1fr!important;align-items:stretch!important;
+}
+.ft-flowcommand .fc-overview-bands .fc-band-tile{
+ --fc-tone:#94a3b8;--fc-tone-bg:#334155;--fc-tone-ink:#e2e8f0;
+ --fc-semantic-bg:color-mix(in srgb,var(--fc-tone-bg) 85%,var(--ops-custom-bg,var(--ft-surface,#1b293d)));
+ width:100%;height:100%!important;min-height:84px!important;max-height:none;
+ align-self:stretch!important;box-sizing:border-box;min-width:0;
+ padding:10px;gap:5px;overflow:visible;
+ border:1px solid color-mix(in srgb,var(--fc-tone) 65%,var(--ft-border-color,#64748b));
+ border-top:3px solid var(--fc-tone);
+ background:color-mix(in srgb,var(--fc-semantic-bg) calc(var(--ft-live-glass-alpha,var(--ft-card-opacity,.92))*100%),transparent)!important;
+ color:#f8fafc!important;text-shadow:0 1px 2px #000b;
+}
+.ft-flowcommand .fc-overview-bands .fc-finance-band>.fc-band-tile{min-height:105px!important}
+.ft-flowcommand .fc-overview-bands .fc-band-tile > span{font-size:13px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.ft-flowcommand .fc-overview-bands .fc-band-tile > strong{color:#fff!important;line-height:1.25}
+.ft-flowcommand .fc-overview-bands .fc-band-tile > small{color:#f1f5f9!important;line-height:1.3}
+/* Color belongs to indicator identity, never to its rotating position.
+   Blend the saved palette lightly into the semantic base; keep the user's alpha. */
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=green]{--fc-tone:#34d399;--fc-tone-bg:#14532d}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=blue]{--fc-tone:#60a5fa;--fc-tone-bg:#1e3a8a}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=amber]{--fc-tone:#fbbf24;--fc-tone-bg:#78350f}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=orange]{--fc-tone:#fb923c;--fc-tone-bg:#9a3412}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=red]{--fc-tone:#fb7185;--fc-tone-bg:#991b1b}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=crimson]{--fc-tone:#f43f5e;--fc-tone-bg:#881337}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=burgundy]{--fc-tone:#e11d48;--fc-tone-bg:#500724}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=purple]{--fc-tone:#c084fc;--fc-tone-bg:#581c87}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=indigo]{--fc-tone:#a5b4fc;--fc-tone-bg:#312e81}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=teal]{--fc-tone:#2dd4bf;--fc-tone-bg:#134e4a}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=gold]{--fc-tone:#fde047;--fc-tone-bg:#713f12}
+.ft-flowcommand .fc-overview-bands .fc-band-tile[data-indicator-tone=slate]{--fc-tone:#94a3b8;--fc-tone-bg:#334155}
+.ft-flowcommand .fc-overview-bands .fc-band-tile:disabled{cursor:default}
+.ft-flowcommand .fc-overview-bands :is(.fc-status-strip,.fc-sla-strip){overflow-x:auto;overflow-y:hidden;grid-auto-flow:column;grid-template-rows:1fr}
+@container(max-width:560px){.ft-flowcommand .fc-finance-band{grid-template-columns:minmax(0,1fr)}}
+@supports not (container-type:inline-size){@media(max-width:600px){.ft-flowcommand .fc-finance-band{grid-template-columns:minmax(0,1fr)}}}
