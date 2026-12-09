@@ -843,7 +843,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow transition"
             >
               <Save className="w-4 h-4" />
-              {savingAdmin?'Confirmando no Firestore…':mode==='review'?'Salvar Revisão':'Salvar Dados Administrativos'}
+              {savingAdmin?'Confirmando no Firestore…':mode==='review'?'Salvar Revisão':'Salvar'}
             </button>
   ):null;
 
