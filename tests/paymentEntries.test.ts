@@ -93,7 +93,9 @@ for(const entry of [provisioned,linkedProvisioned,manualProvisioned]){
  assert.equal(isPaymentConfirmedByDate(entry,onDate),false);
  assert.equal(isPaymentConfirmedByDate(entry,afterDate),false);
  assert.equal(paymentRowState(entry,afterDate),'pending');
- assert.equal(operationalPaymentStatus(entry,afterDate),'Provisionado — aguardando baixa manual');
+ assert.equal(operationalPaymentStatus(entry,beforeMidnight),'Provisionado — pagamento programado');
+ assert.equal(operationalPaymentStatus(entry,onDate),'Provisionado — aguardando baixa manual');
+ assert.equal(operationalPaymentStatus(entry,afterDate),'Provisionado — baixa manual em atraso');
  assert.equal(paymentSourceRowState([entry],0,afterDate),'pending');
 }
 assert.deepEqual(paymentDisplayTotals([provisioned,linkedProvisioned,manualProvisioned,row()],afterDate),{paidCents:101,settledCents:0,confirmedByDateCents:101,awaitingCents:6000});
@@ -136,3 +138,15 @@ assert.equal(manualClearanceAlertDays(row(),five,'Distrato Unilateral'),undefine
 assert.equal(manualClearanceAlertDays(confirmedProvisioned,five,'Distrato Unilateral'),undefined);
 assert.equal(manualClearanceAlertDays({...provisioned,status:'cancelado'},five,'Distrato Unilateral'),undefined);
 assert.equal(manualClearanceAlertDays({...provisioned,plannedDate:'2027-01-10'},five,'Distrato Unilateral'),undefined);
+
+import {manualProvisionedStatus} from '../src/utils/paymentEntries';
+assert.equal(manualProvisionedStatus({...provisioned,plannedDate:''},onDate,'Distrato Unilateral')?.tone,'neutral');
+assert.equal(operationalPaymentStatus({...provisioned,plannedDate:''},onDate),'Provisionado — aguardando programação');
+assert.equal(manualProvisionedStatus(provisioned,beforeMidnight,'Distrato Unilateral')?.tone,'scheduled');
+assert.equal(manualProvisionedStatus(provisioned,onDate,'Distrato Unilateral')?.tone,'due');
+assert.equal(manualProvisionedStatus(provisioned,afterDate,'Distrato Unilateral')?.tone,'overdue');
+assert.equal(manualProvisionedStatus({...provisioned,plannedDate:'2027-01-10'},afterDate,'Distrato Unilateral')?.tone,'scheduled');
+assert.equal(manualProvisionedStatus(confirmedProvisioned,afterDate,'Distrato Unilateral'),undefined);
+assert.equal(manualProvisionedStatus(provisioned,onDate,'Distrato Bilateral'),undefined);
+assert.equal(paymentDisplayTotals([provisioned],onDate,'Distrato Unilateral').paidCents,0);
+assert.equal(paymentDisplayTotals([provisioned],afterDate,'Distrato Unilateral').awaitingCents,1000);
