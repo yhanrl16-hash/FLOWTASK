@@ -1,7 +1,15 @@
-import {collection,doc,onSnapshot,serverTimestamp,runTransaction} from 'firebase/firestore';
+import {collection,doc,onSnapshot,serverTimestamp,runTransaction,query,where} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
+import type {AccountProfile} from './accessPolicy';
 import {PAYMENT_RESPONSIBILITY_ROWS,type PaymentResponsibility} from '../content/paymentResponsibilities';
 
+/** Official active login accounts; independent of the operational participant directory. */
+export function watchPaymentResponsibilityAccounts(onChange:(users:AccountProfile[])=>void,onError:(error:Error)=>void){
+ return onSnapshot(query(collection(accessDb,'flowtaskAccounts'),where('active','==',true)),{includeMetadataChanges:true},snapshot=>{
+  if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+  onChange(snapshot.docs.map(entry=>({...entry.data() as AccountProfile,id:entry.id})).filter(user=>user.active===true));
+ },onError);
+}
 const refs=collection(accessDb,'flowtaskPaymentResponsibilities');
 const ids=new Set(PAYMENT_RESPONSIBILITY_ROWS.map(row=>row.id));
 export function watchPaymentResponsibilities(onChange:(rows:Record<string,PaymentResponsibility>)=>void,onError:(error:Error)=>void){

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_RESPONSIBILITY_ROWS,PAYMENT_COORDINATOR,normalizeFinanceSearch,matchesFinanceSearch,groupPaymentResponsibilities} from '../src/content/paymentResponsibilities';
+import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_RESPONSIBILITY_ROWS,PAYMENT_COORDINATOR,normalizeFinanceSearch,matchesFinanceSearch,groupPaymentResponsibilities,resolvePaymentResponsibilityPerson} from '../src/content/paymentResponsibilities';
 import {resolveNavigationHeading} from '../src/utils/navigationHeader';
 import {contextualSettingsForView} from '../src/utils/contextualSettings';
 assert.equal(PAYMENT_RESPONSIBILITY_COMPANIES.length,29);
@@ -15,7 +15,8 @@ assert.ok(app.includes("['finance','Financeiro']"));
 assert.ok(app.includes("navigateWorkspace('finance')"));
 assert.ok(app.includes("calendarTab==='finance'&&!workspaceIntegrated&&<PaymentResponsibilitiesView"));
 const view=readFileSync('src/components/PaymentResponsibilitiesView.tsx','utf8');
-assert.ok(view.includes('usePersonDirectory()'));
+assert.ok(view.includes('watchPaymentResponsibilityAccounts'));
+assert.ok(!view.includes('usePersonDirectory()'));
 assert.ok(view.includes('person.active===true'));
 assert.ok(view.includes('isAdmin&&ready'));
 assert.ok(view.includes('savePaymentResponsibilityGroup(ids,target,uid,records)'));
@@ -27,7 +28,7 @@ console.log('Financeiro: 29 empresas, coordenação, navegação, diretório e p
 
 const companies=PAYMENT_RESPONSIBILITY_COMPANIES;
 const referenceGroups=groupPaymentResponsibilities(companies,{},[],false,false);
-assert.deepEqual(referenceGroups.map(g=>[g.name,g.rows.length]),[['Julya',10],['Mharyellen',2],['Geovana',17]]);
+assert.deepEqual(referenceGroups.map(g=>[g.name,g.rows.length]),[['Sem vínculo — Julya',10],['Sem vínculo — Mharyellen',2],['Sem vínculo — Geovana',17]]);
 assert.ok(referenceGroups.every(g=>g.referenceOnly));
 const directory=[{id:'j1',name:'Julya Silva',active:true},{id:'g1',name:'Geovana Souza',active:true},{id:'g2',name:'Geovana Lima',active:true}];
 const record=(responsibleId:string)=>({responsibleId,updatedBy:'admin',updatedAt:'2026-12-07T12:00:00Z'});
@@ -35,13 +36,16 @@ const grouped=groupPaymentResponsibilities(companies,{a3:record('g1'),a4:record(
 assert.equal(grouped.find(g=>g.id==='person:g1')?.rows[0].id,'a3');
 assert.equal(grouped.find(g=>g.id==='person:g2')?.rows[0].id,'a4');
 assert.equal(grouped.find(g=>g.id==='unassigned')?.rows[0].id,'a5');
-assert.equal(grouped.filter(g=>g.name==='Geovana').length,3,'Homônimos e referência pendente não são unidos');
+assert.equal(grouped.find(g=>g.id==='person:g1')?.name,'Geovana Souza');
+assert.equal(grouped.find(g=>g.id==='person:g2')?.name,'Geovana Lima');
+assert.equal(grouped.find(g=>g.id==='reference:geovana')?.suggestedId,undefined,'Homônimos não geram sugestão automática');
+assert.equal(grouped.find(g=>g.id==='reference:julya')?.suggestedId,'j1');
 assert.equal(grouped.flatMap(g=>g.rows).length,29);
 assert.equal(new Set(grouped.flatMap(g=>g.rows.map(r=>r.id))).size,29);
-assert.equal(groupPaymentResponsibilities(companies,{a3:record('g1')},[],false,false)[0].name,'Julya');
+assert.equal(groupPaymentResponsibilities(companies,{a3:record('g1')},[],false,false)[0].name,'Sem vínculo — Julya');
 assert.ok(view.includes('data-payment-responsible-group'));
 assert.ok(view.includes('group.rows.map(row=><tr'));
-assert.ok(view.includes('Atualizar vínculos e diretório'));
+assert.ok(view.includes('Atualizar vínculos e usuários'));
 
 assert.ok(view.includes('ft-finance-responsibility-columns'));
 assert.ok(view.includes('Editar responsável'));
@@ -54,7 +58,7 @@ assert.ok(financeCss.includes('.ft-finance-responsibility-table{table-layout:fix
 assert.equal((rules.match(/match \/flowtaskSettings\/dashboardLayout/g)||[]).length,1);
 assert.equal((rules.match(/match \/flowtaskPaymentResponsibilities\/\{companyId\}/g)||[]).length,1);
 assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1);
-assert.ok(rules.includes("id.matches('^participant:[^/:]+$')"));
+assert.ok(!rules.slice(rules.indexOf('function validPaymentResponsibilityPerson'),rules.indexOf('match /flowtaskPaymentResponsibilities/')).includes('flowtaskParticipants'));
 assert.ok(rules.includes("id.matches('^[^/:]+$')"));
 assert.ok(rules.includes('allow create,update: if admin()'));
 const service=readFileSync('src/services/paymentResponsibilities.ts','utf8');
@@ -74,3 +78,19 @@ assert.equal(matchesFinanceSearch('A3',''),true);
 assert.equal(matchesFinanceSearch('A3','***%%%'),true);
 assert.equal(matchesFinanceSearch('A3','a??'),false);
 assert.ok(view.includes('searchable.some(value=>matchesFinanceSearch(value,query))'));
+
+const emailDirectory=[{id:'account-j',name:'Julya Oficial',email:'CONTASAPAGAR2@fixurbanismo.com.br',active:true},{id:'account-g',name:'Geovana Oficial',email:'contasapagar3@fixurbanismo.com.br',active:true}];
+const a3=companies.find(r=>r.id==='a3')!;
+assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,emailDirectory,true,true)?.id,'account-j');
+assert.equal(resolvePaymentResponsibilityPerson(a3,record('account-g'),emailDirectory,true,true)?.id,'account-g','Saved ID wins');
+assert.equal(resolvePaymentResponsibilityPerson(a3,record(''),emailDirectory,true,true),undefined,'Explicit unlink wins');
+assert.equal(resolvePaymentResponsibilityPerson(a3,record('old'),emailDirectory,true,true),undefined,'Missing saved account is not silently replaced');
+assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,emailDirectory,false,true),undefined);
+assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,emailDirectory,true,false),undefined);
+assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,[{...emailDirectory[0],active:false}],true,true),undefined);
+assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,[{...emailDirectory[0],id:'participant:old'}],true,true),undefined);
+assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,[emailDirectory[0],{...emailDirectory[0],id:'duplicate'}],true,true),undefined);
+assert.equal(groupPaymentResponsibilities([a3],{},emailDirectory,true,true)[0].referenceEmail,emailDirectory[0].email);
+assert.equal(groupPaymentResponsibilities([a3],{},directory,true,true)[0].suggestedId,'j1');
+assert.ok(service.includes("collection(accessDb,'flowtaskAccounts')"));
+assert.ok(service.includes("where('active','==',true)"));

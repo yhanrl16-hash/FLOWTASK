@@ -41,26 +41,37 @@ export type PaymentResponsibilityRow=typeof PAYMENT_RESPONSIBILITY_ROWS[number];
 export type PaymentResponsibility={responsibleId:string;updatedBy:string;updatedAt:string};
 export const normalizeFinanceSearch=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 
-type ResponsibilityPerson={id:string;name:string;active:boolean};
-export type ResponsibilityGroup={id:string;name:string;fullName:string;referenceOnly:boolean;referenceEmail:string;rows:PaymentResponsibilityRow[]};
-/** Group by stable person ID, not first name. Documentary assignments are
- * explicitly provisional; a saved unassignment never falls back to the reference. */
+type ResponsibilityPerson={id:string;name:string;active:boolean;email?:string};
+export type ResponsibilityGroup={id:string;name:string;fullName:string;referenceOnly:boolean;referenceEmail:string;suggestedId?:string;rows:PaymentResponsibilityRow[]};
+const registeredActive=(directory:readonly ResponsibilityPerson[])=>directory.filter(p=>p.active===true&&!p.id.startsWith('participant:'));
+const emailKey=(value:string|undefined)=>(value||'').trim().toLowerCase();
+/** Stored IDs always take precedence, even when the account becomes inactive.
+ * Only a unique registered e-mail resolves an initial reference automatically.
+ * A name-only match is a suggestion, never a confirmed assignment. */
+export function resolvePaymentResponsibilityPerson(row:PaymentResponsibilityRow,record:PaymentResponsibility|undefined,directory:readonly ResponsibilityPerson[],ready:boolean,directoryReady:boolean){
+ if(!ready||!directoryReady)return undefined;
+ const active=registeredActive(directory);
+ if(record)return active.find(p=>p.id===record.responsibleId);
+ const email=emailKey(row.referenceEmail);
+ const matches=email?active.filter(p=>emailKey(p.email)===email):[];
+ return matches.length===1?matches[0]:undefined;
+}
 export function groupPaymentResponsibilities(rows:readonly PaymentResponsibilityRow[],records:Record<string,PaymentResponsibility>,directory:readonly ResponsibilityPerson[],ready:boolean,directoryReady:boolean):ResponsibilityGroup[]{
  const groups=new Map<string,ResponsibilityGroup>();
- const first=(name:string)=>name.trim().split(/\s+/)[0]||'Sem nome';
+ const active=registeredActive(directory);
  for(const row of rows){
   const record=ready?records[row.id]:undefined;
   const ref=normalizeFinanceSearch(row.referenceName);
-  const candidates=directoryReady?directory.filter(p=>p.active&&(normalizeFinanceSearch(p.name)===ref||normalizeFinanceSearch(p.name).startsWith(ref+' '))):[];
-  const person=record?.responsibleId?directory.find(p=>p.id===record.responsibleId):!record&&candidates.length===1?candidates[0]:undefined;
-  let id:string,name:string,fullName:string,referenceOnly:boolean;
-  if(person){id='person:'+person.id;name=first(person.name);fullName=person.name;referenceOnly=false;}
-  else if(record){id=record.responsibleId?'unknown:'+record.responsibleId:'unassigned';name=record.responsibleId?'Cadastro indisponível':'Sem responsável';fullName=name;referenceOnly=false;}
-  else{id='reference:'+ref;name=row.referenceName;fullName=row.referenceName;referenceOnly=true;}
-  const email=!record||person&&normalizeFinanceSearch(first(person.name))===ref?row.referenceEmail:'';
+  const person=resolvePaymentResponsibilityPerson(row,record,directory,ready,directoryReady);
+  const candidates=ready&&directoryReady&&!record?active.filter(p=>normalizeFinanceSearch(p.name)===ref||normalizeFinanceSearch(p.name).startsWith(ref+' ')):[];
+  let id:string,name:string,fullName:string,referenceOnly:boolean,suggestedId:string|undefined;
+  if(person){id='person:'+person.id;name=person.name;fullName=person.name;referenceOnly=false;}
+  else if(record){id=record.responsibleId?'unknown:'+record.responsibleId:'unassigned';name=record.responsibleId?'Cadastro indisponível ou inativo':'Sem responsável';fullName=name;referenceOnly=false;}
+  else{id='reference:'+ref;name='Sem vínculo — '+row.referenceName;fullName=name;referenceOnly=true;if(candidates.length===1)suggestedId=candidates[0].id;}
+  const email=person?.email||'';
   const group=groups.get(id);
-  if(group){group.rows.push(row);if(group.referenceEmail!==email)group.referenceEmail='';}
-  else groups.set(id,{id,name,fullName,referenceOnly,referenceEmail:email,rows:[row]});
+  if(group){group.rows.push(row);if(group.referenceEmail!==email)group.referenceEmail='';if(group.suggestedId!==suggestedId)group.suggestedId=undefined;}
+  else groups.set(id,{id,name,fullName,referenceOnly,referenceEmail:email,suggestedId,rows:[row]});
  }
  return [...groups.values()];
 }
