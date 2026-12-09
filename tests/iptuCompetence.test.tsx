@@ -53,3 +53,18 @@ assert.match(integralYear,/351,03/);
 assert.doesNotMatch(integralYear,/Há lançamento\(s\) do exercício em modo integral/);
 const toggleMarkup=integralYear.match(/<input[^>]*aria-label="Usar data de cálculo IPTU 1"[^>]*>/)?.[0];
 assert.ok(toggleMarkup);assert.doesNotMatch(toggleMarkup,/disabled=""/,'IPTU anual salvo como integral pode ser alterado explicitamente');
+
+
+// Taxa opcional: a mesma fonte anual produz o resultado com ou sem taxa.
+const unchecked=renderToStaticMarkup(<IptuPeriodFields {...props} includeAdminFee={false} onIncludeAdminFee={()=>{}}/>);
+assert.match(unchecked,/Incluir taxa administrativa no cálculo do IPTU/);
+assert.match(unchecked,/Taxa não incluída/);
+assert.match(unchecked,/Valor devido pelo cliente — sem taxa administrativa/);
+assert.match(unchecked,/600,00/);
+const checked=renderToStaticMarkup(<IptuPeriodFields {...props} includeAdminFee={true} onIncludeAdminFee={()=>{}}/>);
+assert.match(checked,/660,00/);
+assert.match(checked,/Taxa incluída conforme o percentual configurado/);
+const withoutFee=buildFinancialSummary({...source,adminCancellationData:{...source.adminCancellationData,iptuIncludeAdminFee:false}});
+assert.equal(withoutFee.provisioned,1400);
+assert.equal(withoutFee.revenueGroups.some(group=>group.key==='iptu:admin'),false);
+assert.equal(buildFinancialSummary({...source,adminCancellationData:{...source.adminCancellationData,iptuIncludeAdminFee:true}}).provisioned,1340);
