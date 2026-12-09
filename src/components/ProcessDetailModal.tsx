@@ -1,3 +1,4 @@
+import {saveStageOfficialComment} from '../utils/saveStageOfficialComment';
 import {auditDuplicateComment,duplicateCommentCandidates,safeDuplicateComment} from '../utils/commentDuplicateAudit';
 import {FinalizationCommentSuggestion} from './FinalizationCommentSuggestion';
 import {officialCommentDestination} from '../utils/judicialReviewChecklist';
@@ -1003,7 +1004,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
-  const handleUpdateDistrato = (distratoData: DistratoScreenData) => {
+  const handleUpdateDistrato = async (distratoData: DistratoScreenData) => {
     const updatedTask: ProcessTask = {
       ...synchronizeDistratoToAdministrative(task,distratoData),
       auditLogs: [
@@ -1016,7 +1017,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ...task.auditLogs,
       ],
     };
-    return onUpdateTask(updatedTask);
+    return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(saveStageOfficialComment(updatedTask,currentStage,currentUser,new Date().toISOString())) : false;
   };
 
   const handleUpdateAgreement = (
@@ -1087,7 +1088,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     // os lançamentos originais ou os metadados dos pagamentos.
     const reconciledTask=!savedFromReview&&updatedTask.distratoData
       ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
-    if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(reconciledTask) : false;
+    if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(saveStageOfficialComment(reconciledTask,currentStage,currentUser,new Date().toISOString())) : false;
     setReviewOffer(undefined);
     setReviewForwardError('');
     setReviewSaveFeedback({taskId:task.id,state:'saving'});
