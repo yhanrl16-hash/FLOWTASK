@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import type {ProcessTask} from '../src/types';
+import {importedCommentAmounts} from '../src/utils/importedCommentAmounts';
 import {planMunicipalPayment} from '../src/utils/municipalPaymentSave';
 const task={id:'p',category:'Distrato Bilateral',paymentEntries:[]} as unknown as ProcessTask;
 const draft={numeroProcessoPagamento:'6447 E 6364',dataPagamento:'2026-12-09',valor:'1.250,50',descricaoTaxa:'IPTU E LIXO',fornecedor:'Prefeitura',numeroDocumento:'NF-1',ano:'2026',descricaoInsumo:'IPTU'};
@@ -24,6 +25,18 @@ const app=readFileSync('src/App.tsx','utf8');
 assert.match(app,/onSaveMunicipalPaymentTexts=\{handleSaveMunicipalPaymentTexts\}/);
 assert.match(app,/requireUnchangedPaymentEntries:true/);
 const ui=readFileSync('src/components/MunicipalTitleFeeGenerator.tsx','utf8');
-assert.match(ui,/await onSaveMunicipalPaymentTexts\(task.id,entries,values\)/);
+assert.match(ui,/await onSaveMunicipalPaymentTexts\(task.id,entries,grouped\?\{\.\.\.values,importedSelection\}:values\)/);
 assert.match(ui,/savingPaymentRef.current/);
 console.log('Pagamento do gerador: valor único, referências múltiplas, idempotência do lançamento e integração.');
+const multiTask={...task,paymentEntries:[
+ {...first.entries[0],id:'parcel1',amountCents:589455,parcel:'1/4'},
+ {...first.entries[0],id:'parcel2',amountCents:589456,parcel:'4/4',plannedDate:'2027-03-09'}
+]};
+const importedSelection=importedCommentAmounts(multiTask);
+const groupedDraft={...draft,valor:'11.789,11',dataPagamento:'',importedSelection};
+const groupedPlan=planMunicipalPayment(multiTask,groupedDraft,'Operador',at,'unused');
+assert.ok('grouped' in groupedPlan&&groupedPlan.grouped===true);
+assert.equal(groupedPlan.created,false);
+assert.deepEqual(groupedPlan.entries,multiTask.paymentEntries);
+assert.throws(()=>planMunicipalPayment(multiTask,{...groupedDraft,valor:'11.789,10'},'Operador',at,'unused'),/mudaram/);
+assert.throws(()=>planMunicipalPayment({...multiTask,paymentEntries:[multiTask.paymentEntries[0]]},groupedDraft,'Operador',at,'unused'),/mudaram/);
