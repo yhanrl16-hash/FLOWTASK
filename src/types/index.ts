@@ -483,7 +483,8 @@ export interface AdministrativeCancellationData {
   // Custas de IPTU e IPTU em Aberto
   iptuCostsAmount: number; // Custa de IPTU
   iptuBaseValue: number; // Valor base do IPTU
-  iptuAdminRate: number; // Taxa administrativa (%) ex: 10%
+  iptuAdminRate: number; // Percentual efetivamente aplicado no cálculo
+  iptuIncludeAdminFee?: boolean; // Ausente em processos legados: manter comportamento anterior
   iptuProportionalMonths: number; // Período proporcional (meses em aberto)
   iptuPendingAmount: number; // IPTU em aberto: cálculo atual ou valor agregado legado, sem discriminação
   /** Somente uma conferência explícita permite abater IPTU legado sem exercício/data/base. */

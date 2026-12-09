@@ -331,7 +331,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [legacyIptuConfirmed,setLegacyIptuConfirmed]=useSessionDraftState<boolean>(userId,draftScope,'legacyIptuConfirmed',initial.legacyIptuConfirmed===true);
   const [iptuBase, setIptuBase] = useSessionDraftState<number>(userId,draftScope,'iptuBase',initial.iptuBaseValue || 0);
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(userId,draftScope,'iptuDivisor',initial.iptuYearDivisor ?? 360);
-  const iptuRate = configuredIptuAdminRate();
+  const configuredAdminRate = configuredIptuAdminRate();
+  const [includeIptuAdminFee,setIncludeIptuAdminFee]=useSessionDraftState<boolean>(userId,draftScope,'includeIptuAdminFee',initial.iptuIncludeAdminFee!==false);
+  const iptuRate = includeIptuAdminFee ? configuredAdminRate : 0;
   const [wasteFeeAnnual, setWasteFeeAnnual] = useSessionDraftState<number>(userId,draftScope,'wasteFeeAnnual',initial.wasteFeeAnnualAmount ?? 0);
   const [ignoreHistoricalWaste,setIgnoreHistoricalWaste]=useSessionDraftState<boolean>(userId,draftScope,'ignoreHistoricalWaste',false);
   const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(userId,draftScope,'iptuOriginalPeriodAmount',initial?.iptuOriginalPeriodAmount);
@@ -402,9 +404,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     processTerminationReason(task)
   );
   const [sublote, setSublote] = useSessionDraftState<string>(userId,draftScope,'sublote',task.sublote || initial.sublote || '');
-  const [forwardingStatusText, setForwardingStatusText] = useSessionDraftState<string>(userId,draftScope,'forwardingStatusText',
-    initial.forwardingStatusText || 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO'
-  );
 
   // Conferência do Processo de Cancelamento Administrativo
   const speReferences=reviewSpeReferences(task);
@@ -597,7 +596,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     totalPendingAmount: iptuRevenueItems.length>0||iptuBase>0?datePropCalc.totalPendingAmount:legacyIptuAmount,
   };
 
-  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}};
+  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuIncludeAdminFee:includeIptuAdminFee,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}};
 
   if(mode==='admin'&&financialSummarySource.distratoData)financialSummarySource.distratoData=withLinkedDistratoCosts(financialSummarySource,financialSummarySource.distratoData);
   const canonicalDistrato=canonicalDistratoAllocation(financialSummarySource);
@@ -793,7 +792,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       cartorioCostsAmount: cartorioCosts,
       iptuCostsAmount: iptuCosts,
       iptuBaseValue: iptuBase,
-      iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
+      iptuAdminRate: iptuRate, iptuIncludeAdminFee:includeIptuAdminFee, iptuYearDivisor:iptuDivisor,
       iptuProportionalMonths: datePropCalc.proportionalMonths,
       iptuPendingAmount: iptuCalc.totalPendingAmount,
       provisionedRefundAmount: canonicalDistrato?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials)),
@@ -818,7 +817,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuPaymentAmount,
       terminationReason,
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
-      forwardingStatusText,
     };
     const checkedData=withoutStaleMaintenanceAllocation(task,data);
     // Não perpetuar espelho de parcelas se as rubricas-base foram editadas no ADM.
@@ -1595,7 +1593,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 cartorioCostsAmount: cartorioCosts,
                 iptuCostsAmount: iptuCosts,
                 iptuBaseValue: iptuBase,
-                iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
+                iptuAdminRate: iptuRate, iptuIncludeAdminFee:includeIptuAdminFee, iptuYearDivisor:iptuDivisor,
                 iptuProportionalMonths: datePropCalc.proportionalMonths,
                 iptuPendingAmount: iptuCalc.totalPendingAmount,
        legacyIptuConfirmed,
@@ -1621,7 +1619,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuPaymentAmount,
                 terminationReason,
                 iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
-                forwardingStatusText,
               },
             }}
             onInsertCommentIntoTask={onInsertCommentIntoTask}
@@ -1654,18 +1651,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Motivo do Cancelamento Relatado pelo Cliente *
                 </label>
                 <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Encaminhamento / Status do Despacho
-                </label>
-                <input
-                  type="text"
-                  value={forwardingStatusText}
-                  onChange={(e) => setForwardingStatusText(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-xs"
-                />
               </div></div></>)},
 {id:'vistoria',title:'Vistoria e benfeitorias',group:'operacional',summary:(<span>{task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
@@ -2001,7 +1986,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Este processo contém informações de IPTU. Elas permanecem no financeiro; escolha “Sim” para conferir ou editar a ficha.
                 </p>}
             </div>
-            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
+            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={configuredAdminRate} includeAdminFee={includeIptuAdminFee} onIncludeAdminFee={setIncludeIptuAdminFee} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
             {/* A taxa de lixo por exercício é cadastrada no quadro de receitas acima.
                 Um valor antigo separado NÃO pode ser apagado ou tornado invisível:
                 manter edição excepcional recolhida, somente quando há dado legado. */}
