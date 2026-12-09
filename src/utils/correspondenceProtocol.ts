@@ -7,9 +7,9 @@ import {validPaymentDay,paymentCalendarDay} from './paymentDataValidation';
 
 export const CORRESPONDENCE_PROTOCOL_TITLE='PROTOCOLO DE CORRESPONDÊNCIA - MALOTE';
 export type CorrespondencePerson={id:string;name:string;jobTitle?:string;department:string;active:boolean};
-export type CorrespondenceRow={sender:string;subject:string;destination:string;receivedOn:string;senderId?:string;destinationId?:string};
+export type CorrespondenceRow={sender:string;subject:string;destination:string;destinationCity?:string;/** Campo legado de rascunhos antigos; não utilizado na emissão. */receivedOn?:string;senderId?:string;destinationId?:string};
 export type CorrespondenceProtocol={sentOn:string;rows:CorrespondenceRow[];dispatchResponsible:string;receiptResponsible:string;dispatchResponsibleId?:string;receiptResponsibleId?:string;dispatchJobTitle?:string;dispatchDepartment?:string;receiptJobTitle?:string;receiptDepartment?:string};
-export const emptyCorrespondenceRow=():CorrespondenceRow=>({sender:'',subject:'',destination:'',receivedOn:''});
+export const emptyCorrespondenceRow=():CorrespondenceRow=>({sender:'',subject:'',destination:'',destinationCity:''});
 export const emptyCorrespondenceProtocol=(now=new Date()):CorrespondenceProtocol=>({sentOn:paymentCalendarDay(now),rows:[emptyCorrespondenceRow()],dispatchResponsible:'',receiptResponsible:''});
 const clean=(value:string='')=>value.trim().replace(/\s+/g,' ');
 export function correspondencePeople(users:readonly CorrespondencePerson[]){
@@ -43,7 +43,7 @@ export function validateCorrespondenceProtocol(value:CorrespondenceProtocol):str
   const fields=[row.sender,row.subject,row.destination];
   if(fields.some(field=>!clean(field)))errors.push('Linha '+(i+1)+': preencha remetente, assunto e destino.');
   if(fields.some(field=>clean(field).length>240))errors.push('Linha '+(i+1)+': use até 240 caracteres por campo.');
-  if(row.receivedOn&&(!validPaymentDay(row.receivedOn)||row.receivedOn<value.sentOn))errors.push('Linha '+(i+1)+': data de recebimento inválida ou anterior ao envio.');
+  if(clean(row.destinationCity).length>120)errors.push('Linha '+(i+1)+': use até 120 caracteres na cidade/UF do destino.');
  });
  if([value.dispatchResponsible,value.receiptResponsible].some(v=>clean(v).length>160))errors.push('Use até 160 caracteres nos nomes dos responsáveis.');
  if([value.dispatchJobTitle,value.dispatchDepartment,value.receiptJobTitle,value.receiptDepartment].some(v=>clean(v).length>120))errors.push('Use até 120 caracteres nos cargos e departamentos.');
@@ -69,7 +69,7 @@ export function createCorrespondenceProtocolPdf(value:CorrespondenceProtocol):js
    [{content:'ENVIADO EM:',styles:{halign:'center'}},{content:correspondenceSentLabel(value.sentOn),colSpan:4,styles:{halign:'center'}}],
    ['REMETENTE','ASSUNTO','DESTINO','DATA DE RECEBIMENTO','ASSINATURA'],
   ],
-  body:value.rows.map(row=>[clean(row.sender).toLocaleUpperCase('pt-BR'),clean(row.subject).toLocaleUpperCase('pt-BR'),clean(row.destination).toLocaleUpperCase('pt-BR'),row.receivedOn?row.receivedOn.split('-').reverse().join('/'):'____/____/______','']),
+  body:value.rows.map(row=>[clean(row.sender).toLocaleUpperCase('pt-BR'),clean(row.subject).toLocaleUpperCase('pt-BR'),[clean(row.destination),clean(row.destinationCity)].filter(Boolean).join('\n').toLocaleUpperCase('pt-BR'),'____/____/______','']),
   styles:{font:'helvetica',fontSize:9,cellPadding:2.5,minCellHeight:13,lineWidth:.22,lineColor:[15,23,42],textColor:[15,23,42],valign:'middle',overflow:'linebreak'},
   headStyles:{fillColor:[255,255,255],textColor:[15,23,42],fontStyle:'bold',fontSize:9,halign:'center',lineWidth:.22,lineColor:[15,23,42]},
   columnStyles:Object.fromEntries(widths.map((cellWidth,i)=>[i,{cellWidth,...(i>=3?{halign:'center' as const}:{})}])),
