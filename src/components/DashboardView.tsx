@@ -170,7 +170,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </section>
         
       </section></>;
-  const dashboardBlock1=()=> <>      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
+  const dashboardBlock1=()=> <>      <section data-dashboard-window="review-work-average" className={section==='overviewSupplement'?'ops-card fc-review-work':'ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm'} aria-label="Tempo médio de revisão">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-bold flex items-center gap-2"><Clock size={18}/> Tempo médio de revisão</h2><p className="text-xs">Tempo ativo registrado na guia Revisão · usuário atual, neste navegador.</p></div>
           <button type="button" aria-expanded={showReviewDetails} onClick={()=>setShowReviewDetails(v=>!v)} className="rounded border px-3 py-1 text-xs font-semibold">{showReviewDetails?'Ocultar detalhes':'Ver processos'}</button>
@@ -185,8 +185,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {showReviewDetails&&reviewWork.visits>0&&<div className="mt-3 overflow-auto max-h-80"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">Processo</th><th>Revisões registradas</th><th>Tempo acumulado</th><th>Média por revisão</th></tr></thead><tbody>{reviewWork.rows.map(row=>{const task=tasks.find(t=>t.id===row.processId);return <tr key={row.processId} className="border-t"><td className="p-2">{task&&<button type="button" className="text-left underline" onClick={()=>onOpenTask(task)}>{task.processNumber} — {task.clientName||task.taskName}</button>}</td><td className="text-center">{row.visits}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs)}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs/row.visits)}</td></tr>;})}</tbody></table></div>}
         <p className="mt-2 text-xs opacity-70">Inclui revisões em andamento com tempo medido e passagens anteriores; não contabiliza edição ADM nem SLA.</p>
       </section></>;
-  const dashboardBlock2=(onlyStalled=false)=> <>      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {(onlyStalled?(['stalled'] as const):(['heatmap','stalled','rework'] as const)).map((key)=>(
+  const dashboardBlock2=()=> <>      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {(['heatmap','stalled','rework'] as const).map((key)=>(
           <article key={key} data-dashboard-window={'operational-'+key} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
             <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="font-bold text-sm">{key==='heatmap'?'Mapa de calor':key==='stalled'?'Processos paralisados':'Índice de retrabalho'}</h2>
@@ -752,7 +752,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div></>;
-  const dashboardBlock12=()=> <>      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
+  const dashboardBlock12=()=> <>      <div data-dashboard-window="productivity" className={section==='overviewSupplement'?'ops-card fc-wide fc-productivity':'ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden'}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -815,7 +815,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <td className="py-3 px-4 text-center">
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-xs ${
-                        stat.vencidas > 0
+                        clockReady&&stat.vencidas > 0
                           ? 'bg-rose-100 text-rose-800 border border-rose-300 animate-pulse'
                           : 'text-slate-400'
                       }`}
