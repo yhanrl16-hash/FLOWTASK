@@ -9,10 +9,10 @@ assert.equal(paymentSourceTab('Distrato Unilateral'),'distrato');
 assert.equal(paymentSourceTab('Acordo Jurídico'),'acordo');
 assert.equal(revenueSourceSection('iptu:base'),'iptu_calculos');
 assert.equal(revenueSourceSection('iptu:cost'),'iptu_calculos');
-assert.equal(revenueSourceSection('cost:base'),'vistoria_cartorio');
-assert.equal(revenueSourceSection('cost:vistoria'),'iptu_calculos');
+assert.equal(revenueSourceSection('cost:base'),'custas');
+assert.equal(revenueSourceSection('cost:vistoria'),'custas');
 assert.equal(revenueSourceSection('inspection'),'vistoria_cartorio');
-assert.equal(revenueSourceSection('other:taxa'),'comentario');
+assert.equal(revenueSourceSection('other:taxa'),'receitas');
 assert.equal(revenueSourceSection('waste'),'iptu_calculos');
 assert.equal(revenueSourceSection('total'),'todos');
 
@@ -45,5 +45,5 @@ assert.ok(!admin.includes('AdministrativeCancellationOverview'),'Não criar segu
 assert.ok(admin.includes('onNavigateToSource={tab=>setActiveTab(tab)}'),'Modal abre aba de origem');
 const tab=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 assert.ok(tab.includes('onNavigateToSource={openFinancialSource}'),'Subabas de cálculo ligadas ao resumo');
-assert.ok(tab.includes("setActiveSubTab(section||'todos')"),'Navegar à subaba onde o valor foi lançado');
+assert.ok(tab.includes('setAdminPanelTarget(old=>({id:target,seq:(old?.seq||0)+1}))'),'Navegar à janela onde o valor foi lançado');
 console.log('Finanças: edição única de custas no Cancelamento ADM, totais clicáveis e origem por aba verificadas.');
