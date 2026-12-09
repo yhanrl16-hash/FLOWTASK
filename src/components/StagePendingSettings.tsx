@@ -30,6 +30,12 @@ export function StagePendingSettings({stages,tasks}:{stages:Stage[];tasks:Proces
  const mode=stage?stageReviewMode(exemplar,stages):'inactive';
  const documents=category==='Distrato Bilateral'?mergeBilateralDocuments([]):mergeAdminReviewDocuments(DEFAULT_CONFERENCE_DOCUMENTS,exemplar);
  const review=getReviewRequirements(exemplar,{documents,rules:activeReviewRules(DEFAULT_CONFERENCE_RULES),clientBlocks:DEFAULT_CONFERENCE_BLOCKS,hasClientBlockChecked:false,consultationResult:''});
+ const names=new Map(review.map(r=>[r.id,r.description]));
+ names.set('post-approval:payment-data:*','Dados de pagamento por obrigação');
+ names.set('post-approval:collection-status-52',STATUS52_LABEL);
+ names.set('post-approval:capys-responsible-comment',finalCommentDestinationLabel(exemplar));
+ names.set('approval-forwarding:date-time',APPROVAL_FORWARDING_PENDING_LABEL);
+ names.set('process-folder-path:missing','Caminho da pasta / diretório do processo');
  const rules:string[]=[];
  if(mode==='pre'||mode==='correction')rules.push(...review.map(r=>r.description),'Itens condicionais conforme obra, benfeitorias, custas e documentos do processo.','Caminho da pasta do processo, quando exigido.');
  if(mode==='approval')rules.push(APPROVAL_FORWARDING_PENDING_LABEL);
@@ -46,7 +52,7 @@ export function StagePendingSettings({stages,tasks}:{stages:Stage[];tasks:Proces
   <h3 className="text-sm font-bold">Regras de referência da etapa</h3>
   {rules.length?<ul className="space-y-1 text-xs">{[...new Set(rules)].map(rule=><li key={rule} className="rounded border p-2">{rule}</li>)}</ul>:<p className="text-xs">Sem checklist padrão específico identificado para esta etapa. Consulte as pendências efetivamente ativas abaixo.</p>}
   <h3 className="text-sm font-bold">Pendências ativas nos processos desta etapa ({current.length} processos)</h3>
-  {counts.size?<ul className="space-y-1 text-xs">{[...counts].sort((a,b)=>b[1]-a[1]).map(([id,count])=><li key={id} className="flex justify-between gap-2 rounded border p-2"><span className="break-all">{id}</span><strong>{count}</strong></li>)}</ul>:<p className="text-xs">Nenhuma pendência ativa identificada.</p>}
+  {counts.size?<ul className="space-y-1 text-xs">{[...counts].sort((a,b)=>b[1]-a[1]).map(([id,count])=><li key={id} className="flex justify-between gap-2 rounded border p-2"><span className="min-w-0 break-words">{names.get(id)||id}</span><strong>{count}</strong></li>)}</ul>:<p className="text-xs">Nenhuma pendência ativa identificada.</p>}
   {unavailable>0&&<p role="alert" className="text-xs">{unavailable} processo(s) não puderam ser consultados. Contagem parcial.</p>}
  </section>;
 }
