@@ -1,6 +1,7 @@
 import {jsPDF} from 'jspdf';
 import {reportAutoTable as autoTable,attachReportModel} from './reportModelTable';
 import {institutionalTableStyles} from './institutionalReport';
+import {addReportLogoToPdf} from './reportBranding';
 import {readReportModel} from './reportModelPreferences';
 import {validPaymentDay,paymentCalendarDay} from './paymentDataValidation';
 
@@ -62,7 +63,7 @@ export function createCorrespondenceProtocolPdf(value:CorrespondenceProtocol):js
  const widths=[28,117,52,34,26];
  autoTable(doc,{
   ...institutionalTableStyles(),
-  startY:27,margin:{left:m,right:m,top:27,bottom:60},
+  startY:45,margin:{left:m,right:m,top:45,bottom:60},
   theme:'grid',
   head:[
    [{content:'ENVIADO EM:',styles:{halign:'center'}},{content:correspondenceSentLabel(value.sentOn),colSpan:4,styles:{halign:'center'}}],
@@ -77,20 +78,24 @@ export function createCorrespondenceProtocolPdf(value:CorrespondenceProtocol):js
  const pages=doc.getNumberOfPages();
  for(let page=1;page<=pages;page++){
   doc.setPage(page);
+  if(!addReportLogoToPdf(doc,w/2-23,5,46,23)){
+   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(15,23,42);
+   doc.text(model.organization,w/2,19,{align:'center'});
+  }
   doc.setFont('helvetica','bold');doc.setFontSize(model.titleSize);doc.setTextColor(15,23,42);
-  doc.text(doc.splitTextToSize(model.title,w-2*m),w/2,12,{align:'center'});
+  doc.text(doc.splitTextToSize(model.title,w-2*m),w/2,35,{align:'center'});
  }
  doc.setPage(pages);
  const block=92,y=h-50;
- const signers=[{x:35,title:'RESPONSÁVEL PELO ENVIO',name:value.dispatchResponsible,jobTitle:value.dispatchJobTitle,department:value.dispatchDepartment},{x:w-35-block,title:'RESPONSÁVEL PELO RECEBIMENTO',name:value.receiptResponsible,jobTitle:value.receiptJobTitle,department:value.receiptDepartment}];
+ const signers=[{x:35,title:'RESPONSÁVEL PELO ENVIO',name:value.dispatchResponsible,jobTitle:value.dispatchJobTitle},{x:w-35-block,title:'RESPONSÁVEL PELO RECEBIMENTO',name:value.receiptResponsible,jobTitle:value.receiptJobTitle}];
  for(const person of signers){
   const center=person.x+block/2;
   doc.setDrawColor(15,23,42);doc.setLineWidth(.25);doc.line(person.x,y,person.x+block,y);
   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(0,0,0);
   doc.text(person.title,center,y+7,{align:'center'});
   let top=y+14;
-  // Nome e cargo/departamento apenas: as datas constam exclusivamente da tabela.
-  for(const [index,line] of [clean(person.name),[clean(person.jobTitle),clean(person.department)].filter(Boolean).join(' — ')].entries()){
+  // Somente nome e cargo na assinatura; departamento permanece no cadastro para pesquisa.
+  for(const [index,line] of [clean(person.name),clean(person.jobTitle)].entries()){
    if(!line)continue;
    doc.setFont('helvetica',index===0?'bold':'normal');doc.setFontSize(10);
    const lines=doc.splitTextToSize(line,block-4) as string[];
