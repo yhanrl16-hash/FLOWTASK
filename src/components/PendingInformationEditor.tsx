@@ -44,7 +44,7 @@ export function PendingInformationEditor({task,pending,onSave}:{task:ProcessTask
   if(busy)return;
   if(current!==baseline){setMessage('A informação mudou durante a edição. Atualize o campo antes de salvar.');return;}
   setBusy(true);setMessage('');
-  try{const ok=await onSave(value.trim(),baseline);if(ok){setBaseline(value.trim());setMessage('Informação salva. A conclusão depende da conferência exigida.');}else setMessage('Salvamento não confirmado. Confira antes de continuar.');}
+  try{const ok=await onSave(value.trim(),baseline);if(ok){setBaseline(value.trim());setMessage('Informação registrada no processo. Acompanhe a sincronização; a conclusão depende da conferência exigida.');}else setMessage('Salvamento não confirmado. Confira antes de continuar.');}
   catch(e){setMessage(e instanceof Error?e.message:'Falha ao salvar.');}finally{setBusy(false);}
  };
  return <section className="mt-2 space-y-2 rounded border p-3 text-xs" aria-label="Preencher informação da pendência">
