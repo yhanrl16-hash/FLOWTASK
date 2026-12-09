@@ -3,21 +3,13 @@ import {getReviewRequirements} from './reviewPendings';
 
 /** Indicador da aba ADM: reflete dados administrativos já persistidos.
  * Não confundir dados administrativos com o checklist da Revisão. */
-export function isAdministrativeCancellationComplete(
-  task: Pick<ProcessTask,'category'|'adminCancellationData'>,
-):boolean {
-  const data=task.adminCancellationData;
-  if(!data)return false;
-  if(task.category==='Distrato Bilateral'){
-    // O bilateral não exige a fotografia de vistoria. Exigir algum registro
-    // administrativo efetivo para evitar concluir uma ficha ainda vazia.
-    return Boolean(data.calculationDate||data.formalizationDate||
-      data.cartorioSentDate||data.cartorioReturnDate||data.administrativeNotes?.trim());
-  }
-  // A etapa de vistoria exige data confirmada e fotografia dentro da validade
-  // registrada; custos de R$ 0,00 e cartório não acionado são casos válidos.
-  return Boolean(data.inspectionPhotoDate&&data.inspectionStatus==='valida'&&
-    data.hasInspectionPhoto!==false);
+export function administrativePendingPanel(task:Pick<ProcessTask,'category'|'adminCancellationData'>):'dados'|'vistoria'|null{
+ const data=task.adminCancellationData;
+ if(task.category==='Distrato Bilateral')return data&&(data.calculationDate||data.formalizationDate||data.cartorioSentDate||data.cartorioReturnDate||data.administrativeNotes?.trim())?null:'dados';
+ return data?.inspectionPhotoDate&&data.inspectionStatus==='valida'&&data.hasInspectionPhoto!==false?null:'vistoria';
+}
+export function isAdministrativeCancellationComplete(task:Pick<ProcessTask,'category'|'adminCancellationData'>):boolean{
+ return administrativePendingPanel(task)===null;
 }
 
 /** Indicador da aba Revisão: apenas conferência efetivamente salva e encerrada.
