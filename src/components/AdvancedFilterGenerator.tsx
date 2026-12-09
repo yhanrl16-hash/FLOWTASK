@@ -14,7 +14,7 @@ export function AdvancedFilterGenerator({userId}:{userId:string}){
  return <section aria-label="Gerador de parâmetros para filtro avançado" className="space-y-3 rounded-xl border border-indigo-200 p-4">
   <h2 className="font-bold text-indigo-900">Parâmetros de consulta — filtro avançado</h2>
   <label className="block text-sm">Padrão<SearchableSelect aria-label="Padrão do filtro avançado" value={selected?.id||''} onChange={e=>{setPatternId(e.target.value);setMessage('');}} className="mt-1 w-full rounded border p-2">{patterns.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</SearchableSelect></label>
-  <label className="block text-sm">Valores para consultar<textarea aria-label="Valores do filtro avançado" value={input} onChange={e=>{setInput(e.target.value);setMessage('');}} placeholder={'4935\n4936'} rows={5} className="mt-1 w-full rounded border p-2 font-mono text-sm"/></label>
+  <label className="block text-sm">Valores para consultar<textarea aria-label="Valores do filtro avançado" value={input} onChange={e=>{setInput(e.target.value);setMessage('');}} placeholder={'16777, 16780 A 16784'} rows={5} className="mt-1 w-full rounded border p-2 font-mono text-sm"/></label>
   <p className="text-xs text-slate-600">Use os valores do sistema consultado. O identificador PROC não é convertido automaticamente. Valores repetidos são incluídos uma vez. Configure campos e modelos em Configurações → Cálculos e textos.</p>
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
   <pre className="whitespace-pre-wrap break-words rounded bg-slate-950 p-3 text-xs text-emerald-200">{text||'Informe os valores para gerar o filtro.'}</pre>

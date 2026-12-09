@@ -44,3 +44,7 @@ assert.equal((html.match(/>Copiar texto<\/button>/g)||[]).length,3,'Os três tex
 assert.match(html,/>Copiar nome do arquivo<\/button>/);
 assert.match(html,/<button[^>]*disabled=""[^>]*>Salvar todos os 4 textos no processo<\/button>/,'Sem processo selecionado, o salvamento conjunto fica desabilitado');
 console.log('Comentários finais: cenário parcial, período de anos, ausência por campo, zero explícito, inválidos, modelos, documentos e valores desconhecidos omitidos, histórico e tokens contábeis preservados OK.');
+
+assert.equal(finalCommentText('MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: NAO INFORMADO — PREENCHER NO SISTEMA.'),'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: NAO INFORMADO — PREENCHER NO SISTEMA.');
+assert.equal(finalCommentText('[DATA DA VISTORIA] — PREENCHER NO SISTEMA.'),'DATA DA VISTORIA: NAO INFORMADO — PREENCHER NO SISTEMA.');
+assert.equal(finalCommentText('PREENCHER NO SISTEMA.'),'');

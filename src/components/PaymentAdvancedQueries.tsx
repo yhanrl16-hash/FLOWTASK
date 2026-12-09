@@ -9,9 +9,13 @@ const queries:{field:UauPaymentFilterField;title:string}[]=[
  * independentemente do status local. Não altera registros nem consulta o UAU. */
 export function PaymentAdvancedQueries({references}:{references:readonly string[]}){
  const [feedback,setFeedback]=useState<{field:UauPaymentFilterField;message:string;expression:string}|null>(null);
- const input=references.filter(ref=>ref?.trim()).join('; ');
+ const [manualInput,setManualInput]=useState<string|null>(null);
+ const input=manualInput??references.filter(ref=>ref?.trim()).join('; ');
  return <section aria-label="Consulta avançada de pagamentos UAU" className="rounded-lg border border-slate-500/60 p-3 space-y-2">
   <h4 className="font-bold text-sm">CONSULTA AVANÇADA — UAU</h4>
+  <label className="block text-xs">Números para consulta<input aria-label="Números para consulta avançada de pagamentos" className="mt-1 block w-full rounded border p-2" value={input} onChange={e=>setManualInput(e.target.value)} placeholder="16777, 16780 A 16784"/></label>
+  {manualInput!==null&&<button type="button" className="text-xs underline" onClick={()=>setManualInput(null)}>Usar números dos registros exibidos</button>}
+  <p className="text-xs">{buildUauPaymentFilter(input).numbers.join(', ')}</p>
   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
    {queries.map(({field,title})=>{
     const generated=buildUauPaymentFilter(input,field);
@@ -25,6 +29,6 @@ export function PaymentAdvancedQueries({references}:{references:readonly string[
    })}
   </div>
   {buildUauPaymentFilter(input).invalid.length>0&&<p role="alert" className="text-xs text-amber-400">Confira os números inválidos: {buildUauPaymentFilter(input).invalid.join(', ')}. Corrija as referências para gerar as consultas.</p>}
-  <p className="text-xs">Os dois filtros usam os mesmos números de pagamento cadastrados no escopo exibido, sem duplicidades e unidos por OR. Cole no módulo correspondente do UAU para conferir a situação; nenhuma baixa é realizada por esta ação.</p>
+  <p className="text-xs">Os dois filtros usam os mesmos números informados ou dos registros exibidos, sem duplicidades e unidos por OR. Cole no módulo correspondente do UAU para conferir a situação; nenhuma baixa é realizada por esta ação.</p>
  </section>;
 }

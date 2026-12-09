@@ -38,3 +38,8 @@ assert.equal(buildUauPaymentFilter('0','NumProc_Pag').expression,'');
 assert.equal(buildUauPaymentFilter('','NumProc_Pag').expression,'');
 assert.ok(readFileSync('src/components/ProcessPaymentEntries.tsx','utf8').includes('<PaymentAdvancedQueries references='));
 assert.ok(readFileSync('src/components/PaymentCenter.tsx','utf8').includes('<PaymentAdvancedQueries references='));
+
+assert.deepEqual(buildUauPaymentFilter('16777, 16780 A 16784').numbers,['16777','16780','16781','16782','16783','16784']);
+assert.deepEqual(distinctPaymentReferences('16780 a 16784'),['16780','16781','16782','16783','16784']);
+assert.equal(buildUauPaymentFilter('9 A 2').expression,'');
+assert.equal(buildUauPaymentFilter('1 A 1001').expression,'');

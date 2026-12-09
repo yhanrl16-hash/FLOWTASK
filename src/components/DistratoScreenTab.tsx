@@ -57,7 +57,7 @@ function DistratoMoneyField({label,value,onChange,disabled,max,className}:{label
 
 interface DistratoScreenTabProps {
   task: ProcessTask;
-  onUpdateDistrato?: (data: DistratoScreenData) => void;
+  onUpdateDistrato?: (data: DistratoScreenData) => void|boolean|Promise<boolean|void>;
   canEdit?: boolean;
 }
 
@@ -116,6 +116,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const setOutstandingSaleCosts=(value:number)=>setCostsDraft({outstandingSaleCostsAmount:value,outstandingSaleCostsSource:'manual'});
   const [notes, setNotes] = useState<string>(initial.distratoNotes || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [savingDistrato,setSavingDistrato]=useState(false);
+  const [saveError,setSaveError]=useState('');
   const [retentionCalculatorOpen,setRetentionCalculatorOpen]=useState(false);
   const [targetRefund,setTargetRefund]=useState('0');
 
@@ -158,8 +160,9 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const target=targetRefund.trim()?parseBRL(targetRefund):null;
   const suggestion=retentionCalculatorOpen&&target!==null?calculateRetentionForTarget(calculationData,target):null;
 
-  const handleSave = () => {
-    if (!onUpdateDistrato) return;
+  const handleSave = async () => {
+    if (!onUpdateDistrato||savingDistrato) return;
+    setSaveError('');setSavedSuccess(false);
     const issue=validateBilateralRetention(bilateralFields)||(fixedMode?validateFixedRetention(retentionBase,fixedRetention):validateMixedRetention(retentionBase,retentionPct,retentionEntries,subtotalBasis));if(issue){window.alert(issue);return;}
     const updated: DistratoScreenData = {
       retentionCalculationMode:judicial?'subtotal':retentionBasisMode,
@@ -184,9 +187,14 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       totalToReceive: totals.totalToReceive,
       distratoNotes: notes,
     };
-    onUpdateDistrato(updated);
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+    setSavingDistrato(true);
+    try{
+      const confirmed=await onUpdateDistrato(updated);
+      if(confirmed===false)throw Error('Salvamento não confirmado na base compartilhada.');
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    }catch(error){setSaveError(error instanceof Error?error.message:'Não foi possível salvar o distrato e o comentário oficial.');}
+    finally{setSavingDistrato(false);}
   };
 
   /** Clique no montante: ir ao formulário de onde ele é calculado, sem sublinhado. */
@@ -235,14 +243,16 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {canEdit && onUpdateDistrato && (
             <button
               onClick={handleSave}
+              disabled={savingDistrato}
               className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow transition"
             >
               <Save className="w-4 h-4" />
-              Salvar Alterações
+              {savingDistrato?'Salvando...':'Salvar Alterações'}
             </button>
           )}
         </div>
 
+        {saveError&&<p role="alert" className="mt-3 text-xs text-red-400">{saveError}</p>}
         {savedSuccess && (
           <div className="mt-3 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-md text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
