@@ -1,3 +1,5 @@
+import {ImportedCommentAmounts} from './ImportedCommentAmounts';
+import {TemporaryCommentShelf,useTemporaryCommentShelf} from './TemporaryCommentShelf';
 import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import {CheckCircle2,AlertCircle,Maximize2,Settings2,Wallet,MapPin,FileText,SlidersHorizontal,X} from 'lucide-react';
 import {PaymentReferenceFilter} from './PaymentReferenceFilter';
@@ -28,6 +30,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * shared, editable variables. Does not persist or execute actual payments.
  */
 export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts,baseReady,onOpenTask}:{baseReady?:boolean;onOpenTask?:(task:ProcessTask)=>void;onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
+ const temporary=useTemporaryCommentShelf(userId,'municipal:'+JSON.stringify(task?.id||'manual'));
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
@@ -139,6 +142,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
   savingPaymentRef.current=true;setSavingPayment(true);
   try{
    const success=await onSaveMunicipalPaymentTexts(task.id,entries,values);
+   if(success)temporary.save(entries,'registro');
    setFeedback('');
    setSaveFeedback(success
     ?{type:'success',message:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Dados de pagamento registrados ou conferidos no Controle de Pagamentos. Salvamento confirmado no Firestore; comentários anteriores preservados.`}
@@ -199,6 +203,10 @@ field.key==='fornecedor'
             userId={userId} scope={`municipal-fee:${task?.id||'manual'}`} fieldKey="valor" placeholder={field.placeholder}
             className="w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
           </div>
+          {task&&<ImportedCommentAmounts key={task.id} task={task} onUse={row=>{
+           setValues(prev=>({...prev,valor:(row.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),descricaoTaxa:row.purpose,numeroProcessoPagamento:row.reference,dataPagamento:row.date}));
+           setFeedback('Valor, natureza, referência e data importados para conferência.');setSaveFeedback(null);
+          }}/>}
          </div>
       : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
@@ -317,6 +325,7 @@ field.key==='fornecedor'
   </dialog>
   <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. Salvar todos os textos também registra os dados no Controle de Pagamentos, sem registrar quitação.</p>
   {feedback&&<p role="status" className="rounded-lg border p-2 text-xs">{feedback}</p>}
+  <TemporaryCommentShelf shelf={temporary} entries={savedEntries}/>
   <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
  </div>;
 }
