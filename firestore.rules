@@ -421,7 +421,6 @@ service cloud.firestore {
   // Diretório financeiro consultivo; alterações não concedem autorização de pagamento.
   function validPaymentResponsibilityPerson(id) {
    return id=='' ||
-    (id.matches('^participant:[^/:]+$') && get(/databases/$(database)/documents/flowtaskParticipants/$(id.split(':')[1])).data.active==true) ||
     (id.matches('^[^/:]+$') && get(/databases/$(database)/documents/flowtaskAccounts/$(id)).data.active==true);
   }
   match /flowtaskPaymentResponsibilities/{companyId} {
