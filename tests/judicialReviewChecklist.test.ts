@@ -30,9 +30,9 @@ for(const category of ['Distrato Unilateral','Distrato Bilateral'] as const){
  assert.ok(adminRequirements.some(r=>r.id==='review-pending:consultation:client-blocks'&&!r.done));
 }
 
-assert.equal(officialCommentDestination('Acordo Jurídico'),'CRM');
+assert.equal(officialCommentDestination('Acordo Jurídico'),'venda — categoria Cancelamento');
 assert.equal(officialCommentDestination('Distrato Unilateral'),'CAPYS');
 assert.equal(officialCommentDestination('Distrato Bilateral'),'CAPYS');
-assert.ok(visible[6].name.includes('CRM'));
+assert.ok(visible[6].name.includes('categoria Cancelamento'));
 assert.ok(judicialVisibleDocuments([{id:'doc-13',name:'Comentário do CAPYS',checked:true}]).at(-1)?.checked);
-assert.ok(getReviewRequirements(judicialTask,blockConference).find(r=>r.id==='review-pending:doc:doc-13')?.description.includes('CRM'));
+assert.ok(getReviewRequirements(judicialTask,blockConference).find(r=>r.id==='review-pending:doc:doc-13')?.description.includes('categoria Cancelamento'));

@@ -1,8 +1,7 @@
 import type {CommentItem,ProcessTask,User} from '../types';
 import {canDeleteProcessComment,deleteProcessComment} from './deleteProcessComment';
 
-// Preserve punctuation, accents, signs, case and line boundaries for automatic actions.
-// Similarity is advisory only: a single changed digit or negation may change meaning.
+// Preserve meaning: similarity alone never authorizes deletion. Cosmetic differences only.
 export const duplicateKey=(s:string)=>s.normalize('NFC').replace(/\r\n?/g,'\n').split('\n').map(line=>line.replace(/[ \t]+/g,' ').trim()).join('\n').trim();
 const similarityKey=(s:string)=>duplicateKey(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ');
 export function commentSimilarity(a:string,b:string){
@@ -35,14 +34,27 @@ const standalone=(c:CommentItem)=>!!c.authorId&&/^comm-/.test(c.id)&&!c.editedAt
 export function duplicateCommentCandidates(task:ProcessTask,comment:CommentItem){
  return task.comments.filter(c=>c.id!==comment.id).map(c=>({comment:c,score:commentSimilarity(c.content,comment.content),exact:duplicateKey(c.content)===duplicateKey(comment.content)})).filter(r=>r.exact||r.score>=.9).sort((a,b)=>Number(b.exact)-Number(a.exact)||b.score-a.score);
 }
+/** Aceita somente diferenças de caixa, espaços, quebras de linha e ponto final.
+ * Não altera acentos, números, sinais, palavras, negações ou pontuação interna. */
+export const cosmeticDuplicateKey=(text:string)=>duplicateKey(text).toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').replace(/(?<=[\p{L}])\.$/u,'').trim();
 export function safeDuplicateComment(task:ProcessTask,a:CommentItem,b:CommentItem){
  const at=Date.parse(a.createdAt),bt=Date.parse(b.createdAt);
- return standalone(a)&&standalone(b)&&a.authorId===b.authorId&&a.authorRole===b.authorRole&&duplicateKey(a.content)!==''&&duplicateKey(a.content)===duplicateKey(b.content)&&Number.isFinite(at)&&Number.isFinite(bt)&&Math.abs(at-bt)<=120000&&!(task.pendings||[]).some(p=>p.description==='[Gerado por comentário] '+a.content.trim()||p.description==='[Gerado por comentário] '+b.content.trim());
+ return standalone(a)&&standalone(b)&&a.authorId===b.authorId&&a.authorRole===b.authorRole&&duplicateKey(a.content)!==''&&(duplicateKey(a.content)===duplicateKey(b.content)||(cosmeticDuplicateKey(a.content)===cosmeticDuplicateKey(b.content)&&commentSimilarity(a.content,b.content)>=.95))&&Number.isFinite(at)&&Number.isFinite(bt)&&Math.abs(at-bt)<=120000&&!(task.pendings||[]).some(p=>p.description.startsWith('[Gerado por comentário] ')&&cosmeticDuplicateKey(p.description.slice('[Gerado por comentário] '.length))===cosmeticDuplicateKey(a.content))&&!(task.history||[]).some(h=>{const time=Date.parse(h.timestamp);return time>=Math.min(at,bt)&&time<=Math.max(at,bt);});
 }
 export function auditDuplicateComment(task:ProcessTask,id:string,actor:User){
  const target=task.comments.find(c=>c.id===id);if(!target)return {task,removed:0};
  const candidates=task.comments.filter(c=>c.id===id||safeDuplicateComment(task,target,c)).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
  const retained=candidates[0];let next=task,removed=0;
- for(const c of candidates.slice(1)){if(!safeDuplicateComment(task,retained,c)||!canDeleteProcessComment(c,actor))continue;next=deleteProcessComment(next,c.id,actor);const [audit,...rest]=next.auditLogs;next={...next,auditLogs:[{...audit,action:'Auditoria de comentário duplicado',details:'Repetição exata de '+retained.id+'; removido '+c.id+'. Original preservado.'},...rest]};removed++;}
+ for(const c of candidates.slice(1)){if(!safeDuplicateComment(task,retained,c)||!canDeleteProcessComment(c,actor))continue;next=deleteProcessComment(next,c.id,actor);const [audit,...rest]=next.auditLogs;next={...next,auditLogs:[{...audit,action:'Auditoria de comentário duplicado',details:(duplicateKey(retained.content)===duplicateKey(c.content)?'Repetição exata':'Repetição com diferenças de formatação')+' de '+retained.id+'; removido '+c.id+'. Original preservado.'},...rest]};removed++;}
+ return {task:next,removed};
+}
+
+/** Process-wide audit, always keeping the earliest eligible original. */
+export function auditProcessDuplicateComments(task:ProcessTask,actor:User){
+ let next=task,removed=0;
+ for(const comment of [...task.comments].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))){
+  if(!next.comments.some(c=>c.id===comment.id))continue;
+  const result=auditDuplicateComment(next,comment.id,actor);next=result.task;removed+=result.removed;
+ }
  return {task:next,removed};
 }

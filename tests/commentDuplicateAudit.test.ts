@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {auditCommentText,commentSimilarity,safeDuplicateComment,auditDuplicateComment} from '../src/utils/commentDuplicateAudit';
+import {auditCommentText,commentSimilarity,safeDuplicateComment,auditDuplicateComment,auditProcessDuplicateComments} from '../src/utils/commentDuplicateAudit';
 import type {CommentItem,ProcessTask,User} from '../src/types';
 const repeated='PROCESSO ENCAMINHADO PARA CONFERÊNCIA';
 assert.equal(auditCommentText(repeated+'\n'+repeated).text,repeated);
@@ -20,3 +20,18 @@ assert.ok(!safeDuplicateComment({...task,pendings:[{description:'[Gerado por com
 const result=auditDuplicateComment(task,second.id,actor);
 assert.equal(result.removed,1);assert.deepEqual(result.task.comments.map(c=>c.id),[first.id]);assert.ok(result.task.deletedCommentIds?.includes(second.id));
 assert.equal(result.task.auditLogs[0].action,'Auditoria de comentário duplicado');
+
+const cosmetic={...second,content:'Processo encaminhado para conferência.'};
+assert.ok(safeDuplicateComment(task,first,cosmetic));
+assert.ok(!safeDuplicateComment(task,first,{...cosmetic,content:'Processo não encaminhado para conferência.'}));
+const money={...first,content:'PAGAMENTO PROGRAMADO R$ 150,00 — PROC. 123'};
+assert.ok(!safeDuplicateComment(task,money,{...second,content:'PAGAMENTO PROGRAMADO R$ 151,00 — PROC. 123'}));
+assert.ok(!safeDuplicateComment(task,money,{...second,content:'PAGAMENTO PROGRAMADO R$ 150,00 — PROC. 124'}));
+assert.ok(!safeDuplicateComment({...task,history:[{timestamp:'2026-12-08T10:00:30Z'}] as ProcessTask['history']},first,cosmetic));
+const third={...first,id:'comm-3',content:'Outra informação operacional registrada',createdAt:'2026-12-08T10:02:00Z'};
+const fourth={...third,id:'comm-4',content:'Outra informação operacional registrada.',createdAt:'2026-12-08T10:03:00Z'};
+const cleaned=auditProcessDuplicateComments({...task,comments:[fourth,third,cosmetic,first]},actor);
+assert.equal(cleaned.removed,2);
+assert.deepEqual(cleaned.task.comments.map(c=>c.id),[third.id,first.id]);
+assert.equal(auditProcessDuplicateComments(cleaned.task,actor).removed,0);
+assert.equal(auditProcessDuplicateComments({...task,comments:[cosmetic,first]},{...actor,id:'other'}).removed,0);
