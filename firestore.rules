@@ -419,8 +419,312 @@ service cloud.firestore {
    allow delete: if false;
   }
   // Diretório financeiro consultivo; alterações não concedem autorização de pagamento.
+  function validPaymentResponsibilityParticipant(id) {
+   let p = get(/databases/$(database)/documents/flowtaskParticipants/$(id.split(':')[1])).data;
+   return p.active==true && !('deletedAt' in p);
+  }
   function validPaymentResponsibilityPerson(id) {
    return id=='' ||
+    (id.matches('^participant:[^/:]+
+    (id.matches('^[^/:]+$') && get(/databases/$(database)/documents/flowtaskAccounts/$(id)).data.active==true);
+  }
+  match /flowtaskPaymentResponsibilities/{companyId} {
+   allow read: if active();
+   allow create,update: if admin()
+    && companyId in ['a3','a4','a5','laguna','itagyba','spe-g6','cond-araguaina-i','cond-araguaina-ii','cond-araguaina-iii','cond-araguaina-iv','iparatyh','stancorp','l6','b1','rcji','icone','p2','ffr','pg2','mg2','ae','l3','u2','p4','g4','chaim','em','alexandria','vir','coordenacao']
+    && request.resource.data.keys().hasOnly(['responsibleId','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasAll(['responsibleId','updatedBy','updatedAt'])
+    && request.resource.data.responsibleId is string
+    && request.resource.data.responsibleId.size()<=128
+    && validPaymentResponsibilityPerson(request.resource.data.responsibleId)
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt==request.time;
+   allow delete: if false;
+  }
+  match /flowtaskSettings/dashboardLayout {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['windows','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['windows','updatedAt','updatedBy'])
+    && request.resource.data.windows is map
+    && request.resource.data.windows.size()<=100
+    && request.resource.data.updatedAt is string
+    && request.resource.data.updatedBy==request.auth.uid;
+   allow delete: if false;
+  }
+  // Acesso excepcional: registro imutável, um por sábado civil em Tocantins (UTC-3).
+  // A data e o instante devem corresponder ao relógio do servidor, nunca ao cliente.
+  function saturdayCivilTime(){ return request.time - duration.value(3,'h'); }
+  match /flowtaskSlaSaturdayAccesses/{day} {
+   allow read: if active();
+   allow create: if active()
+    && saturdayCivilTime().dayOfWeek()==6
+    && day==string(saturdayCivilTime().year())+'-'+string(saturdayCivilTime().month())+'-'+string(saturdayCivilTime().day())
+    && request.resource.data.keys().hasOnly(['firstAccessAt','registeredBy'])
+    && request.resource.data.keys().hasAll(['firstAccessAt','registeredBy'])
+    && request.resource.data.firstAccessAt==request.time
+    && request.resource.data.registeredBy==request.auth.uid;
+   allow update,delete: if false;
+  }
+  // Expediente compartilhado que define o relógio de horas úteis do SLA.
+  match /flowtaskSettings/slaWorkSchedule {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['schedule','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['schedule','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt is string
+    && request.resource.data.schedule is map
+    && request.resource.data.schedule.keys().hasOnly(['workingDays','intervals'])
+    && request.resource.data.schedule.workingDays is list
+    && request.resource.data.schedule.workingDays.size()>=1
+    && request.resource.data.schedule.workingDays.size()<=7
+    && request.resource.data.schedule.intervals is list
+    && request.resource.data.schedule.intervals.size()>=1
+    && request.resource.data.schedule.intervals.size()<=4;
+   allow delete: if false;
+  }
+  function validProcessFunctionAssignees(m) {
+   return m is map
+    && m.keys().hasOnly(['montagem','conferencia','correcao','aprovacao','assinatura','pagamento','entrega','arquivo'])
+    && (!('conferencia' in m) || (m.conferencia is string && m.conferencia.size()<=128))
+    && (!('correcao' in m) || (m.correcao is string && m.correcao.size()<=128))
+    && (!('aprovacao' in m) || (m.aprovacao is string && m.aprovacao.size()<=128))
+    && (!('assinatura' in m) || (m.assinatura is string && m.assinatura.size()<=128))
+    && (!('pagamento' in m) || (m.pagamento is string && m.pagamento.size()<=128))
+    && (!('montagem' in m) || (m.montagem is string && m.montagem.size()<=128))
+    && (!('entrega' in m) || (m.entrega is string && m.entrega.size()<=128))
+    && (!('arquivo' in m) || (m.arquivo is string && m.arquivo.size()<=128));
+  }
+  function validProcessCategoryFunctionAssignees(m) {
+   return m is map
+    && m.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && (!('Distrato Unilateral' in m) || validProcessFunctionAssignees(m['Distrato Unilateral']))
+    && (!('Distrato Bilateral' in m) || validProcessFunctionAssignees(m['Distrato Bilateral']))
+    && (!('Acordo Jurídico' in m) || validProcessFunctionAssignees(m['Acordo Jurídico']));
+  }
+  function validStageAssigneeCategories(m){
+   return m is map && m.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && (!('Distrato Unilateral' in m) || (m['Distrato Unilateral'] is map && m['Distrato Unilateral'].size()<=200))
+    && (!('Distrato Bilateral' in m) || (m['Distrato Bilateral'] is map && m['Distrato Bilateral'].size()<=200))
+    && (!('Acordo Jurídico' in m) || (m['Acordo Jurídico'] is map && m['Acordo Jurídico'].size()<=200));
+  }
+  // Regras de responsáveis por tipo de processo. Somente administradores editam.
+  match /flowtaskSettings/processAssignees {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['assignments','functionAssignments','stageAssignments','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['assignments','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt is string
+    && request.resource.data.assignments is map
+    && request.resource.data.assignments.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && request.resource.data.assignments.keys().hasAll(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && request.resource.data.assignments['Distrato Unilateral'] is string
+    && request.resource.data.assignments['Distrato Bilateral'] is string
+    && request.resource.data.assignments['Acordo Jurídico'] is string
+    && request.resource.data.assignments['Distrato Unilateral'].size()<=128
+    && request.resource.data.assignments['Distrato Bilateral'].size()<=128
+    && request.resource.data.assignments['Acordo Jurídico'].size()<=128
+    && (!('functionAssignments' in request.resource.data) ||
+        validProcessCategoryFunctionAssignees(request.resource.data.functionAssignments))
+    && (!('stageAssignments' in request.resource.data) || validStageAssigneeCategories(request.resource.data.stageAssignments));
+   allow delete: if false;
+  }
+  match /flowtaskSettings/spreadsheets {
+   allow read: if active();
+   allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
+  // Configurações Zoho compartilhadas: leitura autenticada, escrita apenas por administrador.
+  // Nenhum token OAuth ou segredo pode ser armazenado aqui.
+  match /flowtaskZohoConfigs/{categoryId} {
+   allow read: if active() && categoryId in ['unilateral','bilateral','acordo'];
+   allow create,update: if admin()
+    && categoryId in ['unilateral','bilateral','acordo']
+    && request.resource.data.keys().hasOnly(['category','target','setting','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasAll(['category','target','setting','updatedBy','updatedAt'])
+    && request.resource.data.category == (categoryId=='unilateral'?'Distrato Unilateral':categoryId=='bilateral'?'Distrato Bilateral':'Acordo Jurídico')
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt is string
+    && request.resource.data.setting is map
+    && request.resource.data.setting.keys().hasOnly(['category','enabled','columns','financialColumns'])
+    && request.resource.data.setting.category==request.resource.data.category
+    && request.resource.data.setting.enabled is bool
+    && request.resource.data.setting.columns is map
+    && request.resource.data.setting.columns.keys().size()<=100
+    && (!('financialColumns' in request.resource.data.setting) || (request.resource.data.setting.financialColumns is map && request.resource.data.setting.financialColumns.keys().size()<=60))
+    && (request.resource.data.target == null || (request.resource.data.target is map
+      && request.resource.data.target.keys().hasOnly(['category','link','worksheet','headerRow','statusColumn'])
+      && request.resource.data.target.category==request.resource.data.category
+      && request.resource.data.target.link is string && request.resource.data.target.link.size()<=500
+      && request.resource.data.target.worksheet is string && request.resource.data.target.worksheet.size()<=150
+      && request.resource.data.target.headerRow is int && request.resource.data.target.headerRow>=1 && request.resource.data.target.headerRow<=1000
+      && request.resource.data.target.statusColumn in ['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO']));
+   allow delete: if false;
+  }
+  // Administrative preferences are shared, but cannot grant access or override Firestore permissions.
+  match /flowtaskSettings/preferences {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['options','updatedAt'])
+    && request.resource.data.keys().hasAll(['options','updatedAt'])
+    && request.resource.data.updatedAt is string
+    && request.resource.data.options is map
+    && request.resource.data.options.keys().hasOnly(['theme','notifications','slaHours','defaultDivisor','defaultRetention','administrativeRate','requireChecklist','requireApproval','allowCustomRevenues','notifyOverdue','auditReviewDays','auditExportEnabled','reportsIncludeSubtotals','reportsIncludeProvisioned','sheetsConflictPolicy','backupReminderDays'])
+    && request.resource.data.options.keys().hasAll(['theme','notifications','slaHours','defaultDivisor','defaultRetention','administrativeRate','requireChecklist','requireApproval','allowCustomRevenues','notifyOverdue','auditReviewDays','auditExportEnabled','reportsIncludeSubtotals','reportsIncludeProvisioned','sheetsConflictPolicy','backupReminderDays'])
+    && request.resource.data.options.theme in ['light','dark']
+    && request.resource.data.options.notifications is bool
+    && request.resource.data.options.slaHours is number && request.resource.data.options.slaHours>=1 && request.resource.data.options.slaHours<=720
+    && request.resource.data.options.defaultDivisor in [360,365]
+    && request.resource.data.options.defaultRetention is number && request.resource.data.options.defaultRetention>=0 && request.resource.data.options.defaultRetention<=100
+    && request.resource.data.options.administrativeRate is number && request.resource.data.options.administrativeRate>=0 && request.resource.data.options.administrativeRate<=100
+    && request.resource.data.options.requireChecklist is bool
+    && request.resource.data.options.requireApproval is bool
+    && request.resource.data.options.allowCustomRevenues is bool
+    && request.resource.data.options.notifyOverdue is bool
+    && request.resource.data.options.auditReviewDays is number && request.resource.data.options.auditReviewDays>=1 && request.resource.data.options.auditReviewDays<=365
+    && request.resource.data.options.auditExportEnabled is bool
+    && request.resource.data.options.reportsIncludeSubtotals is bool
+    && request.resource.data.options.reportsIncludeProvisioned is bool
+    && request.resource.data.options.sheetsConflictPolicy in ['manual','firestore']
+    && request.resource.data.options.backupReminderDays is number && request.resource.data.options.backupReminderDays>=1 && request.resource.data.options.backupReminderDays<=365;
+   allow delete: if false;
+  }
+  match /flowtaskSettings/audit {
+   allow read: if active();
+   allow create,update: if admin() && request.resource.data.keys().hasOnly(['enabled','updatedAt']) && request.resource.data.enabled is bool && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
+  match /flowtaskAuditEvents/{eventId} {
+   allow read: if active();
+   allow create: if active() && request.resource.data.keys().hasAll(['taskId','processNumber','user','action','previousValue','newValue','timestamp','details','createdAt']) && request.resource.data.keys().hasOnly(['taskId','processNumber','user','action','previousValue','newValue','timestamp','details','createdAt']) && request.resource.data.taskId is string && request.resource.data.processNumber is string && request.resource.data.user==member().name && request.resource.data.action in ['Criação de Processo','Exclusão de Processo','Mudança de Etapa','Transferência de Responsável'] && request.resource.data.previousValue is string && request.resource.data.newValue is string && request.resource.data.timestamp is string && request.resource.data.details is string && request.resource.data.createdAt==request.time && get(/databases/$(database)/documents/flowtaskSettings/audit).data.enabled==true;
+   allow update,delete: if false;
+  }
+  // Deleted process snapshots are private, append-only and retained independently.
+  match /flowtaskDeletedProcesses/{archiveId} {
+   allow read: if active();
+   allow create: if active()
+    && request.resource.data.keys().hasOnly(['task','deletedBy','deletedAt'])
+    && request.resource.data.keys().hasAll(['task','deletedBy','deletedAt'])
+    && request.resource.data.task is map
+    && request.resource.data.task.id is string
+    && request.resource.data.task.processNumber is string
+    && request.resource.data.deletedBy==member().name
+    && request.resource.data.deletedAt is string
+    && get(/databases/$(database)/documents/flowtaskSettings/audit).data.enabled==true
+    && exists(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id))
+    && get(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id)).data.task==request.resource.data.task
+    && !existsAfter(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id));
+   allow update,delete: if false;
+  }
+  // Transactional numbering shared by manual creation and every import path.
+  // Explicit identity edits reserve a number atomically; reservations cannot be reassigned.
+  match /flowtaskProcessNumbers/{numberId} {
+   allow read: if active();
+   allow create,update: if processWriter('edit')
+    && request.resource.data.keys().hasOnly(['processId','processNumber'])
+    && request.resource.data.keys().hasAll(['processId','processNumber'])
+    && request.resource.data.processNumber==numberId
+    && numberId.matches('^[A-Z0-9][A-Z0-9._-]{0,79}$')
+    && request.resource.data.processId is string
+    && getAfter(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.processId)).data.task.processNumber==numberId
+    && (!exists(/databases/$(database)/documents/flowtaskProcessNumbers/$(numberId)) || resource.data.processId==request.resource.data.processId);
+   allow delete: if false;
+  }
+  match /flowtaskProcessSequences/{yearId} {
+   allow read: if active();
+   allow create,update: if processWriter('create')
+    && request.resource.data.keys().hasOnly(['year','lastNumber','updatedAt'])
+    && request.resource.data.keys().hasAll(['year','lastNumber','updatedAt'])
+    && request.resource.data.year is int && yearId==string(request.resource.data.year)
+    && request.resource.data.year>=2000 && request.resource.data.year<=9999
+    && request.resource.data.lastNumber is int && request.resource.data.lastNumber>=0
+    && (!exists(/databases/$(database)/documents/flowtaskProcessSequences/$(yearId)) || request.resource.data.lastNumber>=resource.data.lastNumber)
+    && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
+  match /flowtaskProcesses/{processId} {
+   // Ephemeral focus metadata only, scoped to an existing process.
+   match /editingPresence/{sessionId} {
+    function validFieldPresence(d) {
+     return d.keys().hasOnly(['uid','name','field','lastSeen','expiresAt'])
+      && d.keys().hasAll(['uid','name','field','lastSeen','expiresAt'])
+      && d.uid==request.auth.uid && d.name==member().name
+      && d.field is string && d.field.matches('^[A-Za-z0-9_.:-]{1,512}$')
+      && d.lastSeen is timestamp && d.lastSeen==request.time
+      && d.expiresAt is timestamp && d.expiresAt>request.time
+      && d.expiresAt<request.time+duration.value(3,'m');
+    }
+    allow read: if active() && exists(/databases/$(database)/documents/flowtaskProcesses/$(processId));
+    allow create,update: if active()
+     && exists(/databases/$(database)/documents/flowtaskProcesses/$(processId))
+     && sessionId.matches('^'+request.auth.uid+'_[A-Za-z0-9-]{36}$')
+     && validFieldPresence(request.resource.data);
+    allow delete: if active() && resource.data.uid==request.auth.uid;
+   }
+   allow get,list: if active();
+   allow create: if processWriter('create') && validProcess(request.resource.data,processId);
+   allow update: if validProcessUpdate(request.resource.data,processId) &&
+    request.resource.data.task.id==resource.data.task.id &&
+    protectedProcessChangesAllowed() &&
+    (processWriter('edit') || (processWriter('approve') && stageOnlyChange()) || (processWriter('transfer') && transferOnlyChange()));
+   allow delete: if processWriter('delete');
+  }
+  // Notas particulares sincronizadas entre dispositivos da MESMA conta.
+  // Nenhum outro usuário (inclusive administrador) pode ler notas privadas de terceiros.
+  match /flowtaskUserNotes/{uid}/notes/{noteId} {
+   allow get,list: if active() && uid==request.auth.uid;
+   allow create: if active() && uid==request.auth.uid
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}$')
+    && validSharedNote(request.resource.data)
+    && request.resource.data.createdAt==request.time
+    && request.resource.data.updatedAt==request.time;
+   allow update: if active() && uid==request.auth.uid
+    && validSharedNote(request.resource.data)
+    && request.resource.data.createdAt==resource.data.createdAt
+    && request.resource.data.updatedAt==request.time
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','priority','category','archived','updatedAt','updatedById','updatedByName']);
+   allow delete: if active() && uid==request.auth.uid;
+  }
+  // Notas de equipe: todos os usuários autenticados, ativos e com políticas aceitas.
+  // A coleção antiga flowtaskUserNotes mantém isolamento por UID.
+  // O carimbo de edição deve ser vinculado à identidade autorizada, nunca a nome enviado arbitrariamente.
+  function validSharedNote(d) {
+   return d.keys().hasOnly(['title','content','color','priority','category','archived','createdAt','updatedAt','updatedById','updatedByName'])
+    && d.keys().hasAll(['title','content','color','createdAt','updatedAt'])
+    && d.title is string && d.title.size()<=100
+    && d.content is string && d.content.size()<=10000
+    && (!('priority' in d) || d.priority is bool)
+    && (!('archived' in d) || d.archived is bool)
+    && (!('category' in d) || (d.category is string && d.category.size()<=100))
+    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa','#bae6fd','#99f6e4','#d9f99d','#fef08a','#f5d0fe','#fecdd3','#bbf7d0','#cbd5e1','#fed7c3','#c4b5fd','#a5f3fc','#e7e5e4']
+    && d.createdAt is timestamp && d.updatedAt is timestamp
+    && ((!('updatedById' in d) && !('updatedByName' in d)) ||
+      ('updatedById' in d && 'updatedByName' in d
+       && d.updatedById is string && d.updatedByName is string
+       && d.updatedById==request.auth.uid && d.updatedByName==member().name));
+  }
+  match /flowtaskSharedNotes/{noteId} {
+   allow get,list: if active();
+   allow create: if active()
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}$')
+    && validSharedNote(request.resource.data)
+    && request.resource.data.createdAt==request.time
+    && request.resource.data.updatedAt==request.time;
+   allow update: if active()
+    && validSharedNote(request.resource.data)
+    && request.resource.data.createdAt==resource.data.createdAt
+    && request.resource.data.updatedAt==request.time
+    && request.resource.data.updatedById==request.auth.uid
+    && request.resource.data.updatedByName==member().name
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','priority','category','archived','updatedAt','updatedById','updatedByName']);
+   allow delete: if active();
+  }
+  match /{document=**} {allow read,write: if false;}
+ }
+}
+) && validPaymentResponsibilityParticipant(id)) ||
     (id.matches('^[^/:]+$') && get(/databases/$(database)/documents/flowtaskAccounts/$(id)).data.active==true);
   }
   match /flowtaskPaymentResponsibilities/{companyId} {
