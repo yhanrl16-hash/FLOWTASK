@@ -1,27 +1,28 @@
 import React,{useEffect,useState} from 'react';
 import {Wallet,Search,Save,RefreshCw,Pencil} from 'lucide-react';
-import {usePersonDirectory} from './PersonDirectoryContext';
+import type {AccountProfile} from '../services/accessPolicy';
 import {directoryPersonLabel} from '../utils/processAssigneeRouting';
-import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_COORDINATOR,matchesFinanceSearch,groupPaymentResponsibilities,type PaymentResponsibilityRow,type PaymentResponsibility,type ResponsibilityGroup} from '../content/paymentResponsibilities';
-import {watchPaymentResponsibilities,savePaymentResponsibilityGroup} from '../services/paymentResponsibilities';
+import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_COORDINATOR,matchesFinanceSearch,groupPaymentResponsibilities,resolvePaymentResponsibilityPerson,type PaymentResponsibilityRow,type PaymentResponsibility,type ResponsibilityGroup} from '../content/paymentResponsibilities';
+import {watchPaymentResponsibilities,watchPaymentResponsibilityAccounts,savePaymentResponsibilityGroup} from '../services/paymentResponsibilities';
 import {recordTechnicalFailure} from '../utils/technicalLogs';
 
 export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:boolean}){
- const people=usePersonDirectory();
+ const [directory,setDirectory]=useState<AccountProfile[]>([]);
+ const [directoryReady,setDirectoryReady]=useState(false),[directoryError,setDirectoryError]=useState('');
  const [records,setRecords]=useState<Record<string,PaymentResponsibility>>({});
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [query,setQuery]=useState(''),[filter,setFilter]=useState('all');
  const [editing,setEditing]=useState<string|null>(null),[selected,setSelected]=useState<string[]>([]),[target,setTarget]=useState('');
  const [saving,setSaving]=useState(false),[feedback,setFeedback]=useState('');
  useEffect(()=>{setReady(false);setRecords({});setEditing(null);setSelected([]);return watchPaymentResponsibilities(rows=>{setRecords(rows);setReady(true);setError('');},err=>{setReady(false);setError('Não foi possível carregar os vínculos compartilhados.'+((err as Error&{code?:string}).code==='permission-denied'?' Confira a publicação das regras do Firestore.':''));recordTechnicalFailure(uid,'calendar/finance','responsibility-load',err);});},[uid,retry]);
- const directory=people?.directory||[];
+ useEffect(()=>{setDirectory([]);setDirectoryReady(false);setDirectoryError('');return watchPaymentResponsibilityAccounts(users=>{setDirectory(users);setDirectoryReady(true);setDirectoryError('');},err=>{setDirectoryReady(false);setDirectoryError('Não foi possível carregar os usuários cadastrados. '+err.message);recordTechnicalFailure(uid,'calendar/finance','responsibility-accounts',err);});},[uid,retry]);
  const active=directory.filter(person=>person.active===true).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
- const directoryReady=Boolean(people?.ready&&!people?.error);
  const canEdit=isAdmin&&ready&&directoryReady;
- const confirmed=(row:PaymentResponsibilityRow)=>Boolean(ready&&directoryReady&&records[row.id]?.responsibleId&&active.some(p=>p.id===records[row.id].responsibleId));
+ const resolvePerson=(row:PaymentResponsibilityRow)=>resolvePaymentResponsibilityPerson(row,records[row.id],directory,ready,directoryReady);
+ const confirmed=(row:PaymentResponsibilityRow)=>Boolean(resolvePerson(row));
  const visible=PAYMENT_RESPONSIBILITY_COMPANIES.filter(row=>{
-  const person=directory.find(p=>p.id===records[row.id]?.responsibleId);
-  const searchable=[row.name,row.referenceName,person?.name||'',row.referenceEmail,row.id];
+  const person=resolvePerson(row);
+  const searchable=[row.name,row.referenceName,person?.name||'',row.referenceEmail,person?.email||'',row.id];
   return searchable.some(value=>matchesFinanceSearch(value,query))&&(filter==='all'||(filter==='confirmed'?confirmed(row):!confirmed(row)));
  });
  const grouped=groupPaymentResponsibilities(visible,records,directory,ready,directoryReady);
@@ -30,7 +31,7 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
  const begin=(group:ResponsibilityGroup,key:string)=>{
   if(!canEdit||saving)return;
   setEditing(key);setSelected(group.rows.map(r=>r.id));
-  const current=group.id.startsWith('person:')?group.id.slice(7):'';
+  const current=group.id.startsWith('person:')?group.id.slice(7):group.suggestedId||'';
   setTarget(active.some(p=>p.id===current)?current:'');
   setFeedback('');
  };
@@ -50,7 +51,8 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
   return <section key={key} className="min-w-0 rounded-lg border border-slate-500/40 overflow-hidden" data-payment-responsible-group={group.id}>
    <header className="space-y-2 border-b border-slate-500/40 px-3 py-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-     <div><h2 className="font-bold text-base" title={group.fullName}>{group.name}</h2>{isCoordinator&&<p className="text-xs">Coordenação de Contas a Pagar</p>}{group.referenceEmail&&<a className="text-xs underline break-all" href={'mailto:'+group.referenceEmail} title="E-mail de referência documental">{group.referenceEmail}</a>}{group.referenceOnly&&<p className="text-xs text-amber-400">Referência documental · vínculo não confirmado</p>}</div>
+     <div><h2 className="font-bold text-base" title={group.fullName}>{group.name}</h2>{isCoordinator&&<p className="text-xs">Coordenação de Contas a Pagar</p>}{group.referenceEmail&&<a className="text-xs underline break-all" href={'mailto:'+group.referenceEmail} title="E-mail do usuário cadastrado">{group.referenceEmail}</a>}{group.referenceOnly&&<p className="text-xs text-amber-400">{group.suggestedId?'Usuário encontrado pelo nome · confirme em Editar responsável':'Selecione um usuário cadastrado'}</p>}</div>
+     {!group.referenceOnly&&group.rows.some(row=>!records[row.id]&&confirmed(row))&&<p className="text-xs">Identificado pelo e-mail cadastrado · salve para fixar o vínculo.</p>}
      {isAdmin&&<button type="button" disabled={!canEdit||saving} className="inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-xs disabled:opacity-40" onClick={()=>open?cancel():begin(group,key)}><Pencil size={13}/>{open?'Cancelar':'Editar responsável'}</button>}
     </div>
     {!isCoordinator&&<p className="text-xs">{group.rows.length} empresa(s) · {ready&&directoryReady?group.rows.filter(confirmed).length+' vinculada(s)':'Vínculos não confirmados'}</p>}
@@ -64,13 +66,13 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
  };
  return <section aria-label="Responsabilidade financeira" className="ft-theme-panel rounded-xl border p-4 space-y-4">
   <header className="flex items-center gap-3"><Wallet size={26}/><div><h1 className="text-xl font-bold">Responsabilidade financeira por empresa</h1><p className="text-xs">Contas a Pagar · empresas agrupadas por responsável</p></div></header>
-  <div className="grid gap-2 sm:grid-cols-3">{[['Empresas',PAYMENT_RESPONSIBILITY_COMPANIES.length],['Vínculos confirmados',ready&&directoryReady?PAYMENT_RESPONSIBILITY_COMPANIES.filter(confirmed).length:'—'],['Pendentes de vínculo',ready&&directoryReady?PAYMENT_RESPONSIBILITY_COMPANIES.filter(r=>!confirmed(r)).length:'—']].map(([label,n])=><div key={label} className="rounded-lg border border-slate-500/40 p-3"><p className="text-xs">{label}</p><strong className="text-2xl">{n}</strong></div>)}</div>
-  {(!ready||!directoryReady)&&<p role="status" className="text-sm text-amber-400">{error||people?.error||'Aguardando confirmação da base de vínculos e do diretório de pessoas.'} <button type="button" disabled={saving} className="inline-flex items-center gap-1 underline" onClick={()=>{setRetry(v=>v+1);void people?.refresh();}}><RefreshCw size={13}/> Atualizar vínculos e diretório</button></p>}
+  <div className="grid gap-2 sm:grid-cols-3">{[['Empresas',PAYMENT_RESPONSIBILITY_COMPANIES.length],['Usuários vinculados',ready&&directoryReady?PAYMENT_RESPONSIBILITY_COMPANIES.filter(confirmed).length:'—'],['Pendentes de vínculo',ready&&directoryReady?PAYMENT_RESPONSIBILITY_COMPANIES.filter(r=>!confirmed(r)).length:'—']].map(([label,n])=><div key={label} className="rounded-lg border border-slate-500/40 p-3"><p className="text-xs">{label}</p><strong className="text-2xl">{n}</strong></div>)}</div>
+  {(!ready||!directoryReady)&&<p role="status" className="text-sm text-amber-400">{error||directoryError||'Aguardando confirmação dos vínculos e dos usuários cadastrados.'} <button type="button" disabled={saving} className="inline-flex items-center gap-1 underline" onClick={()=>{setRetry(v=>v+1);}}><RefreshCw size={13}/> Atualizar vínculos e usuários</button></p>}
   {feedback&&<p role="status" className="text-sm">{feedback}</p>}
   <div className="flex flex-wrap gap-2 items-center"><Search size={16}/><input className="min-w-0 flex-1 rounded border border-slate-400 bg-slate-900 p-2 text-white" aria-label="Pesquisar empresa ou responsável" placeholder="Pesquisar empresa ou responsável (ex.: condo*araguaína)" maxLength={200} disabled={saving||editing!==null} value={query} onChange={e=>setQuery(e.target.value)}/><select className="rounded border border-slate-400 bg-slate-900 p-2 text-white" aria-label="Filtrar situação" disabled={saving||editing!==null} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todas</option><option value="confirmed">Vinculadas</option><option value="pending">Pendentes</option></select></div>
   <p className="text-xs">Curingas: * ou % para qualquer quantidade de caracteres; ? ou _ para um caractere. A pesquisa ignora acentos e maiúsculas.</p>
   <div className="overflow-x-auto"><div className="ft-finance-responsibility-columns" aria-label="Empresas agrupadas por responsável">{grouped.map(group=>renderGroup(group))}{!grouped.length&&<p className="text-sm">Nenhuma empresa encontrada.</p>}</div></div>
   <section aria-label="Coordenação de Contas a Pagar">{renderGroup(coordinator,true)}</section>
-  <p className="text-xs">Referência inicial: comunicado Solicitação de Verbas de 20/02/2026. Somente administradores editam vínculos; a atribuição não concede permissões nem executa pagamentos.</p>
+  <p className="text-xs">Responsáveis provenientes das contas ativas do Identity Manager. O comunicado de 20/02/2026 é usado apenas para localizar a atribuição inicial; vínculos salvos têm prioridade. Somente administradores editam vínculos; a atribuição não concede permissões nem executa pagamentos.</p>
  </section>;
 }
