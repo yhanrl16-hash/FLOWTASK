@@ -815,8 +815,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       retainedAmount,
       additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
       ...(!isJudicial?{refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}:{}),
-      hasIptuPayment,
-      iptuPaymentAmount,
+      ...(isJudicial?{hasIptuPayment,iptuPaymentAmount}:{hasIptuPayment:confirmedIptu>0,iptuPaymentAmount:confirmedIptu}),
       terminationReason,
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
     };
@@ -1619,8 +1618,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 refundInstallmentsCount,
                 refundInstallmentAmount,
                 refundFirstDueDate,
-                hasIptuPayment,
-                iptuPaymentAmount,
+                ...(isJudicial?{hasIptuPayment,iptuPaymentAmount}:{hasIptuPayment:confirmedIptu>0,iptuPaymentAmount:confirmedIptu}),
                 terminationReason,
                 iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
               },
@@ -1974,7 +1972,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   </button>}
   <p className="text-xs font-semibold">Para recalcular por exercício, informe as receitas na tabela. Após conferir, salve o processo.</p>
  </div>}
-            <div className="space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-4" aria-label="Consulta sobre IPTU">
+            {isJudicial&&<div className="space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-4" aria-label="Consulta sobre IPTU">
               <p className="text-sm font-bold text-slate-950">Há IPTU para calcular neste processo?</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Há IPTU?">
                 <button type="button" aria-pressed={iptuSheetChoice==='yes'} onClick={()=>setIptuSheetChoice('yes')}
@@ -1989,8 +1987,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <p role="status" className="text-xs font-semibold text-amber-900">
                   Este processo contém informações de IPTU. Elas permanecem no financeiro; escolha “Sim” para conferir ou editar a ficha.
                 </p>}
-            </div>
-            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={configuredAdminRate} includeAdminFee={includeIptuAdminFee} onIncludeAdminFee={setIncludeIptuAdminFee} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
+            </div>}
+            {(!isJudicial||iptuSheetChoice==='yes')&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={configuredAdminRate} includeAdminFee={includeIptuAdminFee} onIncludeAdminFee={setIncludeIptuAdminFee} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
             {/* A taxa de lixo por exercício é cadastrada no quadro de receitas acima.
                 Um valor antigo separado NÃO pode ser apagado ou tornado invisível:
                 manter edição excepcional recolhida, somente quando há dado legado. */}
@@ -2069,7 +2067,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                 />
                 <p className="mt-1 text-[11px] text-amber-900">Referência histórica somente: não gera cobrança. Informe os encargos na tabela por exercício ou no cadastro de custas para que entrem no cálculo.</p>
-              </div>              <div>
+              </div>              {isJudicial&&<><div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Pagamento de IPTU no Distrato?
                 </label>
@@ -2097,7 +2095,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                   />
                 </div>
-              )}</div></>)},
+              )}</>}</div></>)},
 {id:'custas',title:'Custas administrativas e cartorárias',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)} — custas previstas</strong>),content:(<>          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
               <CurrencyInput type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
