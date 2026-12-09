@@ -2,15 +2,20 @@ import type {ProcessTask,ProcessPaymentEntry} from '../types';
 import type {MunicipalFeeValues} from './municipalTransferFee';
 import {parseBRL} from './commentInstallments';
 import {validPaymentDay,validPaymentReference,validatePaymentEntry} from './paymentEntries';
+import {validateImportedCommentSelection,type ImportedCommentAmount} from './importedCommentAmounts';
 import {processPaymentSources} from './processPaymentSources';
 
-export type MunicipalPaymentDraft=Pick<MunicipalFeeValues,'numeroProcessoPagamento'|'dataPagamento'|'valor'|'descricaoTaxa'|'fornecedor'|'numeroDocumento'|'ano'|'descricaoInsumo'>;
+export type MunicipalPaymentDraft=Pick<MunicipalFeeValues,'numeroProcessoPagamento'|'dataPagamento'|'valor'|'descricaoTaxa'|'fornecedor'|'numeroDocumento'|'ano'|'descricaoInsumo'>&{importedSelection?:ImportedCommentAmount[]};
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
 const references=(s:string)=>[...new Set(s.split(/\s*(?:[,;|\n]+|\s+E\s+|\s+OU\s+|\s+OR\s+|\s+\/\s+)\s*/i).map(norm).filter(Boolean))].sort().join('|');
 /** One amount belongs to one payment record, even with multiple references.
  * The generator is not evidence of settlement. Never infer split amounts. */
 export function planMunicipalPayment(task:ProcessTask,draft:MunicipalPaymentDraft,actor:string,at:string,id:string){
  const amount=parseBRL(draft.valor),amountCents=amount===null?NaN:Math.round(amount*100);
+ if(draft.importedSelection&&draft.importedSelection.length>1){
+  validateImportedCommentSelection(task,draft.importedSelection,amountCents);
+  return {entries:task.paymentEntries||[],entryId:'',created:false,grouped:true as const};
+ }
  const number=draft.numeroProcessoPagamento.trim(),date=draft.dataPagamento.trim(),purpose=draft.descricaoTaxa.trim();
  if(!validPaymentReference(number)||!validPaymentDay(date)||!purpose||!Number.isSafeInteger(amountCents)||amountCents<=0)throw Error('Preencha número do processo de pagamento, data válida, natureza e valor positivo para salvar os textos e o pagamento.');
  const entries=task.paymentEntries||[],active=entries.filter(e=>e.status!=='cancelado');
