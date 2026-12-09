@@ -1,3 +1,6 @@
+import {PendingInformationEditor,pendingInformationField,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
+import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
+import type {SimulationNewItem} from '../utils/simulationValueSources';
 import {saveStageOfficialComment} from '../utils/saveStageOfficialComment';
 import {auditProcessDuplicateComments,duplicateCommentCandidates,safeDuplicateComment} from '../utils/commentDuplicateAudit';
 import {FinalizationCommentSuggestion} from './FinalizationCommentSuggestion';
@@ -177,6 +180,8 @@ interface ProcessDetailModalProps {
   onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
+  onSavePendingSourceValue?:(taskId:string,sourceId:string,amount:number,expectedAmount:number)=>boolean;
+  onAddPendingSourceItem?:(taskId:string,item:SimulationNewItem)=>boolean;
   onSavePaymentEntriesConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveSaleModality?: (task:ProcessTask,value:NonNullable<ProcessTask['saleModality']>)=>Promise<boolean>;
@@ -213,6 +218,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onProcessNotification,
   onOpenTransfer,
   onUpdateTask,
+  onSavePendingSourceValue,
+  onAddPendingSourceItem,
   onSavePaymentEntriesConfirmed,
   onSaveAdminTaskConfirmed,
   onSaveSaleModality,
@@ -339,6 +346,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
   const cancelCommentEdit=()=>{setEditingComment(null);setCommentEditError('');};
 
+  const [expandedPendingEditor,setExpandedPendingEditor]=useState<string>('');
   const [showAddPendingModal, setShowAddPendingModal] = useSessionDraftState(currentUser.id,draftScope,'showAddPendingModal',false);
   const [newPendingDesc, setNewPendingDesc] = useSessionDraftState(currentUser.id,draftScope,'newPendingDesc','');
   const [newPendingAssignee, setNewPendingAssignee] = useSessionDraftState(currentUser.id,draftScope,'newPendingAssignee',currentUser.id);
@@ -701,6 +709,28 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     setNewPendingNotes('');
   };
 
+  const savePendingInformation=async(pendingId:string,value:string,expected:string):Promise<boolean>=>{
+    if(!canEditAdmin||!value.trim()||value.length>3000)return false;
+    const pending=visiblePendings.find(p=>p.id===pendingId);
+    if(!pending||pendingInformationValue(task,pending)!==expected)return false;
+    const isReview=pendingId.startsWith('review-pending:');
+    if(isReview&&postApprovalReview)return false;
+    const conference=task.adminCancellationData?.conferenceData;
+    if(isReview&&!conference)return false;
+    const nextConference=isReview&&conference?patchPendingConference(conference,pending,value):conference;
+    const existing=task.pendings||[];
+    const notePatch=pendingInformationField(pending)==='notes'?{notes:value}:{};
+    const nextPending={...pending,...notePatch};
+    const updated:ProcessTask={
+     ...task,
+     ...(isReview&&nextConference&&task.adminCancellationData?{adminCancellationData:{...task.adminCancellationData,conferenceData:nextConference}}:{}),
+     pendings:existing.some(p=>p.id===pendingId)?existing.map(p=>p.id===pendingId?{...p,...notePatch}:p):[...existing,nextPending],
+     auditLogs:[recordAudit('Informação da pendência atualizada',expected,value,'Pendência: '+pendingId+'; status preservado.'),...(task.auditLogs||[])],
+    };
+    if(isReview&&nextConference!==conference)return Boolean(await onSaveAdminTaskConfirmed?.(updated));
+    // General updates acknowledge local acceptance; cloud synchronization is tracked separately.
+    return onUpdateTask(updated)===true;
+  };
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
     if(!canEditAdmin)return;
     if(postApprovalReview&&pendingId.startsWith('review-pending:')){window.alert('O checklist anterior está preservado. Utilize a revisão da etapa atual.');return;}
@@ -2071,7 +2101,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   [...visiblePendings].sort((a,b)=>Number(a.status==='concluida')-Number(b.status==='concluida')).map((p) => (
                     <div
                       key={p.id}
-                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col ${expandedPendingEditor===task.id+':'+p.id?'items-stretch':'sm:flex-row items-start sm:items-center'} justify-between gap-3 ${
                         p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
                       }`}
                     >
@@ -2098,9 +2128,28 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                          {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
+                        {canEditAdmin&&expandedPendingEditor===task.id+':'+p.id&&<div className="mt-2 space-y-3">
+                          {p.id===APPROVAL_FORWARDING_PENDING_ID?<section className="rounded border p-3 space-y-2">
+                            <label className="block text-xs font-bold">Data e hora do encaminhamento<input type="datetime-local" value={approvalForwardingInput} onChange={e=>{setApprovalForwardingInput(e.target.value);setApprovalForwardingError('');setApprovalForwardingSaveState('idle');}} disabled={approvalForwardingSaveState==='saving'} className="mt-1 block w-full rounded border p-2"/></label>
+                            <button type="button" disabled={approvalForwardingSaveState==='saving'||!approvalForwardingInput} onClick={()=>void saveApprovalForwardingDateTime()} className="rounded bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{approvalForwardingSaveState==='saving'?'Salvando...':'Salvar data e hora'}</button>
+                            {approvalForwardingError&&<p role="alert" className="text-xs">{approvalForwardingError}</p>}
+                          </section>:p.id===PROCESS_FOLDER_PATH_PENDING_ID?<ProcessFolderPathEditor task={task} onUpdateTask={onUpdateTask}/>:p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)||p.id.startsWith(FINANCIAL_PENDING_PREFIX)?<>
+                            <ProcessPaymentEntries key={task.id+':pending-payment'} task={task} actor={currentUser.name} onSave={onSavePaymentEntriesConfirmed?entries=>onSavePaymentEntriesConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado pela pendência',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>
+                            {task.category==='Acordo Jurídico'&&<button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>selectProcessTab('acordo')}>Editar parcelas do acordo na origem</button>}
+                            {p.id.startsWith(FINANCIAL_PENDING_PREFIX)&&task.category!=='Acordo Jurídico'&&<ProcessSimulationFinancialEditor task={task} canEdit={canEditAdmin} onSaveSourceValue={onSavePendingSourceValue} onAddSourceItem={onAddPendingSourceItem} onNavigateToSource={(_,tab)=>selectProcessTab(tab)}/>}
+                          </>:<>
+                            <PendingInformationEditor key={task.id+':'+p.id} task={task} pending={p} onSave={(value,expected)=>savePendingInformation(p.id,value,expected)}/>
+                            {p.id.startsWith('review-pending:')&&<div className="flex flex-wrap gap-2">
+                              <button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>selectProcessTab('revisao')}>Abrir conferência de origem</button>
+                              {p.id==='review-pending:rule:conf-3'&&<button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>selectProcessTab('admin')}>Editar dados da vistoria</button>}
+                              {p.id==='review-pending:rule:conf-6'&&task.category!=='Acordo Jurídico'&&<ProcessSimulationFinancialEditor task={task} canEdit={canEditAdmin} onSaveSourceValue={onSavePendingSourceValue} onAddSourceItem={onAddPendingSourceItem} onNavigateToSource={(_,tab)=>selectProcessTab(tab)}/>}
+                            </div>}
+                          </>}
+                        </div>}
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
+                        {canEditAdmin&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
                         {p.status !== 'concluida' && (
                           p.id===APPROVAL_FORWARDING_PENDING_ID ? (
                              <button type="button" onClick={()=>selectProcessTab('aprovacao')}

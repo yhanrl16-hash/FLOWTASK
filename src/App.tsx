@@ -2630,6 +2630,8 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+           onSavePendingSourceValue={handleSaveSimulationSource}
+           onAddPendingSourceItem={handleAddSimulationSource}
           onSaveSaleModality={handleSaveSaleModality}
           onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>{
             const confirmed=remoteBaseline.current.get(task.id);
