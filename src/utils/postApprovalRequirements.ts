@@ -1,4 +1,5 @@
 import {isArchiveFinanceStage} from './archiveStageCatalog';
+import {confirmedFinalizationComment} from './capysFinalizationComment';
 import {officialCommentDestination} from './judicialReviewChecklist';
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
 import {processPaymentSources,paymentSourceRegistration} from './processPaymentSources';
@@ -16,12 +17,12 @@ export const STATUS52_ID='post-approval:collection-status-52';
 export const CAPYS_ID='post-approval:capys-responsible-comment';
 export const STATUS52_LABEL='Incluir Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL';
 export const CAPYS_LABEL='Confirmar comentário no CAPYS direcionado à pessoa responsável';
-export const finalCommentDestinationLabel=(task:Pick<ProcessTask,'category'>)=>`Confirmar comentário no ${officialCommentDestination(task.category)} direcionado à pessoa responsável`;
+export const finalCommentDestinationLabel=(task:Pick<ProcessTask,'category'>)=>task.category==='Acordo Jurídico'?'Registrar comentário de cancelamento na venda, na categoria Cancelamento':`Confirmar comentário no ${officialCommentDestination(task.category)} direcionado à pessoa responsável`;
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 export const isStatus52=(p:PendingItem)=>p.id===STATUS52_ID||(/\b52\b/.test(p.description||'')&&norm(p.description||'').includes('SPE CANCELADA UNILATERAL'));
 const done=(p:PendingItem)=>p.status==='concluida'&&Boolean(p.completedAt&&Number.isFinite(Date.parse(p.completedAt)));
 export const status52Done=(t:ProcessTask)=>(t.pendings||[]).some(p=>isStatus52(p)&&done(p));
-export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&[...new Set([`Destinatário ${officialCommentDestination(t.category)}: `,'Destinatário CAPYS: '])].some(prefix=>Boolean(p.notes?.startsWith(prefix)&&p.notes.slice(prefix.length).trim())));
+export const capysDone=(t:ProcessTask)=>confirmedFinalizationComment(t);
 export function missingArchiveRequirements(task:ProcessTask){
  return [...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?finalCommentDestinationLabel(task):'',missingProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
 }
