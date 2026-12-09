@@ -1,9 +1,16 @@
+import {expandNumberRange,MAX_FILTER_NUMBERS} from './processNumberRanges';
 import type {ProcessTask} from '../types';
 import {resolvePaymentAllocations,PAYMENT_ALLOCATION_KEYS} from './paymentAllocations';
 import {validPaymentReference} from './paymentDataValidation';
 
 export function splitPaymentReferences(value:string){
- return value.split(/\s*(?:[,;\n\r|]+|\s+E\s+|\s+OU\s+|\s+\/\s+)\s*/i).map(v=>v.trim()).filter(validPaymentReference);
+ const tokens=value.split(/\s*(?:[,;\n\r|]+|\s+E\s+|\s+OU\s+|\s+\/\s+)\s*/i).map(v=>v.trim()).filter(validPaymentReference);
+ const result:string[]=[];
+ for(const token of tokens){
+  try{const expanded=expandNumberRange(token);if(result.length+(expanded?.length||1)>MAX_FILTER_NUMBERS)return [];result.push(...(expanded||[token]));}
+  catch{return [];}
+ }
+ return result;
 }
 const key=(v:string)=>v.trim().toUpperCase();
 export function distinctPaymentReferences(value:string){
@@ -43,8 +50,16 @@ export function paymentReferenceOccurrences(value:string){
 export type UauPaymentFilterField='Dados_Proc.Num_Proc'|'NumProc_Pag';
 export function buildUauPaymentFilter(value:string,field:UauPaymentFilterField='Dados_Proc.Num_Proc'){
  const tokens=value.split(/\s*(?:[,;\n\r|]+|\s+E\s+|\s+OU\s+|\s+OR\s+|\s+\/\s+)\s*/i).map(v=>v.trim()).filter(Boolean);
- const invalid=tokens.filter(v=>!/^\d+$/.test(v)||/^0+$/.test(v));
- const numbers=[...new Set(tokens.filter(v=>/^\d+$/.test(v)&&!/^0+$/.test(v)).map(v=>v.replace(/^0+/,'') ))].sort((a,b)=>a.length-b.length||a.localeCompare(b));
+ const invalid:string[]=[], expanded:string[]=[];
+ for(const token of tokens){
+  try{
+   const values=expandNumberRange(token)||[token];
+   if(values.some(v=>!/^\d+$/.test(v)||/^0+$/.test(v))){invalid.push(token);continue;}
+   if(expanded.length+values.length>MAX_FILTER_NUMBERS){invalid.push('Limite de 1000 valores');break;}
+   expanded.push(...values);
+  }catch{invalid.push(token);}
+ }
+ const numbers=[...new Set(expanded.map(v=>v.replace(/^0+/,'')))].sort((a,b)=>a.length-b.length||a.localeCompare(b));
  const column=field==='NumProc_Pag'?'NumProc_Pag':'Dados_Proc.Num_Proc';
  const expression=invalid.length?'':numbers.map(n=>'( '+column+' = '+n+' )').join(' OR ');
  return {numbers,invalid,expression};
