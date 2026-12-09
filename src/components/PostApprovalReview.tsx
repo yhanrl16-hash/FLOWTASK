@@ -1,4 +1,6 @@
 import {paymentSchedulingRequirements,type StageReviewMode} from '../utils/postApprovalRequirements';
+import {JudicialPaymentCategoryComment} from './JudicialPaymentCategoryComment';
+import {JUDICIAL_PAYMENT_CATEGORY_ID} from '../utils/postApprovalRequirements';
 import {FinalizationCommentSuggestion} from './FinalizationCommentSuggestion';
 import React from 'react';
 import {CheckCircle,AlertCircle,ArrowRight} from 'lucide-react';
@@ -17,11 +19,13 @@ export function PostApprovalReview({task,final,mode=final?'final':'settlement',s
   {id:CAPYS_ID,label:finalCommentDestinationLabel(task),done:capysDone(task)},
   ...(requiresProcessFolderPath(task)?[{id:'path',label:'Caminho do processo cadastrado',done:!missingProcessFolderPath(task)}]:[]),
  ]:[];
+ const judicialPending=activePendings.find(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID);
  const indicator=(done:boolean)=>done?<CheckCircle className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true"/>:<AlertCircle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true"/>;
  return <section aria-label={final?'Revisão final':'Revisão de pagamento'} className="space-y-4">
   <header className="rounded-xl border p-4"><h3 className="font-bold">{stageName?'Revisão — '+stageName:'Revisão da etapa atual'}</h3></header>
   {mode==='inactive'&&<p className="text-sm">Não há revisão ativa nesta etapa. Consulte os comentários e o histórico.</p>}
-  {mode==='operational'&&<p className="text-sm">Nenhum checklist específico cadastrado para esta etapa. Consulte as pendências da etapa, se houver.</p>}
+  {judicialPending&&task.category==='Acordo Jurídico'&&<section className="rounded-xl border p-4 space-y-2"><h4 className="font-semibold">Conferência pós-aprovação — processo de pagamento</h4><p className="text-sm">{judicialPending.description}</p><JudicialPaymentCategoryComment task={task}/><button type="button" disabled={!canEdit} onClick={()=>onConfirm(judicialPending.id)} className="rounded border px-3 py-2 text-xs font-bold">Confirmar categoria e comentário</button></section>}
+  {mode==='operational'&&!judicialPending&&<p className="text-sm">Nenhum checklist específico cadastrado para esta etapa. Consulte as pendências da etapa, se houver.</p>}
   {mode==='correction'&&<section className="rounded-xl border p-4 space-y-2"><h4 className="font-semibold">Itens a corrigir</h4>{activePendings.filter(p=>p.id.startsWith('review-pending:')).length?activePendings.filter(p=>p.id.startsWith('review-pending:')).map(p=><div key={p.id} className="rounded border p-2 text-sm flex items-center gap-2">{indicator(false)}<span className="flex-1">{p.description}</span><button type="button" disabled={!canEdit} onClick={()=>onConfirm(p.id)} className="rounded border px-2 py-1 text-xs font-bold">Confirmar correção</button></div>):<p className="text-xs">Nenhum item de correção pendente.</p>}</section>}
   {mode==='approval'&&<section className="rounded-xl border p-4 space-y-2"><h4 className="font-semibold">Encaminhamento e decisão de aprovação</h4>{activePendings.filter(p=>p.id==='approval-forwarding:date-time').map(p=><p key={p.id} className="text-xs">{p.description}</p>)}<button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={()=>onNavigate('aprovacao')}>Abrir Aprovação</button></section>}
   {(mode==='payment'||((mode==='settlement'||final)&&scheduling.length>0))&&<section className="rounded-xl border p-4 space-y-3"><h4 className="font-semibold">{mode==='payment'?'Dados de pagamento por obrigação':'Dados de pagamento ainda pendentes'}</h4>
