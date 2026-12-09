@@ -1,0 +1,27 @@
+/* Layout do ACC restrito à aba administrativa; Revisão não é afetada. */
+.ft-acc {container-type:inline-size;min-width:0;}
+.ft-acc-indicators {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;}
+.ft-acc-body {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;}
+.ft-acc-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;min-width:0;}
+.ft-acc-window {min-width:0;align-self:start;background:transparent;}
+.ft-acc-window-header {border-bottom:1px solid rgba(100,116,139,.35);}
+.ft-acc-window-content {overflow-x:auto;}
+.ft-acc-control,.ft-acc-icon {display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid rgba(100,116,139,.5);border-radius:6px;padding:5px 7px;font-size:11px;}
+.ft-acc-icon {padding:5px;}
+.ft-acc-control[aria-pressed="true"] {border-color:#059669;font-weight:700;}
+.ft-acc-icon:disabled {opacity:.35;cursor:not-allowed;}
+.ft-acc [hidden] {display:none!important;}
+@container (min-width:750px){
+ .ft-acc-grid[data-list="false"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ft-acc-grid[data-list="false"] > [data-wide="true"] {grid-column:span 2;}
+ .ft-acc-grid[data-list="false"][data-masonry="true"] {grid-auto-rows:4px;row-gap:0;grid-auto-flow:row dense;}
+ .ft-acc-grid[data-list="false"][data-masonry="true"] > article {grid-row:span var(--acc-rows,1);margin-bottom:8px;}
+}
+@container (min-width:1180px){
+ .ft-acc-body[data-sidebar="true"] {grid-template-columns:minmax(0,1fr) minmax(310px,34%);}
+ .ft-acc-side {position:sticky;top:12px;max-height:calc(100dvh - 155px);overflow:auto;}
+}
+
+.ft-acc-save-header {position:sticky;top:0;z-index:15;}
+.ft-acc-window-content > .grid {padding:8px;}
+@container (min-width:1180px){.ft-acc-grid[data-list="false"] {grid-template-columns:repeat(2,minmax(0,1fr));}}
