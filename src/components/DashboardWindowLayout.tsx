@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {recordTechnicalFailure} from '../utils/technicalLogs';
 import {ArrowUp,ArrowDown,LockKeyhole,LockKeyholeOpen} from 'lucide-react';
 import {
- moveDashboardWindowInGrid,normalizeDashboardWindowLayout,
+ moveDashboardWindowInGrid,normalizeDashboardWindowLayout,rotatedDashboardSiblings,
  setDashboardWindowPosition,sortedDashboardSiblings,groupedDashboardLayout,type DashboardWindowLayout
 } from '../utils/dashboardWindowLayout';
 import {watchSharedDashboardWindowLayout,saveSharedDashboardWindowLayout} from '../services/sharedDashboardWindowLayout';
@@ -15,9 +15,10 @@ type Props={
  userId:string;
  showControls:boolean;
  compact?:boolean;
+ rotation?:number;
 };
 const LABELS:Record<string,string>={
- 'ops-base':'Base de processos','ops-finance':'Financeiro','ops-kpi-total':'Processos cadastrados','ops-kpi-active':'Em andamento','ops-kpi-completed':'Em etapa final','ops-sla-overdue':'Vencidos','ops-panel-gauge':'Saúde do SLA','ops-entries':'Entradas × Conclusões','ops-gauge':'Saúde operacional','ops-attention':'Atenção e riscos','ops-stage-volume':'Etapas com maior volume','ops-priority':'Prioridades operacionais','ops-analytics':'Mapa de movimentações','ops-workflow':'Desempenho por etapa',
+ 'ops-base':'Indicadores de processos','ops-finance':'Categorias e indicadores financeiros','ops-kpi-total':'Processos cadastrados','ops-kpi-active':'Em andamento','ops-kpi-completed':'Em etapa final','ops-sla-overdue':'Vencidos','ops-panel-gauge':'Saúde do SLA','ops-entries':'Entradas × Conclusões','ops-gauge':'Controle de SLA','ops-attention':'Atenção e riscos','ops-stage-volume':'Etapas com maior volume','ops-priority':'Prioridades operacionais','ops-analytics':'Mapa de movimentações','ops-workflow':'Desempenho por etapa',
  'section-chart':'Novos processos','section-operational':'Indicadores operacionais',
  'section-sla':'Controle de SLA','section-kpis':'Indicadores gerais',
  'section-today':'Prioridades de hoje','section-health':'Saúde dos prazos e distribuição por etapa',
@@ -43,7 +44,7 @@ const LABELS:Record<string,string>={
 };
 
 /** Cada seta troca uma janela com a vizinha da mesma grade. Sem coordenadas livres. */
-export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compact=false}:Props){
+export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compact=false,rotation=0}:Props){
  const [windows,setWindows]=useState<DashboardWindowLayout>({});
  const windowsRef=useRef<DashboardWindowLayout>({});
  const [ready,setReady]=useState(false);
@@ -83,7 +84,8 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
   // As posições são sempre slots nativos da grade/flex: nunca alterar translate ou top/left.
   for(const {id,element} of panels){
    const siblings=panels.filter(panel=>panel.element.parentElement===element.parentElement);
-   const sorted=sortedDashboardSiblings(siblings.map(panel=>panel.id),windows);
+   const fixed=new Set(siblings.filter(panel=>panel.element.dataset.dashboardFixed==='true').map(panel=>panel.id));
+   const sorted=fixed.size===siblings.length?siblings.map(panel=>panel.id):rotatedDashboardSiblings(siblings.map(panel=>panel.id),windows,showControls?0:rotation,fixed);
    element.style.position='relative';
    element.style.translate='';
    element.style.left='';
@@ -91,7 +93,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
    element.style.zIndex='';
    element.style.order=String(sorted.indexOf(id));
   }
- },[panels,windows]);
+ },[panels,windows,rotation,showControls]);
 
  const persist=useCallback((next:DashboardWindowLayout)=>{
   if(!isAdmin||!ready)return;
@@ -152,7 +154,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compa
  return <>
   {switcher}
   {error&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-2 text-sm text-white">{error}</p>}
-  {panels.map(({id,element})=>{
+  {panels.filter(panel=>panel.element.dataset.dashboardFixed!=='true').map(({id,element})=>{
    const siblings=panels.filter(panel=>panel.element.parentElement===element.parentElement);
    const ids=siblings.map(panel=>panel.id);
    const ordered=sortedDashboardSiblings(ids,windows);

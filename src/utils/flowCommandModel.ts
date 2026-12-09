@@ -4,13 +4,13 @@ import {operationsStageVolume} from './operationsCenter';
 import {buildReportOperationalMetrics} from './reportOperationalMetrics';
 
 export const FLOWCOMMAND_PANELS={
- 'ops-base':['base.total','base.active','base.final','base.canceled','base.archive'],
+ 'ops-base':['base.total','base.active','base.final','base.canceled','base.archive','navigation.missingStage','navigation.review','navigation.approval','navigation.paymentControl','navigation.paying','navigation.completed'],
  'ops-entries':['history.opened','history.completed'],
  'ops-workflow':['stage.active','stage.passages','stage.mean','quality.correction'],
- 'ops-gauge':['sla.health','sla.onTime','sla.overdue','sla.paused'],
+ 'ops-gauge':['sla.health','sla.onTime12h','sla.attention','sla.due','sla.overdue','sla.overdue24h','sla.overdue48h','sla.paused'],
  'ops-attention':['risk.nonSla.nonPayment'],
  'ops-analytics':['history.movements'],
- 'ops-finance':['finance.planned','finance.paid','finance.paymentRisk']
+ 'ops-finance':['category.unilateral','category.bilateral','category.legal','finance.agreements','finance.refunds','finance.iptu','finance.withheld','finance.costs','finance.lawyer','finance.planned','finance.paid','finance.paymentRisk']
 } as const;
 export const flowCommandOwnership=()=>Object.entries(FLOWCOMMAND_PANELS).flatMap(([panel,keys])=>keys.map(key=>({panel,key})));
 export function duplicateMetricOwners(owners:readonly {panel:string;key:string}[]){
