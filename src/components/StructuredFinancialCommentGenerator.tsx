@@ -1,3 +1,5 @@
+import {ImportedCommentAmounts} from './ImportedCommentAmounts';
+import {TemporaryCommentShelf,useTemporaryCommentShelf} from './TemporaryCommentShelf';
 import React,{useState} from 'react';
 import type {ProcessTask} from '../types';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
@@ -21,6 +23,7 @@ const money=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL
 
 export function StructuredFinancialCommentGenerator({model,modelLabel,userId,task,onSaveAllGeneratedComments}:Props){
  const scope='comment-generator:structured:'+(task?.id||'sem-processo')+':'+model;
+ const temporary=useTemporaryCommentShelf(userId,scope);
  const [edits,setEdits]=useSessionDraftState<Record<string,string>>(userId,scope,'fields',{});
  const [installments,setInstallments]=useSessionDraftState<StructuredInstallment[]>(userId,scope,'installments',[]);
  const [manualRows,setManualRows]=useSessionDraftState(userId,scope,'manual-installments',false);
@@ -73,6 +76,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
   try{
    const entries=[{model:modelLabel,content:preview.text},...(includeHistories?histories.map(({model,content})=>({model,content})):[])];
    if(onSaveAllGeneratedComments(task.id,entries)){
+    temporary.save(entries,'registro');
     setFeedback((includeHistories?'Comentário e históricos registrados no processo ':'Comentário registrado no processo ')+task.processNumber+'.');setError('');
    }else setError('Não foi possível salvar. Confira as permissões e a sincronização do processo.');
   }catch(e){setError('Falha ao salvar: '+(e instanceof Error?e.message:String(e)));}
@@ -123,6 +127,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
   </header>
   <div className="grid min-w-0 items-start gap-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
    <div className="min-w-0 space-y-2">
+    {task&&<ImportedCommentAmounts key={task.id} task={task}/>}
     {groups.map((group,groupIndex)=>{
      const secondary=/Pagamento e dados complementares|Outros dados do modelo/.test(group.name);
      return secondary?<details key={group.name} className={panel}>
@@ -171,6 +176,7 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
     {preview.issues.length>0&&<div role="alert" className="space-y-1 rounded border border-rose-300 bg-rose-50 p-2 text-[11px] text-rose-950">{preview.issues.map(issue=><p key={issue}>{issue}</p>)}</div>}
    </aside>
   </div>
+  <TemporaryCommentShelf shelf={temporary} entries={[{model:modelLabel,content:preview.text},...histories.map(({model,content})=>({model,content}))]}/>
   <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-2">
    <div className="min-w-0 text-[11px]">{feedback?<p role="status" className="font-semibold text-emerald-800">{feedback}</p>:error?<p role="alert" className="font-semibold text-rose-800">{error}</p>:<span className="text-slate-600">{complete?'Comentário pronto':'Confira os campos pendentes'}{!task?' · sem vínculo':''}</span>}</div>
    <div className="flex flex-wrap gap-2">
