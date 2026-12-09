@@ -9,6 +9,7 @@ export const REPORT_MODEL_TITLES=[
  'RELATÓRIO DE PROCESSOS ENCAMINHADOS AO FINANCEIRO',
  'FLOWTASK — RELATÓRIO COMPLETO — MODELO EM BRANCO',
  'FLOWTASK — RESUMO FINANCEIRO — MODELO EM BRANCO',
+ 'PROTOCOLO DE CORRESPONDÊNCIA - MALOTE',
 ] as const;
 /** Canonical titles: exactly the keys used by the institutional PDF generators. */
 export const ARCHIVE_REPORT_MODEL_TITLES=REPORT_MODEL_TITLES.slice(3,5);
@@ -17,7 +18,8 @@ export const REPORT_MODEL_GROUPS=[
  {id:'general',label:'Relatórios gerais',titles:REPORT_MODEL_TITLES.slice(0,3)},
  {id:'archive',label:'Arquivo Geral',titles:ARCHIVE_REPORT_MODEL_TITLES},
  {id:'finance',label:'Arquivo / Financeiro',titles:FINANCE_REPORT_MODEL_TITLES},
- {id:'blank',label:'Formulários em branco',titles:REPORT_MODEL_TITLES.slice(7)},
+ {id:'blank',label:'Formulários em branco',titles:REPORT_MODEL_TITLES.slice(7,9)},
+ {id:'correspondence',label:'Correspondências / Malote',titles:REPORT_MODEL_TITLES.slice(9)},
 ] as const;
 export type ReportModelGroup=typeof REPORT_MODEL_GROUPS[number]['id'];
 export type ReportModel={organization:string;subtitle:string;title:string;accent:string;titleSize:number;organizationSize:number;tableFontSize:number|null;tablePadding:number|null};
