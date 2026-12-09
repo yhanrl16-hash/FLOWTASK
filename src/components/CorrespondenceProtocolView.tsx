@@ -28,7 +28,7 @@ export function CorrespondenceProtocolView({uid,users,directoryReady=true}:{uid:
  const personSelect=(label:string,id:string|undefined,onChange:(id:string)=>void)=><SearchableSelect aria-label={label} className={field} value={id||''} onChange={e=>onChange(e.target.value)}>
   <option value="">Preenchimento manual / externo</option>
   {!!id&&!people.some(person=>person.id===id)&&<option value={id} disabled>Pessoa indisponível — selecione novamente</option>}
-  {people.map(person=><option key={person.id} value={person.id}>{directoryPersonLabel(person)+(person.id.startsWith('participant:')?' — sem login':'')}</option>)}
+  {people.map(person=><option key={person.id} value={person.id}>{directoryPersonLabel(person)}</option>)}
  </SearchableSelect>;
  const selectSigner=(kind:'dispatch'|'receipt',id:string)=>{
   const person=people.find(user=>user.id===id);
@@ -61,8 +61,8 @@ export function CorrespondenceProtocolView({uid,users,directoryReady=true}:{uid:
      <label className="block text-sm font-semibold">Assunto<textarea className={field} rows={2} maxLength={240} value={row.subject} onChange={e=>editRow(index,'subject',e.target.value)} placeholder="Descreva a correspondência"/></label>
      <div><label className="block text-sm font-semibold">Destino — pessoa cadastrada</label>{personSelect('Destino da correspondência '+(index+1),row.destinationId,id=>selectRowPerson(index,'destination',id))}</div>
      {!row.destinationId&&<label className="block text-sm">Destino manual<input className={field} maxLength={240} value={row.destination} onChange={e=>editRow(index,'destination',e.target.value)} placeholder="Órgão, empresa ou destinatário externo"/></label>}
-     <label className="block text-sm">Data de recebimento (opcional)<input type="date" className={field} min={draft.sentOn||undefined} value={row.receivedOn} onChange={e=>editRow(index,'receivedOn',e.target.value)}/></label>
-     <p className="text-xs">Assinatura reservada para preenchimento no documento impresso.</p>
+     <label className="block text-sm">Cidade / UF do destino (opcional)<input className={field} maxLength={120} value={row.destinationCity||''} onChange={e=>editRow(index,'destinationCity',e.target.value)} placeholder="Ex.: Gurupi - TO"/></label>
+     <p className="text-xs">Data de recebimento e assinatura reservadas exclusivamente para preenchimento manual no documento impresso.</p>
      <button type="button" className={button} disabled={draft.rows.length===1} onClick={()=>edit({rows:draft.rows.filter((_,i)=>i!==index)})}><Trash2 size={15}/> Remover linha</button>
     </fieldset>)}</div>
     <button type="button" className={button} disabled={draft.rows.length>=100} onClick={()=>edit({rows:[...draft.rows,emptyCorrespondenceRow()]})}><Plus size={16}/> Adicionar correspondência</button>
