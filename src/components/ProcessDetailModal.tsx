@@ -1274,6 +1274,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </section>
 
           </div>
+        <div className="ft-acc-toolbar-row" data-has-save={activeTab==='admin'&&canEditAdmin}>
         <div ref={fusionRef} className="ft-fusion-bar">
           <div className="ft-fusion-tools" aria-label="Controles à esquerda">{leftTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
         <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-center shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
@@ -1355,7 +1356,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             );
           })}
         </div>
-          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles à direita">{activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot" ref={setAdminSaveToolbarTarget}/>} {rightTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
+          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles à direita">{rightTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
           {fusionPopup&&<section className="ft-fusion-popover" aria-label={toolbarTitle}>
             <div className="ft-fusion-popover-title"><strong>{toolbarTitle}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
             {fusionPopup==='layout'&&<div className="space-y-3 text-xs"><p>Altere a ordem com as setas. Os controles visíveis são divididos igualmente nos dois lados (diferença máxima de um botão). As abas centrais mantêm a ordem escolhida.</p><details open><summary className="cursor-pointer font-bold mb-2">Botões laterais</summary>{renderToolbarOrder('tools',PROCESS_TOOL_LABELS)}</details><details><summary className="cursor-pointer font-bold mb-2">Abas centrais</summary>{renderToolbarOrder('tabs',PROCESS_TAB_LABELS)}</details><button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>changeToolbarOrder(normalizeProcessToolbar(null))}>Restaurar ordem padrão</button>{toolbarNotice&&<p role="status">{toolbarNotice}</p>}</div>}
@@ -1471,6 +1472,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div></div>}
           </section>}
         </div>
+         {activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot" ref={setAdminSaveToolbarTarget}/>}
+         </div>
+         
         </div>
         <div ref={processScrollRef} onScroll={event=>{if(!fusionImmersive)return;const top=event.currentTarget.scrollTop;if(top>120)setFusionScrolled(true);else if(top<20)setFusionScrolled(false);}} className="ft-process-window-shell relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-y-auto">
 
