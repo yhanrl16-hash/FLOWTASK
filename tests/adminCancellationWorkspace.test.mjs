@@ -32,3 +32,7 @@ assert.match(modal,/<div className="ft-acc-toolbar-row"[^>]*>\s*<div ref=\{fusio
 assert.match(modal,/<\/section>\}\s*<\/div>\s*\{activeTab==='admin'&&canEditAdmin&&<div className="ft-acc-save-slot"/);
 assert.doesNotMatch(modal,/className="ft-fusion-tools ft-fusion-aux"[^\n]*ft-acc-save-slot/);
 assert.match(css,/\.ft-acc-toolbar-row\[data-has-save="true"\]\s*\{display:flex;/);
+
+// O status real vem da etapa; não criar despacho fictício por padrão.
+assert.doesNotMatch(editor,/Encaminhamento \/ Status do Despacho|setForwardingStatusText|PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO/);
+assert.match(editor,/const data: AdministrativeCancellationData = \{\s*\.\.\.initial,/,'Preservar registros legados existentes sem edição');
