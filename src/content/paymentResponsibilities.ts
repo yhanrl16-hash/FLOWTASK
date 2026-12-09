@@ -43,17 +43,18 @@ export const normalizeFinanceSearch=(s:string)=>s.normalize('NFD').replace(/[\u0
 
 type ResponsibilityPerson={id:string;name:string;active:boolean;email?:string};
 export type ResponsibilityGroup={id:string;name:string;fullName:string;referenceOnly:boolean;referenceEmail:string;suggestedId?:string;rows:PaymentResponsibilityRow[]};
-const registeredActive=(directory:readonly ResponsibilityPerson[])=>directory.filter(p=>p.active===true&&!p.id.startsWith('participant:'));
+const registeredActive=(directory:readonly ResponsibilityPerson[])=>directory.filter(p=>p.active===true);
 const emailKey=(value:string|undefined)=>(value||'').trim().toLowerCase();
 /** Stored IDs always take precedence, even when the account becomes inactive.
- * Only a unique registered e-mail resolves an initial reference automatically.
+ * Accounts and operational participants can both be saved by stable ID.
+ * Only a unique registered account e-mail resolves an initial reference automatically.
  * A name-only match is a suggestion, never a confirmed assignment. */
 export function resolvePaymentResponsibilityPerson(row:PaymentResponsibilityRow,record:PaymentResponsibility|undefined,directory:readonly ResponsibilityPerson[],ready:boolean,directoryReady:boolean){
  if(!ready||!directoryReady)return undefined;
  const active=registeredActive(directory);
  if(record)return active.find(p=>p.id===record.responsibleId);
  const email=emailKey(row.referenceEmail);
- const matches=email?active.filter(p=>emailKey(p.email)===email):[];
+ const matches=email?active.filter(p=>!p.id.startsWith('participant:')&&emailKey(p.email)===email):[];
  return matches.length===1?matches[0]:undefined;
 }
 export function groupPaymentResponsibilities(rows:readonly PaymentResponsibilityRow[],records:Record<string,PaymentResponsibility>,directory:readonly ResponsibilityPerson[],ready:boolean,directoryReady:boolean):ResponsibilityGroup[]{

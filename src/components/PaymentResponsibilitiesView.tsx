@@ -1,13 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import {Wallet,Search,Save,RefreshCw,Pencil} from 'lucide-react';
-import type {AccountProfile} from '../services/accessPolicy';
 import {directoryPersonLabel} from '../utils/processAssigneeRouting';
 import {PAYMENT_RESPONSIBILITY_COMPANIES,PAYMENT_COORDINATOR,matchesFinanceSearch,groupPaymentResponsibilities,resolvePaymentResponsibilityPerson,type PaymentResponsibilityRow,type PaymentResponsibility,type ResponsibilityGroup} from '../content/paymentResponsibilities';
-import {watchPaymentResponsibilities,watchPaymentResponsibilityAccounts,savePaymentResponsibilityGroup} from '../services/paymentResponsibilities';
+import {watchPaymentResponsibilities,watchPaymentResponsibilityDirectory,savePaymentResponsibilityGroup,type PaymentResponsibilityPerson} from '../services/paymentResponsibilities';
 import {recordTechnicalFailure} from '../utils/technicalLogs';
 
 export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:boolean}){
- const [directory,setDirectory]=useState<AccountProfile[]>([]);
+ const [directory,setDirectory]=useState<PaymentResponsibilityPerson[]>([]);
  const [directoryReady,setDirectoryReady]=useState(false),[directoryError,setDirectoryError]=useState('');
  const [records,setRecords]=useState<Record<string,PaymentResponsibility>>({});
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0);
@@ -15,7 +14,7 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
  const [editing,setEditing]=useState<string|null>(null),[selected,setSelected]=useState<string[]>([]),[target,setTarget]=useState('');
  const [saving,setSaving]=useState(false),[feedback,setFeedback]=useState('');
  useEffect(()=>{setReady(false);setRecords({});setEditing(null);setSelected([]);return watchPaymentResponsibilities(rows=>{setRecords(rows);setReady(true);setError('');},err=>{setReady(false);setError('Não foi possível carregar os vínculos compartilhados.'+((err as Error&{code?:string}).code==='permission-denied'?' Confira a publicação das regras do Firestore.':''));recordTechnicalFailure(uid,'calendar/finance','responsibility-load',err);});},[uid,retry]);
- useEffect(()=>{setDirectory([]);setDirectoryReady(false);setDirectoryError('');return watchPaymentResponsibilityAccounts(users=>{setDirectory(users);setDirectoryReady(true);setDirectoryError('');},err=>{setDirectoryReady(false);setDirectoryError('Não foi possível carregar os usuários cadastrados. '+err.message);recordTechnicalFailure(uid,'calendar/finance','responsibility-accounts',err);});},[uid,retry]);
+ useEffect(()=>{setDirectory([]);setDirectoryReady(false);setDirectoryError('');return watchPaymentResponsibilityDirectory(users=>{setDirectory(users);setDirectoryReady(true);setDirectoryError('');},err=>{setDirectoryReady(false);setDirectoryError('Não foi possível carregar os usuários e participantes cadastrados. '+err.message);recordTechnicalFailure(uid,'calendar/finance','responsibility-accounts',err);});},[uid,retry]);
  const active=directory.filter(person=>person.active===true).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
  const canEdit=isAdmin&&ready&&directoryReady;
  const resolvePerson=(row:PaymentResponsibilityRow)=>resolvePaymentResponsibilityPerson(row,records[row.id],directory,ready,directoryReady);
@@ -51,12 +50,12 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
   return <section key={key} className="min-w-0 rounded-lg border border-slate-500/40 overflow-hidden" data-payment-responsible-group={group.id}>
    <header className="space-y-2 border-b border-slate-500/40 px-3 py-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-     <div><h2 className="font-bold text-base" title={group.fullName}>{group.name}</h2>{isCoordinator&&<p className="text-xs">Coordenação de Contas a Pagar</p>}{group.referenceEmail&&<a className="text-xs underline break-all" href={'mailto:'+group.referenceEmail} title="E-mail do usuário cadastrado">{group.referenceEmail}</a>}{group.referenceOnly&&<p className="text-xs text-amber-400">{group.suggestedId?'Usuário encontrado pelo nome · confirme em Editar responsável':'Selecione um usuário cadastrado'}</p>}</div>
+     <div><h2 className="font-bold text-base" title={group.fullName}>{group.name}</h2>{isCoordinator&&<p className="text-xs">Coordenação de Contas a Pagar</p>}{group.id.startsWith('person:participant:')&&<p className="text-xs">Participante cadastrado sem login obrigatório</p>}{group.referenceEmail&&<a className="text-xs underline break-all" href={'mailto:'+group.referenceEmail} title="E-mail do usuário cadastrado">{group.referenceEmail}</a>}{group.referenceOnly&&<p className="text-xs text-amber-400">{group.suggestedId?'Pessoa cadastrada encontrada pelo nome · confirme em Editar responsável':'Selecione uma pessoa cadastrada'}</p>}</div>
      {!group.referenceOnly&&group.rows.some(row=>!records[row.id]&&confirmed(row))&&<p className="text-xs">Identificado pelo e-mail cadastrado · salve para fixar o vínculo.</p>}
      {isAdmin&&<button type="button" disabled={!canEdit||saving} className="inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-xs disabled:opacity-40" onClick={()=>open?cancel():begin(group,key)}><Pencil size={13}/>{open?'Cancelar':'Editar responsável'}</button>}
     </div>
     {!isCoordinator&&<p className="text-xs">{group.rows.length} empresa(s) · {ready&&directoryReady?group.rows.filter(confirmed).length+' vinculada(s)':'Vínculos não confirmados'}</p>}
-    {open&&<div className="space-y-2"><label className="block text-xs">Novo responsável<select aria-label={'Novo responsável de '+group.name} className="mt-1 w-full rounded border border-slate-400 bg-slate-900 p-2 text-white text-xs" disabled={!canEdit||saving} value={target} onChange={e=>setTarget(e.target.value)}><option value="">Sem responsável vinculado</option>{active.map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</select></label>
+    {open&&<div className="space-y-2"><label className="block text-xs">Novo responsável<select aria-label={'Novo responsável de '+group.name} className="mt-1 w-full rounded border border-slate-400 bg-slate-900 p-2 text-white text-xs" disabled={!canEdit||saving} value={target} onChange={e=>setTarget(e.target.value)}><option value="">Sem responsável vinculado</option>{active.map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}{p.id.startsWith('participant:')?' — sem login obrigatório':' — conta de acesso'}</option>)}</select></label>
      <div className="flex flex-wrap items-center gap-2"><button type="button" className="text-xs underline" disabled={saving} onClick={()=>setSelected(group.rows.map(r=>r.id))}>Selecionar todos</button><button type="button" className="text-xs underline" disabled={saving} onClick={()=>setSelected([])}>Limpar seleção</button><button type="button" disabled={!canEdit||saving||!selectedCount} className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void save(group,key)}><Save size={14}/>{saving?'Salvando…':'Salvar ('+selectedCount+')'}</button></div>
      <p className="text-xs">Selecione as empresas que deseja transferir. A alteração só será aplicada ao salvar.</p>
     </div>}
@@ -73,6 +72,6 @@ export function PaymentResponsibilitiesView({uid,isAdmin}:{uid:string;isAdmin:bo
   <p className="text-xs">Curingas: * ou % para qualquer quantidade de caracteres; ? ou _ para um caractere. A pesquisa ignora acentos e maiúsculas.</p>
   <div className="overflow-x-auto"><div className="ft-finance-responsibility-columns" aria-label="Empresas agrupadas por responsável">{grouped.map(group=>renderGroup(group))}{!grouped.length&&<p className="text-sm">Nenhuma empresa encontrada.</p>}</div></div>
   <section aria-label="Coordenação de Contas a Pagar">{renderGroup(coordinator,true)}</section>
-  <p className="text-xs">Responsáveis provenientes das contas ativas do Identity Manager. O comunicado de 20/02/2026 é usado apenas para localizar a atribuição inicial; vínculos salvos têm prioridade. Somente administradores editam vínculos; a atribuição não concede permissões nem executa pagamentos.</p>
+  <p className="text-xs">Responsáveis provenientes das contas ativas e dos participantes operacionais ativos do Identity Manager, inclusive sem login. O comunicado de 20/02/2026 é usado apenas para localizar a atribuição inicial; vínculos salvos têm prioridade. Somente administradores editam vínculos; a atribuição não concede permissões nem executa pagamentos.</p>
  </section>;
 }

@@ -1,6 +1,9 @@
 import {collection,doc,onSnapshot,serverTimestamp,runTransaction,query,where} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {AccountProfile} from './accessPolicy';
+import {watchWorkflowParticipants} from './workflowParticipants';
+import {buildAssigneeDirectory,type AssigneeDirectoryEntry} from '../utils/processAssigneeRouting';
+import type {WorkflowParticipant} from '../utils/workflowParticipants';
 import {PAYMENT_RESPONSIBILITY_ROWS,type PaymentResponsibility} from '../content/paymentResponsibilities';
 
 /** Official active login accounts; independent of the operational participant directory. */
@@ -9,6 +12,20 @@ export function watchPaymentResponsibilityAccounts(onChange:(users:AccountProfil
   if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
   onChange(snapshot.docs.map(entry=>({...entry.data() as AccountProfile,id:entry.id})).filter(user=>user.active===true));
  },onError);
+}
+export type PaymentResponsibilityPerson=AssigneeDirectoryEntry&{email?:string};
+/** Reuse both official Identity Manager sources. Do not infer or overwrite
+ * assignments while either source is unconfirmed. */
+export function watchPaymentResponsibilityDirectory(onChange:(people:PaymentResponsibilityPerson[])=>void,onError:(error:Error)=>void){
+ let accounts:AccountProfile[]|undefined,participants:WorkflowParticipant[]|undefined,stopped=false;
+ const publish=()=>{
+  if(stopped||!accounts||!participants)return;
+  const byId=new Map(accounts.map(account=>[account.id,account.email]));
+  onChange(buildAssigneeDirectory(accounts,participants.filter(p=>p.active===true&&!p.deletedAt)).filter(p=>p.active===true).map(p=>({...p,email:byId.get(p.id)})));
+ };
+ const stopAccounts=watchPaymentResponsibilityAccounts(users=>{accounts=users;publish();},error=>{accounts=undefined;if(!stopped)onError(error);});
+ const stopParticipants=watchWorkflowParticipants(items=>{participants=items;publish();},error=>{participants=undefined;if(!stopped)onError(error);},true);
+ return ()=>{stopped=true;stopAccounts();stopParticipants();};
 }
 const refs=collection(accessDb,'flowtaskPaymentResponsibilities');
 const ids=new Set(PAYMENT_RESPONSIBILITY_ROWS.map(row=>row.id));
