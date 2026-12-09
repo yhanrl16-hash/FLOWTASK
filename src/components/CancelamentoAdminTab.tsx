@@ -1,3 +1,5 @@
+import {AdminCancellationWorkspace,type AdminWorkspaceView,type AdminPanelId} from './AdminCancellationWorkspace';
+import {isProvisionedPayment,operationalPaymentStatus} from '../utils/paymentEntries';
 import {TerminationReasonSelect} from './ConfiguredProcessFields';
 import {processTerminationReason,terminationReasonPatch} from '../utils/terminationReason';
 import {mergeJudicialDocuments,judicialReviewRuleApplies,reviewClientBlocksApply,officialCommentDestination} from '../utils/judicialReviewChecklist';
@@ -523,14 +525,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.conferenceData?.blockForwardedNotes || ''
   );
 
-  const [activeSubTab, setActiveSubTab] = useSessionDraftState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>(userId,draftScope,'activeSubTab','vistoria_cartorio');
-  // Sessões anteriores podem manter a subaba conferência, agora movida para Revisão.
-  React.useEffect(()=>{if(mode==='admin'&&(activeSubTab==='conferencia'||(task.category==='Distrato Bilateral'&&activeSubTab==='vistoria_cartorio')))setActiveSubTab(task.category==='Distrato Bilateral'?'iptu_calculos':'vistoria_cartorio');},[mode,activeSubTab,setActiveSubTab,task.category]);
+  const [activeSubTab,setActiveSubTab]=useSessionDraftState<AdminWorkspaceView>(userId,draftScope,'accView','todos');
+  const [adminPanelTarget,setAdminPanelTarget]=useState<{id:AdminPanelId;seq:number}>();
   const openFinancialSource=(tab:FinancialSourceTab,section?:AdminFinancialSection)=>{
     if(tab!=='admin'){onNavigateToSource?.(tab);return;}
-    setActiveSubTab(task.category==='Distrato Bilateral'&&section==='vistoria_cartorio'?'iptu_calculos':section||'todos');
-    requestAnimationFrame(()=>document.getElementById('admin-financial-sections-'+task.id)
-      ?.scrollIntoView({behavior:'smooth',block:'start'}));
+    const target:AdminPanelId=section==='vistoria_cartorio'?'vistoria':section==='iptu_calculos'?'iptu':section==='custas'?'custas':section==='receitas'?'receitas':section==='restituicao'||section==='comentario'?'restituicao':'resumo';
+    setActiveSubTab(target==='vistoria'?'operacional':target==='resumo'?'consolidacao':'financeiro');
+    setAdminPanelTarget(old=>({id:target,seq:(old?.seq||0)+1}));
   };
   const [copiedConferenceSummary, setCopiedConferenceSummary] = useState(false);
   const [openDocsSection, setOpenDocsSection] = useSessionDraftState(userId,draftScope,'openDocsSection',true);
@@ -836,7 +837,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   return (
     <div className={`space-y-6 ${mode==='review'?'ft-review-audit':''}`}>
       {/* Banner Principal */}
-      <div className="bg-gradient-to-r from-slate-900 to-amber-950 text-white rounded-xl p-5 shadow-sm border border-slate-800">
+      <div className={`bg-gradient-to-r from-slate-900 to-amber-950 text-white rounded-xl p-4 shadow-sm border border-slate-800 ${mode==='admin'?'ft-acc-save-header':''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -849,14 +850,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-medium">
                 {task.category}
               </span>
+              {mode==='admin'&&<span className="text-xs">{stages.find(s=>s.id===task.currentStageId)?.name||'Etapa não identificada'}</span>}
             </div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               {mode==='review'?<ListChecks className="w-5 h-5 text-amber-400"/>:<Camera className="w-5 h-5 text-amber-400" />}
-              {mode==='review'?'Roteiro de Conferência Obrigatória do Processo':'Vistoria e Custas Administrativas'}
+              {mode==='review'?'Roteiro de Conferência Obrigatória do Processo':'Central Integrada de Cancelamento Administrativo'}
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              {mode==='review'?(requiresClientBlocks?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':`Conferência dos documentos, regras e ${commentDestination}. O salvamento desta aba não altera lançamentos financeiros.`):'Controle do prazo de 30 dias da foto de vistoria, custas administrativas e cálculo proporcional de IPTU com taxa administrativa.'}
+              {mode==='review'?(requiresClientBlocks?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':`Conferência dos documentos, regras e ${commentDestination}. O salvamento desta aba não altera lançamentos financeiros.`):'Área operacional, financeira e de consolidação — um único salvamento.'}
             </p>
+            {mode==='admin'&&<p className="text-xs text-slate-200 mt-2 break-words">{task.clientName} · QD {task.quadra} LT {task.lote} · {task.enterprise}</p>}
           </div>
 
           {canEdit && onUpdateAdminCancellation && (
@@ -882,80 +885,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       </div>
 
       {/* Barra de Navegação de Módulos da Aba Administrativa */}
-      <div id={'admin-financial-sections-'+task.id} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
-        {mode==='admin'&&<div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap items-center gap-1.5">
-          {task.category!=='Distrato Bilateral'&&<button
-            type="button"
-            role="tab"
-            aria-selected={activeSubTab === 'vistoria_cartorio'}
-            onClick={() => setActiveSubTab('vistoria_cartorio')}
-            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeSubTab === 'vistoria_cartorio'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Camera className="w-4 h-4" />
-            <span>Vistoria</span>
-            {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-rose-500 text-white">
-                Vencida ({validation.daysSincePhoto}d)
-              </span>
-            ) : (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
-                OK (30d)
-              </span>
-            )):(<span className="text-xs text-slate-600">Vistoria não exigida nesta etapa</span>)}
-          </button>}
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubTab === 'iptu_calculos'}
-            onClick={() => setActiveSubTab('iptu_calculos')}
-            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeSubTab === 'iptu_calculos'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Calculator className="w-4 h-4" />
-            <span>IPTU Proporcional & Taxas</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-slate-200 text-slate-700">
-              {formatBRL(confirmedIptu)}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubTab === 'comentario'}
-            onClick={() => setActiveSubTab('comentario')}
-            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeSubTab === 'comentario'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            <span>Comentário Oficial</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubTab === 'todos'}
-            onClick={() => setActiveSubTab('todos')}
-            className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeSubTab === 'todos'
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <span>Visualizar Tudo</span>
-          </button>
-        </div>}
-
+      <div hidden={mode==='admin'} id={'admin-financial-sections-'+task.id} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
         {mode==='review'&&<div className="flex items-center gap-2">
           <button
             type="button"
@@ -1605,13 +1535,134 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         </div>
       )}
 
-      {/* ======================================================== */}
-      {/* MÓDULO DE VISTORIA (30 DIAS) */}
-      {/* ======================================================== */}
-      {mode==='admin'&&task.category!=='Distrato Bilateral'&&(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
-        <div className="space-y-6">
-          <>
-          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
+      {mode==='admin'&&<AdminCancellationWorkspace
+       userId={userId} isAdmin={commentEditorUser?.role==='Administrador'} view={activeSubTab} onView={setActiveSubTab} target={adminPanelTarget}
+       indicators={<>
+        <div className="rounded-xl border border-sky-500/40 p-3"><div className="text-xs">IPTU previsto</div><button type="button" className="text-lg font-bold text-sky-600" onClick={()=>openFinancialSource('admin','iptu_calculos')}>{formatBRL(confirmedIptu)}</button></div>
+        <div className="rounded-xl border border-amber-500/40 p-3"><div className="text-xs">Custas previstas</div><button type="button" className="text-lg font-bold text-amber-600" onClick={()=>openFinancialSource('admin','custas')}>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)}</button></div>
+        <div className="rounded-xl border border-emerald-500/40 p-3"><div className="text-xs">Provisionado</div><button type="button" className="text-lg font-bold text-emerald-600" onClick={()=>openFinancialSource('admin','restituicao')}>{formatBRL(officialFinance.provisioned)}</button></div>
+        {task.category!=='Distrato Bilateral'&&<div className="rounded-xl border border-violet-500/40 p-3"><div className="text-xs">Validade da vistoria</div><button type="button" className="text-sm font-bold" onClick={()=>openFinancialSource('admin','vistoria_cartorio')}>{!inspectionDeadlineApplies(task,stages)?'Não exigida nesta etapa':!validInspectionDate?'Data não informada':validation.isExpired?'Vencida':validation.daysRemaining+' dias restantes'}</button>{inspectionDeadlineApplies(task,stages)&&validInspectionDate&&<div className="mt-2 h-1.5 rounded bg-slate-500/30"><div className={'h-1.5 rounded '+(validation.isExpired?'bg-rose-500':'bg-emerald-500')} style={{width:Math.max(0,Math.min(100,validation.daysSincePhoto/30*100))+'%'}}/></div>}</div>}
+       </>}
+       sidebar={<><h3 className="text-sm font-bold">Resumo financeiro</h3>
+         <dl className="mt-2 space-y-2 text-xs">
+          <div className="flex justify-between gap-2"><dt>Base do distrato</dt><dd className="font-semibold">{formatBRL(officialFinance.base)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>IPTU previsto</dt><dd>{formatBRL(confirmedIptu)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Custas previstas</dt><dd>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Total registrado (receitas e custas)</dt><dd>{formatBRL(officialFinance.recordedTotal)}</dd></div>
+          <div className="flex justify-between gap-2 border-t border-slate-500/40 pt-2 font-bold"><dt>Provisionado</dt><dd>{formatBRL(officialFinance.provisioned)}</dd></div>
+         </dl>
+         {(task.paymentEntries||[]).filter(entry=>isProvisionedPayment(entry)&&entry.status!=='cancelado').map(entry=><p className="mt-2 border-t border-slate-500/30 pt-2 text-xs" key={entry.id}>Parcela {entry.parcel} · {operationalPaymentStatus(entry,now,task.category)} · {formatBRL(entry.amountCents/100)}</p>)}
+         <button className="mt-3 text-xs underline" type="button" onClick={()=>openFinancialSource('admin','todos')}>Abrir demonstrativo completo</button>
+       </>}
+       comment={          <ProcessStandardCommentCard
+            task={{
+              ...task,
+              terminationReason,
+              sublote,
+              adminCancellationData: {
+                ...initial,
+                ...task.adminCancellationData,
+                inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
+                inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
+                inspectionStatus: inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
+                daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
+                inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
+                hasConstruction,
+                conferenceData: {
+                  commissionSaleNumber:task.adminCancellationData?.conferenceData?.commissionSaleNumber||'',
+                  resolvedPendingIds,
+                  reopenedPendingIds,
+                  documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
+                  rules: [...conferenceRules,...(!isAraguaina?allConferenceRules.filter(rule=>rule.id===ARAGUAINA_NOTICE_RULE_ID):[])],
+                  clientBlocks,
+                  hasClientBlockChecked,
+                  consultationResult,
+                  blockForwardedToArea,
+                  blockProtocol,
+                  blockForwardedNotes,
+                  conferidoPor: task.currentAssignee || 'Conferente',
+                  conferidoEm: new Date().toISOString(),
+                  statusGeral: isConferenceFullyCompleted
+        ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
+        :'em_conferencia',
+                },
+                sistemaSBlocks: blocks,
+                cartorioCostsAmount: cartorioCosts,
+                iptuCostsAmount: iptuCosts,
+                iptuBaseValue: iptuBase,
+                iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
+                iptuProportionalMonths: datePropCalc.proportionalMonths,
+                iptuPendingAmount: iptuCalc.totalPendingAmount,
+       legacyIptuConfirmed,
+      provisionedRefundAmount: canonicalDistrato?.provisioned??importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
+       wasteFeeAnnualAmount: wasteFeeAnnual,
+       wasteFeeProportionalAmount: wasteFeeProportional,
+                hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
+                hasImprovements,
+                defaultingSinceDate,
+                iptuYearsDescription,
+                wasteFeeYearsDescription,
+                iptuAndWasteTotalAmount: iptuAndWasteTotal,
+                provisionedAmount,
+                retainedAmount,
+                additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
+      refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,
+                refundDeductions,
+                refundFinalDueDate,
+                refundInstallmentsCount,
+                refundInstallmentAmount,
+                refundFirstDueDate,
+                hasIptuPayment,
+                iptuPaymentAmount,
+                terminationReason,
+                iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
+                forwardingStatusText,
+              },
+            }}
+            onInsertCommentIntoTask={onInsertCommentIntoTask}
+            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
+          />}
+       panels={[{id:'dados',title:'Dados do cancelamento',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'} · {defaultingSinceDate||'Inadimplência não informada'}</span>),content:(<><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Cliente Inadimplente Desde *
+                </label>
+                <input
+                  type="date"
+                  value={defaultingSinceDate}
+                  onChange={(e) => setDefaultingSinceDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-indigo-500 font-mono"
+                />
+                <span className="text-[10px] text-slate-400">Data de início da inadimplência</span>
+              </div>              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Sublote / Etapa do Empreendimento
+                </label>
+                <input
+                  type="text"
+                  value={sublote}
+                  onChange={(e) => setSublote(e.target.value)}
+                  placeholder="Ex: A5"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-bold uppercase"
+                />
+              </div>              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Motivo do Cancelamento Relatado pelo Cliente *
+                </label>
+                <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Encaminhamento / Status do Despacho
+                </label>
+                <input
+                  type="text"
+                  value={forwardingStatusText}
+                  onChange={(e) => setForwardingStatusText(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-xs"
+                />
+              </div></div></>)},
+{id:'vistoria',title:'Vistoria e benfeitorias',group:'operacional',summary:(<span>{task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
             <div className="ft-vistoria-alert ft-vistoria-alert--expired p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
               <div className="flex items-start gap-3">
@@ -1662,9 +1713,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             </div>
           )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
-
-          {/* Seção 1: Cálculo e Dados da Vistoria */}
-          <details className="ft-command-accordion" open><summary>Vistoria e benfeitorias</summary>
 <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
               <Camera className="w-4 h-4 text-amber-600" />
@@ -1744,21 +1792,62 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               />
             </div>
           </div>
-          </details>
+</>}<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{task.category !== 'Distrato Bilateral' && (              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Possui Vistoria com Foto? *
+                </label>
+                <div className="flex items-center gap-4 mt-1">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="hasInspectionPhoto"
+                      checked={hasInspectionPhoto === true}
+                      onChange={() => setHasInspectionPhoto(true)}
+                      className="text-indigo-600 focus:ring-indigo-500"
+                    />
+                    SIM
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="hasInspectionPhoto"
+                      checked={hasInspectionPhoto === false}
+                      onChange={() => setHasInspectionPhoto(false)}
+                      className="text-indigo-600 focus:ring-indigo-500"
+                    />
+                    NÃO
+                  </label>
+                </div>
+              </div>)}
 
-          </>
-
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* MÓDULOS DE IPTU PROPORCIONAL & BLOQUEIOS NO SISTEMA S */}
-      {/* ======================================================== */}
-      {mode==='admin'&&(activeSubTab === 'iptu_calculos' || activeSubTab === 'todos') && (
-        <div className="space-y-6">
-          {/* Seção 2.5: CONFERÊNCIA OBRIGATÓRIA DE BLOQUEIOS NO SISTEMA S */}
-          <details className="ft-command-accordion" open><summary>Bloqueios no Sistema S</summary>
-<div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Possui Benfeitoria? *
+                </label>
+                <div className="flex items-center gap-4 mt-1">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="hasImprovements"
+                      checked={hasImprovements === true}
+                      onChange={() => setHasImprovements(true)}
+                      className="text-indigo-600 focus:ring-indigo-500"
+                    />
+                    SIM
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="hasImprovements"
+                      checked={hasImprovements === false}
+                      onChange={() => setHasImprovements(false)}
+                      className="text-indigo-600 focus:ring-indigo-500"
+                    />
+                    NÃO
+                  </label>
+                </div>
+              </div></div></>)},
+{id:'bloqueios',title:'Bloqueios do Sistema S',group:'operacional',summary:(<span>Consultar os bloqueios cadastrados</span>),content:(<><div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -1848,23 +1937,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </div>
               ))}
             </div>
-          </div>
-          </details>
-
-          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-            <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
-              <CurrencyInput type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
-                onChange={e=>setCartorioCosts(Math.max(0,Number(e.target.value)||0))}
-                className="mt-1 block w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
-            </label>
-            <p className="text-xs text-slate-500">Valor já registrado na base financeira. Não lance a mesma custa novamente na lista abaixo.</p>
-          </div>}
-          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
- id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
- calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
-}])} />
-          {/* Seção 3: Custas de IPTU & IPTU em Aberto com Taxa Administrativa e Período Proporcional */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          </div></>)},
+{id:'iptu',title:'IPTU e receitas municipais',group:'financeiro',summary:(<strong>{formatBRL(confirmedIptu)} — IPTU previsto</strong>),content:(<>          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                 <Calculator className="w-4 h-4 text-emerald-600" />
@@ -1964,98 +2038,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </details>
             )}
 
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* MÓDULO DE COMENTÁRIO PADRONIZADO & PARÂMETROS */}
-      {/* ======================================================== */}
-      {mode==='admin'&&(activeSubTab === 'comentario' || activeSubTab === 'todos') && (
-        <div className="space-y-6">
-          {/* Seção 4: Dados Específicos para o Comentário Oficial de Cancelamento (Inadimplência) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <FileCheck className="w-4 h-4 text-indigo-600" />
-                Parâmetros do Comentário Oficial de Inadimplência
-              </h4>
-              <span className="text-xs text-slate-500">
-                Alimenta a geração dinâmica do texto padronizado do processo
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-{task.category !== 'Distrato Bilateral' && (              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Possui Vistoria com Foto? *
-                </label>
-                <div className="flex items-center gap-4 mt-1">
-                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="hasInspectionPhoto"
-                      checked={hasInspectionPhoto === true}
-                      onChange={() => setHasInspectionPhoto(true)}
-                      className="text-indigo-600 focus:ring-indigo-500"
-                    />
-                    SIM
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="hasInspectionPhoto"
-                      checked={hasInspectionPhoto === false}
-                      onChange={() => setHasInspectionPhoto(false)}
-                      className="text-indigo-600 focus:ring-indigo-500"
-                    />
-                    NÃO
-                  </label>
-                </div>
-              </div>)}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Possui Benfeitoria? *
-                </label>
-                <div className="flex items-center gap-4 mt-1">
-                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="hasImprovements"
-                      checked={hasImprovements === true}
-                      onChange={() => setHasImprovements(true)}
-                      className="text-indigo-600 focus:ring-indigo-500"
-                    />
-                    SIM
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-800 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="hasImprovements"
-                      checked={hasImprovements === false}
-                      onChange={() => setHasImprovements(false)}
-                      className="text-indigo-600 focus:ring-indigo-500"
-                    />
-                    NÃO
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Cliente Inadimplente Desde *
-                </label>
-                <input
-                  type="date"
-                  value={defaultingSinceDate}
-                  onChange={(e) => setDefaultingSinceDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-indigo-500 font-mono"
-                />
-                <span className="text-[10px] text-slate-400">Data de início da inadimplência</span>
-              </div>
-
-              <div>
+          </div><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Taxa de IPTU (Anos/Exercícios)
                 </label>
@@ -2079,22 +2062,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   placeholder="Ex: 2022, 2025 e 2026"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Sublote / Etapa do Empreendimento
-                </label>
-                <input
-                  type="text"
-                  value={sublote}
-                  onChange={(e) => setSublote(e.target.value)}
-                  placeholder="Ex: A5"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-bold uppercase"
-                />
-              </div>
-
-              <div>
+              </div>              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Referência histórica IPTU/Lixo (R$) — não altera os cálculos
                 </label>
@@ -2107,12 +2075,50 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                 />
                 <p className="mt-1 text-[11px] text-amber-900">Referência histórica somente: não gera cobrança. Informe os encargos na tabela por exercício ou no cadastro de custas para que entrem no cálculo.</p>
+              </div>              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Pagamento de IPTU no Distrato?
+                </label>
+                <SearchableSelect
+                  value={hasIptuPayment ? 'sim' : 'nao'}
+                  onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
+                >
+                  <option value="nao">NÃO HAVERÁ PAGAMENTO DE IPTU</option>
+                  <option value="sim">HAVERÁ PAGAMENTO DE IPTU</option>
+                </SearchableSelect>
               </div>
 
-
-              <div className="sm:col-span-2 lg:col-span-3">
-        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas registradas no resumo: {formatBRL(officialFinance.recordedTotal)}</p></div>
-              <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+              {hasIptuPayment && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Valor do IPTU a ser Pago (R$)
+                  </label>
+                  <CurrencyInput
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={iptuPaymentAmount}
+                    onChange={(e) => setIptuPaymentAmount(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
+                  />
+                </div>
+              )}</div></>)},
+{id:'custas',title:'Custas administrativas e cartorárias',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)} — custas previstas</strong>),content:(<>          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+            <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
+              <CurrencyInput type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
+                onChange={e=>setCartorioCosts(Math.max(0,Number(e.target.value)||0))}
+                className="mt-1 block w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+            </label>
+            <p className="text-xs text-slate-500">Valor já registrado na base financeira. Não lance a mesma custa novamente na lista abaixo.</p>
+          </div>}
+          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
+ id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
+ calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
+}])} /></>)},
+{id:'receitas',title:'Outras receitas',group:'financeiro',summary:(<span>Receitas registradas · {formatBRL(officialFinance.recordedTotal)}</span>),content:(<>              <div className="sm:col-span-2 lg:col-span-3">
+        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas registradas no resumo: {formatBRL(officialFinance.recordedTotal)}</p></div></>)},
+{id:'restituicao',title:'Restituição e parcelamento',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.provisioned)}</strong>),content:(<>              <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
                   <CurrencyInput aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={canonicalDistrato?.base??refundBaseAmount} disabled={!canEdit} readOnly={Boolean(canonicalDistrato)} title={canonicalDistrato?'Base após retenção calculada na Tela de Distrato. Altere o Distrato para atualizar.':undefined} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
@@ -2134,9 +2140,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <p className="text-xs">Total das parcelas a descontar: <strong>{formatBRL(refundBalance.deductionsTotal)}</strong></p>
                 <p className="text-sm font-bold text-emerald-900">Provisionado — valor a devolver ao cliente: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
                 {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">Os abatimentos superam a base disponível. O provisionado será R$ 0,00; a diferença contábil fica disponível somente para conferência.</p>}
-              </section>
-
-              <div>
+              </section><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Parcelas de Restituição (Qtd)
                 </label>
@@ -2181,143 +2185,21 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   onChange={(e) => setRefundFirstDueDate(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Pagamento de IPTU no Distrato?
-                </label>
-                <SearchableSelect
-                  value={hasIptuPayment ? 'sim' : 'nao'}
-                  onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
-                >
-                  <option value="nao">NÃO HAVERÁ PAGAMENTO DE IPTU</option>
-                  <option value="sim">HAVERÁ PAGAMENTO DE IPTU</option>
-                </SearchableSelect>
-              </div>
-
-              {hasIptuPayment && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Valor do IPTU a ser Pago (R$)
-                  </label>
-                  <CurrencyInput
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={iptuPaymentAmount}
-                    onChange={(e) => setIptuPaymentAmount(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
-                  />
-                </div>
-              )}
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Motivo do Cancelamento Relatado pelo Cliente *
-                </label>
-                <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Encaminhamento / Status do Despacho
-                </label>
-                <input
-                  type="text"
-                  value={forwardingStatusText}
-                  onChange={(e) => setForwardingStatusText(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Card do Comentário Oficial Gerado */}
-          <ProcessStandardCommentCard
-            task={{
-              ...task,
-              terminationReason,
-              sublote,
-              adminCancellationData: {
-                ...initial,
-                ...task.adminCancellationData,
-                inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
-                inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
-                inspectionStatus: inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
-                daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
-                inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
-                hasConstruction,
-                conferenceData: {
-                  commissionSaleNumber:task.adminCancellationData?.conferenceData?.commissionSaleNumber||'',
-                  resolvedPendingIds,
-                  reopenedPendingIds,
-                  documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
-                  rules: [...conferenceRules,...(!isAraguaina?allConferenceRules.filter(rule=>rule.id===ARAGUAINA_NOTICE_RULE_ID):[])],
-                  clientBlocks,
-                  hasClientBlockChecked,
-                  consultationResult,
-                  blockForwardedToArea,
-                  blockProtocol,
-                  blockForwardedNotes,
-                  conferidoPor: task.currentAssignee || 'Conferente',
-                  conferidoEm: new Date().toISOString(),
-                  statusGeral: isConferenceFullyCompleted
-        ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
-        :'em_conferencia',
-                },
-                sistemaSBlocks: blocks,
-                cartorioCostsAmount: cartorioCosts,
-                iptuCostsAmount: iptuCosts,
-                iptuBaseValue: iptuBase,
-                iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
-                iptuProportionalMonths: datePropCalc.proportionalMonths,
-                iptuPendingAmount: iptuCalc.totalPendingAmount,
-       legacyIptuConfirmed,
-      provisionedRefundAmount: canonicalDistrato?.provisioned??importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
-       wasteFeeAnnualAmount: wasteFeeAnnual,
-       wasteFeeProportionalAmount: wasteFeeProportional,
-                hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
-                hasImprovements,
-                defaultingSinceDate,
-                iptuYearsDescription,
-                wasteFeeYearsDescription,
-                iptuAndWasteTotalAmount: iptuAndWasteTotal,
-                provisionedAmount,
-                retainedAmount,
-                additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
-      refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,
-                refundDeductions,
-                refundFinalDueDate,
-                refundInstallmentsCount,
-                refundInstallmentAmount,
-                refundFirstDueDate,
-                hasIptuPayment,
-                iptuPaymentAmount,
-                terminationReason,
-                iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
-                forwardingStatusText,
-              },
-            }}
-            onInsertCommentIntoTask={onInsertCommentIntoTask}
-            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
-          />
-        </div>
-      )}
-      {mode==='admin'&&maintenanceLinked&&<div role="status" className="rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-xs text-indigo-950">
+              </div></div></>)},
+{id:'resumo',title:'Demonstrativo financeiro detalhado',group:'consolidacao',summary:(<strong>{formatBRL(officialFinance.provisioned)} — provisionado</strong>),content:(<>      {maintenanceLinked&&<div role="status" className="rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-xs text-indigo-950">
         <strong>Parcelas sincronizadas com a Manutenção</strong>
         <p className="mt-1">1ª parcela — IPTU previsto: {formatBRL(maintenanceLinked.iptuCents/100)} · 2ª parcela — custas previstas: {formatBRL(maintenanceLinked.costsCents/100)} · saldo final ao titular: {formatBRL(maintenanceLinked.refundCents/100)}.</p>
         <p className="mt-1">Total conferido: {formatBRL(maintenanceLinked.totalCents/100)}. Estes valores correspondem ao planejamento salvo, sem criar lançamentos de IPTU por exercício nem alterar recibos de custas ou o CSV original.</p>
         {Math.round(officialFinance.recordedTotal*100)!==maintenanceLinked.costsCents+maintenanceLinked.iptuCents&&<p role="alert" className="mt-2 font-semibold text-amber-900">Conferência necessária: os lançamentos de receitas/custas do processo totalizam {formatBRL(officialFinance.recordedTotal)} e podem não corresponder às parcelas planejadas. Confira as rubricas antes do pagamento.</p>}
       </div>}
-      {mode==='admin'&&!canonicalDistrato&&task.adminCancellationData?.maintenanceFinancialAllocation&&!maintenanceLinked&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">As parcelas da Manutenção foram alteradas ou as fontes financeiras mudaram. A sincronização do Cancelamento ADM precisa de nova conferência antes de utilizar esses valores.</p>}
-      {mode==='admin'&&<RefundAllocation source={financialSummarySource}/>}
-    {mode==='admin'&&<FinancialSummary source={financialSummarySource}
+      {!canonicalDistrato&&task.adminCancellationData?.maintenanceFinancialAllocation&&!maintenanceLinked&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">As parcelas da Manutenção foram alteradas ou as fontes financeiras mudaram. A sincronização do Cancelamento ADM precisa de nova conferência antes de utilizar esses valores.</p>}
+      {<RefundAllocation source={financialSummarySource}/>}
+    {<FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
       readOnlyPaymentKeys={(['iptu','costs','provisioned'] as const).filter(key=>isSplitPaymentAllocation(task,key)||(task.paymentEntries||[]).some(row=>row.status==='pago'&&(key==='provisioned'?row.sourceId?.startsWith('refund:'):row.sourceId===key)))}
       onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}
-      onNavigateToSource={openFinancialSource}/>}
+      onNavigateToSource={openFinancialSource}/>}</>)}]}
+      />}
     </div>
   );
 };
