@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {FLOWCOMMAND_PANELS,flowCommandOwnership,duplicateMetricOwners,flowCommandRisks,inspectFlowCommandLayout} from '../src/utils/flowCommandModel';
-assert.equal(Object.keys(FLOWCOMMAND_PANELS).length,7);
+import {FLOWCOMMAND_PANELS,flowCommandOwnership,duplicateMetricOwners,flowCommandRisks,inspectFlowCommandLayout,flowCommandMovements} from '../src/utils/flowCommandModel';
+assert.equal(Object.keys(FLOWCOMMAND_PANELS).length,12);
 assert.deepEqual(duplicateMetricOwners(flowCommandOwnership()),[]);
 assert.deepEqual(duplicateMetricOwners([{panel:'a',key:'stage.active'},{panel:'b',key:'stage.active'}]),[{key:'stage.active',panels:['a','b']}]);
 const risks=flowCommandRisks([
@@ -21,3 +21,7 @@ assert.deepEqual(inspectFlowCommandLayout([a,{...b,y:100}]).verticalGaps,[{above
 assert.deepEqual(inspectFlowCommandLayout([a,{...b,y:55}]).overlaps,[{first:'a',second:'b'}]);
 assert.deepEqual(inspectFlowCommandLayout([{...a,scrollHeight:100}]).scrolling,['a']);
 console.log('FlowCommand: unique metric owners, disjoint risk groups, geometry and scroll audit.');
+
+assert.equal(flowCommandMovements([],new Date(2026,11,8)).length,35);
+assert.equal(flowCommandMovements([],new Date(2026,11,8),'2024-02').length,29);
+assert.equal(flowCommandMovements([],new Date(2026,11,8),'2026-02').length,28);
