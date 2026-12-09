@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage,User} from '../src/types';
-import {CAPYS_ID,STATUS52_ID,ensurePostApprovalPendings,regularizePostApproval,missingArchiveRequirements,assertArchiveRequirements,paymentSchedulingRequirements,needsStageRecall,planStageRecall} from '../src/utils/postApprovalRequirements';
+import {CAPYS_ID,STATUS52_ID,finalCommentDestinationLabel,capysDone,ensurePostApprovalPendings,regularizePostApproval,missingArchiveRequirements,assertArchiveRequirements,paymentSchedulingRequirements,needsStageRecall,planStageRecall} from '../src/utils/postApprovalRequirements';
 import {getUnifiedArchiveProcesses,isProcessInNavigationGroup} from '../src/utils/processNavigationCounts';
 const at='2026-12-02T12:00:00Z';
 const stages=[{id:'approval',name:'Aprovação',isApprovalStage:true,order:5},{id:'final',name:'Finalizados',isFinal:true,sidebarGroup:'completed',order:6},{id:'archive',name:'Arquivo',sidebarGroup:'archive',order:7}] as Stage[];
@@ -60,3 +60,12 @@ assert.doesNotThrow(()=>assertArchiveRequirements(readyWithPayments));
 const missingPayment={...readyWithPayments,paymentAllocations:{...readyWithPayments.paymentAllocations,costs:{amount:100,paymentDate:'2026-12-15',paymentProcessNumber:''}}};
 assert.ok(missingArchiveRequirements(missingPayment).some(label=>/custas/i.test(label)));
 
+
+const judicial={...task,category:'Acordo Jurídico'} as ProcessTask;
+assert.equal(finalCommentDestinationLabel(judicial),'Registrar comentário de cancelamento na venda, na categoria Cancelamento');
+const judicialPending=ensurePostApprovalPendings(judicial,at);
+assert.equal(judicialPending.pendings.find(p=>p.id===CAPYS_ID)?.description,finalCommentDestinationLabel(judicial));
+assert.equal(capysDone(judicialPending),false);
+const confirmed={...judicialPending,pendings:judicialPending.pendings.map(p=>p.id===CAPYS_ID?{...p,status:'concluida' as const,completedAt:at,notes:'Comentário na venda — categoria Cancelamento: Registro teste'}:p)};
+assert.equal(capysDone(confirmed),true);
+assert.equal(capysDone({...confirmed,pendings:confirmed.pendings.map(p=>p.id===CAPYS_ID?{...p,notes:'Destinatário CRM: Registro legado'}:p)}),true);
