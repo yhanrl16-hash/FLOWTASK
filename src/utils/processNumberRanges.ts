@@ -13,7 +13,7 @@ export function expandNumberRange(token:string,limit=MAX_FILTER_NUMBERS):string[
 }
 export function numericFilterValues(input:string):string[]{
  // Proteger somente intervalos completos; espaços continuam separando números individuais.
- const tokens=input.replace(/(\d+)\s+[aA]\s+(\d+)/g,'$1A$2').split(/[\s,;]+/).filter(Boolean);
+ const tokens=input.replace(/(\d+)\s*[aA]\s*(\d+)/g,'$1A$2').split(/[\s,;]+/).filter(Boolean);
  const values=new Set<string>();
  const hasRange=tokens.some(token=>/\d[aA]\d/.test(token));
  for(const token of tokens){
