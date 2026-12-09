@@ -66,3 +66,17 @@ export function resizeDashboardWindow(layout:DashboardWindowLayout,id:string,col
 export function groupedDashboardLayout(layout:DashboardWindowLayout):DashboardWindowLayout{
  return Object.fromEntries(Object.entries(normalizeDashboardWindowLayout(layout)).map(([id,v])=>[id,{locked:v.locked,...(v.groupOrder===undefined?{}:{order:v.groupOrder,groupOrder:v.groupOrder})}]));
 }
+
+export const DASHBOARD_ROTATION_MS=30000;
+export function rotateIndicators<T>(items:readonly T[],offset:number):T[]{
+ if(!items.length)return [];
+ const start=((Math.trunc(offset)%items.length)+items.length)%items.length;
+ return [...items.slice(start),...items.slice(0,start)];
+}
+/** Temporary visual order only; locked and fixed slots remain where the shared layout placed them. */
+export function rotatedDashboardSiblings(ids:string[],layout:DashboardWindowLayout,offset:number,fixed:ReadonlySet<string>=new Set()){
+ const ordered=sortedDashboardSiblings(ids,layout);
+ const isFixed=(id:string)=>fixed.has(id)||Boolean(layout[id]?.locked);
+ const movable=rotateIndicators(ordered.filter(id=>!isFixed(id)),offset);
+ let index=0;return ordered.map(id=>isFixed(id)?id:movable[index++]);
+}
