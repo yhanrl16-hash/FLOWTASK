@@ -89,6 +89,7 @@ import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {CardTransparencyControl,CardTransparencyDialog} from './components/CardTransparencyControl';
 import {pagePaletteScope,pagePaletteKey,readPagePalette,writePagePalette,normalizePagePalette,effectivePagePalette,type PagePalette} from './utils/pagePalette';
+import {StagePendingSettings} from './components/StagePendingSettings';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView,getSidebarItems,type WorkspaceItem } from './components/Sidebar';
 import { FlowKnowledgeView } from './components/FlowKnowledgeView';
@@ -2142,6 +2143,7 @@ export function App() {
                   
                   seasonal={<SeasonalAppearance uid={currentUser.id} isAdmin={currentUser.role === 'Administrador'} active={scheduledSeason} appearance={seasonalAppearance}/>}/>
               </>}
+               {effectiveSettingsTab === 'preferences'&&currentUser.role==='Administrador'&&<StagePendingSettings stages={stages} tasks={tasks}/>}
                {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
               {effectiveSettingsTab === 'report_templates' && <BlankReportTemplateSettings />}
               {effectiveSettingsTab === 'general' && <>

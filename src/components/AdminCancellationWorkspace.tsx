@@ -4,7 +4,7 @@ import './adminCancellationWorkspace.css';
 
 export type AdminWorkspaceView='todos'|'operacional'|'financeiro'|'consolidacao';
 export type AdminPanelId='dados'|'vistoria'|'bloqueios'|'iptu'|'custas'|'receitas'|'restituicao'|'resumo';
-export type AdminPanel={id:AdminPanelId;title:string;group:Exclude<AdminWorkspaceView,'todos'>;summary:React.ReactNode;content:React.ReactNode;wide?:boolean};
+export type AdminPanel={id:AdminPanelId;title:string;group:Exclude<AdminWorkspaceView,'todos'>;summary:React.ReactNode;content:React.ReactNode;wide?:boolean;pending?:boolean};
 type Prefs={order:AdminPanelId[];wide:AdminPanelId[]};
 const ids:AdminPanelId[]=['dados','vistoria','bloqueios','iptu','custas','receitas','restituicao','resumo'];
 const defaults:Prefs={order:ids,wide:['iptu','receitas','restituicao','resumo']};
@@ -60,7 +60,7 @@ export function AdminCancellationWorkspace({userId,isAdmin,view,onView,panels,in
   <div className="ft-acc-indicators">{indicators}</div>
   <div className="ft-acc-toolbar flex flex-wrap items-center gap-2 rounded-xl border border-slate-500/30 p-2">
    <div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap gap-1">
-    {views.map(([id,label])=><button key={id} type="button" role="tab" aria-selected={view===id} onClick={()=>pickView(id)} className={'ft-navigation-tab rounded-lg px-3 py-2 text-xs font-semibold '+(view===id?'bg-emerald-700 text-white':'bg-slate-100 text-slate-700')}>{label}</button>)}
+    {views.map(([id,label])=><button key={id} type="button" role="tab" aria-selected={view===id} onClick={()=>pickView(id)} className={'ft-navigation-tab rounded-lg px-3 py-2 text-xs font-semibold '+(view===id?'bg-emerald-700 text-white':'bg-slate-100 text-slate-700')}>{label}{panels.some(p=>p.pending&&(id==='todos'||p.group===id))&&<span className="ft-pending-window-dot" aria-label="Há pendência neste grupo"/>}</button>)}
    </div>
    <div className="ml-auto flex flex-wrap items-center gap-1">
     <button type="button" className="ft-acc-control" aria-pressed={!list} onClick={()=>setList(false)}><LayoutGrid size={14}/> Mosaico</button>
@@ -77,9 +77,9 @@ export function AdminCancellationWorkspace({userId,isAdmin,view,onView,panels,in
      const p=panels.find(item=>item.id===id);if(!p)return null;
      const hidden=(view!=='todos'&&p.group!==view)||Boolean(focus&&focus!==id);
      const isCollapsed=collapsed.includes(id);
-     return <article key={id} ref={el=>{panelRefs.current[id]=el;}} hidden={hidden} data-wide={prefs.wide.includes(id)} className="ft-acc-window min-w-0 rounded-xl border border-slate-500/40">
+     return <article key={id} ref={el=>{panelRefs.current[id]=el;}} hidden={hidden} data-wide={prefs.wide.includes(id)} data-pending-highlight={p.pending||undefined} className="ft-acc-window min-w-0 rounded-xl border border-slate-500/40">
       <header className="ft-acc-window-header flex flex-wrap items-center gap-1 px-3 py-2">
-       <h3 className="flex-1 text-sm font-bold">{p.title}</h3>
+       <h3 className="flex-1 text-sm font-bold">{p.title}{p.pending&&<span className="ft-pending-window-label">Pendente</span>}</h3>
        {editable&&<><button type="button" className="ft-acc-icon" title="Mover para cima" aria-label={'Mover '+p.title+' para cima'} disabled={ordered[0]?.id===id||!!focus} onClick={()=>move(id,-1)}><ArrowUp size={14}/></button><button type="button" className="ft-acc-icon" title="Mover para baixo" aria-label={'Mover '+p.title+' para baixo'} disabled={ordered.at(-1)?.id===id||!!focus} onClick={()=>move(id,1)}><ArrowDown size={14}/></button><button type="button" className="ft-acc-icon" title="Alternar largura" aria-label={'Alternar largura de '+p.title} onClick={()=>updatePrefs({...prefs,wide:prefs.wide.includes(id)?prefs.wide.filter(v=>v!==id):[...prefs.wide,id]})}><MoveHorizontal size={14}/></button></>}
        <button type="button" className="ft-acc-icon" aria-label={(focus===id?'Restaurar ':'Expandir ')+p.title} onClick={()=>{setFocus(focus===id?null:id);setCollapsed(old=>old.filter(v=>v!==id));}}>{focus===id?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button>
        <button type="button" className="ft-acc-icon" aria-expanded={!isCollapsed} aria-label={(isCollapsed?'Abrir ':'Recolher ')+p.title} onClick={()=>setCollapsed(old=>isCollapsed?old.filter(v=>v!==id):[...old,id])}>{isCollapsed?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</button>
