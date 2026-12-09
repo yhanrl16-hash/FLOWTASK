@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {emptyCorrespondenceProtocol,validateCorrespondenceProtocol,createCorrespondenceProtocolPdf,correspondenceSentLabel} from '../src/utils/correspondenceProtocol';
+import {emptyCorrespondenceProtocol,validateCorrespondenceProtocol,createCorrespondenceProtocolPdf,correspondenceSentLabel,resolveCorrespondencePeople,correspondencePeople} from '../src/utils/correspondenceProtocol';
 const blank=emptyCorrespondenceProtocol(new Date('2026-08-19T12:00:00Z'));
 assert.equal(blank.sentOn,'2026-08-19');
 assert.equal(blank.rows[0].sender,'');
@@ -9,8 +9,8 @@ const value={...blank,rows:[{sender:'REMETENTE TESTE',subject:'CORRESPONDÊNCIA 
 assert.deepEqual(validateCorrespondenceProtocol(value),[]);
 assert.match(correspondenceSentLabel(value.sentOn),/quarta-feira, 19 de agosto de 2026/);
 const doc=createCorrespondenceProtocolPdf(value);
-assert.equal(doc.internal.pageSize.getWidth().toFixed(0),'210');
-assert.equal(doc.internal.pageSize.getHeight().toFixed(0),'297');
+assert.equal(doc.internal.pageSize.getWidth().toFixed(0),'297');
+assert.equal(doc.internal.pageSize.getHeight().toFixed(0),'210');
 assert.equal(doc.getNumberOfPages(),1);
 assert.match(doc.output(),/REMETENTE TESTE/);
 assert.match(doc.output(),/DESTINO TESTE/);
@@ -19,4 +19,18 @@ assert.ok(createCorrespondenceProtocolPdf({...value,rows:Array.from({length:40},
 const app=readFileSync('src/App.tsx','utf8');
 assert.ok(app.includes("['malote','Protocolo de Malote']"));
 assert.ok(app.includes("calendarTab==='malote'&&!workspaceIntegrated&&<CorrespondenceProtocolView"));
-console.log('Protocolo de malote: campos editáveis, validação, formato A4 vertical, conteúdo e paginação.');
+console.log('Protocolo de malote: campos editáveis, validação, formato A4 paisagem, conteúdo e paginação.');
+
+const users=[{id:'a',name:'PESSOA TESTE',jobTitle:'ANALISTA',department:'TRIBUTOS',active:true},{id:'b',name:'PESSOA INATIVA',department:'ARQUIVO',active:false}];
+assert.equal(correspondencePeople(users).length,1);
+const selected=resolveCorrespondencePeople({...value,dispatchResponsibleId:'a',rows:[{...value.rows[0],senderId:'a'}]},users);
+assert.deepEqual(selected.errors,[]);
+assert.equal(selected.value.rows[0].sender,'PESSOA TESTE');
+assert.equal(selected.value.dispatchJobTitle,'ANALISTA');
+assert.equal(selected.value.dispatchDepartment,'TRIBUTOS');
+const signed=createCorrespondenceProtocolPdf(selected.value).output();
+assert.match(signed,/ANALISTA/);
+assert.match(signed,/TRIBUTOS/);
+assert.ok(resolveCorrespondencePeople({...value,receiptResponsibleId:'b'},users).errors.length);
+assert.equal(resolveCorrespondencePeople({...value,receiptResponsible:'EXTERNO'},users).value.receiptResponsible,'EXTERNO');
+assert.ok(app.includes('<CorrespondenceProtocolView uid={currentUser.id} users={users}/>'));
