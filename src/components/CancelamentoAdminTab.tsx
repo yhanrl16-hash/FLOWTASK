@@ -1,4 +1,5 @@
 import {createPortal} from 'react-dom';
+import {administrativePendingPanel,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {AdminCancellationWorkspace,type AdminWorkspaceView,type AdminPanelId} from './AdminCancellationWorkspace';
 import {isProvisionedPayment,operationalPaymentStatus} from '../utils/paymentEntries';
 import {TerminationReasonSelect} from './ConfiguredProcessFields';
@@ -301,6 +302,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const draftScope=`admin-cancellation:${task.id}:${mode}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
   // Um processo novo inicia sem débitos, custas, vistorias ou notificações fictícias.
   const isJudicial=task.category==='Acordo Jurídico';
+  const pendingAdminPanel=administrativePendingPanel(task);
+  const savedReviewIncomplete=!isAdministrativeReviewComplete(task);
   const initial: AdministrativeCancellationData = task.adminCancellationData || {
     inspectionCost:0,inspectionPhotoDate:'',inspectionStatus:'valida',daysSincePhoto:0,
     inspectionNotes:'',hasConstruction:false,hadCartorioNotification:false,
@@ -1020,8 +1023,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
+          {savedReviewIncomplete&&isConferenceFullyCompleted&&<p role="status" data-pending-highlight="true" className="rounded-lg border p-3 text-sm font-semibold">Conferência preenchida. Salve a Revisão para atualizar a luz de pendência.</p>}
           {/* OK 1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div data-pending-highlight={docsCheckedCount+rulesCheckedCount<regularConferenceDocs.length+conferenceRules.length||undefined} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-50 to-emerald-50/30 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="px-2.5 py-1 rounded-md text-xs font-black bg-emerald-700 text-white shadow-2xs">
@@ -1086,6 +1090,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       {group&&(docIndex===0||bilateralDocumentGroup(regularConferenceDocs[docIndex-1].id)!==group)&&<h4 className="md:col-span-2 border-b border-slate-500 pb-2 pt-2 text-sm font-bold">{group}</h4>}
                       <div
                         key={doc.id}
+                        data-pending-highlight={(!isChecked&&!isNotApp&&!isResolvedViaPendings)||relatedRules.some(rule=>!rule.checked&&!rule.notApplicable&&!isResolvedInPendings('rule',rule.id))||undefined}
                         className={`p-3.5 rounded-xl border transition flex items-start gap-3 ${
                           isChecked
                             ? 'bg-emerald-50/50 border-emerald-200 text-slate-900 shadow-2xs'
@@ -1325,7 +1330,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           </div>
 
           {/* OK 2. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE */}
-          {requiresClientBlocks&&<div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          {requiresClientBlocks&&<div data-pending-highlight={(blocksCheckedCount<clientBlocks.length||(!hasClientBlockChecked&&!isResolvedInPendings('consultation','client-blocks')))||undefined} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-50 to-purple-50/30 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="px-2.5 py-1 rounded-md text-xs font-black bg-purple-700 text-white shadow-2xs">
@@ -1416,6 +1421,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       return (
                         <div
                           key={block.code}
+                          data-pending-highlight={(!isReviewBlockChecked(block)&&!block.notApplicable&&!isResolvedViaPendings)||undefined}
                           className={`p-3.5 rounded-xl border transition ${
                             isBloqueado
                               ? 'bg-purple-50/60 border-purple-300 text-purple-950'
@@ -1501,7 +1507,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             )}
           </div>}
           {/* CAPYS é a última etapa, após os requisitos aplicáveis. */}
-          <section aria-label={`Etapa final ${commentDestination}`} className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
+          <section aria-label={`Etapa final ${commentDestination}`} data-pending-highlight={!capysCheckedCount||undefined} className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
             <h4 className={`ft-review-state-text text-sm font-extrabold ${
               capysConferenceDoc?.notApplicable?'ft-review-state-text--waived':
               capysConferenceDoc&&isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete':
@@ -1628,7 +1634,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             onInsertCommentIntoTask={onInsertCommentIntoTask}
             currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
           />}
-       panels={[{id:'dados',title:'Dados do cancelamento',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'} · {defaultingSinceDate||'Inadimplência não informada'}</span>),content:(<><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
+       panels={[{id:'dados',title:'Dados do cancelamento',pending:pendingAdminPanel==='dados',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'} · {defaultingSinceDate||'Inadimplência não informada'}</span>),content:(<><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Cliente Inadimplente Desde *
                 </label>
@@ -1656,7 +1662,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </label>
                 <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
               </div></div></>)},
-{id:'vistoria',title:'Vistoria e benfeitorias',group:'operacional',summary:(<span>{task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
+{id:'vistoria',title:'Vistoria e benfeitorias',pending:pendingAdminPanel==='vistoria',group:'operacional',summary:(<span>{task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
             <div className="ft-vistoria-alert ft-vistoria-alert--expired p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
               <div className="flex items-start gap-3">
