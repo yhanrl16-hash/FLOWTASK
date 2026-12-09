@@ -37,3 +37,8 @@ assert.match(listSource,/Restaurar o padrão dos nomes de todas as tarefas/,'A a
 assert.doesNotMatch(listSource,/onResetIdentityAll/,'Não reintroduzir prop legada');
 assert.doesNotMatch(renderToStaticMarkup(<ProcessListView {...listProps}/>),/Restauração de nomes das tarefas/,'Sem configurações abertas, não exibir restauração em massa');
 console.log('Filtro avançado: expressão exata, padrões configuráveis/legados, OR/AND, duplicados, IDs exatos, textos escapados, vazio, limites e entradas inválidas OK.');
+
+assert.equal(buildAdvancedFilter('16777, 16780 A 16784',pattern).count,6);
+assert.equal(buildAdvancedFilter('5 a 7, 6, 9 A 10',pattern).count,5);
+assert.throws(()=>buildAdvancedFilter('9 A 2',pattern),/Intervalo/);
+assert.throws(()=>buildAdvancedFilter('1 A 1001',pattern),/1000/);
