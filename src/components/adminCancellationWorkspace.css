@@ -33,3 +33,10 @@
 .ft-acc-save-slot > button svg {flex-shrink:0;}
 .ft-acc-window-content > .grid {padding:8px;}
 @container (min-width:1180px){.ft-acc-grid[data-list="false"] {grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Destaque local, sem alterar dimensões, texto ou contraste do conteúdo. */
+[data-pending-highlight="true"]{outline:2px solid #ef4444!important;outline-offset:-2px;animation:ft-pending-window-glow 2.4s ease-in-out infinite;}
+@keyframes ft-pending-window-glow{0%,100%{outline-color:#ef4444;box-shadow:0 0 3px rgba(239,68,68,.2);}50%{outline-color:#fca5a5;box-shadow:0 0 12px rgba(239,68,68,.7);}}
+.ft-pending-window-dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:#ef4444;vertical-align:middle;}
+.ft-pending-window-label{display:inline-block;margin-left:8px;color:#ef4444;font-size:10px;font-weight:700;}
+@media(prefers-reduced-motion:reduce){[data-pending-highlight="true"]{animation:none!important;}}
