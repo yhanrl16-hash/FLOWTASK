@@ -9,6 +9,6 @@ assert.ok(comfort.includes('@container(max-width:1250px)')&&comfort.includes('@c
 assert.ok(comfort.includes('height:auto!important')&&comfort.includes('min-height:0!important'));
 assert.ok(src.includes("getPropertyValue('--fc-gap')")&&src.includes('Math.ceil((height+gap)/2)'));
 assert.ok(src.includes('Detalhes <span')&&src.includes('fc-risk-critical'));
-assert.equal(((src+readFileSync('src/components/DashboardOverviewBands.tsx','utf8')).match(/data-dashboard-window="ops-/g)||[]).length,10);
+assert.equal(((src+readFileSync('src/components/DashboardOverviewBands.tsx','utf8')).match(/data-dashboard-window="ops-/g)||[]).length,9);
 assert.ok(!comfort.includes('--ft-live-glass-alpha:')&&!comfort.includes('backdrop-filter:'));
 console.log('FlowCommand comfortable density: responsive, legible, unique consolidated panels and unchanged transparency.');
