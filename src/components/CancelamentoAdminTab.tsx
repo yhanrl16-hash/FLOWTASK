@@ -300,6 +300,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Rascunhos de Cancelamento ADM e Revisão não podem sobrescrever um ao outro.
   const draftScope=`admin-cancellation:${task.id}:${mode}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
   // Um processo novo inicia sem débitos, custas, vistorias ou notificações fictícias.
+  const isJudicial=task.category==='Acordo Jurídico';
   const initial: AdministrativeCancellationData = task.adminCancellationData || {
     inspectionCost:0,inspectionPhotoDate:'',inspectionStatus:'valida',daysSincePhoto:0,
     inspectionNotes:'',hasConstruction:false,hadCartorioNotification:false,
@@ -312,7 +313,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.inspectionPhotoDate || ''
   );
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(userId,draftScope,'inspectionNotes',initial.inspectionNotes || '');
-  const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(userId,draftScope,'hasConstruction',Boolean(initial.hasConstruction));
+  const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(userId,draftScope,'hasConstruction',Boolean(isJudicial?(task.agreementData?.hasConstruction??initial.hasConstruction):initial.hasConstruction));
 
   // Bloqueios Obrigatórios no Sistema S
   const [blocks, setBlocks] = useSessionDraftState<SistemaSBlockCategory[]>(userId,draftScope,'blocks',() => {
@@ -378,7 +379,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [iptuSheetChoice,setIptuSheetChoice]=useSessionDraftState<'pending'|'yes'|'no'>(userId,draftScope,'iptuSheetChoice','pending');
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial.additionalRevenues || []);
-  const [refundBaseAmount, setRefundBaseAmount] = useSessionDraftState(userId,draftScope,'refundBaseAmount',initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
+  const [refundBaseAmount, setRefundBaseAmount] = useSessionDraftState(userId,draftScope,'refundBaseAmount',initial.refundBaseAmount ?? (isJudicial?task.agreementData?.netAmountToReceive:undefined) ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useSessionDraftState<RefundDeduction[]>(userId,draftScope,'refundDeductions',initial.refundDeductions || []);
   const [refundFinalDueDate, setRefundFinalDueDate] = useSessionDraftState(userId,draftScope,'refundFinalDueDate',initial.refundFinalDueDate || '');
   const paymentDraftScope=draftScope+':payments:'+JSON.stringify(paymentAllocationsFromEntries(task));
@@ -395,11 +396,17 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.refundFirstDueDate || (task.agreementData?.firstDueDate || '')
   );
   const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(userId,draftScope,'hasIptuPayment',
-    initial.hasIptuPayment ?? (task.agreementData?.hasIptuPayment || false)
+    (isJudicial?task.agreementData?.hasIptuPayment:undefined) ?? initial.hasIptuPayment ?? false
   );
   const [iptuPaymentAmount, setIptuPaymentAmount] = useSessionDraftState<number>(userId,draftScope,'iptuPaymentAmount',
-    initial.iptuPaymentAmount ?? (task.agreementData?.iptuPaymentAmount || 0)
+    (isJudicial?task.agreementData?.iptuPaymentAmount:undefined) ?? initial.iptuPaymentAmount ?? 0
   );
+  const judicialAgreementFacts=isJudicial&&task.agreementData?{
+    ...task.agreementData,
+    ...(hasConstruction!==Boolean(task.agreementData.hasConstruction??initial.hasConstruction)?{hasConstruction}:{}),
+    ...(hasIptuPayment!==(task.agreementData.hasIptuPayment??initial.hasIptuPayment??false)?{hasIptuPayment}:{}),
+    ...(iptuPaymentAmount!==(task.agreementData.iptuPaymentAmount??initial.iptuPaymentAmount??0)?{iptuPaymentAmount}:{}),
+  }:undefined;
   const [terminationReason, setTerminationReason] = useSessionDraftState<string>(userId,draftScope,'terminationReason',
     processTerminationReason(task)
   );
@@ -795,7 +802,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAdminRate: iptuRate, iptuIncludeAdminFee:includeIptuAdminFee, iptuYearDivisor:iptuDivisor,
       iptuProportionalMonths: datePropCalc.proportionalMonths,
       iptuPendingAmount: iptuCalc.totalPendingAmount,
-      provisionedRefundAmount: canonicalDistrato?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials)),
+      ...(!isJudicial?{provisionedRefundAmount:canonicalDistrato?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials))}:{}),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeProportional,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
@@ -807,14 +814,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       provisionedAmount,
       retainedAmount,
       additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
-      refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,
-      refundDeductions,
-      refundFinalDueDate,
-      refundInstallmentsCount,
-      refundInstallmentAmount,
-      refundFirstDueDate,
-      hasIptuPayment,
-      iptuPaymentAmount,
+      ...(!isJudicial?{refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}:{}),
+      ...(isJudicial?{hasIptuPayment,iptuPaymentAmount}:{hasIptuPayment:confirmedIptu>0,iptuPaymentAmount:confirmedIptu}),
       terminationReason,
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
     };
@@ -823,8 +824,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     // A fonte real dos lançamentos é preservada para revisão sem sobrescrever CSV.
     const scheduled=canonicalDistrato?alignPaymentsWithDistrato(paymentAllocations,canonicalDistrato):paymentAllocations;
     const confirmed=await onUpdateAdminCancellation(checkedData, {
-      ...terminationReasonPatch(task,terminationReason),processCalculationDate:calculationDate,sublote,paymentAllocations:scheduled,
-      ...legacyProvisionedPayment(scheduled),
+      ...terminationReasonPatch(task,terminationReason),processCalculationDate:calculationDate,sublote,
+      ...(judicialAgreementFacts?{agreementData:{...judicialAgreementFacts,terminationReason:terminationReason.trim()}}:{}),
+      ...(!isJudicial?{paymentAllocations:scheduled,...legacyProvisionedPayment(scheduled)}:{}),
     });
     if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
     clearSessionDraftScope(userId,draftScope);
@@ -1543,16 +1545,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
        indicators={<>
         <div className="rounded-xl border border-sky-500/40 p-3"><div className="text-xs">IPTU previsto</div><button type="button" className="text-lg font-bold text-sky-600" onClick={()=>openFinancialSource('admin','iptu_calculos')}>{formatBRL(confirmedIptu)}</button></div>
         <div className="rounded-xl border border-amber-500/40 p-3"><div className="text-xs">Custas previstas</div><button type="button" className="text-lg font-bold text-amber-600" onClick={()=>openFinancialSource('admin','custas')}>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)}</button></div>
-        <div className="rounded-xl border border-emerald-500/40 p-3"><div className="text-xs">Provisionado</div><button type="button" className="text-lg font-bold text-emerald-600" onClick={()=>openFinancialSource('admin','restituicao')}>{formatBRL(officialFinance.provisioned)}</button></div>
+        <div className="rounded-xl border border-emerald-500/40 p-3"><div className="text-xs">{isJudicial?'Saldo administrativo estimado':'Provisionado'}</div><button type="button" className="text-lg font-bold text-emerald-600" onClick={()=>openFinancialSource('admin','restituicao')}>{formatBRL(officialFinance.provisioned)}</button></div>
         {task.category!=='Distrato Bilateral'&&<div className="rounded-xl border border-violet-500/40 p-3"><div className="text-xs">Validade da vistoria</div><button type="button" className="text-sm font-bold" onClick={()=>openFinancialSource('admin','vistoria_cartorio')}>{!inspectionDeadlineApplies(task,stages)?'Não exigida nesta etapa':!validInspectionDate?'Data não informada':validation.isExpired?'Vencida':validation.daysRemaining+' dias restantes'}</button>{inspectionDeadlineApplies(task,stages)&&validInspectionDate&&<div className="mt-2 h-1.5 rounded bg-slate-500/30"><div className={'h-1.5 rounded '+(validation.isExpired?'bg-rose-500':'bg-emerald-500')} style={{width:Math.max(0,Math.min(100,validation.daysSincePhoto/30*100))+'%'}}/></div>}</div>}
        </>}
-       sidebar={<><h3 className="text-sm font-bold">Resumo financeiro</h3>
+       sidebar={<><h3 className="text-sm font-bold">{isJudicial?'Demonstrativo administrativo (complementar)':'Resumo financeiro'}</h3>
          <dl className="mt-2 space-y-2 text-xs">
           <div className="flex justify-between gap-2"><dt>Base do distrato</dt><dd className="font-semibold">{formatBRL(officialFinance.base)}</dd></div>
           <div className="flex justify-between gap-2"><dt>IPTU previsto</dt><dd>{formatBRL(confirmedIptu)}</dd></div>
           <div className="flex justify-between gap-2"><dt>Custas previstas</dt><dd>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)}</dd></div>
           <div className="flex justify-between gap-2"><dt>Total registrado (receitas e custas)</dt><dd>{formatBRL(officialFinance.recordedTotal)}</dd></div>
-          <div className="flex justify-between gap-2 border-t border-slate-500/40 pt-2 font-bold"><dt>Provisionado</dt><dd>{formatBRL(officialFinance.provisioned)}</dd></div>
+          <div className="flex justify-between gap-2 border-t border-slate-500/40 pt-2 font-bold"><dt>{isJudicial?'Saldo administrativo estimado':'Provisionado'}</dt><dd>{formatBRL(officialFinance.provisioned)}</dd></div>
          </dl>
          {(task.paymentEntries||[]).filter(entry=>isProvisionedPayment(entry)&&entry.status!=='cancelado').map(entry=><p className="mt-2 border-t border-slate-500/30 pt-2 text-xs" key={entry.id}>Parcela {entry.parcel} · {operationalPaymentStatus(entry,now,task.category)} · {formatBRL(entry.amountCents/100)}</p>)}
          <button className="mt-3 text-xs underline" type="button" onClick={()=>openFinancialSource('admin','todos')}>Abrir demonstrativo completo</button>
@@ -1560,6 +1562,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
        comment={          <ProcessStandardCommentCard
             task={{
               ...task,
+              ...(judicialAgreementFacts?{agreementData:judicialAgreementFacts}:{}),
               terminationReason,
               sublote,
               adminCancellationData: {
@@ -1615,8 +1618,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 refundInstallmentsCount,
                 refundInstallmentAmount,
                 refundFirstDueDate,
-                hasIptuPayment,
-                iptuPaymentAmount,
+                ...(isJudicial?{hasIptuPayment,iptuPaymentAmount}:{hasIptuPayment:confirmedIptu>0,iptuPaymentAmount:confirmedIptu}),
                 terminationReason,
                 iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
               },
@@ -1970,7 +1972,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   </button>}
   <p className="text-xs font-semibold">Para recalcular por exercício, informe as receitas na tabela. Após conferir, salve o processo.</p>
  </div>}
-            <div className="space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-4" aria-label="Consulta sobre IPTU">
+            {isJudicial&&<div className="space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-4" aria-label="Consulta sobre IPTU">
               <p className="text-sm font-bold text-slate-950">Há IPTU para calcular neste processo?</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Há IPTU?">
                 <button type="button" aria-pressed={iptuSheetChoice==='yes'} onClick={()=>setIptuSheetChoice('yes')}
@@ -1985,8 +1987,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <p role="status" className="text-xs font-semibold text-amber-900">
                   Este processo contém informações de IPTU. Elas permanecem no financeiro; escolha “Sim” para conferir ou editar a ficha.
                 </p>}
-            </div>
-            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={configuredAdminRate} includeAdminFee={includeIptuAdminFee} onIncludeAdminFee={setIncludeIptuAdminFee} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
+            </div>}
+            {(!isJudicial||iptuSheetChoice==='yes')&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={configuredAdminRate} includeAdminFee={includeIptuAdminFee} onIncludeAdminFee={setIncludeIptuAdminFee} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
             {/* A taxa de lixo por exercício é cadastrada no quadro de receitas acima.
                 Um valor antigo separado NÃO pode ser apagado ou tornado invisível:
                 manter edição excepcional recolhida, somente quando há dado legado. */}
@@ -2065,7 +2067,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                 />
                 <p className="mt-1 text-[11px] text-amber-900">Referência histórica somente: não gera cobrança. Informe os encargos na tabela por exercício ou no cadastro de custas para que entrem no cálculo.</p>
-              </div>              <div>
+              </div>              {isJudicial&&<><div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Pagamento de IPTU no Distrato?
                 </label>
@@ -2093,7 +2095,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                   />
                 </div>
-              )}</div></>)},
+              )}</>}</div></>)},
 {id:'custas',title:'Custas administrativas e cartorárias',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)} — custas previstas</strong>),content:(<>          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
               <CurrencyInput type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
@@ -2108,7 +2110,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 }])} /></>)},
 {id:'receitas',title:'Outras receitas',group:'financeiro',summary:(<span>Receitas registradas · {formatBRL(officialFinance.recordedTotal)}</span>),content:(<>              <div className="sm:col-span-2 lg:col-span-3">
         <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas registradas no resumo: {formatBRL(officialFinance.recordedTotal)}</p></div></>)},
-{id:'restituicao',title:'Restituição e parcelamento',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.provisioned)}</strong>),content:(<>              <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+{id:'restituicao',title:'Restituição e parcelamento',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.provisioned)}</strong>),content:(<>{isJudicial?<div className="space-y-2 rounded-lg border p-3 text-sm"><p className="font-semibold">Valores e parcelamento do Acordo Judicial</p><p>Valor líquido do requerente: <strong>{typeof task.agreementData?.netAmountToReceive==='number'?formatBRL(task.agreementData.netAmountToReceive):'Não informado'}</strong></p><p>Honorários: <strong>{typeof task.agreementData?.lawyerFeesAmount==='number'?formatBRL(task.agreementData.lawyerFeesAmount):'Não informado'}</strong></p><p>As parcelas e os vencimentos do acordo são editados na aba Acordo Judicial. Os cálculos administrativos são complementares.</p><button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>openFinancialSource('acordo')}>Abrir Acordo Judicial</button></div>:<>              <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
                   <CurrencyInput aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={canonicalDistrato?.base??refundBaseAmount} disabled={!canEdit} readOnly={Boolean(canonicalDistrato)} title={canonicalDistrato?'Base após retenção calculada na Tela de Distrato. Altere o Distrato para atualizar.':undefined} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
@@ -2175,7 +2177,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   onChange={(e) => setRefundFirstDueDate(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
-              </div></div></>)},
+              </div></div></>}</>)},
 {id:'resumo',title:'Demonstrativo financeiro detalhado',group:'consolidacao',summary:(<strong>{formatBRL(officialFinance.provisioned)} — provisionado</strong>),content:(<>      {maintenanceLinked&&<div role="status" className="rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-xs text-indigo-950">
         <strong>Parcelas sincronizadas com a Manutenção</strong>
         <p className="mt-1">1ª parcela — IPTU previsto: {formatBRL(maintenanceLinked.iptuCents/100)} · 2ª parcela — custas previstas: {formatBRL(maintenanceLinked.costsCents/100)} · saldo final ao titular: {formatBRL(maintenanceLinked.refundCents/100)}.</p>
@@ -2187,7 +2189,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     <FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
       readOnlyPaymentKeys={(['iptu','costs','provisioned'] as const).filter(key=>isSplitPaymentAllocation(task,key)||(task.paymentEntries||[]).some(row=>row.status==='pago'&&(key==='provisioned'?row.sourceId?.startsWith('refund:'):row.sourceId===key)))}
-      onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}
+      onPaymentAllocationsChange={canEdit&&!isJudicial?setPaymentAllocations:undefined}
       onNavigateToSource={openFinancialSource}/></>)}]}
       /></div>}
     </div>

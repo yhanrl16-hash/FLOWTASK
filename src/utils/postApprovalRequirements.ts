@@ -13,6 +13,15 @@ import {isStageAfterApproval,isTaskCanceled,isTaskApproved,isTaskSlaExempt,SLA_M
 import {missingProcessFolderPath,requiresProcessFolderPath,synchronizeFolderPathPending,PROCESS_FOLDER_PATH_PENDING_ID} from './processFolderPathPending';
 import {isRoutedTo,hasActualArchiveRecord} from './myPendingTasks';
 
+export const JUDICIAL_PAYMENT_CATEGORY_ID='post-approval:judicial-payment-category-0829';
+export const JUDICIAL_PAYMENT_CATEGORY='DEVOLUÇOES VENDAS-PGTO CLIENTE 0829';
+export const JUDICIAL_PAYMENT_CATEGORY_LABEL='Conferir a categoria do processo de pagamento já lançado: '+JUDICIAL_PAYMENT_CATEGORY+'; inserir novo comentário com o Comentário Oficial do Processo.';
+export function ensureJudicialPaymentCategoryPending(task:ProcessTask,at:string):ProcessTask{
+ if(task.category!=='Acordo Jurídico'||task.isArchived||hasActualArchiveRecord(task))return task;
+ const old=(task.pendings||[]).find(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID);
+ if(old)return task;
+ return {...task,pendings:[...(task.pendings||[]),{id:JUDICIAL_PAYMENT_CATEGORY_ID,description:JUDICIAL_PAYMENT_CATEGORY_LABEL,assignee:task.currentAssignee||'A definir',createdAt:at,deadline:'',status:'pendente',stageId:task.currentStageId}]};
+}
 export const STATUS52_ID='post-approval:collection-status-52';
 export const CAPYS_ID='post-approval:capys-responsible-comment';
 export const STATUS52_LABEL='Incluir Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL';
@@ -38,7 +47,7 @@ export function requiresArchiveRecall(task:ProcessTask,stages:readonly Stage[]){
  return !isTaskCanceled(task.currentStageId,[...stages])&&!/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||'')&&hasActualArchiveRecord(task)&&missingArchiveRequirements(task).length>0;
 }
 export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTask{
- let next=task;
+ let next=ensureJudicialPaymentCategoryPending(task,at);
  const add=(id:string,description:string,match:(p:PendingItem)=>boolean,complete:boolean)=>{
   if(complete)return;
   const old=(next.pendings||[]).find(match);
@@ -107,13 +116,14 @@ export function paymentSchedulingRequirements(task:ProcessTask){
  * As confirmações anteriores não são repetidas como checklist. */
 export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=new Date().toISOString()):PendingItem[]{
  const mode=stageReviewMode(task,stages);
- const prepared=mode==='payment'||mode==='settlement'||mode==='final'?ensurePostApprovalPendings(task,at):task;
+ const prepared=mode==='inactive'?task:mode==='payment'||mode==='settlement'||mode==='final'?ensurePostApprovalPendings(task,at):afterApproval(task,stages)?ensureJudicialPaymentCategoryPending(task,at):task;
  const base=prepared.pendings||[];
  const active=(p:PendingItem)=>p.status==='pendente'||p.status==='em_andamento';
  const isOldReview=(p:PendingItem)=>p.id.startsWith('review-pending:');
  const isFinalOnly=(p:PendingItem)=>isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID;
  const scoped=base.filter(p=>!p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)&&p.id!==APPROVAL_FORWARDING_PENDING_ID).map(p=>{
   if(!active(p))return p;
+  if(p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&(task.category!=='Acordo Jurídico'||!afterApproval(task,stages)||mode==='inactive'))return {...p,status:'cancelada' as const};
   const finalOnly=isFinalOnly(p);
   const financial=p.id.startsWith(FINANCIAL_PENDING_PREFIX);
   // Keep the existing folder requirement before approval (not the final checklist).

@@ -10,7 +10,8 @@ import {isTaskCanceled as isArchiveTaskCanceled} from '../utils/sla';
 import {paymentAllocationsFromEntries} from '../utils/adminPaymentSynchronization';
 import {PostApprovalReview} from './PostApprovalReview';
 import {unilateralFinancialRequirements,missingUnilateralFinancialRequirements,FINANCIAL_PENDING_PREFIX,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
-import {CAPYS_ID,isStatus52,assertArchiveRequirements,afterApproval,ensurePostApprovalPendings,missingArchiveRequirements,explicitlyInArchive} from '../utils/postApprovalRequirements';
+import {JudicialPaymentCategoryComment} from './JudicialPaymentCategoryComment';
+import {JUDICIAL_PAYMENT_CATEGORY_ID,JUDICIAL_PAYMENT_CATEGORY,ensureJudicialPaymentCategoryPending,CAPYS_ID,isStatus52,assertArchiveRequirements,afterApproval,ensurePostApprovalPendings,missingArchiveRequirements,explicitlyInArchive} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {buildApprovalDecision} from '../utils/processApprovalDecision';
 import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
@@ -401,7 +402,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const postApprovalReview=afterApproval(task,stages);
   const reviewMode=stageReviewMode(task,stages);
   const finalReview=reviewMode==='final';
-  const reviewTask=reviewMode==='payment'||reviewMode==='settlement'||reviewMode==='final'?ensurePostApprovalPendings(task,new Date().toISOString()):task;
+  const reviewTask=reviewMode==='payment'||reviewMode==='settlement'||reviewMode==='final'?ensurePostApprovalPendings(task,new Date().toISOString()):postApprovalReview&&reviewMode!=='inactive'?ensureJudicialPaymentCategoryPending(task,new Date().toISOString()):task;
   const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':reviewMode==='approval'?'Revisão de aprovação':reviewMode==='correction'?'Revisão de correção':'Revisão';
   const forwardingPending=reviewMode==='approval'?visibleApprovalForwardingPending(task,stages):null;
   const visiblePendings=[
@@ -722,6 +723,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       const evidence=window.prompt('Registre a situação dos débitos, destinação do saldo disponível e referência da evidência ou comprovante. Não declare quitação sem comprovação.');
       if(!evidence?.trim())return;
       confirmationNote='Conferência financeira '+requirement.fingerprint+' | '+evidence.trim();
+    }
+    if(status==='concluida'&&pendingId===JUDICIAL_PAYMENT_CATEGORY_ID){
+      if(task.category!=='Acordo Jurídico'||!postApprovalReview)return;
+      const evidence=window.prompt('Confirme a categoria '+JUDICIAL_PAYMENT_CATEGORY+' no processo de pagamento já lançado e a inserção de um novo comentário oficial. Informe o número do processo de pagamento ou referência da conferência:');
+      if(!evidence?.trim())return;
+      confirmationNote='Categoria '+JUDICIAL_PAYMENT_CATEGORY+' conferida; novo comentário oficial registrado. Referência: '+evidence.trim();
     }
     if(status==='concluida'&&pendingId===CAPYS_ID){if(task.category==='Acordo Jurídico'){const evidence=window.prompt('Confirme que o comentário de cancelamento foi registrado na venda, na categoria Cancelamento. Informe a referência ou identificação do registro:');if(!evidence?.trim())return;confirmationNote='Comentário na venda — categoria Cancelamento: '+evidence.trim();}else{const destination=officialCommentDestination(task.category);const recipient=window.prompt(`Confirme o comentário efetivamente inserido no ${destination} e informe o nome do destinatário responsável:`);if(!recipient?.trim())return;confirmationNote=`Destinatário ${destination}: `+recipient.trim();}}
     if(status==='concluida'&&isStatus52(pending)&&!window.confirm('Confirma a inclusão efetiva do Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL?'))return;
@@ -1087,7 +1094,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     };
     // Salvar ADM reconcilia o saldo líquido conhecido sem alterar a revisão,
     // os lançamentos originais ou os metadados dos pagamentos.
-    const reconciledTask=!savedFromReview&&updatedTask.distratoData
+    const reconciledTask=!savedFromReview&&updatedTask.category!=='Acordo Jurídico'&&updatedTask.distratoData
       ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
     if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(saveStageOfficialComment(reconciledTask,currentStage,currentUser,new Date().toISOString())) : false;
     setReviewOffer(undefined);
@@ -1287,6 +1294,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               : []),
             ...(task.category === 'Distrato Unilateral' ||
             task.category === 'Distrato Bilateral' ||
+            task.category === 'Acordo Jurídico' ||
             task.adminCancellationData
               ? [
                   {
@@ -1569,9 +1577,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {activeTab === 'admin' && (
             <div className="space-y-4" aria-label="Lançamento financeiro único do cancelamento administrativo">
               <p className="rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-950">
-                Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui,
-                na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.
-                Clique nos valores calculados para abrir a aba ou seção de origem.
+                {task.category==='Acordo Jurídico'?'Registre os dados administrativos, IPTU, vistoria e custas nesta aba. Valores, honorários e parcelamento do acordo permanecem na aba Acordo Judicial; o demonstrativo administrativo é complementar e não altera o acordo.':'Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui, na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.'}
+                {' '}Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
                 saveToolbarTarget={adminSaveToolbarTarget}
@@ -2090,6 +2097,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           <span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>
                         </div>
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
+                         {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">

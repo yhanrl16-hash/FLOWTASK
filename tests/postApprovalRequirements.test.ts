@@ -61,6 +61,19 @@ const missingPayment={...readyWithPayments,paymentAllocations:{...readyWithPayme
 assert.ok(missingArchiveRequirements(missingPayment).some(label=>/custas/i.test(label)));
 
 
+import {JUDICIAL_PAYMENT_CATEGORY_ID,JUDICIAL_PAYMENT_CATEGORY_LABEL,ensureJudicialPaymentCategoryPending,stageReviewPendings} from '../src/utils/postApprovalRequirements';
+const judicialActive={...task,category:'Acordo Jurídico',isArchived:false,currentStageId:'pay',approvalEffectiveRegistration:{approvedAt:at}} as ProcessTask;
+const categoryPending=ensurePostApprovalPendings(judicialActive,at);
+assert.equal(categoryPending.pendings.filter(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID).length,1);
+assert.equal(categoryPending.pendings.find(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID)?.description,JUDICIAL_PAYMENT_CATEGORY_LABEL);
+assert.equal(ensurePostApprovalPendings(categoryPending,at).pendings.filter(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID).length,1);
+assert.ok(stageReviewPendings(categoryPending,financialStages,at).some(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status==='pendente'));
+assert.ok(!ensureJudicialPaymentCategoryPending({...judicialActive,isArchived:true},at).pendings.some(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID));
+assert.ok(!ensureJudicialPaymentCategoryPending({...judicialActive,category:'Distrato Bilateral'},at).pendings.some(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID));
+const judicialConfirmed={...categoryPending,pendings:categoryPending.pendings.map(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID?{...p,status:'concluida' as const,completedAt:at}:p)};
+assert.equal(ensurePostApprovalPendings(judicialConfirmed,at).pendings.find(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID)?.status,'concluida');
+assert.ok(!stageReviewPendings({...judicialActive,approvalEffectiveRegistration:undefined,currentStageId:'approval'},financialStages,at).some(p=>p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status==='pendente'));
+
 const judicial={...task,category:'Acordo Jurídico'} as ProcessTask;
 assert.equal(finalCommentDestinationLabel(judicial),'Registrar comentário de cancelamento na venda, na categoria Cancelamento');
 const judicialPending=ensurePostApprovalPendings(judicial,at);
