@@ -1,3 +1,5 @@
+import {ImportedCommentAmounts} from './ImportedCommentAmounts';
+import {TemporaryCommentShelf,useTemporaryCommentShelf} from './TemporaryCommentShelf';
 import {auditCommentText} from '../utils/commentDuplicateAudit';
 import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import React,{useEffect,useState} from 'react';
@@ -81,6 +83,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
  const chooseModel=(id:string)=>{setModel(id);setMessage('');setSaveFeedback(null);setCompare(false);setLibraryOpen(false);setModelSearch('');setModelCategory(groups.find(group=>group.title!=='Favoritos'&&group.ids.includes(id))?.title||'Financeiro');};
  const special=model==='advanced_filter'||model==='boleto_receita'||model==='municipal_title_fee'||isStructuredCommentModel(model);
  const currentModel=models.find(([id])=>id===model)?.[1]||model;
+ const temporary=useTemporaryCommentShelf(userId,'individual:'+JSON.stringify([selected?.id||'sem-processo',model]));
  const values=selected?financialCommentValues(selected):{};
  const base=selected?(model==='official'
    ?configuredComment(selected,'process',generateOfficialProcessComment(selected))
@@ -132,6 +135,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
   .map(match=>match[1]).filter(key=>!/^(?:preencher|não informado)$/i.test(key));
  const complete=Boolean(selected&&!reasonMissing&&effectiveOutput.trim()&&
   (manualOutputValid?unresolvedManualTokens.length===0:missingUnique.length===0));
+ const temporaryEntries=[{model:currentModel,content:effectiveOutput},...effectiveHistories.filter(item=>item.text.trim()).map(item=>({model:item.label,content:item.text}))];
  const saveComment=()=>{
   setSaveFeedback(null);
   if(!complete){
@@ -145,6 +149,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
   const entries=[{model:currentModel,content:effectiveOutput},...effectiveHistories.filter(item=>item.text.trim()).map(item=>({model:item.label,content:item.text}))];
   try{
    const saved=onSaveAllGeneratedComments(selected.id,entries);
+   if(saved)temporary.save(entries,'registro');
    setMessage('');
    setSaveFeedback(commentSaveFeedback(saved,selected.processNumber));
   }catch(error){
@@ -239,6 +244,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
       })}</div>
      </section>}
      {reasonMissing&&selected&&<div role="alert" className="rounded border border-amber-400 p-2 text-xs font-bold">Motivo do cancelamento obrigatório. {onNavigateToProcess&&<button type="button" className="underline" onClick={()=>onNavigateToProcess(selected,'admin')}>Abrir Cancelamento ADM</button>}</div>}
+     {selected&&<ImportedCommentAmounts key={selected.id} task={selected}/>}
      </section>
      <section className="ft-comment-editor rounded-lg border p-2 space-y-2" aria-label="Editor de comentários">
       <div className="ft-comment-toolbar"><strong className="text-xs">{currentModel}</strong><button type="button" aria-pressed={compare} onClick={()=>setCompare(v=>!v)}>Comparar versões</button><button type="button" aria-pressed={multi} onClick={()=>{setMulti(v=>!v);setShowHistory(true);}}>Visualização múltipla</button><button type="button" aria-pressed={showHistory} onClick={()=>setShowHistory(v=>!v)}>Históricos</button></div>
@@ -290,6 +296,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,b
        onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Salvar comentário e históricos preenchidos no processo</button>}
      </div>
      {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
+     {selected&&<TemporaryCommentShelf key={selected.id+':'+model} shelf={temporary} entries={temporaryEntries}/>}
      <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
      <p className="text-xs text-slate-500">Os modelos oficiais continuam configuráveis em Configurações → Modelos de comentários. Edições feitas aqui são rascunhos locais do texto, separados por processo e modelo; valores financeiros do processo não são alterados. Textos já publicados permanecem no histórico.</p>
      </section></>}
