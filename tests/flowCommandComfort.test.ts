@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync('src/components/OperationsCenter.tsx','utf8');
+const css=readFileSync('src/components/OperationsCenter.css','utf8');
+const comfort=css.slice(css.indexOf('/* FLOWCOMMAND — comfortable density.'));
+assert.ok(comfort.includes('--fc-gap:10px')&&comfort.includes('padding:12px'));
+assert.ok(comfort.includes('font-size:16px')&&comfort.includes('fc-table{font-size:13px}'));
+assert.ok(comfort.includes('@container(max-width:1250px)')&&comfort.includes('@container(max-width:710px)'));
+assert.ok(comfort.includes('height:auto!important')&&comfort.includes('min-height:0!important'));
+assert.ok(src.includes("getPropertyValue('--fc-gap')")&&src.includes('Math.ceil((height+gap)/2)'));
+assert.ok(src.includes('Detalhes <span')&&src.includes('fc-risk-critical'));
+assert.equal((src.match(/data-dashboard-window="ops-/g)||[]).length,7);
+assert.ok(!comfort.includes('--ft-live-glass-alpha:')&&!comfort.includes('backdrop-filter:'));
+console.log('FlowCommand comfortable density: responsive, legible, seven unique panels and unchanged transparency.');
