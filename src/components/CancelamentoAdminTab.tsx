@@ -2110,10 +2110,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </label>
             <p className="text-xs text-slate-500">Valor já registrado na base financeira. Não lance a mesma custa novamente na lista abaixo.</p>
           </div>}
-          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
- id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
- calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
-}])} /></>)},
+          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas, cartorárias e de IPTU" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} iptuItems={iptuRevenueItems} onIptuItemsChange={setIptuRevenueItems} onOpenIptu={()=>openFinancialSource('admin','iptu_calculos')} onAddIptuType={type=>{
+ const id=crypto.randomUUID(),baseId=crypto.randomUUID();
+ setIptuRevenueItems(current=>{
+  // Uma lista de receitas passa a ser a fonte do cálculo. Preservar a base anual existente.
+  const prior=!current.length&&iptuBase>0?[{id:baseId,costTypeId:'iptu',description:'IPTU',calculationMode:'annual_proportional' as const,useCalculationDate:true,period:String(datePropCalc.year),year:datePropCalc.year,amount:iptuBase}]:current;
+  return [...prior,{id,costTypeId:type.id,description:type.label,
+   calculationMode:type.id==='iptu-cost'?'integral':type.calculationMode,useCalculationDate:false,period:'',amount:0}];
+ });
+}} /></>)},
 {id:'receitas',title:'Outras receitas',group:'financeiro',summary:(<span>Receitas registradas · {formatBRL(officialFinance.recordedTotal)}</span>),content:(<>              <div className="sm:col-span-2 lg:col-span-3">
         <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas registradas no resumo: {formatBRL(officialFinance.recordedTotal)}</p></div></>)},
 {id:'restituicao',title:'Restituição e parcelamento',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.provisioned)}</strong>),content:(<>{isJudicial?<div className="space-y-2 rounded-lg border p-3 text-sm"><p className="font-semibold">Valores e parcelamento do Acordo Judicial</p><p>Valor líquido do requerente: <strong>{typeof task.agreementData?.netAmountToReceive==='number'?formatBRL(task.agreementData.netAmountToReceive):'Não informado'}</strong></p><p>Honorários: <strong>{typeof task.agreementData?.lawyerFeesAmount==='number'?formatBRL(task.agreementData.lawyerFeesAmount):'Não informado'}</strong></p><p>As parcelas e os vencimentos do acordo são editados na aba Acordo Judicial. Os cálculos administrativos são complementares.</p><button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>openFinancialSource('acordo')}>Abrir Acordo Judicial</button></div>:<>              <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
