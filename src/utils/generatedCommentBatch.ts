@@ -6,7 +6,7 @@ export type GeneratedTextEntry={model:string;content:string};
 // Financial/payment models can represent separate transactions and remain independent.
 const normalizeModel=(model:string)=>model.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ');
 export const isOfficialGeneratedModel=(model:string)=>normalizeModel(model)==='comentario oficial do processo';
-const uniqueModel=(model:string)=>{
+const uniqueModel=(model:string):CommentItem['generatedCommentKey']=>{
  const normalized=normalizeModel(model);
  if(isOfficialGeneratedModel(model))return 'official';
  if(/^historico contabil\s*[—–-]\s*a pagar\s*\(36\)$/.test(normalized))return 'accounting-36';
@@ -37,7 +37,7 @@ export function appendGeneratedCommentBatch(
   throw new Error('Escolha de 1 a 20 textos válidos para registrar.');
  if(entries.some(entry=>!entry.model.trim()||!entry.content.trim()))
   throw new Error('Há um comentário gerado sem título ou conteúdo.');
- const keys=entries.map(entry=>entry.model.trim().toLocaleUpperCase('pt-BR'));
+ const keys=entries.map(entry=>uniqueModel(entry.model)||normalizeModel(entry.model));
  if(new Set(keys).size!==keys.length)
   throw new Error('Os modelos gerados precisam ter títulos diferentes.');
  let existing=[...(task.comments||[])];
