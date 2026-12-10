@@ -14,10 +14,11 @@ const uniqueModel=(model:string)=>{
  return undefined;
 };
 export function isGeneratedOfficialComment(comment:CommentItem){
- return /^official-stage-save-process(?:-|$)/.test(comment.id)||
+ return comment.generatedCommentKey==='official'||/^official-stage-save-process(?:-|$)/.test(comment.id)||
   (/^generated-(?:batch|payment)-/.test(comment.id)&&/^\[COMENTÁRIO GERADO — Comentário oficial do processo\](?:\r?\n|$)/i.test(comment.content));
 }
 const persistedModel=(comment:CommentItem)=>{
+ if(comment.generatedCommentKey)return comment.generatedCommentKey;
  if(isGeneratedOfficialComment(comment))return 'official';
  if(!/^generated-(?:batch|payment)-/.test(comment.id))return undefined;
  const model=/^\[COMENTÁRIO GERADO — (.+?)\](?:\r?\n|$)/.exec(comment.content)?.[1];
@@ -46,12 +47,13 @@ export function appendGeneratedCommentBatch(
   const previous=key?existing.find(comment=>persistedModel(comment)===key):undefined;
   const content=key==='official'&&previous?.id.startsWith('official-stage-save-')?entry.content.trim():`[COMENTÁRIO GERADO — ${entry.model.trim()}]\n${entry.content.trim()}`;
   if(previous){
-   if(previous.content!==content){existing=existing.map(comment=>comment.id===previous.id?{...comment,content,editedAt:timestamp}:comment);changed++;}
+   if(previous.content!==content||previous.generatedCommentKey!==key){existing=existing.map(comment=>comment.id===previous.id?{...comment,generatedCommentKey:key,content,...(comment.content!==content?{editedAt:timestamp,editedBy:author.name,editedById:author.id}:{})}:comment);changed++;}
    return [];
   }
   changed++;
   return [{
   id:`${batchId}-${index}`,
+  ...(key?{generatedCommentKey:key}:{}),
   authorName:author.name,
   authorId:author.id,
   authorRole:author.role,
