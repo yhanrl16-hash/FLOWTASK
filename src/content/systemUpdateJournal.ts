@@ -12,6 +12,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:739',pr:739,title:'Persistência dos responsáveis financeiros e correção das regras Firestore',date:'2026-12-10',includedInBuild:true},
  {id:'pr:740',pr:740,title:'Correção de falsos conflitos ao salvar textos e pagamentos',date:'2026-12-10',includedInBuild:true},
  {id:'pr:741',pr:741,title:'Histórico único de atualizações e tempo médio de conclusão',date:'2026-12-10',includedInBuild:false},
+ {id:'pr:742',pr:742,title:'Calculadora monetária em janela visível com fundo sólido',date:'2026-12-10',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
