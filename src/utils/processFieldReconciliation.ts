@@ -9,7 +9,7 @@
  * Arrays sem identificadores estáveis permanecem atômicos. Receitas com IDs
  * estáveis são reconciliadas por lançamento, nunca por posição ou rateio.
  */
-import type {PendingItem} from '../types';
+import type {PendingItem,ProcessPaymentEntry} from '../types';
 
 // Firestore pode retornar os campos de um mapa em ordem diferente do navegador.
 const comparable=(value:unknown):unknown=>{
@@ -21,6 +21,13 @@ const comparable=(value:unknown):unknown=>{
  return value;
 };
 const equal=(left:unknown,right:unknown)=>JSON.stringify(comparable(left))===JSON.stringify(comparable(right));
+/** A posição dos campos e das linhas não altera a identidade financeira.
+ * Valores, status, comprovantes, notas e demais propriedades continuam comparados. */
+export function paymentEntriesEqual(left:readonly ProcessPaymentEntry[]=[],right:readonly ProcessPaymentEntry[]=[]):boolean{
+ if(left.length!==right.length||new Set(left.map(row=>row.id)).size!==left.length||new Set(right.map(row=>row.id)).size!==right.length)return false;
+ const byId=new Map(right.map(row=>[row.id,row]));
+ return left.every(row=>byId.has(row.id)&&equal(row,byId.get(row.id)));
+}
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
 const rootProtected=new Set([
  'id','taskName','processNumber','standardProcessNumber','workflowParticipants',
