@@ -29,10 +29,6 @@ import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {correctCompanyWorkRecords} from './services/companyWorkCorrection';
 import {restoreStandardTaskNames,standardizeExistingProcesses} from './services/processIdentity';
-import {syncProcessStageToZoho} from './services/zohoStageSync';
-import {syncNewProcessToZoho} from './services/zohoProcessInsert';
-import type {ZohoSyncStatus} from './services/zohoSyncStatus';
-import {syncZohoEditedProcess,getZohoEditSetting} from './services/zohoEditSync';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
@@ -153,11 +149,6 @@ import { clearSessionDraftScope, readSessionDraft, useSessionDraftState, writeSe
 import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googleAuth';
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
-import {ZohoSheetPanel} from './components/ZohoSheetPanel';
-import {watchSharedZohoConfigs,cacheSharedZohoConfigs} from './services/sharedZohoConfigs';
-import {auditSavedZohoSheets,ZOHO_SHEET_AUDIT_INTERVAL_MS,ZOHO_SHEET_AUDIT_ENABLED_KEY} from './services/zohoSheetAudit';
-import type {ZohoAuditTarget} from './services/zohoSheetAudit';
-import type {ZohoAuditSnapshot} from './utils/zohoSheetAudit';
 import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/safeSheetSync';
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 import {addArchiveFinanceStage,isArchiveFinanceStage} from './utils/archiveStageCatalog';
@@ -337,6 +328,9 @@ export function App() {
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  useEffect(()=>{
+    try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&/^flowtask[_-]zoho(?:[_-]|$)/i.test(key))localStorage.removeItem(key);}}catch{/* armazenamento indisponível */}
+  },[]);
   const [exportFile,setExportFile]=useState<ExportFile|null>(getExportFile);
   useEffect(()=>subscribeExportFile(setExportFile),[]);
   // Notificações do mesmo processo não se repetem a cada abertura.
@@ -350,17 +344,6 @@ export function App() {
       return [incoming, ...previous.filter(item => item.id !== incoming.id)];
     });
   }, []);
-  const [zohoSyncStatus,setZohoSyncStatus]=useState<Record<string,ZohoSyncStatus>>({});
-  const [zohoConfigError,setZohoConfigError]=useState('');
-  const [zohoConfigRevision,setZohoConfigRevision]=useState(0);
-  useEffect(()=>watchSharedZohoConfigs(
-    configs=>{
-      try{cacheSharedZohoConfigs(configs);setZohoConfigError('');setZohoConfigRevision(revision=>revision+1);}
-      catch(error){setZohoConfigError('Não foi possível carregar os vínculos Zoho: '+(error instanceof Error?error.message:String(error)));}
-    },
-    error=>setZohoConfigError('Configurações Zoho compartilhadas indisponíveis: '+error.message),
-  ),[]);
-
   const [savedNavigation,setSavedNavigation]=useState(()=>readNavigation(currentUser.id,readSidebarOrder(currentUser.id)));
   const [navigationPreview,setNavigationPreview]=useState<NavigationPrefs|null>(null);
   const [navigationProtocol,setNavigationProtocol]=useState<0|1>(0);
@@ -463,45 +446,6 @@ export function App() {
   const [confirmedDriveBackupSource,setConfirmedDriveBackupSource]=useState<ConfirmedProcessBackup|null>(null);
   const driveProcessBackup=useDriveProcessBackup(currentUser,confirmedDriveBackupSource);
   const guardianBackup=useGuardianBackup(currentUser.id,currentUser.active&&currentUser.role==='Administrador',confirmedBackupTasks,sharedReady&&!sharedError);
-  const [zohoAudit,setZohoAudit]=useState<ZohoAuditSnapshot|null>(null);
-  const [zohoAuditBusy,setZohoAuditBusy]=useState(false);
-  const [zohoAuditAutomatic,setZohoAuditAutomatic]=useState(()=>localStorage.getItem(ZOHO_SHEET_AUDIT_ENABLED_KEY)!=='false');
-  const [zohoAuditDismissed,setZohoAuditDismissed]=useState('');
-  const zohoAuditRunning=useRef(false);
-  const zohoAuditTasks=useRef(tasks);
-  const zohoAuditStages=useRef(stages);
-  zohoAuditTasks.current=tasks;
-  zohoAuditStages.current=stages;
-  const runZohoAudit=async()=>{
-   if(currentUser.role!=='Administrador'||!sharedReady||sharedError||!sharedStagesReady||zohoAuditRunning.current)return;
-   zohoAuditRunning.current=true;
-   setZohoAuditBusy(true);
-   try{
-    let targets:ZohoAuditTarget[]=[];
-    try{
-     const stored:unknown=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]');
-     if(Array.isArray(stored))targets=stored.filter((item):item is ZohoAuditTarget=>
-       Boolean(item&&typeof item.category==='string'&&typeof item.link==='string'&&typeof item.worksheet==='string'&&item.worksheet));
-    }catch{/* Cache ilegível: consulta sem vínculos, nunca usa outra planilha. */}
-    setZohoAudit(await auditSavedZohoSheets(zohoAuditTasks.current,zohoAuditStages.current,targets));
-   }catch(error){
-    setZohoAudit({checkedAt:new Date().toISOString(),connection:'error',sections:[],
-     message:'Falha na conferência: '+(error instanceof Error?error.message:String(error)),fingerprint:'error'});
-   }finally{zohoAuditRunning.current=false;setZohoAuditBusy(false);}
-  };
-  const toggleZohoAudit=(enabled:boolean)=>{
-   setZohoAuditAutomatic(enabled);
-   try{localStorage.setItem(ZOHO_SHEET_AUDIT_ENABLED_KEY,String(enabled));}catch{/* browser sem armazenamento */}
-   if(enabled)void runZohoAudit();
-  };
-  const dismissZohoAudit=()=>setZohoAuditDismissed(zohoAudit?.fingerprint||'');
-  useEffect(()=>{
-   if(!zohoAuditAutomatic||!sharedReady||sharedError||!sharedStagesReady||currentUser.role!=='Administrador')return;
-   void runZohoAudit();
-   const timer=window.setInterval(()=>void runZohoAudit(),ZOHO_SHEET_AUDIT_INTERVAL_MS);
-   return ()=>window.clearInterval(timer);
-  },[zohoAuditAutomatic,sharedReady,sharedError,sharedStagesReady,currentUser.id,currentUser.role,zohoConfigRevision]);
-
   useEffect(()=>{
    if(!duplicateAuditEnabled||!sharedReady||sharedError)return;
    const maybeRun=()=>{
@@ -540,7 +484,6 @@ export function App() {
     adminSaveWaiters.current.delete(id);
     for(const waiter of waiters)waiter.reject(error);
   };
-  const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
   const recallRunning=useRef(false);
   const lastRecallSignature=useRef('');
@@ -569,7 +512,7 @@ export function App() {
     const active=buildGlobalStatusNotices({
       firestoreError:sharedError,firestoreReady:sharedReady,pendingWrites:processSyncPending,
       stageError:sharedStagesError,stagesReady:sharedStagesReady,
-      zohoConfigError,assigneeUnavailable:assigneeRulesUnavailable,
+      assigneeUnavailable:assigneeRulesUnavailable,
       assigneeMessage:ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE,
       googleSheetsEnabled:autoSync&&currentUser.role==='Administrador',
       googleSheetsMessage,auditError,
@@ -577,7 +520,7 @@ export function App() {
     setNotifications(previous=>reconcileGlobalStatusNotices(previous,active));
   },[
     sharedError,sharedReady,processSyncPending,sharedStagesError,sharedStagesReady,
-    zohoConfigError,assigneeRulesUnavailable,autoSync,currentUser.role,
+    assigneeRulesUnavailable,autoSync,currentUser.role,
     sheetSyncStatus,accessToken,linkedSpreadsheetId,sheetReadAllowed,sheetWriteAllowed,auditError,
   ]);
   const clearingShared=useRef(false);
@@ -678,69 +621,6 @@ export function App() {
             createdAt:new Date().toISOString(),read:false,severity:'warning'
           },...prev]);
         }
-        // O Firestore confirmou o processo. Só agora sincronizamos alterações mapeadas
-        // na linha Zoho identificada por Chave = Obra + Venda. Serializar por processo
-        // para que uma edição anterior nunca ultrapasse uma edição posterior.
-        if(existing&&previousJson){
-          const previous=JSON.parse(previousJson) as ProcessTask;
-          const autoEnabled=getZohoEditSetting(candidate.category).enabled;
-          const stageChanged=Boolean(previousStage&&previousStage!==candidate.currentStageId);
-          const zohoPending=candidate.customFields?.['Conferência da planilha']==='Pendente';
-          if(zohoPending){
-            setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'not-configured',
-              message:'Cadastro manual: conferência da planilha pendente. Nenhuma gravação Zoho foi solicitada.'}}));
-          }else if(autoEnabled||stageChanged){
-            setZohoSyncStatus(prev=>({...prev,[candidate.id]:{
-              state:'syncing',message:'Firestore confirmado. Aguardando confirmação da Zoho para Chave Obra + Venda.'
-            }}));
-            const before=zohoWriteQueues.current.get(task.id)||Promise.resolve();
-            const zohoJob=before.catch(()=>{}).then(async()=>{
-              if(autoEnabled){
-                const result=await syncZohoEditedProcess(previous,candidate,stages);
-                if(result.kind==='no-change'||result.kind==='disabled'){
-                  setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'not-configured',message:'Nenhuma alteração mapeada para enviar à Zoho.'}}));
-                  return;
-                }
-                if(result.kind==='no-target')throw Error('Nenhuma planilha Zoho vinculada à categoria '+candidate.category+'.');
-                setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'confirmed',key:result.key,stage:stages.find(s=>s.id===candidate.currentStageId)?.name,confirmedAt:new Date().toISOString(),message:result.kind==='updated'?'A Zoho confirmou atualização das colunas mapeadas.':'A Zoho confirmou que os campos já estavam atualizados.'}}));
-                setNotifications(prev=>[{id:'zoho-edit-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
-                  processNumber:candidate.processNumber,type:'stage_change',
-                  title:result.kind==='updated'?'Zoho: alterações sincronizadas':'Zoho: dados já atualizados',
-                  message:'Chave '+result.key+' • colunas '+(result.columns||[]).join(', ')+' • confirmação recebida da Zoho.',
-                  createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
-              }else if(stageChanged){
-                const result=await syncProcessStageToZoho(candidate,stages);
-                if(result.kind==='no-target'){
-                  setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'not-configured',message:'Não há planilha vinculada à categoria.'}}));
-                  return;
-                }
-                setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'confirmed',key:result.key,stage:result.stage,confirmedAt:new Date().toISOString(),message:result.kind==='updated'?'Etapa atualizada e confirmada pela Zoho.':'A Zoho confirmou que a etapa já estava atualizada.'}}));
-                setNotifications(prev=>[{id:'zoho-sync-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
-                  processNumber:candidate.processNumber,type:'stage_change',
-                  title:result.kind==='updated'?'Zoho: etapa sincronizada':'Zoho: etapa já atualizada',
-                  message:'Chave '+result.key+' • '+result.stage+' • sincronização confirmada na planilha.',
-                  createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
-              }
-            }).catch(error=>{
-              setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'error',message:error instanceof Error?error.message:String(error)}}));
-              setNotifications(prev=>[{id:'zoho-sync-error-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
-                processNumber:candidate.processNumber,type:'stage_change',
-                title:'Zoho: alteração não sincronizada',
-                message:'O processo foi salvo no Firestore, mas a Zoho não confirmou a alteração por Chave Obra+Venda: '+
-                  (error instanceof Error?error.message:String(error))+
-                  '. Confira Configurações → Importação de dados e faça o reenvio.',
-                createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
-            });
-            zohoWriteQueues.current.set(task.id,zohoJob);
-          }else{
-            // Uma tentativa anteriormente bloqueada pelo Firestore não pode
-            // continuar aparecendo como pendência depois de uma gravação válida.
-            setZohoSyncStatus(prev=>prev[candidate.id]?.state==='blocked'
-              ?{...prev,[candidate.id]:{state:'not-configured',
-                message:'Firestore confirmado. Nenhuma alteração exige sincronização Zoho nesta operação.'}}
-              :prev);
-          }
-        }
         if(pendingProcessWrites.current.get(task.id)===candidate){
           pendingProcessWrites.current.delete(task.id);
           pendingProcessBases.current.delete(task.id);
@@ -774,13 +654,6 @@ export function App() {
           message:'O Firestore não confirmou a revisão. A alteração permanece nesta sessão; verifique o erro de sincronização antes de sair.',
           createdAt:new Date().toISOString(),read:false,severity:'warning'
         },...prev]);
-        // Falha na gravação da fonte canônica não é erro da API Zoho.
-        // Não inicia reenvio externo nem classifica como sincronização Zoho falha.
-        const firestoreReason=err instanceof Error?err.message:String(err);
-        setZohoSyncStatus(prev=>({...prev,[task.id]:{
-          state:'blocked',
-          message:'O Firestore não confirmou a gravação do processo. Zoho não foi acionada para esta alteração. Motivo no Firestore: '+firestoreReason
-        }}));
         setSharedError('Falha ao sincronizar o processo '+task.processNumber+' com o Firestore: '+(err instanceof Error?err.message:String(err))+'. Alteração mantida nesta sessão; não feche a página antes de resolver.');
       });
       processWriteQueues.current.set(task.id,next);
@@ -1357,23 +1230,9 @@ export function App() {
       const updatedTaskList=tasks.map(row=>row.id===task.id?committed:row);
       recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '));
       triggerAutoSyncIfEnabled(updatedTaskList);
-      setZohoSyncStatus(prev=>({...prev,[task.id]:{
-        state:'syncing',stage:newStage?.name,message:'Etapa confirmada no Firestore. Aguardando confirmação independente da Zoho.'
-      }}));
-      void syncProcessStageToZoho(committed,stages).then(result=>{
-        setZohoSyncStatus(prev=>({...prev,[task.id]:result.kind==='no-target'
-          ?{state:'not-configured',message:'Etapa salva no Firestore. Não há planilha Zoho vinculada à categoria.'}
-          :{state:'confirmed',key:result.key,stage:result.stage,confirmedAt:new Date().toISOString(),
-            message:'Etapa confirmada no Firestore e na Zoho.'}}));
-      }).catch(error=>{
-        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',
-          message:'Etapa salva no Firestore, mas a Zoho não confirmou: '+(error instanceof Error?error.message:String(error))}}));
-      });
     } catch(error){
       const message=error instanceof Error?error.message:String(error);
       setSharedError('Mudança de etapa não confirmada no Firestore: '+message);
-      setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'blocked',
-        message:'Movimentação não confirmada. Zoho não foi acionada. '+message}}));
       // Devolver o motivo real à janela: falha de permissão, conflito ou conexão
       // não pode ser ocultada por uma mensagem genérica.
       throw new Error(message);
@@ -1499,33 +1358,6 @@ export function App() {
     setTasks(prev=>[newTask,...prev.filter(t=>t.id!==newTask.id)]);
     setSelectedTask(newTask);
     triggerAutoSyncIfEnabled(updated);
-    // O Firestore confirmou a criação. Tentativa independente de inclusão
-    // na Zoho somente para administrador autorizado e categoria vinculada.
-    if(newTask.customFields?.['Conferência da planilha']==='Pendente'){
-      setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'not-configured',
-        message:'Processo manual salvo no Firestore. Conferência de Obra e Venda na Zoho pendente; nenhuma inclusão automática realizada.'}}));
-    }else if(currentUser.role==='Administrador'){
-      setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'syncing',message:'Processo criado no Firestore; verificando inclusão na Zoho.'}}));
-      void syncNewProcessToZoho(newTask,stages).then(result=>{
-        if(result.kind==='no-target'){
-          setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'not-configured',message:'Sem planilha Zoho vinculada; processo permanece no Firestore.'}}));
-          return;
-        }
-        setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'confirmed',key:result.key,confirmedAt:new Date().toISOString(),
-          message:'Nova linha confirmada na Zoho pela Chave Obra + Venda (linha '+result.rowIndex+').'}}));
-      }).catch(error=>{
-        const cause=error instanceof Error?error.message:String(error);
-        setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'error',message:'A inclusão Zoho não foi confirmada: '+cause}}));
-        setNotifications(prev=>[{id:'zoho-insert-error-'+newTask.id+'-'+Date.now(),taskId:newTask.id,
-          processNumber:newTask.processNumber,type:'stage_change',title:'Zoho: nova venda não sincronizada',
-          message:'Processo criado no Firestore, mas a Zoho não confirmou inclusão: '+cause,
-          createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
-      });
-    }else{
-      setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'not-configured',
-        message:'Inclusão na Zoho exige uma conta administradora conectada; solicite conferência e envio pelo administrador.'}}));
-    }
-
     const newNotif: NotificationItem = {
       id: `notif-new-${Date.now()}`,
       taskId: newTask.id,
@@ -1548,30 +1380,6 @@ export function App() {
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},assigneeDirectory);
-    for(const entry of results.filter(x=>x.ok&&x.message!=='Já estava nesta etapa')){
-      const task=tasks.find(t=>t.id===entry.id);
-      if(!task)continue;
-      setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'syncing',stage:destination.name,
-        message:'Alteração em lote salva no Firestore; aguardando confirmação da Zoho.'}}));
-      void syncProcessStageToZoho({...task,currentStageId:stageId},stages).then(result=>{
-        if(result.kind==='no-target'){
-          setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'not-configured',message:'Sem planilha Zoho vinculada à categoria.'}}));
-          return;
-        }
-        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'confirmed',key:result.key,
-          stage:result.stage,confirmedAt:new Date().toISOString(),message:'Etapa da alteração em lote confirmada pela Zoho.'}}));
-        setNotifications(prev=>[{id:'zoho-bulk-'+task.id+'-'+Date.now(),taskId:task.id,processNumber:task.processNumber,
-          type:'stage_change',title:'Zoho: etapa sincronizada',
-          message:'Chave '+result.key+' • etapa '+result.stage+' confirmada na planilha.',
-          createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
-      }).catch(error=>{
-        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',message:error instanceof Error?error.message:String(error)}}));
-        setNotifications(prev=>[{id:'zoho-bulk-error-'+task.id+'-'+Date.now(),taskId:task.id,processNumber:task.processNumber,
-          type:'stage_change',title:'Zoho: status não sincronizado',
-          message:error instanceof Error?error.message:String(error),
-          createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
-      });
-    }
     return results;
   };
   const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string,onProgress?:(id:string,progress:{state:'running'|'done'|'error';message?:string})=>void)=>{
@@ -2029,7 +1837,6 @@ export function App() {
   useTechnicalFailure(currentUser.id,'settings/preferences','sla-schedule',slaScheduleError);
   useTechnicalFailure(currentUser.id,'settings/preferences','saturday-access',saturdayAccessError);
   useTechnicalFailure(currentUser.id,'settings/imports','sheet-policies',sheetPoliciesError);
-  useTechnicalFailure(currentUser.id,'settings/imports','zoho-config',zohoConfigError);
   useTechnicalFailure(currentUser.id,'settings/audit','audit',auditError);
   const healthState=(ready:boolean,error:string):'confirmado'|'pendente'|'falha'=>error?'falha':ready?'confirmado':'pendente';
   const technicalHealth=[
@@ -2119,7 +1926,6 @@ export function App() {
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <GuardianBackupPanel backup={guardianBackup}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <SettingsBackupPanel actor={currentUser}/>}
               {effectiveSettingsTab === 'imports' && currentUser.active && currentUser.role==='Administrador' && <DriveProcessBackupPanel backup={driveProcessBackup}/>}
-              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>}
               {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
                 <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
                 <p className="text-sm text-slate-600">Cadastre a finalidade e as operações autorizadas para cada planilha. A sincronização automática bidirecional exige Consulta e edição. As permissões do Google Drive também devem ser concedidas ao usuário.</p>
@@ -2568,13 +2374,6 @@ export function App() {
               onRunDuplicateAudit={()=>runDuplicateAudit(tasks)}
               onToggleDuplicateAudit={toggleDuplicateAudit}
               onDismissDuplicateAudit={dismissDuplicateAudit}
-              sheetAudit={currentUser.role==='Administrador'?zohoAudit:null}
-              sheetAuditBusy={zohoAuditBusy}
-              sheetAuditAutomatic={zohoAuditAutomatic}
-              sheetAuditDismissed={zohoAuditDismissed}
-              onRunSheetAudit={currentUser.role==='Administrador'?()=>{void runZohoAudit();}:undefined}
-              onToggleSheetAudit={currentUser.role==='Administrador'?toggleZohoAudit:undefined}
-              onDismissSheetAudit={dismissZohoAudit}
             />
           )}
           </div>
@@ -2653,7 +2452,6 @@ export function App() {
           canPauseSla={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'pause_sla')}
           canDecideApproval={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
           clockCoveredByModal={Boolean(taskForStageChange||taskForTransfer)}
-          zohoStatus={zohoSyncStatus[selectedTask.id]}
           onProcessNotification={handleProcessNotification}
           onOpenEdit={canEditProcess(currentUser)?openProcessEditor:undefined}
           onDuplicate={authorizeProcessAction(currentUser,'create')&&oppositeSaleModality(tasks.find(row=>row.id===selectedTask.id)||selectedTask)?task=>{setDuplicateSource(task);setSelectedTask(null);setShowNewTaskModal(true);}:undefined}
