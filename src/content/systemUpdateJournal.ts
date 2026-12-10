@@ -14,6 +14,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:741',pr:741,title:'Histórico único de atualizações e tempo médio de conclusão',date:'2026-12-10',includedInBuild:false},
  {id:'pr:742',pr:742,title:'Calculadora monetária em janela visível com fundo sólido',date:'2026-12-10',includedInBuild:false},
  {id:'pr:743',pr:743,title:'Custas de IPTU com edição de valor no painel de custas administrativas',date:'2026-12-10',includedInBuild:false},
+ {id:'pr:746',pr:746,title:'Custas de IPTU separadas do proporcional e da taxa administrativa',date:'2026-12-10',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
