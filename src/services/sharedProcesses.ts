@@ -21,7 +21,8 @@ import {archiveNavigationBucket} from '../utils/archiveNavigation';
 import {appendProcessRemittance,validateRemittance,validateRemittanceDay,validateRemittanceDateTime,currentRemittanceDay} from '../utils/processRemittance';
 import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
-import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
+import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings,paymentEntriesEqual} from '../utils/processFieldReconciliation';
+import {validateImportedCommentSelection,type ImportedCommentAmount} from '../utils/importedCommentAmounts';
 import {synchronizeTaxControlDebtPending} from '../utils/taxControlDebtPending';
 import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {preserveSavedReviewPendingStateOnStageChange,preserveTerminalReviewPendingStatusesOnStageChange} from '../utils/reviewPendings';
@@ -55,7 +56,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{requireUnchangedPaymentEntries?:boolean;recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;stageException?:{actor:AccountProfile;reason:string}}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{requireUnchangedPaymentEntries?:boolean;commentOnlySelection?:{rows:readonly ImportedCommentAmount[];amountCents:number};recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -66,8 +67,11 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // A transferência dos dados do gerador deve validar a mesma lista usada
    // para identificar duplicidade e calcular o excedente, inclusive se reutilizou
    // um pagamento sem precisar alterar seus campos.
-   if(options.requireUnchangedPaymentEntries&&(!baseline||JSON.stringify(current.paymentEntries||[])!==JSON.stringify(baseline.paymentEntries||[])))
+   if(options.requireUnchangedPaymentEntries&&(!baseline||!paymentEntriesEqual(current.paymentEntries||[],baseline.paymentEntries||[])))
     throw Error('Os pagamentos mudaram em outra sessão. Atualize o processo e confira antes de salvar.');
+   // Textos de lançamentos/subtotais não alteram pagamentos. Revalidar apenas
+   // as fontes efetivamente selecionadas contra o documento da transação.
+   if(options.commentOnlySelection)validateImportedCommentSelection(current,options.commentOnlySelection.rows,options.commentOnlySelection.amountCents);
    // Uma mudança de etapa exige a etapa de origem que o usuário realmente viu.
    // Nunca substituir movimentação de outra sessão nem seu histórico/timers.
    if(baseline&&task.currentStageId!==baseline.currentStageId&&current.currentStageId!==baseline.currentStageId)
@@ -170,7 +174,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const reviewSaved=!stageChanged&&mergedTask.comments.some(comment=>comment.id.startsWith('review-saved-')&&
      !(current.comments||[]).some(saved=>saved.id===comment.id));
    const paymentSynced=synchronizeAdminPaymentRecords(current,financialTask,payload.updatedAt,actor);
-   if(JSON.stringify(current.paymentEntries||[])!==JSON.stringify(paymentSynced.paymentEntries||[])||financialChanged||JSON.stringify(current.agreementData)!==JSON.stringify(paymentSynced.agreementData)||JSON.stringify(current.paymentAllocations)!==JSON.stringify(paymentSynced.paymentAllocations)||JSON.stringify(current.adminCancellationData)!==JSON.stringify(paymentSynced.adminCancellationData))assertProcessPaymentBudget(current,paymentSynced);
+   if(!paymentEntriesEqual(current.paymentEntries||[],paymentSynced.paymentEntries||[])||financialChanged||JSON.stringify(current.agreementData)!==JSON.stringify(paymentSynced.agreementData)||JSON.stringify(current.paymentAllocations)!==JSON.stringify(paymentSynced.paymentAllocations)||JSON.stringify(current.adminCancellationData)!==JSON.stringify(paymentSynced.adminCancellationData))assertProcessPaymentBudget(current,paymentSynced);
    const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
      ?preserveSavedReviewPendingStateOnStageChange(paymentSynced):paymentSynced);
    let result=clean(synchronizeTaxControlDebtPending(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized,payload.updatedAt,options.stages));
