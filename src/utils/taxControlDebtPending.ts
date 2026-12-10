@@ -27,9 +27,9 @@ export function taxControlDebtDetails(task:ProcessTask):TaxDebtDetail[]{
  const fiscal=administrativeChargeSummary(source);
  const rows=fiscal.iptu.itemResults;
  const hasIptu=source.iptuRevenueItems.some(item=>isIptu(item)&&positive(item.amount));
- if(source.iptuRevenueItems.length){
+ if(rows.some(item=>!item.isCost)){
   if(!hasIptu)return [];
-  return rows.filter(item=>isMunicipal(item)&&positive(item.amount)).map(item=>{
+  return rows.filter(item=>!item.isCost&&isMunicipal(item)&&positive(item.amount)).map(item=>{
    const original=source.iptuRevenueItems.find(row=>row.id===item.id);
    const year=original&&revenueYear(original);
    const period=[...new Set([year?String(year):'',original?.period?.trim()||''].filter(Boolean))].join(' · ')||'Exercício não informado';
