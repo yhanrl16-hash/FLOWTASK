@@ -70,3 +70,13 @@ assert.equal(processTerminationReason({...historical,...terminationReasonPatch(h
 assert.equal(processTerminationReason({...historical,terminationReason:''}),'');
 assert.equal(terminationReasonPatch(historical,'Desistência').adminCancellationData?.terminationReason,'Desistência');
 assert.equal(terminationReasonPatch({},'Inadimplência').adminCancellationData,undefined);
+
+const municipalFee={id:'municipal-fee',costTypeId:'iptu-cost',description:'Certidão municipal',period:'',amount:42.15,calculationMode:'integral' as const,useCalculationDate:false};
+const sharedCostMarkup=renderToStaticMarkup(<AdditionalRevenueFields costsOnly category="Distrato Unilateral" items={rows} onChange={noop} iptuItems={[municipalFee,{...municipalFee,id:'annual',costTypeId:'iptu',description:'IPTU anual',year:2026}]} onIptuItemsChange={noop} onAddIptuType={noop}/>);
+assert.match(sharedCostMarkup,/data-cost-source="iptu"/);
+assert.match(sharedCostMarkup,/Certidão municipal/);
+assert.match(sharedCostMarkup,/aria-label="Valor da receita 3"/);
+assert.match(sharedCostMarkup,/Remover receita 3/);
+assert.doesNotMatch(sharedCostMarkup,/IPTU anual/);
+assert.doesNotMatch(sharedCostMarkup,/Ano da receita|Período da receita/);
+assert.equal(optionalIptuPeriod('',0,0,'',[municipalFee]).totalPendingAmount,42.15);
