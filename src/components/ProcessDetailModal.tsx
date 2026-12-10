@@ -198,6 +198,7 @@ interface ProcessDetailModalProps {
   zohoStatus?:ZohoSyncStatus;
   onProcessNotification?: (notification: NotificationItem) => void;
   onOpenEdit?: (task: ProcessTask) => void;
+  onDuplicate?: (task:ProcessTask)=>void;
   inlineRegistrationEditor?: React.ReactNode;
   onDeleteTask?: (taskId: string) => void;
 }
@@ -234,6 +235,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   canDecideApproval = false,
   clockCoveredByModal = false,
   onOpenEdit,
+  onDuplicate,
   inlineRegistrationEditor,
   onDeleteTask,
 }) => {
@@ -1454,6 +1456,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </details></>}
             {fusionPopup==='actions'&&<div className="space-y-2"><ProcessCompletionButton task={task} stages={stages}/>          <div className="ft-fusion-relocated-actions mt-2 pt-2 border-t flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
+              {onDuplicate&&<button type="button" className="rounded-lg border border-indigo-400 px-3 py-1.5 text-xs font-bold" onClick={()=>{setFusionPopup(null);onDuplicate(task);}}>Duplicar processo (modalidade oposta)</button>}
               <button
                 onClick={() => {setFusionPopup(null);onOpenTransfer(task);}}
                 className="ft-stage-sla-transfer flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border shadow-2xs transition cursor-pointer"
