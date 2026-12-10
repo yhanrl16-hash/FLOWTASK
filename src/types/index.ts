@@ -64,6 +64,8 @@ export interface AttachmentItem {
 
 export interface CommentItem {
   id: string;
+  /** Identidade funcional para atualizar textos automáticos sem duplicar registros. */
+  generatedCommentKey?: 'official' | 'accounting-36' | 'accounting-24';
   /** ID autenticado do autor; comentários legados não têm esse identificador. */
   authorId?: string;
   authorName: string;

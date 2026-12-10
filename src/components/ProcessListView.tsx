@@ -1221,7 +1221,16 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {(enableArchiveReport||archiveOnlyRemittance)&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
-      {!archiveCompact&&filterPanel}
+      {!archiveCompact&&<details className="group relative min-w-0 open:z-30">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-400/40 px-3 py-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 [&::-webkit-details-marker]:hidden">
+          <Filter className="h-4 w-4" aria-hidden="true"/> Filtros e ordenação
+          {hasActiveFilters&&<span className="rounded-full bg-indigo-700 px-2 py-0.5 text-[10px] text-white">Ativos</span>}
+          <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="absolute left-0 top-full mt-1 w-full max-w-4xl max-h-[65vh] overflow-y-auto rounded-xl shadow-xl">
+          {filterPanel}
+        </div>
+      </details>}
 
       {!processHub&&<>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
        <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>

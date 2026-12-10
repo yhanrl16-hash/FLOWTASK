@@ -65,3 +65,25 @@ assert.match(appSource,/onSaveAllGeneratedComments=\{handleSaveAllGeneratedComme
 assert.match(sim,/onSaveAllGeneratedComments=\{onSaveAllGeneratedComments\}/);
 assert.match(parent,/onSaveAllGeneratedComments=\{onSaveAllGeneratedComments\}/);
 console.log('Todos os comentários: 4 textos salvos em lote, histórico preservado, salvamento indivisível, aviso específico e compatibilidade com a simulação: OK.');
+
+const officialEntries=[
+ {model:'Comentário oficial do processo',content:'Oficial original'},
+ {model:'Histórico contábil — A pagar (36)',content:'Histórico 36'},
+ {model:'Histórico contábil — Pago (24)',content:'Histórico 24'},
+];
+const first=appendGeneratedCommentBatch(task,officialEntries,user,'2026-11-06T12:00:00.000Z','generated-batch-first');
+const same=appendGeneratedCommentBatch(first,officialEntries,user,'2026-11-06T12:01:00.000Z','generated-batch-repeat');
+assert.equal(same,first,'Repetição sem alteração não cria comentários nem auditoria');
+const revised=appendGeneratedCommentBatch(first,[
+ {...officialEntries[0],content:'Oficial revisado'},
+ {...officialEntries[1],content:'Histórico 36 revisado'},
+],{...user,id:'editor-2',name:'Editor'},'2026-11-06T12:02:00.000Z','generated-batch-revised');
+assert.equal(revised.comments.length,4);
+assert.deepEqual(revised.comments.map(c=>c.id),first.comments.map(c=>c.id));
+assert.match(revised.comments[0].content,/Oficial revisado/);
+assert.match(revised.comments[1].content,/Histórico 36 revisado/);
+assert.equal(revised.comments[2],first.comments[2],'Histórico 24 não foi selecionado para atualização');
+assert.equal(revised.comments[0].authorId,user.id);
+assert.equal(revised.comments[0].editedById,'editor-2');
+assert.equal(revised.comments[0].createdAt,first.comments[0].createdAt);
+assert.equal(revised.comments[3],task.comments[0],'Comentário manual preservado');

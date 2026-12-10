@@ -33,7 +33,7 @@ import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/
 import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
 import type {SimulationNewItem} from './utils/simulationValueSources';
-import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
+import {appendGeneratedCommentBatch,isGeneratedOfficialComment} from './utils/generatedCommentBatch';
 import {planMunicipalPayment,type MunicipalPaymentDraft} from './utils/municipalPaymentSave';
 import {paymentExcessIncrease} from './utils/paymentBudget';
 import {processPaymentSources} from './utils/processPaymentSources';
@@ -1613,7 +1613,7 @@ export function App() {
       const reviewCommentId=updatedTask.comments.find(comment=>comment.id.startsWith('review-saved-')&&
         !previousComments.some(previous=>previous.id===comment.id))?.id;
       const previousTask=tasks.find(item=>item.id===updatedTask.id);
-      const officialComments=updatedTask.comments.filter(comment=>comment.id.startsWith('official-stage-save-')&&!previousComments.some(previous=>previous.id===comment.id&&previous.content===comment.content));
+      const officialComments=updatedTask.comments.filter(comment=>(comment.id.startsWith('official-stage-save-')||isGeneratedOfficialComment(comment))&&!previousComments.some(previous=>previous.id===comment.id&&previous.content===comment.content));
       const distratoChanged=JSON.stringify(previousTask?.distratoData)!==JSON.stringify(updatedTask.distratoData);
       adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,reviewCommentId,officialComments,distratoBefore:previousTask?.distratoData,distratoExpected:distratoChanged?updatedTask.distratoData:undefined,resolve,reject}]);
       if(!handleUpdateTask(updatedTask)){
