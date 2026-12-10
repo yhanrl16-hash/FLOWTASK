@@ -424,7 +424,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const forecast = forecastProcessCompletion(task, completionHistory, now, ANALYSIS_START_COMMENT_ID, stages);
   const formatForecastDate = (date: number) => formatDateTime(new Date(date).toISOString());
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
-  const adminTabPending = !isAdministrativeCancellationComplete(task);
+  const adminTabPending = !isAdministrativeCancellationComplete(task,stages,now);
   const reviewTabPending = reviewMode==='pre'?!isAdministrativeReviewComplete(task):reviewMode==='inactive'?false:visiblePendings.some(p=>p.id.startsWith('post-approval:')||p.id.startsWith('review-pending:')||p.id===PROCESS_FOLDER_PATH_PENDING_ID||p.id===APPROVAL_FORWARDING_PENDING_ID);
 
   // A Central de Notificações é a única superfície de avisos do processo.
