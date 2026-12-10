@@ -1632,7 +1632,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             onInsertCommentIntoTask={onInsertCommentIntoTask}
             currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
           />}
-       panels={[{id:'dados',title:'Dados do cancelamento',pending:pendingAdminPanel==='dados',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'} · {defaultingSinceDate||'Inadimplência não informada'}</span>),content:(<><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
+       panels={[{id:'dados',title:'Dados do cancelamento',pending:pendingAdminPanel==='dados',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'} · {defaultingSinceDate||'Inadimplência não informada'}</span>),content:(<><div className="ft-acc-form-grid grid grid-cols-1 gap-3">              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Cliente Inadimplente Desde *
                 </label>
@@ -1654,7 +1654,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   placeholder="Ex: A5"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-bold uppercase"
                 />
-              </div>              <div className="sm:col-span-2">
+              </div>              <div className="ft-acc-field-full">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Motivo do Cancelamento Relatado pelo Cliente *
                 </label>
@@ -1711,13 +1711,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             </div>
           )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
-<div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+<div className="ft-acc-inspection-card bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-3">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
               <Camera className="w-4 h-4 text-amber-600" />
               Cálculo de Vistoria do Imóvel & Data da Foto
             </h4>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="ft-acc-inspection-grid grid gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Data em que a Foto foi Tirada *
@@ -1756,8 +1756,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <span className="text-[10px] text-slate-400">Taxa de deslocamento e perícia</span>
               </div>
 
-              <div className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70">
-                <Building className="w-5 h-5 text-slate-500" />
+              <div className="ft-acc-construction flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                <Building className="w-5 h-5 shrink-0 text-slate-500" />
                 <div className="flex-1">
                   <span className="text-xs font-semibold text-slate-800 block">
                     Possui Construção no Lote?
@@ -1769,7 +1769,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <SearchableSelect
                   value={hasConstruction ? 'sim' : 'nao'}
                   onChange={(e) => setHasConstruction(e.target.value === 'sim')}
-                  className="text-xs font-semibold px-2 py-1 rounded border border-slate-300 bg-white"
+                  className="w-full text-xs font-semibold px-2 py-1 rounded border border-slate-300 bg-white"
                 >
                   <option value="nao">Não</option>
                   <option value="sim">Sim</option>
@@ -1790,7 +1790,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               />
             </div>
           </div>
-</>}<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{task.category !== 'Distrato Bilateral' && (              <div>
+</>}<div className="ft-acc-form-grid grid grid-cols-1 gap-3">{task.category !== 'Distrato Bilateral' && (              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Possui Vistoria com Foto? *
                 </label>
@@ -1845,15 +1845,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </label>
                 </div>
               </div></div></>)},
-{id:'bloqueios',title:'Bloqueios do Sistema S',group:'operacional',summary:(<span>Consultar os bloqueios cadastrados</span>),content:(<><div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+{id:'bloqueios',title:'Bloqueios do Sistema S',group:'operacional',summary:(<span>Consultar os bloqueios cadastrados</span>),content:(<><div className="ft-acc-blocks-card bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-3">
+            <div className="ft-acc-blocks-heading flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 uppercase tracking-wider">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 uppercase tracking-wider">
                     Sistema S
                   </span>
                   <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-purple-600" />
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-purple-600" />
                     Conferência Obrigatória de Bloqueios no Sistema S
                   </h4>
                 </div>
@@ -1862,7 +1862,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="ft-acc-blocks-actions flex flex-wrap items-center gap-2">
                 {blocks.filter((b) => b.isActive).length === 4 ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
@@ -1888,7 +1888,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="ft-acc-blocks-grid grid gap-2">
               {blocks.map((block) => (
                 <div
                   key={block.code}
@@ -1906,12 +1906,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     className="mt-1 h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                      <div className="flex min-w-0 items-start gap-1.5">
                         <span className="px-1.5 py-0.5 rounded bg-purple-600 text-white font-mono text-[11px] font-black">
                           {block.code}
                         </span>
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="text-xs font-bold text-slate-900 break-words">
                           {block.label}
                         </span>
                       </div>
@@ -1947,7 +1947,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="ft-acc-form-grid ft-acc-form-grid--four grid gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Custas de IPTU (R$)
@@ -2036,7 +2036,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </details>
             )}
 
-          </div><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
+          </div><div className="ft-acc-form-grid grid grid-cols-1 gap-3">              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Taxa de IPTU (Anos/Exercícios)
                 </label>
@@ -2138,7 +2138,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <p className="text-xs">Total das parcelas a descontar: <strong>{formatBRL(refundBalance.deductionsTotal)}</strong></p>
                 <p className="text-sm font-bold text-emerald-900">Provisionado — valor a devolver ao cliente: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
                 {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">Os abatimentos superam a base disponível. O provisionado será R$ 0,00; a diferença contábil fica disponível somente para conferência.</p>}
-              </section><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">              <div>
+              </section><div className="ft-acc-form-grid grid grid-cols-1 gap-3">              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Parcelas de Restituição (Qtd)
                 </label>
