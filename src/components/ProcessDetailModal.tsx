@@ -150,6 +150,8 @@ import {ProcessPriorityProgress} from './ProcessPriorityProgress';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
 import {INSPECTION_PHOTO_DOCUMENT_ID,inspectionPhotoReviewSatisfied} from '../utils/reviewInspectionEvidence';
+import {TaxControlDebtDetails} from './TaxControlDebtDetails';
+import {TAX_CONTROL_DEBT_PENDING_ID,taxDebtRegistrationSignature,taxDebtPendingApplies} from '../utils/taxControlDebtPending';
 import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
 import {isAdministrativeCancellationComplete,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
@@ -746,6 +748,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(pending?.status==='cancelada'&&status==='concluida')return;
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
     let confirmationNote:string|undefined;
+    let debtSignature:string|undefined;
+    if(status==='concluida'&&pendingId===TAX_CONTROL_DEBT_PENDING_ID){
+      if(!taxDebtPendingApplies(task,stages))return;
+      debtSignature=taxDebtRegistrationSignature(task);
+      const evidence=window.prompt('Confirme que os débitos informados foram lançados no Controle de Tributos. Informe a referência do lançamento ou da conferência:');
+      if(!evidence?.trim()||!debtSignature)return;
+      confirmationNote='Lançamento no Controle de Tributos confirmado. Referência: '+evidence.trim().slice(0,1000);
+    }
     if(pendingId.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)){setActiveTab('pagamento');return;}
     if(pendingId.startsWith(FINANCIAL_PENDING_PREFIX)){
       const requirement=unilateralFinancialRequirements(reviewTask).find(r=>r.id===pendingId);
@@ -770,7 +780,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       catch(error){window.alert(error instanceof Error?error.message:'Falha ao identificar a pendência da revisão.');return;}
     }
     const updatedPendings = pendingsWithSavedReview(reviewTask).map(p=>p.id===pendingId
-      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined,...(confirmationNote?{notes:confirmationNote}:{})}
+      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined,...(confirmationNote?{notes:confirmationNote}:{}),...(debtSignature?{taxDebtRegistrationSignature:debtSignature}:{})}
       :p);
     const updatedTask: ProcessTask = {
       ...task,
@@ -781,7 +791,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       auditLogs:[
         recordAudit('Atualização de Pendência',pending.status,status,
           pendingId.startsWith('review-pending:')
-            ?'Conclusão sincronizada também com a Revisão; sem alteração de documentos ou comprovantes.':undefined),
+            ?'Conclusão sincronizada também com a Revisão; sem alteração de documentos ou comprovantes.':debtSignature?confirmationNote+' | Débitos: '+debtSignature:undefined),
         ...task.auditLogs,
       ],
     };
@@ -2126,6 +2136,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           <span><strong>Responsável:</strong> {resolveDirectoryPerson(personDirectory,p.assigneeId||p.assignee)?.name||p.assignee}</span>
                           <span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>
                         </div>
+                        {p.id===TAX_CONTROL_DEBT_PENDING_ID&&<TaxControlDebtDetails task={task}/>}
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                          {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
                         {canEditAdmin&&expandedPendingEditor===task.id+':'+p.id&&<div className="mt-2 space-y-3">
@@ -2133,7 +2144,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                             <label className="block text-xs font-bold">Data e hora do encaminhamento<input type="datetime-local" value={approvalForwardingInput} onChange={e=>{setApprovalForwardingInput(e.target.value);setApprovalForwardingError('');setApprovalForwardingSaveState('idle');}} disabled={approvalForwardingSaveState==='saving'} className="mt-1 block w-full rounded border p-2"/></label>
                             <button type="button" disabled={approvalForwardingSaveState==='saving'||!approvalForwardingInput} onClick={()=>void saveApprovalForwardingDateTime()} className="rounded bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{approvalForwardingSaveState==='saving'?'Salvando...':'Salvar data e hora'}</button>
                             {approvalForwardingError&&<p role="alert" className="text-xs">{approvalForwardingError}</p>}
-                          </section>:p.id===PROCESS_FOLDER_PATH_PENDING_ID?<ProcessFolderPathEditor task={task} onUpdateTask={onUpdateTask}/>:p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)||p.id.startsWith(FINANCIAL_PENDING_PREFIX)?<>
+                          </section>:p.id===PROCESS_FOLDER_PATH_PENDING_ID?<ProcessFolderPathEditor task={task} onUpdateTask={onUpdateTask}/>:p.id===TAX_CONTROL_DEBT_PENDING_ID?<button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>selectProcessTab('admin')}>Editar débitos de IPTU na origem</button>:p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)||p.id.startsWith(FINANCIAL_PENDING_PREFIX)?<>
                             <ProcessPaymentEntries key={task.id+':pending-payment'} task={task} actor={currentUser.name} onSave={onSavePaymentEntriesConfirmed?entries=>onSavePaymentEntriesConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado pela pendência',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>
                             {task.category==='Acordo Jurídico'&&<button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>selectProcessTab('acordo')}>Editar parcelas do acordo na origem</button>}
                             {p.id.startsWith(FINANCIAL_PENDING_PREFIX)&&task.category!=='Acordo Jurídico'&&<ProcessSimulationFinancialEditor task={task} canEdit={canEditAdmin} onSaveSourceValue={onSavePendingSourceValue} onAddSourceItem={onAddPendingSourceItem} onNavigateToSource={(_,tab)=>selectProcessTab(tab)}/>}
@@ -2168,7 +2179,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                               onClick={() => handleUpdatePendingStatus(p.id, 'concluida')}
                               className="px-2.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs transition cursor-pointer"
                             >
-                              Concluir
+                              {p.id===TAX_CONTROL_DEBT_PENDING_ID?'Confirmar lançamento':'Concluir'}
                             </button>
                           )
                         )}
