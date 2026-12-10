@@ -51,3 +51,17 @@ assert.match(importedSelector,/ft-imported-amounts-list/);
 assert.doesNotMatch(importedSelector,/break-words/);
 assert.match(importedCss,/\.ft-imported-amounts-row\{[^}]*white-space:nowrap/);
 assert.match(importedCss,/\.ft-imported-amounts-list\{[^}]*overflow:auto/);
+
+const withRevenues={...task,adminCancellationData:{
+ iptuRevenueItems:[{id:'iptu-2025',description:'IPTU',period:'2025',year:2025,amount:150.25}],
+ costRevenueItems:[{id:'cartorio-1',description:'Cartório',period:'2026',amount:40,discountFromRefund:true}],
+ additionalRevenues:[{id:'taxa-1',description:'Taxa de lixo',period:'2026',amount:22.35,discountFromRefund:false}],
+ iptuBaseValue:500,calculationDate:'2026-12-10'
+}} as ProcessTask;
+const revenues=importedCommentAmounts(withRevenues).filter(row=>row.origin==='lancamento');
+assert.deepEqual(revenues.map(row=>row.id),['lancamento:iptu:iptu-2025','lancamento:cost:cartorio-1','lancamento:other:taxa-1']);
+const revenueSelection=summarizeImportedCommentSelection(revenues,revenues.map(row=>row.id));
+assert.equal(revenueSelection.amountCents,21260);
+assert.equal(revenues[0].parcel,'2025');
+assert.equal(validateImportedCommentSelection(withRevenues,revenueSelection.rows,21260).amountCents,21260);
+assert.throws(()=>summarizeImportedCommentSelection([...options,...revenues],[options[0].id,revenues[0].id]),/sem misturar/);
