@@ -4,6 +4,8 @@ import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole,Search,LayoutGrid,List,Archive,ArchiveRestore,Users,NotebookPen} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
 import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
+import {buildSystemPendingNote,type SystemPendingNote} from '../utils/systemPendingNote';
+type SystemNote=SystemApprovalNote|SystemPendingNote;
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
@@ -18,7 +20,7 @@ const visibilityOf=(note:UserNote):NoteVisibility=>note.visibility??'public';
 const noteKey=(note:UserNote)=>visibilityOf(note)+':'+note.id;
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
 export const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>Number(b.priority===true)-Number(a.priority===true)||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
-export function noteLastEditLabel(note:UserNote|SystemApprovalNote):string {
+export function noteLastEditLabel(note:UserNote|SystemNote):string {
  if('systemGenerated' in note&&note.systemGenerated)
   return 'Gerada automaticamente pelo FLOWTASK · dados do processo, somente leitura';
  const time=note.updatedAt&&Number.isFinite(Date.parse(note.updatedAt))
@@ -35,7 +37,7 @@ const escapePrintHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
 /** A impressão reúne apenas as notas já acessíveis na tela, sem consultar
  * outra fonte nem alterar o Firestore. As cores e a autoria são preservadas.
  */
-export function buildUserNotesPrintHtml(notes:readonly (UserNote|SystemApprovalNote)[],all=false):string{
+export function buildUserNotesPrintHtml(notes:readonly (UserNote|SystemNote)[],all=false):string{
  const articles=notes.map(note=>{
   const color=validColor(note.color);
   const title=escapePrintHtml(note.title.trim()||'Nota sem título');
@@ -64,7 +66,7 @@ export function buildUserNotesPrintHtml(notes:readonly (UserNote|SystemApprovalN
  </style></head><body>${all?'<h1>Notas do FLOWTASK ('+notes.length+')</h1>':''}${articles}</body></html>`;
 }
 
-export function printUserNotes(notes:readonly (UserNote|SystemApprovalNote)[],all=false):void{
+export function printUserNotes(notes:readonly (UserNote|SystemNote)[],all=false):void{
  if(!notes.length)return;
  const popup=window.open('','_blank','width=800,height=700');
  if(!popup){window.alert('Permita janelas pop-up para imprimir as notas.');return;}
@@ -75,7 +77,7 @@ export function printUserNotes(notes:readonly (UserNote|SystemApprovalNote)[],al
  popup.print();
 }
 
-export function printUserNote(note:UserNote|SystemApprovalNote):void{
+export function printUserNote(note:UserNote|SystemNote):void{
  printUserNotes([note]);
 }
 
@@ -295,7 +297,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
 /** Nota bloqueada: renderizada somente a partir de processos confirmados.
  * Não há campos de edição nem operações de escrita, exclusão ou mudança de cor.
  */
-export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
+export function SystemApprovalNoteCard({note}:{note:SystemNote}){
  return <article className="ft-color-note ft-system-note flex flex-col gap-3 rounded-2xl border-2 border-slate-700 p-4 shadow-sm"
   aria-label={'Nota automática bloqueada: '+note.title}
   style={{'--ft-note-color':note.color,backgroundColor:note.color,color:'#172033'} as React.CSSProperties}>
@@ -310,17 +312,17 @@ export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
     onClick={()=>printUserNote(note)} className="ft-note-print rounded-md p-1.5 text-slate-950 hover:bg-white/40"
     title="Imprimir nota automática"><Printer size={16}/></button>
   </header>
-  <p className="text-xs font-semibold text-slate-900">{note.count} processo(s) nesta situação</p>
-  <details className="ft-system-note-details rounded-lg border border-slate-600/35 bg-white/35 p-3">
+  <p className="text-xs font-semibold text-slate-900">{note.count} processo(s) nesta situação{note.kind==='pendings'&&' · '+note.pendingCount+' pendência(s) ativa(s)'}</p>
+  <details open={note.kind==='pendings'?true:undefined} className="ft-system-note-details rounded-lg border border-slate-600/35 bg-white/35 p-3">
    <summary className="cursor-pointer text-xs font-bold text-slate-950">
-    Visualizar resumo numerado dos processos (1., 2., 3.…)
+    {note.kind==='pendings'?'Visualizar ID e detalhes das pendências':'Visualizar resumo numerado dos processos (1., 2., 3.…)'}
    </summary>
    <pre className="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">
     {note.content}
    </pre>
   </details>
   <p className="text-[11px] font-semibold text-slate-800">
-   Atualização automática conforme a etapa cadastrada. Não é possível alterar, excluir ou dispensar esta nota.
+   {note.kind==='pendings'?'Atualização automática conforme as pendências e etapas confirmadas. Resolva ou dispense os itens no processo de origem.':'Atualização automática conforme a etapa cadastrada. Não é possível alterar, excluir ou dispensar esta nota.'}
   </p>
  </article>;
 }
@@ -329,7 +331,7 @@ export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
  * Uma nota extensa nunca cria uma linha vazia inteira sob a nota curta.
  * ResizeObserver acompanha a abertura/fechamento nativa do <details>.
  */
-function SystemNoteTile({note}:{note:SystemApprovalNote}){
+function SystemNoteTile({note}:{note:SystemNote}){
  const tileRef=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>{
   const tile=tileRef.current;
@@ -357,7 +359,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  actorNameRef.current=actorName;
  // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
  // partir dos mesmos processos e etapas da aba Aprovações.
- const systemNotes=processDataReady?buildSystemApprovalNotes(tasks,stages):[];
+ const systemNotes:readonly SystemNote[]=processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemPendingNote(tasks,stages)]:[];
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
  const [scope,setScope]=useState<NotesScope>('all');
@@ -365,12 +367,12 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  const [layout,setLayout]=useState<'grid'|'list'>('grid');
  const activeNotes=notes.filter(note=>!note.archived);
  const archivedNotes=notes.filter(note=>note.archived);
- const matches=(note:UserNote|SystemApprovalNote)=>normalizeSearch([note.title,note.content,'category' in note?note.category||'':''].join(' ')).includes(normalizeSearch(query.trim()));
+ const matches=(note:UserNote|SystemNote)=>normalizeSearch([note.title,note.content,'category' in note?note.category||'':''].join(' ')).includes(normalizeSearch(query.trim()));
  const shownNotes=(scope==='archived'?archivedNotes:scope==='system'?[]:activeNotes).filter(note=>(scope!=='private'&&scope!=='public'||visibilityOf(note)===scope)&&(scope!=='pinned'||note.priority)&&(!categoryFilter||note.category===categoryFilter)&&matches(note));
- const shownSystem=(scope==='all'||scope==='system')&&!categoryFilter?systemNotes.filter(matches):[];
+ const shownSystem=(scope==='all'||scope==='system')?systemNotes.filter(note=>(!categoryFilter||('category' in note&&note.category===categoryFilter))&&matches(note)):[];
  const pinnedNotes=shownNotes.filter(note=>note.priority&&!note.archived);
  const recentNotes=shownNotes.filter(note=>!note.priority||note.archived);
- const visiblePrintNotes:readonly (UserNote|SystemApprovalNote)[]=[...shownSystem,...shownNotes];
+ const visiblePrintNotes:readonly (UserNote|SystemNote)[]=[...shownSystem,...shownNotes];
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [online,setOnline]=useState(false);
@@ -590,7 +592,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
   </aside>}
   <div className="ft-notes-board space-y-4 rounded-2xl border border-current/20 p-3 sm:p-4" aria-label="Quadro de notas">
    {(scope==='all'||scope==='system')&&(!processDataReady||shownSystem.length>0)&&<section className="space-y-2">
-    <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Notas automáticas de conferência e aprovação</h3>
+    <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Notas automáticas de processos</h3>
     {!processDataReady?<p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.</p>:
      <div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas">{shownSystem.map(note=>layout==='grid'?<SystemNoteTile key={note.id} note={note}/>:<SystemApprovalNoteCard key={note.id} note={note}/>)}</div>}
    </section>}
