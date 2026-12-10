@@ -88,6 +88,8 @@ export interface CommentItem {
 export type PendingStatus = 'pendente' | 'em_andamento' | 'concluida' | 'cancelada';
 
 export interface PendingItem {
+  /** Snapshot fiscal confirmado no Controle de Tributos, sem efeito sobre pagamentos. */
+  taxDebtRegistrationSignature?: string;
   id: string;
   description: string;
   assignee: string;

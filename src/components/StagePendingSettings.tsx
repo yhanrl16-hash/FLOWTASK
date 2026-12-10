@@ -1,5 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import type {ProcessTask,Stage} from '../types';
+import {TAX_CONTROL_DEBT_PENDING_ID,TAX_CONTROL_DEBT_PENDING_LABEL} from '../utils/taxControlDebtPending';
 import {pendingsWithSavedReview,getReviewRequirements} from '../utils/reviewPendings';
 import {stageReviewMode,finalCommentDestinationLabel,STATUS52_LABEL} from '../utils/postApprovalRequirements';
 import {APPROVAL_FORWARDING_PENDING_LABEL} from '../utils/approvalForwardingPending';
@@ -22,7 +23,7 @@ export function StagePendingSettings({stages,tasks}:{stages:Stage[];tasks:Proces
    if(p.status!=='pendente'&&p.status!=='em_andamento')continue;
    // Stable system IDs only. Never expose free-form descriptions or client data.
    const id=p.id.startsWith('post-approval:payment-data:')?'post-approval:payment-data:*':
-    /^(review-pending:|post-approval:|approval-forwarding:|process-folder-path:)/.test(p.id)?p.id:'Outras pendências';
+    /^(review-pending:|post-approval:|approval-forwarding:|process-folder-path:|tax-control:)/.test(p.id)?p.id:'Outras pendências';
    counts.set(id,(counts.get(id)||0)+1);
   }}catch{unavailable++;}
  }
@@ -36,7 +37,9 @@ export function StagePendingSettings({stages,tasks}:{stages:Stage[];tasks:Proces
  names.set('post-approval:capys-responsible-comment',finalCommentDestinationLabel(exemplar));
  names.set('approval-forwarding:date-time',APPROVAL_FORWARDING_PENDING_LABEL);
  names.set('process-folder-path:missing','Caminho da pasta / diretório do processo');
+ names.set(TAX_CONTROL_DEBT_PENDING_ID,TAX_CONTROL_DEBT_PENDING_LABEL);
  const rules:string[]=[];
+ if(mode!=='inactive'&&category!=='Acordo Jurídico')rules.push(TAX_CONTROL_DEBT_PENDING_LABEL+' (quando houver débito informado)');
  if(mode==='pre'||mode==='correction')rules.push(...review.map(r=>r.description),'Itens condicionais conforme obra, benfeitorias, custas e documentos do processo.','Caminho da pasta do processo, quando exigido.');
  if(mode==='approval')rules.push(APPROVAL_FORWARDING_PENDING_LABEL);
  if(mode==='payment'||mode==='settlement'||mode==='final')rules.push('Informar data e número do processo de pagamento por obrigação existente.');
