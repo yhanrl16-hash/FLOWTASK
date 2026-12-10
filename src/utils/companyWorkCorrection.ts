@@ -1,7 +1,7 @@
 import type {ProcessTask} from '../types';
 import {standardTaskName} from './processIdentity';
 import {companyKey,companyWorkAlias,companyWorkMetadata,findCompanyWorkByLoteamento,isCommissionWork,type CompanyWork} from '../services/companyWorks';
-import {canonicalKeyPart,taskZohoProcessKey,zohoProcessKey} from '../services/zohoSyncKey';
+import {canonicalKeyPart,taskSaleWorkKey,saleWorkKey} from '../services/saleWorkKey';
 
 /** Preserva a identidade de venda quando existe uma chave explícita de origem. */
 export function companyCorrectionConflictsWithSale(fields:Record<string,string>,workCode:string):boolean{
@@ -11,7 +11,7 @@ export function companyCorrectionConflictsWithSale(fields:Record<string,string>,
  const code=canonicalKeyPart(workCode);
  if(!code)return true;
  try{
-  return sale?sourceKey!==zohoProcessKey(workCode,sale):
+  return sale?sourceKey!==saleWorkKey(workCode,sale):
    !(sourceKey.startsWith(code)&&sourceKey.length>code.length);
  }catch{return true;}
 }
@@ -45,7 +45,7 @@ export function companyCorrectionForTask(task:ProcessTask,catalog:readonly Compa
 }
 
 export function planCompanyWorkCorrections(tasks:readonly ProcessTask[],catalog:readonly CompanyWork[]){
- const key=(task:ProcessTask)=>{try{return taskZohoProcessKey(task);}catch{return '';}};
+ const key=(task:ProcessTask)=>{try{return taskSaleWorkKey(task);}catch{return '';}};
  const owners=new Map<string,Set<string>>();
  const add=(value:string,id:string)=>{
   if(!value)return;
