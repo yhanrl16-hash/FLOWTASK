@@ -3,7 +3,7 @@ import React from 'react';
 import type {AnnualRevenue} from '../types';
 import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue,revenueShareDisplay} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
-import type {optionalIptuPeriod} from '../utils/administrativeCharges';
+import {isIptuCost,type optionalIptuPeriod} from '../utils/administrativeCharges';
 import {formatBRL} from '../utils/processCalculations';
 
 interface Props{
@@ -19,7 +19,7 @@ interface Props{
 export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calculation,onChange,disabled=false}:Props){
  const [extraYears,setExtraYears]=React.useState<number[]>([]);
  const [yearDraft,setYearDraft]=React.useState('');
- const historic=items.map(i=>i.year).filter((y):y is number=>Number.isInteger(y)&&y!==undefined&&y<currentYear);
+ const historic=items.filter(i=>!isIptuCost(i)).map(i=>i.year).filter((y):y is number=>Number.isInteger(y)&&y!==undefined&&y<currentYear);
  const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900).sort((a,b)=>b-a);
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
   <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo, CIP e honorários</h5>
@@ -40,7 +40,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
      <th scope="row" className="border p-2 text-left">{year}<span className="block text-[10px] ft-revenue-responsibility-label">{responsibility==='outside'?'Fora da responsabilidade do cliente':responsibility==='client'?(year===currentYear?'Responsabilidade proporcional — Cliente / Empresa':'De responsabilidade do cliente'):'Responsabilidade não definida — informe a data da venda'}</span>{year===currentYear&&<span className="block text-[10px]">Ano de cálculo</span>}</th>
      {MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>{
       const rows=items.filter(i=>(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind);
-      const showLegacy=kind==='iptu'&&year===currentYear&&!items.length&&annualBase>0;
+      const showLegacy=kind==='iptu'&&year===currentYear&&!items.some(item=>!isIptuCost(item))&&annualBase>0;
       return <td key={kind} className="border p-1 align-top">
        {/* A primeira célula existe antes de receber ID. Sua chave deve permanecer estável após a primeira digitação. */}
        {(rows.length?rows:[null]).map((item,i)=>{
