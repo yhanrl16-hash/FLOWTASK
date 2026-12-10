@@ -27,15 +27,13 @@ assert.equal(saleWorkRowMatches(rowA5,'A54504','A5'),true);
 assert.equal(saleWorkRowMatches({'Código da obra':'A5','Número da venda':'4504'},'4504','A5'),true);
 assert.equal(saleWorkRowMatches({'Obra':'JARDIM DOS IPÊS III (A5)','Venda':'4504'},'4504','A5'),true);
 assert.equal(saleWorkRowMatches({'Obra':'JARDIM EUROPA','Venda':'4504'},'4504','P4'),false);
-const source=readFileSync('src/services/zohoProcessLookup.ts','utf8');
-assert.match(source,/saleWorkRowMatches\(row,sale,workCode\)/,'Zoho usa a mesma regra de código da obra');
 const google=readFileSync('src/services/cadastroSheets.ts','utf8');
 assert.match(google,/saleWorkRowMatches\(row,venda,code\)/,'Google usa a mesma regra de código da obra');
 const modal=readFileSync('src/components/NewProcessModal.tsx','utf8');
 assert.match(modal,/const workCode=lookupWorkCode\(lookupWork\)/);
 assert.match(modal,/Código consultado na planilha:/);
 assert.match(modal,/lookupWorkCode\(lookupWork\),saleWorkKey\(saleNumber\)/);
-assert.match(modal,/onSelect=\{row=>\{\+\+zohoLookupSequence\.current;setLookupWork\(row\.workCode\)/, 'Selecionar loteamento também deve disparar consulta automática por código');
+assert.match(modal,/onSelect=\{row=>\{\+\+saleLookupSequence\.current;setLookupWork\(row\.workCode\)/, 'Selecionar loteamento também deve disparar consulta automática por código');
 
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async()=>new Response(JSON.stringify({values:[
@@ -57,4 +55,4 @@ try{
 }finally{globalThis.fetch=oldFetch;}
 const safe=safeSheetFields({'Nome do cliente':'Nome','CPF/CNPJ':'segredo','Telefone':'restrito','Cód. obra':'A5'});
 assert.deepEqual(safe,{'Nome do cliente':'Nome','Cód. obra':'A5'});
-console.log('FLOWTASK Venda + Obra: somente código A5/A4/P4, mesma linha, aliases e Google/Zoho sem confundir nomes ou expor documentos.');
+console.log('FLOWTASK Venda + Obra: somente código A5/A4/P4, mesma linha, aliases e Google sem confundir nomes ou expor documentos.');
