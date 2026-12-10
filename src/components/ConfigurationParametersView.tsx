@@ -6,7 +6,7 @@ import React, {useMemo,useState} from 'react';
  * dos valores nem transfere automaticamente dados locais para o Firestore.
  */
 export const PARAMETER_SECTIONS=[
- {id:'advanced',title:'Cadastros, modelos e integrações',description:'Obras/SPE, tipos de custas, bloqueios, campos, consultas, comentários, boletos, fórmulas editáveis e mapeamento de colunas Zoho.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
+ {id:'advanced',title:'Cadastros, modelos e integrações',description:'Obras/SPE, tipos de custas, bloqueios, campos, consultas, comentários, boletos, fórmulas editáveis.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
  {id:'preferences',title:'Preferências e responsáveis',description:'Prazos sugeridos, pendências por etapa (consulta administrativa), checklist, retenção padrão, notificações, relatórios, auditoria e responsáveis por função conforme a categoria de distrato.',source:'Preferências administrativas',storage:'Firestore',admin:false},
  {id:'rules',title:'Regras de negócio e cálculos',description:'Manual de fórmulas, bloqueios, arredondamento, regras financeiras, parâmetros de cálculo e marca dos relatórios.',source:'Regras e cálculos',storage:'Navegador e regras do código',admin:false},
  {id:'appearance',title:'Design Studio — Aparência e cores',description:'Temas completos, superfícies Glassy, tipografia, fundos, hologramas, contraste e laboratório visual.',source:'Aparência e cores',storage:'Neste navegador',admin:false},
@@ -17,7 +17,7 @@ export const PARAMETER_SECTIONS=[
  {id:'accounts',title:'Identity Manager — Gestão de Identidade e Acesso',description:'Usuários, departamentos, cargos, matriz de permissões, simulação, presença e governança.',source:'Usuários e departamentos',storage:'Firebase/Firestore',admin:true},
  {id:'stages',title:'Flow Designer — Fluxos e etapas',description:'Biblioteca de etapas, três tipos de processo, matriz operacional, componentes e laboratório.',source:'Etapas dos processos',storage:'Firestore',admin:true},
  {id:'audit',title:'Auditoria compartilhada',description:'Habilitação de auditoria e registro de alterações, sem editar eventos históricos.',source:'Auditoria',storage:'Firestore',admin:false},
- {id:'imports',title:'Planilhas, Zoho e importação',description:'Vínculos de planilhas, sincronização, permissões por fonte, importações e configuração das integrações.',source:'Importação de dados',storage:'Firestore, OAuth e navegador',admin:true},
+ {id:'imports',title:'Planilhas e importação',description:'Vínculos de planilhas, sincronização, permissões por fonte, importações e configuração das integrações.',source:'Importação de dados',storage:'Firestore, OAuth e navegador',admin:true},
 ] as const;
 export type ParameterSection=typeof PARAMETER_SECTIONS[number]['id'];
 export function visibleParameterSections(isAdmin:boolean){
@@ -44,7 +44,7 @@ export function ConfigurationParametersView({value,onChange,isAdmin}:{
   </div>
   <label className="block text-sm font-semibold text-slate-800">Pesquisar configurações
    <input type="search" value={search} onChange={event=>setSearch(event.target.value)}
-    placeholder="Ex.: IPTU, obra, comentário, Zoho, tema, etapa..."
+    placeholder="Ex.: IPTU, obra, comentário, tema, etapa..."
     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950"
     aria-label="Pesquisar todos os parâmetros"/>
   </label>
