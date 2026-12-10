@@ -28,7 +28,7 @@ export function ImportedCommentAmounts({task,onUse,selectedIds}:{task:ProcessTas
    <div className="mt-2 space-y-1">
     <p className="text-[11px]">Escolha parcelas ou valores lançados. As origens são alternativas para não somar a mesma obrigação duas vezes.</p>
     <button type="button" className="rounded border px-2 py-1" onClick={()=>change([])}>Limpar seleção</button>
-    {groups.filter(group=>group.items.length).map(group=><section key={group.label} className="space-y-1 rounded border p-2">
+    <div className="ft-imported-amounts-groups">{groups.filter(group=>group.items.length).map(group=><section key={group.label} className="space-y-1 rounded border p-2">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{group.label}</strong><button type="button" className="rounded border px-2 py-1" onClick={()=>change(group.items.map(row=>row.id))}>Selecionar todas desta origem</button></div>
      <div className="ft-imported-amounts-list" tabIndex={0} aria-label={group.label+' — role horizontalmente se necessário'}>
       {group.items.map(row=><label key={row.id} className="ft-imported-amounts-row cursor-pointer border-b border-slate-500/30 py-2">
@@ -36,7 +36,7 @@ export function ImportedCommentAmounts({task,onUse,selectedIds}:{task:ProcessTas
        <span className="font-semibold">{row.purpose}</span><span>· {row.parcel} · {row.origin==='registro'?'registrado':row.origin==='previsao'?'previsto':'lançado'}</span><span>{row.date?row.date.split('-').reverse().join('/'):'Sem data'}</span><span>{row.reference?'Proc. '+row.reference:'Sem referência'}</span><span className="ft-imported-amount font-semibold tabular-nums">{money(row.amountCents)}</span>
       </label>)}
      </div>
-    </section>)}
+    </section>)}</div>
    </div>
   </details>
   <div className="flex flex-wrap items-center justify-between gap-2" aria-live="polite"><span>{selection.rows.length} selecionada(s)</span><strong className="tabular-nums">Subtotal: {money(selection.amountCents)}</strong></div>
