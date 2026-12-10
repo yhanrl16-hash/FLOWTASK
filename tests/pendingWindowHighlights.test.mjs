@@ -22,3 +22,8 @@ assert.match(settings,/stageReviewMode\(exemplar,stages\)/);
 assert.match(app,/effectiveSettingsTab === 'preferences'&&currentUser.role==='Administrador'&&<StagePendingSettings/);
 assert.doesNotMatch(settings,/p\.description/);
 console.log('Destaque visual e consulta de pendências por etapa.');
+
+assert.match(completion,/inspectionDeadlineApplies/);
+assert.match(completion,/!deadlineApplies/);
+assert.match(admin,/administrativePendingPanel\(task,stages,now\)/);
+assert.match(read('src/components/ProcessDetailModal.tsx'),/isAdministrativeCancellationComplete\(task,stages,now\)/);
