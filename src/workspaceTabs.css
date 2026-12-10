@@ -1,0 +1,32 @@
+/* Cores por ferramenta, restritas às guias superiores do Workspace. */
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="calendar"] { --workspace-tab-color:#1d4ed8; --workspace-tab-accent:#60a5fa; }
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="notes"] { --workspace-tab-color:#92400e; --workspace-tab-accent:#fbbf24; }
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="knowledge"] { --workspace-tab-color:#6d28d9; --workspace-tab-accent:#a78bfa; }
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="finance"] { --workspace-tab-color:#047857; --workspace-tab-accent:#34d399; }
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="malote"] { --workspace-tab-color:#be185d; --workspace-tab-accent:#f472b6; }
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="integrated"] { --workspace-tab-color:#0e7490; --workspace-tab-accent:#22d3ee; }
+
+.flowtask-app main .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab]:not([aria-current="page"]) {
+  background:color-mix(in srgb,var(--workspace-tab-color) 13%,transparent) !important;
+  border:1px solid color-mix(in srgb,var(--workspace-tab-accent) 55%,transparent) !important;
+  box-shadow:inset 0 -2px 0 var(--workspace-tab-accent) !important;
+  color:var(--ft-settings-tab-text,#e8f0fc) !important;
+}
+.flowtask-app main .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab]:not([aria-current="page"]):hover {
+  background:color-mix(in srgb,var(--workspace-tab-color) 28%,transparent) !important;
+  border-color:var(--workspace-tab-accent) !important;
+}
+.flowtask-app main .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab][aria-current="page"],
+.flowtask-app main .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab][aria-current="page"]:hover {
+  background:var(--workspace-tab-color) !important;
+  background-image:none !important;
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+  border:1px solid var(--workspace-tab-accent) !important;
+  box-shadow:inset 0 -3px 0 var(--workspace-tab-accent),0 0 0 2px color-mix(in srgb,var(--workspace-tab-accent) 46%,transparent),0 4px 12px rgba(0,0,0,.22) !important;
+  font-weight:800 !important;
+}
+.flowtask-app main .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab]:focus-visible {
+  outline:2px solid var(--workspace-tab-accent) !important;
+  outline-offset:3px;
+}
