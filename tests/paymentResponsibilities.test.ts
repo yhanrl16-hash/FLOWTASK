@@ -144,3 +144,8 @@ assert.equal(groupPaymentResponsibilities([a3],{},[noLogin,...directory],true,tr
 assert.ok(service.includes('watchWorkflowParticipants'));
 assert.ok(service.includes('buildAssigneeDirectory'));
 assert.ok(view.includes('sem login obrigatório'));
+
+assert.equal((rules.match(/match \/flowtaskPaymentResponsibilities\//g)||[]).length,1,'Regras financeiras não podem estar duplicadas');
+assert.ok(rules.includes("id.matches('^participant:[^/:]+$') && validPaymentResponsibilityParticipant(id)"));
+assert.ok(view.includes('vínculo(s) salvo(s) e confirmado(s) no servidor.'));
+assert.ok(view.includes('referências originais não serão exibidas como vínculos atuais'));
