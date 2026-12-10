@@ -7,7 +7,6 @@ export interface GlobalNoticeState {
   pendingWrites:number;
   stageError:string;
   stagesReady:boolean;
-  zohoConfigError:string;
   assigneeUnavailable:boolean;
   assigneeMessage:string;
   googleSheetsEnabled:boolean;
@@ -51,12 +50,6 @@ export function buildGlobalStatusNotices(
     add('stages-connection','Firestore: conectando etapas',
       'Confirmando catálogo compartilhado de etapas no Firestore…','info');
   }
-  if(state.zohoConfigError){
-    add('zoho-config','Zoho: vínculos de planilhas indisponíveis',
-      state.zohoConfigError+
-      '. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.',
-      'warning',true);
-  }
   if(state.assigneeUnavailable){
     add('assignee-rules','Responsáveis: configuração indisponível',
       state.assigneeMessage+' A autenticação e as permissões para alterar processos continuam obrigatórias.',
@@ -89,7 +82,7 @@ export function reconcileGlobalStatusNotices(
     }
     return item;
   });
-  const other=existing.filter(item=>!item.id.startsWith('system-status:'));
+  const other=existing.filter(item=>!item.id.startsWith('system-status:')&&!/^(?:zoho-|process-zoho-status-)/i.test(item.id));
   const next=[...fresh,...other];
   return next.length===existing.length&&next.every((item,index)=>item===existing[index])
     ?existing:next;

@@ -1,16 +1,14 @@
 import {findCadastroVenda,getCadastroSourceConfig} from './cadastroSheets';
 import type {CadastroVenda} from './cadastroSheets';
-import {matchZohoProcess} from './zohoProcessLookup';
 import {findCompanyWork,companyKey,lookupWorkCode} from './companyWorks';
 export {lookupWorkCode} from './companyWorks';
 
 /**
- * Consulta única do cadastro: a planilha Zoho vinculada à categoria tem precedência.
- * Sem vínculo Zoho, utiliza a planilha Google cadastrada e a conexão Google atual.
+ * Consulta única do cadastro pela planilha Google autorizada.
  * Nunca mistura registros de duas fontes ou troca de origem silenciosamente após erro.
  */
 export type SyncedSaleMatch={
- source:'Zoho Sheet'|'Google Sheets';
+ source:'Google Sheets';
  fields:CadastroVenda;
  sale:string;
  work:string;
@@ -24,7 +22,6 @@ export type SyncedSaleMatch={
  saleDate:string;
 };
 type LookupOptions={googleToken?:string|null;googleSpreadsheetId?:string|null};
-export type ZohoTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 export const saleWorkKey=(value:unknown)=>companyKey(String(value??'')).replace(/[^A-Z0-9]/g,'');
 export const safeSheetFields=(row:CadastroVenda):CadastroVenda=>Object.fromEntries(
  Object.entries(row).filter(([key])=>!/CPF|CNPJ|TELEFONE|CELULAR|E-MAIL|EMAIL|DOCUMENTO PESSOAL/i.test(companyKey(key)))
@@ -37,19 +34,6 @@ const getField=(row:CadastroVenda,...keys:string[])=>{
  }
  return '';
 };
-export function getZohoSaleTarget(category:string):ZohoTarget|null {
- try{
-  const stored:unknown=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]');
-  if(!Array.isArray(stored))return null;
-  return stored.find((target):target is ZohoTarget=>
-   Boolean(target&&typeof target==='object'&&
-    (target as ZohoTarget).category===category&&
-    typeof (target as ZohoTarget).link==='string'&&
-    Boolean((target as ZohoTarget).link.trim())&&
-    typeof (target as ZohoTarget).worksheet==='string'&&
-    Boolean((target as ZohoTarget).worksheet.trim())))||null;
- }catch{return null;}
-}
 /** Cabeçalhos conhecidos são opcionais; campos não identificados permanecem apenas no registro de origem. */
 export function mapSyncedSale(row:CadastroVenda,source:SyncedSaleMatch['source'],requestedWork:string,requestedSale:string):SyncedSaleMatch{
  const fields=safeSheetFields(row);
@@ -87,18 +71,14 @@ export function mapSyncedSale(row:CadastroVenda,source:SyncedSaleMatch['source']
  };
 }
 export async function lookupSyncedSale(
- category:string,work:string,sale:string,options:LookupOptions={}
+ _category:string,work:string,sale:string,options:LookupOptions={}
 ):Promise<SyncedSaleMatch>{
  const code=lookupWorkCode(work);
  if(!saleWorkKey(sale)||!code)throw Error('Informe a venda e o código da obra (A5, A3, A4, P4 etc.). Se selecionar um loteamento, o código deve constar entre parênteses.');
- if(getZohoSaleTarget(category)){
-  const match=await matchZohoProcess(category,code,sale);
-  return mapSyncedSale(match.fields,'Zoho Sheet',code,sale);
- }
  const source=getCadastroSourceConfig();
  const spreadsheetId=source?.spreadsheetId||options.googleSpreadsheetId||'';
- if(!spreadsheetId)throw Error('Nenhuma planilha vinculada para esta categoria. Configure a Zoho Sheet ou o cadastro Google em Configurações → Importação de dados.');
- if(!options.googleToken)throw Error('A consulta do Google Sheets requer conexão autorizada. Vincule uma Zoho Sheet ou conecte sua conta Google.');
+ if(!spreadsheetId)throw Error('Nenhuma planilha vinculada para esta categoria. Configure o cadastro Google em Configurações → Importação de dados.');
+ if(!options.googleToken)throw Error('A consulta do Google Sheets requer conexão autorizada. Conecte sua conta Google.');
  const data=await findCadastroVenda(options.googleToken,spreadsheetId,sale,code,source?.sheetName||'Dados Cadastrais');
  return mapSyncedSale(data,'Google Sheets',code,sale);
 }

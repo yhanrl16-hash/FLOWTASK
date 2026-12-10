@@ -51,5 +51,5 @@ assert.doesNotMatch(detailSource,/Consultar avisos do processo/,'Não duplicar p
 assert.match(detailSource,/onProcessNotification/,'Avisos usam a Central compartilhada');
 assert.match(detailSource,/process-commission-observation-/,'Observação encaminhada à Central');
 assert.match(detailSource,/COMMISSION_SALE_CANCELLATION_OBSERVATION/,'Texto oficial da orientação preservado');
-assert.match(detailSource,/zohoStatusLabel/,'Estado de sincronização enviado à Central');
+assert.doesNotMatch(detailSource,/zohoStatusLabel/,'Integração descontinuada não gera alertas');
 console.log('Observação obrigatória pós-aprovação e prevenção de duplicidade: OK.');

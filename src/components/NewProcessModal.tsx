@@ -23,7 +23,7 @@ import {importedTerminationReason} from '../utils/terminationReason';
 import {CATEGORIES,catalogListId,snapshotFieldLabels,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import { NewBadge } from './NewBadge';
 import React, { useEffect, useRef, useState } from 'react';
-import {lookupSyncedSale,getZohoSaleTarget,saleWorkKey,lookupWorkCode} from '../services/syncedSaleLookup';
+import {lookupSyncedSale,saleWorkKey,lookupWorkCode} from '../services/syncedSaleLookup';
 import { useSessionDraftState, clearSessionDraftScope } from '../hooks/useSessionDraftState';
 import {
   X,
@@ -148,9 +148,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [lookupWork, setLookupWork] = useSessionDraftState(currentUser.id,draftScope,'lookupWork','');
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
-  const [zohoHint,setZohoHint]=useState('');
+  const [saleLookupHint,setSaleLookupHint]=useState('');
   const [syncedMatch,setSyncedMatch]=useState<{key:string;source:string}|null>(null);
-  const zohoLookupSequence=useRef(0);
+  const saleLookupSequence=useRef(0);
   const sheetFilledFields=useRef<string[]>([]);
 
   // 3 Categorias Obrigatórias
@@ -191,10 +191,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [calculationDate,setCalculationDate]=useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',new Date().toISOString().slice(0,10));
 
   // MODO CORRENTE: a fonte canônica de cadastro é a planilha vinculada.
-  // Zoho tem prioridade por categoria; Google é utilizado somente quando não há vínculo Zoho.
+  // Consulta somente a planilha Google autorizada.
   // Cada pesquisa exige Venda + Obra na MESMA linha e não mistura resultados de fontes diferentes.
   const lookupSignature=[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|');
-  const sourceConfigured=Boolean(getZohoSaleTarget(category)||getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
+  const sourceConfigured=Boolean(getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
   const clearPreviousSheetMatch=()=>{
     // Se a Obra ou Venda mudou, remover apenas campos importados da busca
     // anterior para não cadastrar acidentalmente dados de outra contratação.
@@ -213,12 +213,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   };
   const handleLookup=async()=>{
     if(!saleNumber.trim()||!lookupWork.trim()){
-      setZohoHint('Informe Venda e Obra para consultar a planilha vinculada.');
+      setSaleLookupHint('Informe Venda e Obra para consultar a planilha vinculada.');
       return;
     }
-    const sequence=++zohoLookupSequence.current;
+    const sequence=++saleLookupSequence.current;
     setLookupLoading(true);
-    setZohoHint('Consultando a planilha vinculada à categoria...');
+    setSaleLookupHint('Consultando a planilha vinculada à categoria...');
     setFormError(null);
     setRegistry(null);
     setSyncedMatch(null);
@@ -227,7 +227,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       const found=await lookupSyncedSale(category,workCode,saleNumber,{
         googleToken:accessToken,googleSpreadsheetId:spreadsheetId
       });
-      if(sequence!==zohoLookupSequence.current)return;
+      if(sequence!==saleLookupSequence.current)return;
       const fields={...found.fields,'Venda':found.sale,'Obra':found.work,'Origem do cadastro':found.source};
       setCustomValues(current=>{
         const next={...current};
@@ -249,28 +249,28 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setRegistry(fields);
       setTerminationReason(importedTerminationReason(fields));
       setSyncedMatch({key:[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|'),source:found.source});
-      setZohoHint(found.source+': Venda '+found.sale+' / Obra '+found.work+' localizada. Dados cadastrais preenchidos a partir da linha correspondente; confira antes de salvar.');
+      setSaleLookupHint(found.source+': Venda '+found.sale+' / Obra '+found.work+' localizada. Dados cadastrais preenchidos a partir da linha correspondente; confira antes de salvar.');
     }catch(error){
-      if(sequence!==zohoLookupSequence.current)return;
-      setZohoHint(error instanceof Error?error.message:'Consulta à planilha indisponível.');
+      if(sequence!==saleLookupSequence.current)return;
+      setSaleLookupHint(error instanceof Error?error.message:'Consulta à planilha indisponível.');
     }finally{
-      if(sequence===zohoLookupSequence.current)setLookupLoading(false);
+      if(sequence===saleLookupSequence.current)setLookupLoading(false);
     }
   };
 
   useEffect(()=>{
     // Cancela pesquisas anteriores para não aplicar dados de outra venda ou obra.
-    const sequence=++zohoLookupSequence.current;
+    const sequence=++saleLookupSequence.current;
     if(!saleNumber.trim()||!lookupWork.trim()){
-      setZohoHint('Informe Venda e Obra para consultar os dados sincronizados.');
+      setSaleLookupHint('Informe Venda e Obra para consultar os dados sincronizados.');
       setRegistry(null);setSyncedMatch(null);setLookupLoading(false);
       return;
     }
     const timer=window.setTimeout(()=>{
-      if(sequence!==zohoLookupSequence.current)return;
+      if(sequence!==saleLookupSequence.current)return;
       void handleLookup();
     },650);
-    return()=>{window.clearTimeout(timer);zohoLookupSequence.current++;};
+    return()=>{window.clearTimeout(timer);saleLookupSequence.current++;};
   },[saleNumber,lookupWork,category,accessToken,spreadsheetId]);
 
   const handleAssigneeChange = (id: string) => {
@@ -280,9 +280,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
   const taskName = standardTaskName({clientId,clientName,quadra,lote,loteamento,customFields:{...customValues,Venda:saleNumber}});
-  // Duplicidade de Obra + Venda é obrigatória mesmo com Zoho indisponível.
+  // Duplicidade de Obra + Venda é obrigatória mesmo com a planilha indisponível.
   const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
-  // Mesmo sem resposta da Zoho, impedir duplicação no Firestore pela identidade
+  // Mesmo sem resposta da planilha, impedir duplicação no Firestore pela identidade
   // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
   const duplicateAssessmentInput={
     clientId,clientName,clientDoc,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
@@ -447,7 +447,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         <form noValidate onSubmit={handleSubmit} className="ft-new-process-body flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="ft-matrix-scroll"><div className="ft-matrix-content space-y-2">
             <ConfiguredDataLists/>
-            {duplicateSource&&<section className="rounded-lg border border-indigo-400 p-3 text-xs space-y-2" aria-label="Prévia de duplicação"><p><strong>Processo de origem: {duplicateSource.processNumber} · Nova modalidade: {saleModalityLabel(targetModality)}</strong></p><p>Dados do cliente e imóvel copiados para conferência. Informe o número da venda de destino e selecione sua obra; pagamentos, valores, documentos e aprovações anteriores não são copiados.</p><label className="ft-matrix-field"><span>Obra de destino ({saleModalityLabel(targetModality)})</span><select className="rounded border p-2 text-xs" value={getCompanyWorks().some(row=>row.workCode===enterprise&&isCommissionWork(row)===(targetModality==='intermediacao'))?enterprise:''} onChange={e=>{const row=findCompanyWork(e.target.value,'workCode');++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(row?.workCode||'');setEnterprise(row?.workCode||'');setCompanySpe(row?.company||'');setCustomValues(row?companyWorkMetadata(row):{});}}><option value="">Selecione a obra correspondente</option>{getCompanyWorks().filter(row=>isCommissionWork(row)===(targetModality==='intermediacao')).map(row=><option key={row.workCode} value={row.workCode}>{row.workCode} — {row.workName||row.company}</option>)}</select></label></section>}
+            {duplicateSource&&<section className="rounded-lg border border-indigo-400 p-3 text-xs space-y-2" aria-label="Prévia de duplicação"><p><strong>Processo de origem: {duplicateSource.processNumber} · Nova modalidade: {saleModalityLabel(targetModality)}</strong></p><p>Dados do cliente e imóvel copiados para conferência. Informe o número da venda de destino e selecione sua obra; pagamentos, valores, documentos e aprovações anteriores não são copiados.</p><label className="ft-matrix-field"><span>Obra de destino ({saleModalityLabel(targetModality)})</span><select className="rounded border p-2 text-xs" value={getCompanyWorks().some(row=>row.workCode===enterprise&&isCommissionWork(row)===(targetModality==='intermediacao'))?enterprise:''} onChange={e=>{const row=findCompanyWork(e.target.value,'workCode');++saleLookupSequence.current;clearPreviousSheetMatch();setLookupWork(row?.workCode||'');setEnterprise(row?.workCode||'');setCompanySpe(row?.company||'');setCustomValues(row?companyWorkMetadata(row):{});}}><option value="">Selecione a obra correspondente</option>{getCompanyWorks().filter(row=>isCommissionWork(row)===(targetModality==='intermediacao')).map(row=><option key={row.workCode} value={row.workCode}>{row.workCode} — {row.workName||row.company}</option>)}</select></label></section>}
             <div className="ft-matrix-identity border rounded-lg p-2 flex flex-wrap items-center gap-2"><strong className="text-xs">Nome da tarefa:</strong><span className="text-sm font-bold break-words" aria-live="polite">{taskName||'Identificação incompleta'}</span><button type="button" className="ml-auto rounded border px-2 py-1 text-xs" onClick={()=>void navigator.clipboard.writeText(taskName||processNumber)}>Copiar</button></div>
             <div className="ft-matrix-top ft-compact-category">          <div data-neon-stage="category" className="ft-new-process-neon bg-slate-50 border border-slate-200 rounded-xl p-4">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
@@ -499,9 +499,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <div className="ft-matrix-grid ft-compact-primary"><div data-neon-stage="identity" className="ft-new-process-neon ft-compact-search-strip rounded-lg border p-2">
             <div className="ft-compact-search-title"><strong>Consultar cadastro</strong><details><summary>Ajuda</summary><p className="text-xs">Informe o número da venda e o código da obra (ex.: A5). A consulta não altera a planilha. Sem confirmação, o cadastro manual fica com conferência pendente e não é incluído automaticamente na planilha.</p></details></div>
             <div className="ft-compact-lookup-fields grid gap-2">
-              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Nº da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;clearPreviousSheetMatch();setSaleNumber(e.target.value);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Nº da venda" value={saleNumber} onChange={e => {++saleLookupSequence.current;clearPreviousSheetMatch();setSaleNumber(e.target.value);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <div>
-                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código da obra" value={lookupWork} onChange={e=>{++saleLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{
                   const code=lookupWorkCode(lookupWork);
                   if(code&&code!==lookupWork)setLookupWork(code);
                   const row=findCompanyWork(code,'workCode');
@@ -516,11 +516,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </div>
               <button type="button" disabled={lookupLoading||!saleNumber.trim()||!lookupWork.trim()} onClick={()=>void handleLookup()} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar'}</button>
             </div>
-            {lookupConfirmed ? <p role="status" className="ft-compact-search-status">✓ Cadastro localizado na {syncedMatch?.source}. Confira os dados preenchidos.</p> : !sourceConfigured ? <p role="status" className="ft-compact-search-status">Sem planilha vinculada · cadastro manual disponível.</p> : saleNumber.trim()&&lookupWork.trim() ? <div className="ft-compact-search-status"><span role="status">{lookupLoading?'Consultando planilha…':'Conferência pendente · cadastro manual disponível.'}</span>{!lookupLoading&&zohoHint&&<details><summary>Detalhes</summary><p>{zohoHint}</p><p>Nenhuma inclusão automática será realizada sem confirmação.</p></details>}</div> : null}
+            {lookupConfirmed ? <p role="status" className="ft-compact-search-status">✓ Cadastro localizado na {syncedMatch?.source}. Confira os dados preenchidos.</p> : !sourceConfigured ? <p role="status" className="ft-compact-search-status">Sem planilha vinculada · cadastro manual disponível.</p> : saleNumber.trim()&&lookupWork.trim() ? <div className="ft-compact-search-status"><span role="status">{lookupLoading?'Consultando planilha…':'Conferência pendente · cadastro manual disponível.'}</span>{!lookupLoading&&saleLookupHint&&<details><summary>Detalhes</summary><p>{saleLookupHint}</p><p>Nenhuma inclusão automática será realizada sem confirmação.</p></details>}</div> : null}
           </div><section className="ft-matrix-module ft-compact-client rounded-lg border p-3"><h3><User className="h-4 w-4" aria-hidden="true"/> Dados do cliente</h3><div className="ft-compact-client-fields"><label className="ft-matrix-field"><span>Nome completo</span><input type="text" value={clientName} onChange={e=>setClientName(e.target.value)} list={catalogListId("clientName")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>ID do cliente</span><input type="text" value={clientId} onChange={e=>setClientId(e.target.value)} list={catalogListId("clientId")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CPF/CNPJ (opcional)</span><CpfCnpjInput aria-label="CPF ou CNPJ do titular" value={clientDoc} onValueChange={setClientDoc} list={catalogListId("clientDoc")} className="rounded border p-1 text-xs"/></label></div></section><section className="ft-matrix-module ft-compact-property rounded-lg border p-3"><h3><Building className="h-4 w-4" aria-hidden="true"/> Dados do imóvel</h3><div className="ft-compact-company"><CompanyWorkFields company={companySpe} work={enterprise} loteamento={loteamento}
                   onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
-                  onSelect={row=>{++zohoLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /></div><div className="ft-compact-property-fields"><label className="ft-matrix-field"><span>Quadra</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Lote</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></div><label className="ft-matrix-field"><span>Data da venda</span><input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)}  className="rounded border p-1 text-xs"/></label></section></div>
+                  onSelect={row=>{++saleLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /></div><div className="ft-compact-property-fields"><label className="ft-matrix-field"><span>Quadra</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Lote</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></div><label className="ft-matrix-field"><span>Data da venda</span><input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)}  className="rounded border p-1 text-xs"/></label></section></div>
             <label className="ft-matrix-field rounded-lg border p-2"><span>Motivo do distrato</span><TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
             <details className="ft-compact-details rounded-lg border"><summary>Opções complementares · operação e prazos</summary><div className="ft-compact-extra-grid"><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={resolvedRegistrationStage?.id||''} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{eligibleRegistrationStages.map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.id||chosenPerson?.id||''} disabled={Boolean(categoryAssignee)||personState?.ready===false} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs"><option value="" disabled>Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div></details>
             <div className="ft-matrix-status border rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Pendente'}</span><span>Duplicidades: {duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span>{completionAllowed?<label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label>:<span className="ml-auto font-semibold">Cadastro em aberto — a conferência financeira será exigida somente na finalização.</span>}</div>

@@ -317,8 +317,6 @@ exports.completeUsernamePasswordChange = onCall(async request => {
   return {changed:true};
 });
 
-// Zoho Sheet OAuth 2.0 stays isolated from the existing Firebase account functions.
-Object.assign(exports, require("./zohoSheet"));
 
 // OAuth persistente do Google Calendar: credenciais mantidas apenas no backend.
 Object.assign(exports, require("./googleCalendarOAuth"));

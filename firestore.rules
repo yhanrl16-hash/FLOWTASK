@@ -536,32 +536,9 @@ service cloud.firestore {
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
    allow delete: if false;
   }
-  // Configurações Zoho compartilhadas: leitura autenticada, escrita apenas por administrador.
-  // Nenhum token OAuth ou segredo pode ser armazenado aqui.
+  // Integração descontinuada: negar acesso a vínculos legados.
   match /flowtaskZohoConfigs/{categoryId} {
-   allow read: if active() && categoryId in ['unilateral','bilateral','acordo'];
-   allow create,update: if admin()
-    && categoryId in ['unilateral','bilateral','acordo']
-    && request.resource.data.keys().hasOnly(['category','target','setting','updatedBy','updatedAt'])
-    && request.resource.data.keys().hasAll(['category','target','setting','updatedBy','updatedAt'])
-    && request.resource.data.category == (categoryId=='unilateral'?'Distrato Unilateral':categoryId=='bilateral'?'Distrato Bilateral':'Acordo Jurídico')
-    && request.resource.data.updatedBy==request.auth.uid
-    && request.resource.data.updatedAt is string
-    && request.resource.data.setting is map
-    && request.resource.data.setting.keys().hasOnly(['category','enabled','columns','financialColumns'])
-    && request.resource.data.setting.category==request.resource.data.category
-    && request.resource.data.setting.enabled is bool
-    && request.resource.data.setting.columns is map
-    && request.resource.data.setting.columns.keys().size()<=100
-    && (!('financialColumns' in request.resource.data.setting) || (request.resource.data.setting.financialColumns is map && request.resource.data.setting.financialColumns.keys().size()<=60))
-    && (request.resource.data.target == null || (request.resource.data.target is map
-      && request.resource.data.target.keys().hasOnly(['category','link','worksheet','headerRow','statusColumn'])
-      && request.resource.data.target.category==request.resource.data.category
-      && request.resource.data.target.link is string && request.resource.data.target.link.size()<=500
-      && request.resource.data.target.worksheet is string && request.resource.data.target.worksheet.size()<=150
-      && request.resource.data.target.headerRow is int && request.resource.data.target.headerRow>=1 && request.resource.data.target.headerRow<=1000
-      && request.resource.data.target.statusColumn in ['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO']));
-   allow delete: if false;
+   allow read, write: if false;
   }
   // Administrative preferences are shared, but cannot grant access or override Firestore permissions.
   match /flowtaskSettings/preferences {
@@ -835,32 +812,9 @@ service cloud.firestore {
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
    allow delete: if false;
   }
-  // Configurações Zoho compartilhadas: leitura autenticada, escrita apenas por administrador.
-  // Nenhum token OAuth ou segredo pode ser armazenado aqui.
+  // Integração descontinuada: negar acesso a vínculos legados.
   match /flowtaskZohoConfigs/{categoryId} {
-   allow read: if active() && categoryId in ['unilateral','bilateral','acordo'];
-   allow create,update: if admin()
-    && categoryId in ['unilateral','bilateral','acordo']
-    && request.resource.data.keys().hasOnly(['category','target','setting','updatedBy','updatedAt'])
-    && request.resource.data.keys().hasAll(['category','target','setting','updatedBy','updatedAt'])
-    && request.resource.data.category == (categoryId=='unilateral'?'Distrato Unilateral':categoryId=='bilateral'?'Distrato Bilateral':'Acordo Jurídico')
-    && request.resource.data.updatedBy==request.auth.uid
-    && request.resource.data.updatedAt is string
-    && request.resource.data.setting is map
-    && request.resource.data.setting.keys().hasOnly(['category','enabled','columns','financialColumns'])
-    && request.resource.data.setting.category==request.resource.data.category
-    && request.resource.data.setting.enabled is bool
-    && request.resource.data.setting.columns is map
-    && request.resource.data.setting.columns.keys().size()<=100
-    && (!('financialColumns' in request.resource.data.setting) || (request.resource.data.setting.financialColumns is map && request.resource.data.setting.financialColumns.keys().size()<=60))
-    && (request.resource.data.target == null || (request.resource.data.target is map
-      && request.resource.data.target.keys().hasOnly(['category','link','worksheet','headerRow','statusColumn'])
-      && request.resource.data.target.category==request.resource.data.category
-      && request.resource.data.target.link is string && request.resource.data.target.link.size()<=500
-      && request.resource.data.target.worksheet is string && request.resource.data.target.worksheet.size()<=150
-      && request.resource.data.target.headerRow is int && request.resource.data.target.headerRow>=1 && request.resource.data.target.headerRow<=1000
-      && request.resource.data.target.statusColumn in ['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO']));
-   allow delete: if false;
+   allow read, write: if false;
   }
   // Administrative preferences are shared, but cannot grant access or override Firestore permissions.
   match /flowtaskSettings/preferences {

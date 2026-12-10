@@ -2,7 +2,7 @@ import {readAdministrativeCsv} from './administrativeCsv';
 
 export type SettingsBackupRow={scope:'shared'|'local'|'reference'|'notice';path:string;value:unknown};
 export const SETTINGS_BACKUP_PROMPT='Restaure as configurações desta planilha preservando IDs, tipos, valores e vínculos. Compare com o ambiente atual e apresente divergências antes de aplicar. Não invente valores, não altere processos, não importe credenciais nem conceda permissões automaticamente. Itens de referência exigem revisão no módulo oficial correspondente.';
-export const LOCAL_SETTINGS_KEYS=['flowtask_layout_colors_v1','flowtask_custom_wallpapers_v1','flowtask_advanced_settings_v1','flowtask_official_formulas_v1','flowtask_client_block_catalog_v1','flowtask_company_works_v1','flowtask_form_catalog_v1','flowtask_brand_image_v1','flowtask_boleto_receita_settings_v1','flowtask_report_logo_v1','distratoflow_calc_settings','gestaofluxo_sheets_id','gestaofluxo_sheets_title','gestaofluxo_sheets_autosync','flowtask_zoho_targets_v1'] as const;
+export const LOCAL_SETTINGS_KEYS=['flowtask_layout_colors_v1','flowtask_custom_wallpapers_v1','flowtask_advanced_settings_v1','flowtask_official_formulas_v1','flowtask_client_block_catalog_v1','flowtask_company_works_v1','flowtask_form_catalog_v1','flowtask_brand_image_v1','flowtask_boleto_receita_settings_v1','flowtask_report_logo_v1','distratoflow_calc_settings','gestaofluxo_sheets_id','gestaofluxo_sheets_title','gestaofluxo_sheets_autosync'] as const;
 export function localBackupKeys(uid:string){return [...LOCAL_SETTINGS_KEYS,'flowtask:navigation-studio:v1:'+encodeURIComponent(uid),'flowtask_hide_seasonal_decorations_'+uid];}
 export const SHARED_RESTORE_FIELDS:Record<string,readonly string[]> = {
  'flowtaskSettings/preferences':['options'],
@@ -12,7 +12,7 @@ export const SHARED_RESTORE_FIELDS:Record<string,readonly string[]> = {
  'flowtaskSettings/spreadsheets':['policies'],
  'flowtaskSettings/audit':['enabled'],
 };
-export const SHARED_REFERENCE_PATHS=['flowtaskSettings/stages','flowtaskSettings/flowDesignerWorkspace','flowtaskSettings/identityPlan','flowtaskSettings/protectedAdministratorDepartment','flowtaskSettings/processAssignees','flowtaskZohoConfigs/unilateral','flowtaskZohoConfigs/bilateral','flowtaskZohoConfigs/acordo'] as const;
+export const SHARED_REFERENCE_PATHS=['flowtaskSettings/stages','flowtaskSettings/flowDesignerWorkspace','flowtaskSettings/identityPlan','flowtaskSettings/protectedAdministratorDepartment','flowtaskSettings/processAssignees'] as const;
 const quote=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
 export function encodeSettingsBackup(rows:SettingsBackupRow[]):string{
  const result=[['FLOWTASK_CONFIG_V1','Origem','Identificador','Parte','Total','Dados JSON']];
