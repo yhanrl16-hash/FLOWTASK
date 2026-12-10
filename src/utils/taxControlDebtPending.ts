@@ -32,7 +32,7 @@ export function taxControlDebtDetails(task:ProcessTask):TaxDebtDetail[]{
   return rows.filter(item=>isMunicipal(item)&&positive(item.amount)).map(item=>{
    const original=source.iptuRevenueItems.find(row=>row.id===item.id);
    const year=original&&revenueYear(original);
-   const period=[year||'',original?.period||''].filter(Boolean).join(' · ')||'Exercício não informado';
+   const period=[...new Set([year?String(year):'',original?.period?.trim()||''].filter(Boolean))].join(' · ')||'Exercício não informado';
    return {id:item.id,label:item.description||'Receita municipal',period,amount:item.totalAmount,
     ...(item.responsibilityConfirmed?{client:item.clientAmount,company:item.companyAmount}:{}),
     note:item.outsideClientResponsibility?'Exercício fora da responsabilidade do cliente':item.future?'Exercício futuro não somado ao cálculo':!item.responsibilityConfirmed?'Conferir divisão de responsabilidade na origem':item.isProportional?'Valor proporcional do cliente':'Valor integral'};
