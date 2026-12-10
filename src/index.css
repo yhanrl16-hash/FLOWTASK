@@ -4774,3 +4774,21 @@ dialog.ft-card-transparency-dialog section[aria-label="Temas completos do Dashbo
 .flowtask-app .ft-payment-workbench .ft-payment-complement-fields textarea{height:auto;min-height:3.5rem;max-height:14rem;flex:0 0 auto;}
 .flowtask-app .ft-payment-workbench textarea[aria-label="Filtro avançado UAU gerado"]{min-height:3.5rem;max-height:12rem;overflow:auto;flex:0 0 auto;}
 @supports(field-sizing:content){.flowtask-app .ft-payment-workbench .ft-payment-complement-fields textarea{field-sizing:content;}}
+
+/* Calculadora monetária: camada modal independente da transparência dos cartões. */
+dialog.ft-quick-sum-dialog[open]{
+ position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);
+ max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;
+ padding:18px;border:1px solid #64748b;border-radius:14px;
+ background:#101c30!important;color:#f8fafc!important;opacity:1!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ box-shadow:0 20px 60px #0009;color-scheme:dark;
+}
+dialog.ft-quick-sum-dialog::backdrop{background:rgb(0 0 0 / 55%);}
+.ft-quick-sum-dialog .ft-quick-sum-expression{background:#050c19!important;color:#f8fafc!important;border-color:#94a3b8;box-sizing:border-box;min-width:0;}
+.ft-quick-sum-dialog .ft-quick-sum-expression::placeholder{color:#a5b4c8;}
+.ft-quick-sum-dialog .ft-quick-sum-help{color:#cbd5e1;}
+.ft-quick-sum-dialog .ft-quick-sum-error{color:#fda4af;}
+.ft-quick-sum-dialog .ft-quick-sum-apply{background:#047857;color:#fff;}
+.ft-quick-sum-dialog .ft-quick-sum-cancel{background:#1e293b;color:#f8fafc;border-color:#94a3b8;}
+.ft-quick-sum-dialog :is(button,input):focus-visible{outline:2px solid #67e8f9;outline-offset:2px;}

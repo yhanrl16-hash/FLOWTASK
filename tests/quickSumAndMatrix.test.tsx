@@ -46,3 +46,13 @@ const adminSource=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8')
 assert.match(adminSource,/<QuickSumInput><input\s+aria-label="Custas de IPTU \(R\$\)"[\s\S]*?value=\{iptuCosts\}\s+disabled=\{!canEdit\}\s+onChange=\{\(e\) => setIptuCosts\(parseFloat\(e.target.value\) \|\| 0\)\}[\s\S]*?\/><\/QuickSumInput>/);
 const readonlyCalc=renderToStaticMarkup(<QuickSumInput><input type="number" value={0} disabled onChange={()=>{}}/></QuickSumInput>);
 assert.match(readonlyCalc,/<button[^>]*aria-label="Abrir calculadora para este campo"[^>]*disabled/);
+
+const calculatorSource=readFileSync('src/components/QuickSumInput.tsx','utf8');
+const calculatorCss=readFileSync('src/index.css','utf8');
+assert.match(calc,/aria-haspopup="dialog"/);
+assert.match(calculatorSource,/dialog\.showModal\(\)/);
+assert.match(calculatorSource,/<\/dialog>,document\.body\)/);
+assert.doesNotMatch(calculatorSource,/absolute right-0 top-full/);
+assert.match(calculatorSource,/onCancel=\{/);
+assert.match(calculatorCss,/dialog\.ft-quick-sum-dialog\[open\]\{[^}]*background:#101c30!important;[^}]*opacity:1!important/);
+assert.match(calculatorCss,/dialog\.ft-quick-sum-dialog\[open\]\{[^}]*max-height:calc\(100dvh - 32px\)/);
