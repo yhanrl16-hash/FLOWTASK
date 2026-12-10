@@ -12,7 +12,7 @@ const references=(s:string)=>[...new Set(s.split(/\s*(?:[,;|\n]+|\s+E\s+|\s+OU\s
  * The generator is not evidence of settlement. Never infer split amounts. */
 export function planMunicipalPayment(task:ProcessTask,draft:MunicipalPaymentDraft,actor:string,at:string,id:string){
  const amount=parseBRL(draft.valor),amountCents=amount===null?NaN:Math.round(amount*100);
- if(draft.importedSelection&&draft.importedSelection.length>1){
+ if(draft.importedSelection&&(draft.importedSelection.length>1||draft.importedSelection.some(row=>row.origin==='lancamento'))){
   validateImportedCommentSelection(task,draft.importedSelection,amountCents);
   return {entries:task.paymentEntries||[],entryId:'',created:false,grouped:true as const};
  }
