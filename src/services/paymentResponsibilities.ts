@@ -1,4 +1,4 @@
-import {collection,doc,onSnapshot,serverTimestamp,runTransaction,query,where} from 'firebase/firestore';
+import {collection,doc,onSnapshot,serverTimestamp,runTransaction,query,where,getDocFromServer} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {AccountProfile} from './accessPolicy';
 import {watchWorkflowParticipants} from './workflowParticipants';
@@ -56,4 +56,12 @@ export async function savePaymentResponsibilityGroup(companyIds:readonly string[
   });
   for(const ref of docs)tx.set(ref,{responsibleId,updatedBy:uid,updatedAt:serverTimestamp()});
  });
+ const confirmed=await Promise.all(unique.map(id=>getDocFromServer(doc(refs,id))));
+ const result:Record<string,PaymentResponsibility>={};
+ for(const snap of confirmed){
+  const data=snap.data(),updatedAt=data?.updatedAt?.toDate?.()?.toISOString();
+  if(!snap.exists()||data?.responsibleId!==responsibleId||data?.updatedBy!==uid||!updatedAt)throw Error('Não foi possível confirmar o vínculo no servidor. Atualize e confira antes de repetir.');
+  result[snap.id]={responsibleId:data.responsibleId,updatedBy:data.updatedBy,updatedAt};
+ }
+ return result;
 }
