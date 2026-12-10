@@ -24,6 +24,16 @@ export function isAutomaticAnnualMunicipalRevenue(item:AnnualRevenue):boolean{
  const type=(item.costTypeId||'').trim().toLowerCase();
  return ['iptu','iptu-base','lixo','taxa-lixo','waste','waste-fee','cip','iluminacao-publica','contribuicao-iluminacao'].includes(type);
 }
+/** Custas municipais são despesas integrais, nunca tributos proporcionais.
+ * Reconhece o tipo canônico e a descrição histórica sem tipo cadastrado. */
+export function isIptuCost(item:Pick<AnnualRevenue,'costTypeId'|'description'>):boolean{
+ const type=(item.costTypeId||'').trim().toLowerCase();
+ const label=(item.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ return type==='iptu-cost'||(!type&&/^custas?\s+(?:(?:de|do)\s+)?iptu\b/.test(label));
+}
+export function iptuCostTotal(admin:Partial<AdministrativeCancellationData>):number{
+ return (Math.round(positive(admin.iptuCostsAmount||0)*100)+(admin.iptuRevenueItems||[]).filter(isIptuCost).reduce((sum,item)=>sum+Math.round(positive(item.amount)*100),0))/100;
+}
 export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _legacyStartDate = '', items: AnnualRevenue[] = [], divisor = 360, saleDate = '') {
   const calculationDay=normalizeIptuCalculationDay(date);
   const end = utcDate(calculationDay);
@@ -43,24 +53,27 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const itemResults = items.map(item => {
     const itemYear = item.year ?? (normalizeSaleDate(saleDate)?revenueYear(item):undefined) ?? year;
     const automaticAnnual = valid && itemYear === year && isAutomaticAnnualMunicipalRevenue(item);
-    const integral = item.annualCalculationOverride==='integral' || (automaticAnnual ? false : item.useCalculationDate !== true || item.calculationMode === 'integral');
+    const isCost=isIptuCost(item);
+    const integral = isCost || item.annualCalculationOverride==='integral' || (automaticAnnual ? false : item.useCalculationDate !== true || item.calculationMode === 'integral');
     const isProportional = !integral && itemYear === year;
     const future = !integral && itemYear > year;
-    const outsideClientResponsibility = item.costTypeId==='iptu-cost' ? false : isOutsideClientResponsibility({...item,year:itemYear},saleDate);
+    const outsideClientResponsibility = isCost ? false : isOutsideClientResponsibility({...item,year:itemYear},saleDate);
     const amount = outsideClientResponsibility ? 0 : integral ? money(positive(item.amount)) : valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
     const totalAmount=money(positive(item.amount));
     const clientAmount=amount;
     const companyAmount=(Math.round(totalAmount*100)-Math.round(clientAmount*100))/100;
     const responsibilityConfirmed=Boolean(normalizeSaleDate(saleDate)&&valid);
-    return { ...item, year: itemYear, isProportional, future, outsideClientResponsibility, calculatedAmount: amount, totalAmount, clientAmount, companyAmount, responsibilityConfirmed };
+    return { ...item, isCost, year: itemYear, isProportional, future, outsideClientResponsibility, calculatedAmount: amount, totalAmount, clientAmount, companyAmount, responsibilityConfirmed };
   });
-  const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : (isOutsideClientResponsibility({year},saleDate)?0:money(positive(annualBase) * fractionOfYear));
-  const totalRevenueAmount=items.length?itemResults.reduce((sum,item)=>sum+Math.round(item.totalAmount*100),0)/100:money(positive(annualBase));
+  const taxResults=itemResults.filter(item=>!item.isCost);
+  const iptuCostsAmount=itemResults.filter(item=>item.isCost).reduce((sum,item)=>sum+Math.round(item.totalAmount*100),0)/100;
+  const proportionalAmount = taxResults.length ? money(taxResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : (isOutsideClientResponsibility({year},saleDate)?0:money(positive(annualBase) * fractionOfYear));
+  const totalRevenueAmount=taxResults.length?taxResults.reduce((sum,item)=>sum+Math.round(item.totalAmount*100),0)/100:money(positive(annualBase));
   const companyAmount=(Math.round(totalRevenueAmount*100)-Math.round(proportionalAmount*100))/100;
   const responsibilityConfirmed=Boolean(normalizeSaleDate(saleDate)&&valid);
   const adminFeeAmount = money(proportionalAmount * positive(rate) / 100);
   const br = (v: string) => v.split('-').reverse().join('/');
-  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(calculationDay), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, clientAmount:proportionalAmount, companyAmount,totalRevenueAmount,responsibilityConfirmed,adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
+  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(calculationDay), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, clientAmount:proportionalAmount, companyAmount,totalRevenueAmount,responsibilityConfirmed,adminFeeAmount, iptuCostsAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
 }
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false, saleDate = '') => items.reduce((sum, item) => sum + (isOutsideClientResponsibility(item,saleDate) || (onlyDiscounts && !item.discountFromRefund) ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], _saleDate = '') => money(positive(base) + items.reduce((total,item)=>total+Math.round(positive(item.amount)*100),0)/100);
@@ -78,8 +91,9 @@ export function administrativeChargeSummary(admin: Partial<AdministrativeCancell
   const iptuAmount=hasCalculatedSource?iptu.totalPendingAmount:
     admin.legacyIptuConfirmed===true?legacyIptuAmount:0;
   const costsAmount = cartorioRevenueTotal(admin.cartorioCostsAmount, admin.costRevenueItems,admin.saleDate);
-  const total = money(iptuAmount + costsAmount + positive(admin.iptuCostsAmount || 0) + positive(admin.wasteFeeProportionalAmount || 0) + additionalRevenueTotal(admin.additionalRevenues,false,admin.saleDate));
-  return { iptu, iptuAmount, costsAmount, total,legacyIptuAmount,unverifiedLegacyIptu,hasCalculatedSource };
+  const iptuCosts=iptuCostTotal(admin);
+  const total = money(iptuAmount + costsAmount + iptuCosts + positive(admin.wasteFeeProportionalAmount || 0) + additionalRevenueTotal(admin.additionalRevenues,false,admin.saleDate));
+  return { iptu, iptuAmount, costsAmount, iptuCosts, total,legacyIptuAmount,unverifiedLegacyIptu,hasCalculatedSource };
 }
 /** Converte a contagem inclusiva desde 01/01 em uma data no mesmo exercício. */
 export function calculationDateFromDays(year:number,days:number):string {
@@ -90,12 +104,12 @@ export function calculationDateFromDays(year:number,days:number):string {
 }
 
 /** Encargos da segunda parcela, já separados do IPTU calculado. As custas
- * lançadas na ficha IPTU que integram fiscal.iptuAmount não são somadas novamente.
+ * lançadas na ficha IPTU compõem exclusivamente a segunda parcela, sem taxa.
  * O chamador aplica o catálogo por categoria antes desta função. */
 export function administrativeCostItems(admin:Partial<AdministrativeCancellationData>,category?:string){
  const items=[
   {label:'Custas de cartório e demais custas',amount:cartorioRevenueTotal(admin.cartorioCostsAmount,admin.costRevenueItems,admin.saleDate)},
-  {label:'Custas de IPTU',amount:admin.iptuCostsAmount||0},
+  {label:'Custas de IPTU',amount:iptuCostTotal(admin)},
   {label:'Taxa de lixo',amount:admin.wasteFeeProportionalAmount||0},
   {label:'Taxa de vistoria',amount:category==='Distrato Bilateral'?0:admin.inspectionCost||0},
  ];
