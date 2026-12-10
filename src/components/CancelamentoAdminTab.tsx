@@ -302,7 +302,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const draftScope=`admin-cancellation:${task.id}:${mode}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
   // Um processo novo inicia sem débitos, custas, vistorias ou notificações fictícias.
   const isJudicial=task.category==='Acordo Jurídico';
-  const pendingAdminPanel=administrativePendingPanel(task);
+  const pendingAdminPanel=administrativePendingPanel(task,stages,now);
   const savedReviewIncomplete=!isAdministrativeReviewComplete(task);
   const initial: AdministrativeCancellationData = task.adminCancellationData || {
     inspectionCost:0,inspectionPhotoDate:'',inspectionStatus:'valida',daysSincePhoto:0,
