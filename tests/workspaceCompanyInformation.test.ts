@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {COMPANY_WORKS} from '../src/services/companyWorks';
+import {companyInformationFor,formatCompanyCnpj,responsibilityPreviewTitle,companyInformationSearchValues} from '../src/utils/workspaceCompanyInformation';
+assert.equal(companyInformationFor('ITAGYBA EMPREENDIMENTOS IMOBILIARIOS LTDA',COMPANY_WORKS)[0]?.workCode,'ITAGY');
+assert.equal(companyInformationFor('IPARATYH EMPREENDIMENTOS IMOBILIARIOS LTDA',COMPANY_WORKS).length,6);
+assert.equal(companyInformationFor('Empresa não cadastrada',COMPANY_WORKS).length,0);
+assert.equal(formatCompanyCnpj('04695914000175'),'04.695.914/0001-75');
+assert.equal(formatCompanyCnpj(''),'Não cadastrado');
+assert.ok(companyInformationSearchValues(COMPANY_WORKS[0]).includes('A3'));
+const people=[{id:'1',name:'Larissa Barauna'}];
+assert.equal(responsibilityPreviewTitle('Sem vínculo — Mharyellen',true,'1',people),'Larissa Barauna');
+assert.equal(responsibilityPreviewTitle('Sem vínculo — Mharyellen',false,'1',people),'Sem vínculo — Mharyellen');
+assert.equal(responsibilityPreviewTitle('Larissa',true,'',people),'Sem responsável');

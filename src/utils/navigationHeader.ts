@@ -40,7 +40,7 @@ export function resolveNavigationHeading(
   return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais, gráficos, análises e exportações dos processos.'};
  if(view==='reports')return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais e relatórios do FLOWTASK.'};
  if(view==='calendar'&&options.calendarTab==='finance')
-  return {section:'Workspace',title:'Financeiro',description:'Responsabilidade de pagamento por empresa e coordenação de Contas a Pagar.'};
+  return {section:'Workspace',title:'Informações',description:'Dados cadastrais de empresas e obras, responsáveis financeiros e coordenação de Contas a Pagar.'};
  if(view==='calendar'&&options.calendarTab==='knowledge')
   return {section:'Workspace',title:'FlowKnowledge',description:'Central de conhecimento, ciência e desenvolvimento profissional.'};
  if(view==='calendar'&&options.calendarTab==='notes')
