@@ -1,6 +1,6 @@
 import type {MunicipalPaymentDraft} from '../utils/municipalPaymentSave';
 import React from 'react';
-import type {FlowTaxDraft} from '../utils/flowTaxComposition';
+import type {FlowTaxDraft,FlowTaxComposition} from '../utils/flowTaxComposition';
 import type {ProcessTask,InstallmentMaintenanceData} from '../types';
 import {CommentGeneratorView} from './CommentGeneratorView';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
@@ -11,7 +11,7 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import type {CommentOrigin} from '../utils/commentProcessBindings';
 import type {SimulationNewItem} from '../utils/simulationValueSources';
 
-type Props={onSaveFlowTax?:(task:ProcessTask,draft:FlowTaxDraft,signature:string)=>Promise<boolean>;baseReady?:boolean;onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;tasks:ProcessTask[];userId:string;isAdmin?:boolean;tab:SimulationTab;onTabChange:(tab:SimulationTab)=>void;onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>boolean|void;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean;onNavigateToProcess?:(task:ProcessTask,tab:CommentOrigin|'maintenance')=>void;onSaveFinancialSourceValue?:(id:string,sourceId:string,amount:number,expectedAmount:number)=>boolean;onAddFinancialSourceItem?:(id:string,item:SimulationNewItem)=>boolean};
+type Props={onSaveFlowTax?:(task:ProcessTask,draft:FlowTaxDraft,signature:string)=>Promise<FlowTaxComposition|null>;baseReady?:boolean;onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;tasks:ProcessTask[];userId:string;isAdmin?:boolean;tab:SimulationTab;onTabChange:(tab:SimulationTab)=>void;onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>boolean|void;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean;onNavigateToProcess?:(task:ProcessTask,tab:CommentOrigin|'maintenance')=>void;onSaveFinancialSourceValue?:(id:string,sourceId:string,amount:number,expectedAmount:number)=>boolean;onAddFinancialSourceItem?:(id:string,item:SimulationNewItem)=>boolean};
 export function SimulationView({tasks,userId,isAdmin=false,baseReady,tab,onTabChange,onSaveInstallments,onSaveGeneratedComment,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts,onNavigateToProcess,onSaveFinancialSourceValue,onAddFinancialSourceItem,onSaveFlowTax}:Props){
  const keydown=(event:React.KeyboardEvent<HTMLButtonElement>,index:number)=>{
   let next=index;
