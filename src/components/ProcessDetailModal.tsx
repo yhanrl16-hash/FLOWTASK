@@ -131,6 +131,7 @@ import {
 } from '../utils/sla';
 import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
+import {SavedFlowTaxComposition} from './FlowTaxCostComposition';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {synchronizeMaintenanceToAdmin} from '../utils/maintenanceAdminSynchronization';
@@ -1590,6 +1591,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 {task.category==='Acordo Jurídico'?'Registre os dados administrativos, IPTU, vistoria e custas nesta aba. Valores, honorários e parcelamento do acordo permanecem na aba Acordo Judicial; o demonstrativo administrativo é complementar e não altera o acordo.':'Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui, na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.'}
                 {' '}Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
+              {task.flowTaxComposition&&<SavedFlowTaxComposition composition={task.flowTaxComposition}/>}
               <CancelamentoAdminTab stages={stages}
                 saveToolbarTarget={adminSaveToolbarTarget}
                 key={`admin:${task.id}:${task.processCalculationDate||''}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}:${JSON.stringify(paymentAllocationsFromEntries(task))}`}
