@@ -49,3 +49,15 @@ assert.match(editor,/onPaymentAllocationsChange=\{canEdit&&!isJudicial\?setPayme
 assert.match(editor,/\.\.\.\(!isJudicial\?\{paymentAllocations:scheduled,\.\.\.legacyProvisionedPayment\(scheduled\)\}:\{\}\)/);
 assert.match(editor,/\.\.\.\(!isJudicial\?\{refundBaseAmount:/);
 assert.match(modal,/const reconciledTask=!savedFromReview&&updatedTask.category!=='Acordo Jurídico'&&updatedTask.distratoData/);
+
+
+// Responsive layout uses the width of the actual card, not the viewport.
+assert.match(css,/container:acc-inspection \/ inline-size/);
+assert.match(css,/@container acc-inspection \(min-width:316px\)/);
+assert.match(css,/@container acc-inspection \(min-width:610px\)/);
+assert.match(css,/\.ft-acc-construction \{grid-column:1\/-1/);
+assert.match(css,/input\[type="date"\].*padding-inline:8px/);
+assert.match(css,/\.ft-acc-blocks-grid \{grid-template-columns:repeat\(auto-fit/);
+assert.match(editor,/className="ft-acc-inspection-grid grid gap-3"/);
+assert.match(editor,/className="ft-acc-blocks-actions flex flex-wrap/);
+assert.match(editor,/className="ft-acc-form-grid grid grid-cols-1 gap-3"/);

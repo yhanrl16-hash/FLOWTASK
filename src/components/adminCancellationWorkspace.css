@@ -40,3 +40,53 @@
 .ft-pending-window-dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:#ef4444;vertical-align:middle;}
 .ft-pending-window-label{display:inline-block;margin-left:8px;color:#ef4444;font-size:10px;font-weight:700;}
 @media(prefers-reduced-motion:reduce){[data-pending-highlight="true"]{animation:none!important;}}
+
+
+/* Cada janela tem sua própria largura, independente do tamanho do monitor.
+   Grade fluida: não forçar três campos em um cartão estreito. */
+.ft-acc-grid > .ft-acc-window {container:acc-panel / inline-size;}
+.ft-acc-inspection-card {container:acc-inspection / inline-size;}
+.ft-acc-blocks-card {container:acc-blocks / inline-size;}
+.ft-acc-form-grid {grid-template-columns:minmax(0,1fr);}
+.ft-acc-form-grid > *, .ft-acc-inspection-grid > *, .ft-acc-blocks-grid > * {min-width:0;}
+.ft-acc-form-grid > :is(.ft-acc-field-full,[class*="col-span-2"],[class*="col-span-3"],[class*="col-span-4"]) {grid-column:1/-1;}
+.ft-acc-inspection-grid {grid-template-columns:minmax(0,1fr);align-items:start;}
+.ft-acc-construction {grid-column:1/-1;min-width:0;flex-wrap:wrap;}
+.ft-acc-construction > .flex-1 {min-width:min(100%,140px);}
+.ft-acc-construction > .inline-grid {flex:0 1 104px;min-width:min(100%,90px);}
+.ft-acc-construction > .inline-grid select {min-width:0;width:100%;}
+.ft-acc-window-content :is(input[type="date"],input[type="datetime-local"],input[type="number"],input[type="text"],select,textarea) {box-sizing:border-box;min-width:0;max-width:100%;}
+.ft-acc-window-content input[type="date"] {width:100%;padding-inline:8px;font-variant-numeric:tabular-nums;font-size:14px;}
+.ft-acc-window-content input[type="date"]::-webkit-datetime-edit {padding:0;}
+.ft-acc-window-content input[type="date"]::-webkit-calendar-picker-indicator {margin:0;padding:2px;flex-shrink:0;}
+.ft-acc-window-content .ft-acc-form-grid {align-items:start;}
+.ft-acc-blocks-heading > :first-child {flex:1 1 240px;min-width:0;}
+.ft-acc-blocks-actions {flex:0 1 auto;min-width:0;max-width:100%;}
+.ft-acc-blocks-actions > * {max-width:100%;}
+.ft-acc-blocks-actions svg {flex-shrink:0;}
+.ft-acc-blocks-actions button {white-space:nowrap;}
+.ft-acc-blocks-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:start;}
+.ft-acc-blocks-grid .line-clamp-2 {display:block;overflow:visible;-webkit-line-clamp:unset;}
+@container acc-panel (min-width:350px) {
+ .ft-acc-form-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@container acc-panel (min-width:760px) {
+ .ft-acc-form-grid--four {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@container acc-inspection (min-width:316px) {
+ .ft-acc-inspection-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@container acc-inspection (min-width:610px) {
+ .ft-acc-inspection-grid {grid-template-columns:minmax(150px,1fr) minmax(150px,1fr) minmax(260px,1.6fr);}
+ .ft-acc-construction {grid-column:auto;}
+}
+/* Também respeitar a largura real dos módulos de receitas e demais custas
+   quando os grids internos ainda usam breakpoints do viewport. */
+@container acc-panel (max-width:349px) {
+ .ft-acc-window-content .grid:is([class*="sm:grid-cols-"],[class*="md:grid-cols-"],[class*="lg:grid-cols-"]):not(.ft-acc-inspection-grid):not(.ft-acc-blocks-grid) {grid-template-columns:minmax(0,1fr);}
+ .ft-acc-window-content .grid > :is([class*="sm:col-span-"],[class*="md:col-span-"],[class*="lg:col-span-"]) {grid-column:1/-1;}
+}
+@container acc-panel (min-width:350px) and (max-width:759px) {
+ .ft-acc-window-content .grid:is([class*="sm:grid-cols-"],[class*="md:grid-cols-"],[class*="lg:grid-cols-"]):not(.ft-acc-inspection-grid):not(.ft-acc-blocks-grid) {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ft-acc-window-content .grid > :is([class*="sm:col-span-2"],[class*="md:col-span-2"],[class*="lg:col-span-3"],[class*="lg:col-span-4"]) {grid-column:1/-1;}
+}
