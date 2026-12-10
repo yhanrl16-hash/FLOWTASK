@@ -8,7 +8,7 @@ const review=read('src/components/PostApprovalReview.tsx');
 const css=read('src/components/adminCancellationWorkspace.css');
 const settings=read('src/components/StagePendingSettings.tsx');
 const app=read('src/App.tsx');
-assert.match(completion,/return administrativePendingPanel\(task\)===null/);
+assert.match(completion,/return administrativePendingPanel\(task,stages,now\)===null/);
 assert.match(admin,/pending:pendingAdminPanel==='dados'/);
 assert.match(admin,/pending:pendingAdminPanel==='vistoria'/);
 assert.match(workspace,/data-pending-highlight=\{p.pending\|\|undefined\}/);
