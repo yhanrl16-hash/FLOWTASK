@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import type {ProcessTask} from '../src/types';
+import {oppositeSaleModality,saleModalityLabel} from '../src/utils/processDuplication';
+const source=(partial:Partial<ProcessTask>)=>partial as ProcessTask;
+assert.equal(oppositeSaleModality(source({saleModality:'spe'})),'intermediacao');
+assert.equal(oppositeSaleModality(source({saleModality:'intermediacao'})),'spe');
+assert.equal(oppositeSaleModality(source({customFields:{'Tipo de venda':'Comissão'}})),'spe');
+assert.equal(oppositeSaleModality(source({customFields:{'Tipo de venda':'VENDA SPE'}})),'intermediacao');
+assert.equal(oppositeSaleModality(source({saleModality:'spe',customFields:{'Tipo de venda':'Comissão'}})),'intermediacao');
+assert.equal(oppositeSaleModality(source({enterprise:'OBRA-INEXISTENTE-TESTE'})),undefined);
+assert.equal(saleModalityLabel('intermediacao'),'COMISSÃO');
+assert.equal(saleModalityLabel('spe'),'VENDA SPE');
