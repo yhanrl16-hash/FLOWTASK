@@ -53,7 +53,10 @@ import {
 import {resolveProcessPriority} from '../utils/processPriority';
 import { type CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
 
+import {oppositeSaleModality,saleModalityLabel} from '../utils/processDuplication';
+
 interface NewProcessModalProps {
+  duplicateSource?:ProcessTask;
   stages: Stage[];
   users: UserType[];
   assignedByCategory?:Partial<Record<ProcessCategory,{id?:string;name:string;department:string}>>;
@@ -79,9 +82,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   onClose,
   onCreateTask,
   onOpenExistingTask,
+  duplicateSource,
 }) => {
-  const draftScope='new-process';
-  const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
+  const targetModality=duplicateSource?oppositeSaleModality(duplicateSource):undefined;
+  const draftScope=duplicateSource?'duplicate-process:'+duplicateSource.id:'new-process';
+  const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category',duplicateSource?.category||'Distrato Bilateral');
   const judicialPaste=category==='Acordo Jurídico';
   const openAfterSave=useRef(false);
   const [csvSource,setCsvSource]=useState<string|null>(null);
@@ -129,14 +134,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');let committed:ProcessTask;try{committed=await onCreateTask(process);}catch(error){throw Error('Cadastro interrompido após '+done+' registro(s) confirmado(s). '+describeProcessCreationFailure(error));}created.push(committed);done++;}return done;}finally{setCsvImporting(false);}};
   // Concluir é uma intenção explícita da abertura atual, nunca restaurada de rascunho antigo.
   const [completionRequested,setRegisterCompleted]=useState(false);
-  const completionAllowed=canRegisterCompletedManually(category);
+  const completionAllowed=!duplicateSource&&canRegisterCompletedManually(category);
   const registerCompleted=completionAllowed&&completionRequested;
   useEffect(()=>{if(!completionAllowed)setRegisterCompleted(false);},[completionAllowed]);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [selectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',[]);
 
   const [customValues,setCustomValues]=useSessionDraftState<Record<string,string>>(currentUser.id,draftScope,'customValues',{});
-  const [clientId, setClientId] = useSessionDraftState(currentUser.id,draftScope,'clientId','');
+  const [clientId, setClientId] = useSessionDraftState(currentUser.id,draftScope,'clientId',duplicateSource?.clientId||'');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving,setSaving] = useState(false);
   const [saleNumber, setSaleNumber] = useSessionDraftState(currentUser.id,draftScope,'saleNumber','');
@@ -152,13 +157,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
 
   // Resumo e dados do cliente (Preenchimento opcional)
-  const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName','');
-  const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc','');
+  const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName',duplicateSource?.clientName||'');
+  const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc',duplicateSource?.clientDoc||'');
   const [enterprise, setEnterprise] = useSessionDraftState(currentUser.id,draftScope,'enterprise','');
-  const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento','');
+  const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento',duplicateSource?.loteamento||'');
   const [cci,setCci]=useSessionDraftState(currentUser.id,draftScope,'cci','');
-  const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra','');
-  const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote','');
+  const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra',duplicateSource?.quadra||'');
+  const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote',duplicateSource?.lote||'');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe','');
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.id);
@@ -178,7 +183,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     if(resolvedRegistrationStage&&resolvedRegistrationStage.id!==currentStageId)setCurrentStageId(resolvedRegistrationStage.id);
   },[resolvedRegistrationStage,currentStageId,setCurrentStageId]);
   const [description] = useSessionDraftState(currentUser.id,draftScope,'description','');
-  const [terminationReason,setTerminationReason]=useSessionDraftState(currentUser.id,draftScope,'terminationReason','');
+  const [terminationReason,setTerminationReason]=useSessionDraftState(currentUser.id,draftScope,'terminationReason',duplicateSource?.terminationReason||'');
   const [notes] = useSessionDraftState(currentUser.id,draftScope,'notes','');
 
   // Datas de identificação permanecem automáticas e disponíveis às abas especializadas.
@@ -299,6 +304,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     const selectedWork=findCompanyWork(enterprise||lookupWork,'workCode');
     if(isCommissionCompany(companySpe)&&(!selectedWork||!isCommissionWork(selectedWork))){setFormError('Selecione a unidade IPARATYH pelo código de obra antes de salvar a venda de comissão.');return;}
+    if(duplicateSource&&(!targetModality||!selectedWork||!saleNumber.trim()||lookupWorkCode(lookupWork)!==lookupWorkCode(selectedWork.workCode)||isCommissionWork(selectedWork)!==(targetModality==='intermediacao'))){setFormError('Informe a venda e selecione uma obra da modalidade '+saleModalityLabel(targetModality)+' antes de confirmar a cópia.');return;}
     const saleClassification=selectedWork?{'Tipo de venda':isCommissionWork(selectedWork)?'Comissão':'SPE'}:{};
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
       customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
@@ -325,7 +331,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
-      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, ...saleClassification, 'CCI':cci.trim(), 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(saleDate?{'Data da venda':saleDate}:{}) },
+      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, ...saleClassification, ...(duplicateSource?{'Processo de origem':duplicateSource.processNumber}:{}), 'CCI':cci.trim(), 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(saleDate?{'Data da venda':saleDate}:{}) },
+      ...(duplicateSource&&targetModality?{saleModality:targetModality}:{}),
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim() || `PROCESSO ${processNumber.trim()}`,
       category,
@@ -387,7 +394,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         id: `comm-init-${Date.now()}`,
         authorName: currentUser.name,
         authorRole: currentUser.role,
-        content: `Processo cadastrado na categoria "${category}" por ${currentUser.name}. Timer de 48h iniciado.`,
+        content: duplicateSource?`Processo originado da duplicação de ${duplicateSource.processNumber} para ${saleModalityLabel(targetModality)} por ${currentUser.name}. Timer de 48h iniciado.`:`Processo cadastrado na categoria "${category}" por ${currentUser.name}. Timer de 48h iniciado.`,
         createdAt: nowIso,
         isResolved: true,
       },
@@ -406,7 +413,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           user: currentUser.name,
           previousStageName: 'Criação',
           newStageName: stageObj?.name || 'Aguardando Conferência',
-          reason: `Abertura de processo: ${category}.`,
+          reason: duplicateSource?`Duplicação de ${duplicateSource.processNumber}: ${saleModalityLabel(targetModality)}.`:`Abertura de processo: ${category}.`,
           newDeadline: deadline48hIso,
         },
       ],
@@ -415,7 +422,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           id: `aud-${Date.now()}`,
           timestamp: nowIso,
           user: currentUser.name,
-          action: 'Criação de Processo',
+          action: duplicateSource?'Duplicação de Processo':'Criação de Processo',
+          ...(duplicateSource?{previousValue:duplicateSource.processNumber}:{}),
           newValue: `Processo ${processNumber} (${category}) criado com sucesso para o cliente ${clientName}.`,
         },
       ],
@@ -435,10 +443,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   return (
     <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-1 overflow-hidden">
       <div className="ft-new-process-modal ft-matrix-modal ft-compact-registration ft-globe-shell rounded-xl border flex flex-col overflow-hidden">
-        <header className="ft-new-process-header flex items-center justify-between gap-3 px-4 py-2 shrink-0"><div className="flex min-w-0 items-center gap-3"><span className="ft-compact-header-icon"><Plus className="h-5 w-5" aria-hidden="true"/></span><div className="min-w-0"><h2 className="font-black">Novo processo</h2><p className="text-xs">{processNumber} · Dados do cliente e imóvel</p></div></div><WindowGlobe/><button type="button" disabled={saving||csvImporting} onClick={onClose} aria-label="Fechar"><X className="w-5 h-5"/></button></header>
+        <header className="ft-new-process-header flex items-center justify-between gap-3 px-4 py-2 shrink-0"><div className="flex min-w-0 items-center gap-3"><span className="ft-compact-header-icon"><Plus className="h-5 w-5" aria-hidden="true"/></span><div className="min-w-0"><h2 className="font-black">{duplicateSource?"Duplicar processo":"Novo processo"}</h2><p className="text-xs">{processNumber} · Dados do cliente e imóvel</p></div></div><WindowGlobe/><button type="button" disabled={saving||csvImporting} onClick={onClose} aria-label="Fechar"><X className="w-5 h-5"/></button></header>
         <form noValidate onSubmit={handleSubmit} className="ft-new-process-body flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="ft-matrix-scroll"><div className="ft-matrix-content space-y-2">
             <ConfiguredDataLists/>
+            {duplicateSource&&<section className="rounded-lg border border-indigo-400 p-3 text-xs space-y-2" aria-label="Prévia de duplicação"><p><strong>Processo de origem: {duplicateSource.processNumber} · Nova modalidade: {saleModalityLabel(targetModality)}</strong></p><p>Dados do cliente e imóvel copiados para conferência. Informe o número da venda de destino e selecione sua obra; pagamentos, valores, documentos e aprovações anteriores não são copiados.</p><label className="ft-matrix-field"><span>Obra de destino ({saleModalityLabel(targetModality)})</span><select className="rounded border p-2 text-xs" value={getCompanyWorks().some(row=>row.workCode===enterprise&&isCommissionWork(row)===(targetModality==='intermediacao'))?enterprise:''} onChange={e=>{const row=findCompanyWork(e.target.value,'workCode');++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(row?.workCode||'');setEnterprise(row?.workCode||'');setCompanySpe(row?.company||'');setCustomValues(row?companyWorkMetadata(row):{});}}><option value="">Selecione a obra correspondente</option>{getCompanyWorks().filter(row=>isCommissionWork(row)===(targetModality==='intermediacao')).map(row=><option key={row.workCode} value={row.workCode}>{row.workCode} — {row.workName||row.company}</option>)}</select></label></section>}
             <div className="ft-matrix-identity border rounded-lg p-2 flex flex-wrap items-center gap-2"><strong className="text-xs">Nome da tarefa:</strong><span className="text-sm font-bold break-words" aria-live="polite">{taskName||'Identificação incompleta'}</span><button type="button" className="ml-auto rounded border px-2 py-1 text-xs" onClick={()=>void navigator.clipboard.writeText(taskName||processNumber)}>Copiar</button></div>
             <div className="ft-matrix-top ft-compact-category">          <div data-neon-stage="category" className="ft-new-process-neon bg-slate-50 border border-slate-200 rounded-xl p-4">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
@@ -538,7 +547,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>)}
           </section>}
 
-                      <details className="ft-compact-details rounded-lg border"><summary>Importar processos por colagem ou CSV</summary><section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
+                      {!duplicateSource&&<details className="ft-compact-details rounded-lg border"><summary>Importar processos por colagem ou CSV</summary><section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-950">Adicionar tarefas por colagem ou CSV</h3>
             <section aria-label="Cadastrar tarefa por cabeçalhos e dados" className="ft-matrix-paste rounded-lg border border-indigo-200 p-2">
               <h4 className="text-xs font-bold text-indigo-950">Cadastro direto da planilha — sem arquivo CSV</h4>
@@ -570,7 +579,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
             {csvError&&<p role="alert" className="text-xs font-semibold text-rose-700">{csvError}</p>}
             {csvSource&&<CsvColumnMappingPreview key={csvRevision} text={csvSource} separator="auto" stages={stages} actor={currentUser} existing={existingTasks} onImport={importCsv} onCancel={()=>setCsvSource(null)}/>}
-          </section></details>
+          </section></details>}
 
           </div></div>
                     {/* Footer Buttons */}
@@ -591,7 +600,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               className="px-5 py-2.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-md transition active:scale-95 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
-              {saving?'Salvando no Firestore...':'Cadastrar processo'}
+              {saving?'Salvando no Firestore...':duplicateSource?'Confirmar duplicação':'Cadastrar processo'}
             </button>
             {onOpenExistingTask&&<button type="submit" disabled={saving||csvImporting||duplicateCandidates.length>0} onClick={()=>{openAfterSave.current=true;}} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Cadastrar e abrir processo</button>}
           </div>

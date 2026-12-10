@@ -117,6 +117,7 @@ import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
 import {resolveProcessPriority} from './utils/processPriority';
 import { NewProcessModal } from './components/NewProcessModal';
+import {oppositeSaleModality} from './utils/processDuplication';
 import { StageChangeModal } from './components/StageChangeModal';
 import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
 import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee,buildAssigneeDirectory} from './utils/processAssigneeRouting';
@@ -886,6 +887,7 @@ export function App() {
   };
   useEffect(()=>{if(taskForEdit&&selectedTask?.id!==taskForEdit.id)setTaskForEdit(null);},[selectedTask?.id,taskForEdit?.id]);
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
+  const [duplicateSource,setDuplicateSource]=useState<ProcessTask|null>(null);
   const [showStageManagerModal, setShowStageManagerModal] = useState(false);
 
   const [customFilter, setCustomFilter] = useState<{ key: string; value: string } | undefined>(undefined);
@@ -2653,6 +2655,7 @@ export function App() {
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onProcessNotification={handleProcessNotification}
           onOpenEdit={canEditProcess(currentUser)?openProcessEditor:undefined}
+          onDuplicate={authorizeProcessAction(currentUser,'create')&&oppositeSaleModality(tasks.find(row=>row.id===selectedTask.id)||selectedTask)?task=>{setDuplicateSource(task);setSelectedTask(null);setShowNewTaskModal(true);}:undefined}
           inlineRegistrationEditor={taskForEdit?.id===selectedTask.id&&canEditProcess(currentUser)?<EditProcessModal inline
           key={taskForEdit.id+':'+editDraftRevision}
           task={taskForEdit}
@@ -2701,6 +2704,8 @@ export function App() {
 
       {showNewTaskModal && authorizeProcessAction(currentUser, 'create') && (
         <NewProcessModal
+          key={duplicateSource?.id||'new'}
+          duplicateSource={duplicateSource||undefined}
           stages={stages}
           users={users}
           assignedByCategory={assignedByCategory}
@@ -2709,9 +2714,9 @@ export function App() {
           existingTasks={tasks}
           spreadsheetId={linkedSpreadsheetId}
           accessToken={accessToken}
-          onClose={() => setShowNewTaskModal(false)}
+          onClose={() => {setShowNewTaskModal(false);setDuplicateSource(null);}}
           onCreateTask={handleCreateTask}
-          onOpenExistingTask={task=>{setShowNewTaskModal(false);setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
+          onOpenExistingTask={task=>{setShowNewTaskModal(false);setDuplicateSource(null);setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
         />
       )}
 
