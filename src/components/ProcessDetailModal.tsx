@@ -29,8 +29,6 @@ import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
 import { forecastProcessCompletion } from '../utils/processCompletionForecast';
 import {ANALYSIS_START_COMMENT_ID} from '../utils/conferenceWorkClock';
-import {zohoStatusLabel} from '../services/zohoSyncStatus';
-import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
 import {isPaymentSchedulingStage} from '../utils/paymentStageHandoff';
 import {savedPaymentContext} from '../utils/stageRecordedContext';
 import {useAutomaticTaskName} from './ProcessIdentityEditor';
@@ -195,7 +193,6 @@ interface ProcessDetailModalProps {
   canPauseSla?: boolean;
   canDecideApproval?: boolean;
   clockCoveredByModal?: boolean;
-  zohoStatus?:ZohoSyncStatus;
   onProcessNotification?: (notification: NotificationItem) => void;
   onOpenEdit?: (task: ProcessTask) => void;
   onDuplicate?: (task:ProcessTask)=>void;
@@ -217,7 +214,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onMinimize,
   onOpenStageChange,
   onForwardSavedReview,
-  zohoStatus,
   onProcessNotification,
   onOpenTransfer,
   onUpdateTask,
@@ -433,29 +429,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   // A Central de Notificações é a única superfície de avisos do processo.
   // O identificador estável evita repetição e preserva a marcação de leitura.
-  React.useEffect(()=>{
-    if(!onProcessNotification)return;
-    const message=[
-      zohoStatus?.message || 'Sem verificação Zoho nesta sessão. Confira a coluna de status na planilha para confirmar alterações anteriores.',
-      zohoStatus?.key ? 'Chave: '+zohoStatus.key : '',
-      zohoStatus?.stage ? 'Etapa: '+zohoStatus.stage : '',
-      zohoStatus?.confirmedAt ? 'Confirmado em '+new Date(zohoStatus.confirmedAt).toLocaleString('pt-BR') : '',
-    ].filter(Boolean).join(' • ');
-    onProcessNotification({
-      id:'process-zoho-status-'+task.id,
-      taskId:task.id,
-      processNumber:task.processNumber,
-      type:'stage_change',
-      title:zohoStatusLabel(zohoStatus),
-      message,
-      createdAt:new Date().toISOString(),
-      read:false,
-      severity:zohoStatus?.state==='confirmed'?'success':
-        zohoStatus?.state==='error'?'error':zohoStatus?.state==='syncing'?'info':'warning',
-    });
-  },[onProcessNotification,task.id,task.processNumber,zohoStatus?.state,
-    zohoStatus?.message,zohoStatus?.key,zohoStatus?.stage,zohoStatus?.confirmedAt]);
-
   React.useEffect(()=>{
     if(!showCommissionSaleCancellationObservation||!onProcessNotification)return;
     onProcessNotification({
