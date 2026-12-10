@@ -1,5 +1,5 @@
 import './workspaceTabs.css';
-import {makeFlowTaxComposition,stableComposition,sameFlowTaxValues,type FlowTaxDraft} from './utils/flowTaxComposition';
+import {makeFlowTaxComposition,stableComposition,sameFlowTaxValues,type FlowTaxDraft,type FlowTaxComposition} from './utils/flowTaxComposition';
 import {CorrespondenceProtocolView} from './components/CorrespondenceProtocolView';
 import {manualClearanceNotices,reconcileManualClearanceNotices} from './utils/manualClearanceNotices';
 import {paymentCalendarDay as manualAlertCalendarDay} from './utils/paymentDataValidation';
@@ -1630,7 +1630,7 @@ export function App() {
    * Cancelamento ADM utilizam. Rejeita alterações se o valor mudou enquanto
    * o usuário editava; evita perder atualizações de outro dispositivo.
    */
-  const handleSaveFlowTax=async(expected:ProcessTask,draft:FlowTaxDraft,signature:string):Promise<boolean>=>{
+  const handleSaveFlowTax=async(expected:ProcessTask,draft:FlowTaxDraft,signature:string):Promise<FlowTaxComposition|null>=>{
     if(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(expected.id))throw Error('A base compartilhada ou a permissão de edição não está disponível.');
     const raw=remoteBaseline.current.get(expected.id);
     if(!raw)throw Error('A versão confirmada do processo não está disponível.');
@@ -1638,17 +1638,17 @@ export function App() {
     if(stableComposition(expected.flowTaxComposition)!==stableComposition(baseline.flowTaxComposition))throw Error('A composição foi alterada em outra sessão. Restaure a origem.');
     const timestamp=new Date().toISOString();
     const composition=makeFlowTaxComposition(baseline,draft,signature,timestamp,currentUser.name);
-    if(sameFlowTaxValues(baseline.flowTaxComposition,composition))return true;
+    if(sameFlowTaxValues(baseline.flowTaxComposition,composition))return baseline.flowTaxComposition||composition;
     const candidate={...baseline,flowTaxComposition:composition,auditLogs:[{
       id:'audit-flowtax-'+crypto.randomUUID(),taskId:baseline.id,processNumber:baseline.processNumber,timestamp,user:currentUser.name,
       action:'Composição FlowTax importada',details:'Tributos e custas conciliados na composição do processo; não constitui pagamento nem substitui o cálculo contratual.'
     },...(baseline.auditLogs||[])]};
     const committed=await saveSharedProcess(candidate,true,currentUser.name,baseline,{stages,flowTaxExpectedSignature:signature});
-    if(!committed||stableComposition(committed.flowTaxComposition)!==stableComposition(composition))return false;
+    if(!committed||stableComposition(committed.flowTaxComposition)!==stableComposition(composition))return null;
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
     setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
     setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
-    return true;
+    return committed.flowTaxComposition||null;
   };
 
   const handleSaveSimulationSource=(taskId:string,sourceId:string,amount:number,expectedAmount:number):boolean=>{
