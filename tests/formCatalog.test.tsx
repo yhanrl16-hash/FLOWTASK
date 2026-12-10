@@ -50,8 +50,8 @@ for(const type of ['IPTU','Custas de IPTU','Notificação via cartório','Taxa d
 const iptuMarkup=renderToStaticMarkup(<IptuPeriodFields category="Distrato Bilateral" date="2026-10-14" annualBase={3650} rate={0} onDate={noop} onBase={noop} onRate={noop}/>);
 assert(iptuMarkup.includes('Custas de IPTU'));assert(iptuMarkup.includes('readOnly=""'));
 const item={id:'fee',description:'Custas de IPTU',period:'',year:2026,amount:150,calculationMode:'integral' as const};
-assert.equal(optionalIptuPeriod('',0,0,'',[item]).totalPendingAmount,150);
-assert.equal(optionalIptuPeriod('2026-01-01',0,0,'',[item]).totalPendingAmount,150);
+assert.equal(optionalIptuPeriod('',0,0,'',[item]).totalPendingAmount,0);
+assert.equal(optionalIptuPeriod('2026-01-01',0,0,'',[item]).iptuCostsAmount,150);
 db.set(FORM_CATALOG_KEY,'{"fields":[]}');assert.deepEqual(loadFormCatalog(),DEFAULT_FORM_CATALOG);
 console.log('Catálogo, persistência, validação, campos opcionais, valores antigos, menus, vistoria bilateral e custas integrais: OK.');
 
@@ -79,4 +79,4 @@ assert.match(sharedCostMarkup,/aria-label="Valor da receita 3"/);
 assert.match(sharedCostMarkup,/Remover receita 3/);
 assert.doesNotMatch(sharedCostMarkup,/IPTU anual/);
 assert.doesNotMatch(sharedCostMarkup,/Ano da receita|Período da receita/);
-assert.equal(optionalIptuPeriod('',0,0,'',[municipalFee]).totalPendingAmount,42.15);
+assert.equal(optionalIptuPeriod('',0,0,'',[municipalFee]).iptuCostsAmount,42.15);
