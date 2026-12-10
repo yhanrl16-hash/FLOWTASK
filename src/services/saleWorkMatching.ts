@@ -1,5 +1,5 @@
 import {companyKey,lookupWorkCode} from './companyWorks';
-import {zohoProcessKey,rowMatchesKey} from './zohoSyncKey';
+import {saleWorkKey,rowMatchesKey} from './saleWorkKey';
 
 /**
  * Consulta de Venda + Obra: compara apenas códigos (A5, A3, A4, P4 etc.).
@@ -15,7 +15,7 @@ function byHeaders(row:Record<string,unknown>,...headers:string[]):unknown[]{
 export function saleWorkRowMatches(row:Record<string,unknown>,sale:unknown,work:unknown):boolean{
  const soughtCode=lookupWorkCode(work),soughtSale=normalizedSaleKey(sale);
  if(!soughtCode||!soughtSale)return false;
- const expected=zohoProcessKey(soughtCode,soughtSale);
+ const expected=saleWorkKey(soughtCode,soughtSale);
  const keys=byHeaders(row,'Chave').map(normalizedSaleKey).filter(Boolean);
  // A Chave, quando disponível, é a identidade primária: nunca combine
  // uma venda de uma linha com uma obra de outra.
