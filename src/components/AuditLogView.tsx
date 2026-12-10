@@ -3,7 +3,6 @@ import {SearchableSelect} from './SearchableSelect';
 import React, { useState } from 'react';
 import { ShieldCheck, Search, AlertTriangle, RotateCcw, BellOff } from 'lucide-react';
 import type {DuplicateAuditSnapshot} from '../utils/periodicDuplicateAudit';
-import type {ZohoAuditSnapshot,ZohoAuditDifference} from '../utils/zohoSheetAudit';
 import type {AuditEvent,ArchivedProcess} from '../services/sharedAudit';
 import { ProcessTask, AuditLogEntry } from '../types';
 import { formatDateTime } from '../utils/sla';
@@ -19,21 +18,12 @@ interface AuditLogViewProps {
   onRunDuplicateAudit?:()=>void;
   onToggleDuplicateAudit?:(enabled:boolean)=>void;
   onDismissDuplicateAudit?:()=>void;
-  sheetAudit?:ZohoAuditSnapshot|null;
-  sheetAuditBusy?:boolean;
-  sheetAuditAutomatic?:boolean;
-  sheetAuditDismissed?:string;
-  onRunSheetAudit?:()=>void;
-  onToggleSheetAudit?:(enabled:boolean)=>void;
-  onDismissSheetAudit?:()=>void;
 }
 
 export const AuditLogView: React.FC<AuditLogViewProps> = ({
  tasks,sharedEvents=[],archivedProcesses=[],onOpenTask,
  duplicateAuditEnabled=false,duplicateAuditSnapshot=null,duplicateAuditDismissed='',
  onRunDuplicateAudit,onToggleDuplicateAudit,onDismissDuplicateAudit,
- sheetAudit=null,sheetAuditBusy=false,sheetAuditAutomatic=true,sheetAuditDismissed='',
- onRunSheetAudit,onToggleSheetAudit,onDismissSheetAudit
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('');
@@ -74,71 +64,6 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
 
   return (
     <div className="space-y-4 pb-12">
-      <section aria-label="Auditoria de divergências com a planilha" className="space-y-3 rounded-xl border border-cyan-300 bg-white p-4 text-slate-900 shadow-sm">
-       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="text-sm font-extrabold text-slate-950">Conferência dos processos com a planilha Zoho</h2>
-         <p className="text-xs text-slate-700">Identifica processos novos, processos atuais, diferenças de campos e chaves duplicadas, sem substituir dados nem movimentar etapas.</p>
-         <p className="mt-1 text-xs text-slate-700">{sheetAuditAutomatic?'Verificação a cada 30 minutos enquanto o FLOWTASK estiver aberto.':'Verificação automática desativada; conferência manual disponível.'}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-         <button type="button" disabled={!onRunSheetAudit||sheetAuditBusy} onClick={()=>onRunSheetAudit?.()}
-          className="rounded-lg border border-cyan-500 bg-white px-3 py-2 text-xs font-bold text-cyan-900 disabled:opacity-50">
-          {sheetAuditBusy?'Consultando...':'Conferir planilha agora'}
-         </button>
-         <button type="button" disabled={!onToggleSheetAudit} onClick={()=>onToggleSheetAudit?.(!sheetAuditAutomatic)}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-50">
-          {sheetAuditAutomatic?'Cancelar conferência automática':'Reativar conferência automática'}
-         </button>
-        </div>
-       </div>
-       {!sheetAudit?<p className="text-xs text-slate-600">Aguardando primeira consulta das planilhas salvas.</p>:<>
-        <div role="status" aria-live="polite" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-         <strong>Conexão:</strong> {sheetAudit.connection==='connected'?'Autorizada':sheetAudit.connection==='disconnected'?'Não autorizada':sheetAudit.connection==='not-configured'?'Nenhuma planilha salva':'Falha de verificação'}
-         {' · '}Conferida em {formatDateTime(sheetAudit.checkedAt)}
-         {' · '}Divergências: {sheetAudit.sections.reduce((sum,section)=>sum+section.differences.length,0)}
-         {sheetAudit.message&&<p className="mt-1 text-amber-900">{sheetAudit.message}</p>}
-        </div>
-        {sheetAudit.sections.map(section=><div key={section.category+section.worksheet} className="rounded-lg border border-slate-200 p-3">
-          <div className="flex flex-wrap justify-between gap-2 text-xs"><strong>{section.category} · {section.worksheet}</strong>
-           <span>{section.state==='checked'?'Conferida':'Indisponível'} · {section.checkedRows} linhas · {section.differences.length} divergências</span>
-          </div>
-          {section.message&&<p className="mt-1 text-xs text-amber-900">{section.message}</p>}
-          {section.state==='checked'&&!section.differences.length&&<p className="mt-1 text-xs text-emerald-800">Nenhuma divergência nas linhas consultadas.</p>}
-          {section.state==='checked'&&section.differences.length>0&&sheetAuditDismissed!==sheetAudit.fingerprint&&
-           <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
-            <div className="flex flex-wrap justify-between gap-2">
-             <p className="text-xs font-extrabold"><AlertTriangle className="mr-1 inline h-4 w-4"/> Divergências entre FLOWTASK e planilha</p>
-             <button type="button" disabled={!onDismissSheetAudit} onClick={()=>onDismissSheetAudit?.()}
-              className="rounded border border-amber-400 bg-white px-2 py-1 text-xs font-semibold disabled:opacity-50">Dispensar alerta</button>
-            </div>
-            <div className="max-h-80 space-y-2 overflow-y-auto">
-             {section.differences.slice(0,100).map((difference,index)=>{
-              const labels:Record<ZohoAuditDifference['kind'],string>={
-               'new-process':'Na planilha, ainda não cadastrado no FLOWTASK','missing-row':'No FLOWTASK, não localizado na planilha',
-               'different-field':'Campo divergente','duplicate-row':'Chave duplicada na planilha',
-               'duplicate-process':'Chave repetida em processos','missing-key':'Chave ou identidade ausente'
-              };
-              const found=difference.taskId?tasks.find(task=>task.id===difference.taskId):undefined;
-              return <div key={difference.key+':'+difference.kind+':'+difference.field+':'+index} className="rounded border border-amber-200 bg-white p-2 text-xs">
-               <div className="flex flex-wrap gap-2"><strong>{labels[difference.kind]}{difference.field?' — '+difference.field:''}</strong>
-                {difference.key&&<span>Chave: {difference.key}</span>}
-                {difference.rowNumber&&<span>Linha: {difference.rowNumber}</span>}
-                {difference.processNumber&&<span>Processo: {difference.processNumber}</span>}
-                {found&&onOpenTask&&<button type="button" onClick={()=>onOpenTask(found)}
-                 className="font-semibold text-indigo-700 underline">Abrir processo</button>}
-               </div>
-               {difference.kind==='different-field'&&<p className="mt-1 break-words">
-                <strong>FLOWTASK:</strong> {difference.systemValue||'(vazio)'} {' · '}
-                <strong>Planilha:</strong> {difference.sheetValue||'(vazio)'}
-               </p>}
-              </div>;
-             })}
-             {section.differences.length>100&&<p className="text-xs font-semibold">Exibindo 100 de {section.differences.length} ocorrências.</p>}
-            </div>
-           </div>}
-        </div>)}
-       </>}
-      </section>
       <section aria-label="Auditoria periódica de duplicidades"
         className="space-y-3 rounded-xl border border-indigo-200 bg-white p-4 text-slate-900 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
