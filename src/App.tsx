@@ -34,6 +34,7 @@ import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
 import type {SimulationNewItem} from './utils/simulationValueSources';
 import {appendGeneratedCommentBatch,isGeneratedOfficialComment} from './utils/generatedCommentBatch';
+import {paymentEntriesEqual} from './utils/processFieldReconciliation';
 import {planMunicipalPayment,type MunicipalPaymentDraft} from './utils/municipalPaymentSave';
 import {paymentExcessIncrease} from './utils/paymentBudget';
 import {processPaymentSources} from './utils/processPaymentSources';
@@ -1580,7 +1581,7 @@ export function App() {
       remoteBaseline.current.set(committed.id,JSON.stringify(committed));
       setTasks(previous=>previous.map(item=>item.id===committed.id?committed:item));
       setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
-      return JSON.stringify(committed.paymentEntries||[])===JSON.stringify(updatedTask.paymentEntries||[]);
+      return paymentEntriesEqual(committed.paymentEntries||[],updatedTask.paymentEntries||[]);
     }catch(error){console.error('Falha no salvamento de pagamentos',error);return false;}
   };
   const handleSaveSaleModality=async(expected:ProcessTask,value:NonNullable<ProcessTask['saleModality']>):Promise<boolean>=>{
@@ -1738,7 +1739,7 @@ export function App() {
     const batch=appendGeneratedCommentBatch(current,entries,currentUser,at,batchId);
     const grouped='grouped' in plan&&plan.grouped===true;
     const candidate=grouped?batch:{...batch,paymentEntries:plan.entries,auditLogs:[{id:'audit-payment-'+batchId,taskId,processNumber:current.processNumber,timestamp:at,user:currentUser.name,action:plan.created?'Pagamento registrado pelo gerador de comentários':'Pagamento existente conferido pelo gerador de comentários',details:'Registro: '+plan.entryId+'; valor e referência preservados em caso de coincidência.'},...(batch.auditLogs||[])]};
-    const committed=await saveSharedProcess(candidate,true,currentUser.name,current,{stages,requireUnchangedPaymentEntries:true});
+    const committed=await saveSharedProcess(candidate,true,currentUser.name,current,{stages,requireUnchangedPaymentEntries:!grouped,...(grouped&&draft.importedSelection?{commentOnlySelection:{rows:draft.importedSelection,amountCents:draft.importedSelection.reduce((sum,row)=>sum+row.amountCents,0)}}:{})});
     if(!committed)throw Error('Salvamento não confirmado.');
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
     setTasks(previous=>previous.map(t=>t.id===committed.id&&!pendingProcessWrites.current.has(t.id)?committed:t));
