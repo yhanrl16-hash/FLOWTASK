@@ -206,12 +206,7 @@ field.key==='fornecedor'
             userId={userId} scope={`municipal-fee:${task?.id||'manual'}`} fieldKey="valor" placeholder={field.placeholder}
             className="w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
           </div>
-          {task&&<ImportedCommentAmounts key={task.id} task={task} selectedIds={importedSelection.map(row=>row.id)} onUse={selection=>{
-           setImportedSelection(selection.rows);
-           setValues(prev=>({...prev,valor:selection.rows.length?(selection.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'',descricaoTaxa:selection.purpose,numeroProcessoPagamento:selection.reference,dataPagamento:selection.date}));
-           setFeedback(selection.rows.length?'Subtotal dos valores selecionados atualizado. Confira natureza, referência e data.':'Seleção limpa.');setSaveFeedback(null);
-          }}/>}
-          {grouped&&<p className="text-xs">O subtotal é usado nos textos. Salvar registra somente os textos, sem criar pagamento ou alterar os lançamentos selecionados.</p>}
+
          </div>
       : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
@@ -293,6 +288,14 @@ field.key==='fornecedor'
      {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
      </div>
      </div>
+     {task&&<div className="ft-payment-wide-amounts min-w-0 space-y-1">
+      {task&&<ImportedCommentAmounts key={task.id} task={task} selectedIds={importedSelection.map(row=>row.id)} onUse={selection=>{
+           setImportedSelection(selection.rows);
+           setValues(prev=>({...prev,valor:selection.rows.length?(selection.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'',descricaoTaxa:selection.purpose,numeroProcessoPagamento:selection.reference,dataPagamento:selection.date}));
+           setFeedback(selection.rows.length?'Subtotal dos valores selecionados atualizado. Confira natureza, referência e data.':'Seleção limpa.');setSaveFeedback(null);
+          }}/>}
+          {grouped&&<p className="text-xs">O subtotal é usado nos textos. Salvar registra somente os textos, sem criar pagamento ou alterar os lançamentos selecionados.</p>}
+     </div>}
     </div>
    </section>
    <section className="ft-payment-results" aria-label="Resultados gerados">
