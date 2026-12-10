@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { optionalIptuPeriod as calc, cartorioRevenueTotal, administrativeChargeSummary } from '../src/utils/administrativeCharges';
+import { optionalIptuPeriod as calc, cartorioRevenueTotal, administrativeChargeSummary, administrativeCostItems, iptuCostTotal } from '../src/utils/administrativeCharges';
 import { getAdministrativeRefund } from '../src/utils/refundDeductions';
 import type { AnnualRevenue, AdministrativeCancellationData, ProcessTask } from '../src/types';
 const row = (year: number, amount: number): AnnualRevenue => ({useCalculationDate:true,id: String(year), description: 'IPTU', period: String(year), year, amount});
@@ -89,7 +89,8 @@ for(const kind of ['lixo','cip']){
 }
 for(const kind of ['iptu-cost','honorarios']){
  const fee=calc('2025-08-05',0,10,'',[{...annual529,costTypeId:kind,calculationMode:'integral',useCalculationDate:false}],360,'2023-01-11');
- assert.equal(fee.totalPendingAmount,582.36);
+ assert.equal(fee.totalPendingAmount,kind==='iptu-cost'?0:582.36);
+ assert.equal(fee.iptuCostsAmount,kind==='iptu-cost'?529.42:0);
 }
 
 
@@ -102,3 +103,23 @@ assert.equal(calc('2025-08-05',529.42,10,'',[],360,'2023-01-11').companyAmount,2
 assert.equal(calc('2025-08-05',529.42,10).responsibilityConfirmed,false);
 assert.equal(calc('2025-12-31',0,0,'',[annual529],360,'2023-01-11').itemResults[0].companyAmount,0);
 for(const row of splitRows.itemResults)assert.equal(Math.round(row.clientAmount*100)+Math.round(row.companyAmount*100),Math.round(row.totalAmount*100));
+
+const separateFee:AnnualRevenue={id:'fee-separate',costTypeId:'iptu-cost',description:'Custas de IPTU',period:'',amount:150,useCalculationDate:true,calculationMode:'annual_proportional',year:2023};
+const separate={calculationDate:'2025-08-05',saleDate:'2023-01-11',iptuRevenueItems:[annual529,separateFee],iptuAdminRate:10,iptuCostsAmount:20,cartorioCostsAmount:50,refundBaseAmount:1000} as AdministrativeCancellationData;
+const separated=administrativeChargeSummary(separate);
+assert.equal(separated.iptu.proportionalAmount,319.12);
+assert.equal(separated.iptu.adminFeeAmount,31.91);
+assert.equal(separated.iptuAmount,351.03);
+assert.equal(separated.iptuCosts,170);
+assert.equal(separated.total,571.03);
+assert.equal(iptuCostTotal(separate),170);
+assert.equal(administrativeCostItems(separate).find(row=>row.label==='Custas de IPTU')?.amount,170);
+const split=getAdministrativeRefund({adminCancellationData:separate} as ProcessTask);
+assert.equal(split.allocationRows[0].amount,351.03);
+assert.equal(split.allocationRows[1].amount,220);
+assert.equal(split.finalAmount,428.97);
+const feeOnly=calc('',0,50,'',[separateFee,{...separateFee,id:'legacy-fee',costTypeId:undefined,amount:20}]);
+assert.equal(feeOnly.totalPendingAmount,0);
+assert.equal(feeOnly.adminFeeAmount,0);
+assert.equal(feeOnly.iptuCostsAmount,170);
+assert.equal(calc('2025-08-05',529.42,10,'',[separateFee],360,'2023-01-11').totalPendingAmount,351.03);
