@@ -22,6 +22,7 @@ import {appendProcessRemittance,validateRemittance,validateRemittanceDay,validat
 import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
+import {synchronizeTaxControlDebtPending} from '../utils/taxControlDebtPending';
 import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {preserveSavedReviewPendingStateOnStageChange,preserveTerminalReviewPendingStatusesOnStageChange} from '../utils/reviewPendings';
 import {isAwaitingApprovalForwarding,missingApprovalForwardingDateTime,synchronizeApprovalForwardingPending} from '../utils/approvalForwardingPending';
@@ -172,7 +173,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    if(JSON.stringify(current.paymentEntries||[])!==JSON.stringify(paymentSynced.paymentEntries||[])||financialChanged||JSON.stringify(current.agreementData)!==JSON.stringify(paymentSynced.agreementData)||JSON.stringify(current.paymentAllocations)!==JSON.stringify(paymentSynced.paymentAllocations)||JSON.stringify(current.adminCancellationData)!==JSON.stringify(paymentSynced.adminCancellationData))assertProcessPaymentBudget(current,paymentSynced);
    const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
      ?preserveSavedReviewPendingStateOnStageChange(paymentSynced):paymentSynced);
-   let result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
+   let result=clean(synchronizeTaxControlDebtPending(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized,payload.updatedAt,options.stages));
    const destination=options.stages?.find(s=>s.id===result.currentStageId);
    if(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt)assertUnilateralFinancialRequirements(result);
    if(destination&&result.currentStageId!==current.currentStageId){
@@ -188,7 +189,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    return validated;
   });
  }else{
-  const prepared=options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task);
+  const prepared=synchronizeTaxControlDebtPending(options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task),payload.updatedAt,options.stages);
   if(options.stages&&isFormalFinalStage(options.stages.find(s=>s.id===prepared.currentStageId))||prepared.completionRegistration)assertUnilateralFinancialRequirements(prepared);
   if(prepared.isArchived||options.stages&&explicitlyInArchive(prepared,options.stages))assertArchiveRequirements(prepared);
   return (await createProcessesWithIdentity([prepared],actor,true,options.validateNewRegistration))[0];
