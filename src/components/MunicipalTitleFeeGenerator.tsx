@@ -33,7 +33,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
 export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments,onSaveMunicipalPaymentTexts,baseReady,onOpenTask}:{baseReady?:boolean;onOpenTask?:(task:ProcessTask)=>void;onSaveMunicipalPaymentTexts?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>,draft:MunicipalPaymentDraft)=>Promise<boolean>;task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const temporary=useTemporaryCommentShelf(userId,'municipal:'+JSON.stringify(task?.id||'manual'));
  const [importedSelection,setImportedSelection]=useSessionDraftState<ImportedCommentAmount[]>(userId,`municipal-fee:${task?.id||'manual'}`,'imported-selection',[]);
- const grouped=importedSelection.length>1;
+ const grouped=importedSelection.length>1||importedSelection.some(row=>row.origin==='lancamento');
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
@@ -148,7 +148,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,o
    if(success)temporary.save(entries,'registro');
    setFeedback('');
    setSaveFeedback(success
-    ?{type:'success',message:grouped?`Todos os ${entries.length} textos com o subtotal selecionado foram salvos no processo ${task.processNumber}, com confirmação do Firestore. As parcelas originais permanecem intactas.`:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Dados de pagamento registrados ou conferidos no Controle de Pagamentos. Salvamento confirmado no Firestore; comentários anteriores preservados.`}
+    ?{type:'success',message:grouped?`Todos os ${entries.length} textos com o subtotal selecionado foram salvos no processo ${task.processNumber}, com confirmação do Firestore. Os lançamentos e parcelas originais permanecem intactos.`:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago, modelo de nome de arquivo e, quando preenchida, renomeação do boleto e controle de tributos quando disponíveis. Dados de pagamento registrados ou conferidos no Controle de Pagamentos. Salvamento confirmado no Firestore; comentários anteriores preservados.`}
     :{type:'error',message:'O salvamento dos textos e do pagamento não foi confirmado. Confira o processo antes de tentar novamente.'});
   }catch(error){
    setSaveFeedback({type:'error',message:'Erro ao salvar textos e pagamento: '+(error instanceof Error?error.message:String(error))});
@@ -209,9 +209,9 @@ field.key==='fornecedor'
           {task&&<ImportedCommentAmounts key={task.id} task={task} selectedIds={importedSelection.map(row=>row.id)} onUse={selection=>{
            setImportedSelection(selection.rows);
            setValues(prev=>({...prev,valor:selection.rows.length?(selection.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'',descricaoTaxa:selection.purpose,numeroProcessoPagamento:selection.reference,dataPagamento:selection.date}));
-           setFeedback(selection.rows.length?'Subtotal das parcelas selecionadas atualizado. Confira natureza, referência e data.':'Seleção limpa.');setSaveFeedback(null);
+           setFeedback(selection.rows.length?'Subtotal dos valores selecionados atualizado. Confira natureza, referência e data.':'Seleção limpa.');setSaveFeedback(null);
           }}/>}
-          {grouped&&<p className="text-xs">O subtotal é usado nos textos. Salvar não cria uma nova parcela somada nem altera as parcelas selecionadas.</p>}
+          {grouped&&<p className="text-xs">O subtotal é usado nos textos. Salvar registra somente os textos, sem criar pagamento ou alterar os lançamentos selecionados.</p>}
          </div>
       : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
@@ -328,7 +328,7 @@ field.key==='fornecedor'
     <button type="button" disabled={!selectedResult.text.trim()} onClick={()=>void copy(selectedResult.label,selectedResult.text)} className="rounded border px-3 py-2 text-xs font-bold">Copiar texto completo</button>
    </div>}
   </dialog>
-  <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. {grouped?'Com várias parcelas selecionadas, salvar registra somente os textos com subtotal, mantendo as parcelas originais.':'Salvar todos os textos também registra os dados no Controle de Pagamentos, sem registrar quitação.'}</p>
+  <p className="text-[11px]">Os nomes são textos para renomeação; preserve a extensão original. {grouped?'Ao selecionar lançamentos ou várias parcelas, salvar registra somente os textos com subtotal, mantendo os dados originais.':'Salvar todos os textos também registra os dados no Controle de Pagamentos, sem registrar quitação.'}</p>
   {feedback&&<p role="status" className="rounded-lg border p-2 text-xs">{feedback}</p>}
   <TemporaryCommentShelf shelf={temporary} entries={savedEntries}/>
   <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
