@@ -195,18 +195,12 @@
         "src/services/companyWorks.ts",
         "src/services/saleWorkMatching.ts",
         "src/services/syncedSaleLookup.ts",
-        "src/services/cadastroSheets.ts",
-        "src/services/zohoProcessLookup.ts",
-        "src/services/zohoSyncKey.ts",
-        "src/services/zohoSheet.ts",
-        "src/services/zohoStageSync.ts",
-        "cloudflare/zoho-worker/src/index.js"
+        "src/services/cadastroSheets.ts"
       ],
       "consumers": [
         "src/components/NewProcessModal.tsx",
         "src/components/CompanyWorkFields.tsx",
         "src/services/advancedSettings.ts",
-        "src/components/ZohoSheetPanel.tsx",
         "src/App.tsx"
       ],
       "markers": [
@@ -219,120 +213,15 @@
           "contains": "export function saleWorkRowMatches("
         },
         {
-          "path": "src/services/zohoProcessLookup.ts",
-          "contains": "saleWorkRowMatches(row,sale,workCode)"
-        },
-        {
           "path": "src/services/cadastroSheets.ts",
           "contains": "saleWorkRowMatches(row,venda,code)"
         },
         {
           "path": "src/components/NewProcessModal.tsx",
           "contains": "Código consultado na planilha:"
-        },
-        {
-          "path": "src/services/zohoSheet.ts",
-          "contains": "'/api/lookup-key'"
-        },
-        {
-          "path": "src/services/zohoSyncKey.ts",
-          "contains": "export function sheetCsvExactShape("
-        },
-        {
-          "path": "src/services/zohoStageSync.ts",
-          "contains": "syncProcessStageToZoho("
-        },
-        {
-          "path": "cloudflare/zoho-worker/src/index.js",
-          "contains": "if(path==='/api/lookup-key')"
         }
       ],
-      "instructions": "Todas as consultas e sincronizações Zoho usam a mesma Chave Obra+Venda (ex.: A45656): cadastro por /api/lookup-key, status pela coluna configurada após atualização confirmada no Firestore e CSV com cabeçalhos, ordem e linhas originais. Bloquear chave ambígua/duplicada; não sobrescrever colunas não relacionadas, dados pessoais nem identificar por nome completo."
-    },
-    {
-      "id": "zoho-key-stage-sync",
-      "label": "Chave Obra+Venda, movimentação de etapa e exportação na ordem original Zoho",
-      "sources": [
-        "src/services/zohoSyncKey.ts",
-        "src/services/zohoStageSync.ts",
-        "src/services/zohoSheet.ts",
-        "cloudflare/zoho-worker/src/index.js"
-      ],
-      "consumers": [
-        "src/services/saleWorkMatching.ts",
-        "src/components/NewProcessModal.tsx",
-        "src/App.tsx",
-        "src/components/ZohoSheetPanel.tsx"
-      ],
-      "markers": [
-        {
-          "path": "src/services/zohoSyncKey.ts",
-          "contains": "export function zohoProcessKey("
-        },
-        {
-          "path": "src/services/zohoStageSync.ts",
-          "contains": "export async function syncProcessStageToZoho("
-        },
-        {
-          "path": "src/App.tsx",
-          "contains": "syncProcessStageToZoho(candidate,stages)"
-        },
-        {
-          "path": "src/services/saleWorkMatching.ts",
-          "contains": "rowMatchesKey(row,expected)"
-        },
-        {
-          "path": "src/components/ZohoSheetPanel.tsx",
-          "contains": "Exportar CSV na estrutura original da Zoho"
-        },
-        {
-          "path": "cloudflare/zoho-worker/src/index.js",
-          "contains": "worksheet.records.update"
-        }
-      ],
-      "instructions": "Consultar sempre por Chave Obra+Venda; sincronizar somente status após confirmação Firestore; bloquear chaves repetidas; preservar exatamente a estrutura de colunas Zoho no CSV; exigir escopo UPDATE e notificar falhas sem alterar valores financeiros."
-    },
-    {
-      "id": "zoho-field-edit-sync",
-      "label": "Sincronização automática de alterações de campos com Zoho Sheet pela Chave",
-      "sources": [
-        "src/services/zohoEditSync.ts",
-        "src/services/zohoSheet.ts",
-        "cloudflare/zoho-worker/src/index.js",
-        "src/services/zohoSyncKey.ts"
-      ],
-      "consumers": [
-        "src/App.tsx",
-        "src/components/ZohoSheetPanel.tsx",
-        "src/services/zohoStageSync.ts"
-      ],
-      "markers": [
-        {
-          "path": "src/services/zohoEditSync.ts",
-          "contains": "export function buildZohoEditPatch("
-        },
-        {
-          "path": "src/services/zohoEditSync.ts",
-          "contains": "export function saveZohoEditSetting("
-        },
-        {
-          "path": "src/services/zohoSheet.ts",
-          "contains": "'/api/update-fields'"
-        },
-        {
-          "path": "cloudflare/zoho-worker/src/index.js",
-          "contains": "if(path==='/api/update-fields')"
-        },
-        {
-          "path": "src/App.tsx",
-          "contains": "syncZohoEditedProcess(previous,candidate,stages)"
-        },
-        {
-          "path": "src/components/ZohoSheetPanel.tsx",
-          "contains": "Sincronização automática de alterações"
-        }
-      ],
-      "instructions": "Após confirmação da gravação no Firestore, sincronizar somente colunas explicitamente mapeadas, por chave Obra+Venda, serializando edições por processo. Bloquear Chave/Obra/Venda/CPF/valores sensíveis sem regras próprias. Salvar opt-in por categoria no navegador, avisar falhas e permitir reenvio; atualização Worker exige publicação Cloudflare."
+      "instructions": "A consulta Google Sheets usa Venda e Código da Obra na mesma linha; bloquear identidade ambígua e não expor documentos pessoais. Firestore permanece fonte canônica."
     }
   ],
   "requiredInstructions": [
