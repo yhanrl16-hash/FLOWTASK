@@ -22,7 +22,7 @@ const next = [major, minor, patch].join('.');
 const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const description = (process.env.RELEASE_DESCRIPTION || process.argv.slice(3).join(' ') || 'Atualização do FLOWTASK').replaceAll("'", '’');
 const updated = text.replace(match[0], `export const APP_VERSION = '${next}'`)
-  .replace('export const RELEASE_NOTES = [', `export const RELEASE_NOTES = [\n  { version: '${next}', date: '${date}', changes: ['${description}'] },`);
+  .replace('export const RELEASE_NOTES = [', `export const RELEASE_NOTES = [\n  { version: '${next}', date: '${date}', changes: [${JSON.stringify(description)}] },`);
 writeFileSync(file, updated);
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 pkg.version = next;
