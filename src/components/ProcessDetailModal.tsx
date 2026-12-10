@@ -1,3 +1,4 @@
+import {visibleProcessPendings} from '../utils/visibleProcessPendings';
 import {PendingInformationEditor,pendingInformationField,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
 import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
 import type {SimulationNewItem} from '../utils/simulationValueSources';
@@ -45,7 +46,6 @@ import {
  isAwaitingApprovalForwarding,
  missingApprovalForwardingDateTime,
  synchronizeApprovalForwardingPending,
- visibleApprovalForwardingPending,
 } from '../utils/approvalForwardingPending';
 import {SearchableSelect} from './SearchableSelect';
 import {useProcessTechnicalScope} from './TechnicalLogsPanel';
@@ -416,13 +416,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const finalReview=reviewMode==='final';
   const reviewTask=reviewMode==='payment'||reviewMode==='settlement'||reviewMode==='final'?ensurePostApprovalPendings(task,new Date().toISOString()):postApprovalReview&&reviewMode!=='inactive'?ensureJudicialPaymentCategoryPending(task,new Date().toISOString()):task;
   const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':reviewMode==='approval'?'Revisão de aprovação':reviewMode==='correction'?'Revisão de correção':'Revisão';
-  const forwardingPending=reviewMode==='approval'?visibleApprovalForwardingPending(task,stages):null;
-  const visiblePendings=[
-   ...pendingsWithSavedReview(reviewTask,stages).filter(pending=>
-    pending.id!==APPROVAL_FORWARDING_PENDING_ID&&
-    (pending.status==='pendente'||pending.status==='em_andamento')),
-   ...(forwardingPending?[forwardingPending]:[]),
-  ];
+  const visiblePendings=visibleProcessPendings(task,stages);
   const awaitingApproval=isAwaitingApprovalForwarding(task,stages);
   const missingForwardingDate=missingApprovalForwardingDateTime(task,stages);
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
