@@ -25,6 +25,7 @@ jobs:
           node-version: '22'
       - name: Atualizar versão e histórico
         env:
+          FLOWTASK_RELEASE_APPROVED: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
           RELEASE_DESCRIPTION: ${{ github.event.head_commit.message || 'Atualização manual do aplicativo' }}
         run: node scripts/bump-version.mjs "${{ inputs.nivel || 'patch' }}"
       - name: Publicar versão no repositório

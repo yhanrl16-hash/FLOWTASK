@@ -2,6 +2,7 @@ import {InstallFlowtask} from './InstallFlowtask';
 import React, { useState } from 'react';
 import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor, Download } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
+import {SystemUpdatesView} from './SystemUpdatesView';
 import {GitHistoryView} from './GitHistoryView';
 import {AUTHORSHIP_DOCUMENTS,INPI_REGISTRATION_URL,SOFTWARE_LAW_URL,downloadAuthorshipDocument,type AuthorshipDocumentId} from '../utils/authorshipDocuments';
 
@@ -12,7 +13,7 @@ import {AUTHORSHIP_DOCUMENTS,INPI_REGISTRATION_URL,SOFTWARE_LAW_URL,downloadAuth
 export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boolean;onConfirm:()=>void}> = ({onDecline,confirmed,onConfirm}) => {
   // Close immediately on acceptance, even if the parent is refreshed by auth data.
   const [acceptedHere,setAcceptedHere]=useState(false);
-  const [activeTab,setActiveTab]=useState<'info'|'history'>('info');
+  const [activeTab,setActiveTab]=useState<'info'|'history'|'updates'>('info');
   const [busy,setBusy]=useState(false);
   const accept=()=>{
     if(busy)return;
@@ -59,8 +60,9 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
           className={'rounded-lg px-4 py-2 text-sm font-semibold transition '+(activeTab==='history'?'bg-indigo-600 text-white':'border border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800')}>
           Histórico de alterações
         </button>
+        <button type="button" role="tab" id="about-tab-updates" aria-controls="about-panel-updates" aria-selected={activeTab==='updates'} onClick={()=>setActiveTab('updates')} className={'rounded-lg px-4 py-2 text-sm font-semibold '+(activeTab==='updates'?'bg-indigo-600 text-white':'border border-neutral-700 bg-neutral-900 text-neutral-200')}>Atualizações do sistema</button>
       </nav>
-      {activeTab==='history'
+      {activeTab==='updates'? <div role="tabpanel" id="about-panel-updates" aria-labelledby="about-tab-updates" className="mt-6"><SystemUpdatesView/></div>:activeTab==='history'
         ? <div role="tabpanel" id="about-panel-history" aria-labelledby="about-tab-history" className="mt-6"><GitHistoryView/></div>
         : <div role="tabpanel" id="about-panel-info" aria-labelledby="about-tab-info">
       <section aria-labelledby="authorship-heading" className="mt-7 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4 sm:p-5">

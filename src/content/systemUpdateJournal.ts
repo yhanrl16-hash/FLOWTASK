@@ -1,0 +1,32 @@
+/** Registro sanitizado de recuperação: cada PR aparece somente uma vez.
+ * Não equivale à confirmação de deploy ou de testes de todas as alterações. */
+export type SystemUpdate={id:string;pr:number;title:string;date:string;includedInBuild:boolean};
+export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
+ {id:'pr:732',pr:732,title:'Remoção dos vínculos e da integração Zoho',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:733',pr:733,title:'Workspace: informações de empresas e responsáveis financeiros',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:734',pr:734,title:'Salvamento de comentários sem duplicidade e filtros recolhíveis',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:735',pr:735,title:'Correção de compilação após remoção do Zoho',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:736',pr:736,title:'Seleção de IPTU, taxas e demais lançamentos no gerador de comentários',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:737',pr:737,title:'Distribuição compacta dos campos do gerador de comentários',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:738',pr:738,title:'Correção do destaque de vistoria em processos concluídos',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:739',pr:739,title:'Persistência dos responsáveis financeiros e correção das regras Firestore',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:740',pr:740,title:'Correção de falsos conflitos ao salvar textos e pagamentos',date:'2026-12-10',includedInBuild:true},
+ {id:'pr:741',pr:741,title:'Histórico único de atualizações e tempo médio de conclusão',date:'2026-12-10',includedInBuild:false},
+];
+type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
+export type BuildUpdate={pr:number;date:string};
+export function mergeSystemUpdates(history:readonly HistoryEntry[],built:readonly BuildUpdate[],recovered:readonly SystemUpdate[]=RECOVERED_UPDATES):SystemUpdate[]{
+ const rows=new Map<number,SystemUpdate>();
+ for(const update of recovered)rows.set(update.pr,update);
+ for(const item of built){
+  if(!Number.isSafeInteger(item.pr)||item.pr<=0)continue;
+  const prior=rows.get(item.pr);
+  rows.set(item.pr,{id:'pr:'+item.pr,pr:item.pr,title:prior?.title||'Atualização integrada — PR #'+item.pr,date:prior?.date||item.date,includedInBuild:true});
+ }
+ for(const item of history){
+  if(item.state!=='merged'||item.base!=='main'||!Number.isSafeInteger(item.number)||item.number<=0)continue;
+  const prior=rows.get(item.number);
+  rows.set(item.number,{id:'pr:'+item.number,pr:item.number,title:prior?.title&&prior.title!=='Atualização integrada — PR #'+item.number?prior.title:item.title||prior?.title||'Atualização integrada',date:item.mergedAt||prior?.date||'',includedInBuild:prior?.includedInBuild??false});
+ }
+ return [...rows.values()].sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)||b.pr-a.pr);
+}

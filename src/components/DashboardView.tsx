@@ -1,6 +1,6 @@
 import {SlaSpeedometer} from './SlaSpeedometer';
 import {dashboardSnapshot} from '../utils/dashboardSnapshot';
-import {dashboardSlaBucket,hasCorrectionRework,isStalled,openingBuckets} from '../utils/dashboardMetrics';
+import {dashboardSlaBucket,hasCorrectionRework,isStalled,openingBuckets,summarizeCompletionWork} from '../utils/dashboardMetrics';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
 import {summarizeReviewWork,formatConferenceWorkTime} from '../utils/conferenceWorkClock';
 import {taskNameWithSale} from '../utils/processIdentity';
@@ -83,6 +83,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     catch{return summarizeReviewWork({length:0,key:()=>null,getItem:()=>null},currentUserId,[]);}
   },[tasks,currentUserId,reviewClockVersion]);
   const [showReviewDetails,setShowReviewDetails]=useState(false);
+  const [showCompletionDetails,setShowCompletionDetails]=useState(false);
+  const completionWork=React.useMemo(()=>summarizeCompletionWork(tasks,stages,now),[tasks,stages,now]);
+  const formatCompletion=(ms:number|null)=>ms===null?'—':formatConferenceWorkTime(ms);
 
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
@@ -184,6 +187,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {!reviewWork.visits&&<p className="mt-2 text-xs">Nenhum tempo de revisão registrado neste navegador.</p>}
         {showReviewDetails&&reviewWork.visits>0&&<div className="mt-3 overflow-auto max-h-80"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">Processo</th><th>Revisões registradas</th><th>Tempo acumulado</th><th>Média por revisão</th></tr></thead><tbody>{reviewWork.rows.map(row=>{const task=tasks.find(t=>t.id===row.processId);return <tr key={row.processId} className="border-t"><td className="p-2">{task&&<button type="button" className="text-left underline" onClick={()=>onOpenTask(task)}>{task.processNumber} — {task.clientName||task.taskName}</button>}</td><td className="text-center">{row.visits}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs)}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs/row.visits)}</td></tr>;})}</tbody></table></div>}
         <p className="mt-2 text-xs opacity-70">Inclui revisões em andamento com tempo medido e passagens anteriores; não contabiliza edição ADM nem SLA.</p>
+      </section>
+      <section data-dashboard-window="process-completion-average" className={section==='overviewSupplement'?'ops-card fc-review-work fc-completion-work':'ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm'} aria-label="Tempo médio de conclusão do processo">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-bold flex items-center gap-2"><Hourglass size={18}/> Tempo médio de conclusão do processo</h2><p className="text-xs">Tempo corrido entre cadastro e conclusão registrada · base compartilhada.</p></div>
+          <button type="button" aria-expanded={showCompletionDetails} onClick={()=>setShowCompletionDetails(v=>!v)} className="rounded border px-3 py-1 text-xs font-semibold">{showCompletionDetails?'Ocultar detalhes':'Ver processos'}</button>
+        </div>
+        <div className="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div><p className="text-xs">Tempo médio de conclusão</p><strong className="text-xl tabular-nums">{formatCompletion(completionWork.averageMs)}</strong></div>
+          <div><p className="text-xs">Amostra</p><strong className="text-xl tabular-nums">{completionWork.count}</strong><p className="text-xs">Processos medidos</p></div>
+          <div><p className="text-xs">Menor tempo</p><strong className="text-xl tabular-nums">{formatCompletion(completionWork.minMs)}</strong></div>
+          <div><p className="text-xs">Maior tempo</p><strong className="text-xl tabular-nums">{formatCompletion(completionWork.maxMs)}</strong></div>
+        </div>
+        {showCompletionDetails&&<div className="mt-3 overflow-auto max-h-80"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">Processo</th><th>Cadastro</th><th>Conclusão</th><th>Tempo total</th></tr></thead><tbody>{completionWork.rows.map(row=><tr key={row.task.id} className="border-t"><td className="p-2"><button type="button" className="text-left underline" onClick={()=>onOpenTask(row.task)}>{row.task.processNumber} — {row.task.clientName||row.task.taskName}</button></td><td className="text-center">{new Date(row.task.openedAt).toLocaleString('pt-BR')}</td><td className="text-center">{new Date(row.completedAt).toLocaleString('pt-BR')}</td><td className="text-center tabular-nums">{formatCompletion(row.durationMs)}</td></tr>)}</tbody></table>{!completionWork.count&&<p className="mt-2 text-xs">Nenhuma conclusão com datas válidas registrada.</p>}</div>}
+        <p className="mt-2 text-xs opacity-70">Não inclui processos em andamento ou cancelados. {completionWork.unmeasured} processo(s) encerrado(s) sem datas válidas, não aferidos. Horas acumuladas (HH:MM:SS), incluindo fins de semana.</p>
       </section></>;
   const dashboardBlock2=()=> <>      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {(['heatmap','stalled','rework'] as const).map((key)=>(

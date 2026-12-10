@@ -1,5 +1,5 @@
 import type {ProcessTask,Stage} from '../types';
-import {isTaskClosed,isTaskSlaExempt,calculateProcessSLA,isTaskCanceled} from './sla';
+import {isTaskClosed,isTaskSlaExempt,calculateProcessSLA,isTaskCanceled,isTaskCompletedOrFinal} from './sla';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {normalizeIptuCalculationDay} from './administrativeCharges';
 import {calculateWorkingMsBetween} from './slaWorkSchedule';
@@ -81,6 +81,23 @@ export function isStalled(task:ProcessTask,stages:Stage[],now:Date,hours:number)
 export function completionDuration(task:ProcessTask):number|null{
  const a=Date.parse(task.openedAt),b=Date.parse(task.completionRegistration?.registeredAt||'');
  return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?b-a:null;
+}
+/** Ciclo total em tempo corrido, a partir de datas efetivas; não confundir com SLA. */
+export function summarizeCompletionWork(tasks:readonly ProcessTask[],stages:Stage[],now:Date){
+ const rows:{task:ProcessTask;durationMs:number;completedAt:string}[]=[];
+ const seen=new Set<string>();
+ let unmeasured=0;
+ for(const task of tasks){
+  if(seen.has(task.id))continue;
+  seen.add(task.id);
+  if(isTaskCanceled(task.currentStageId,stages)||(!task.isArchived&&!isTaskCompletedOrFinal(task.currentStageId,stages)))continue;
+  const durationMs=completionDuration(task),completedAt=task.completionRegistration?.registeredAt||'';
+  if(durationMs===null||Date.parse(completedAt)>now.getTime()){unmeasured++;continue;}
+  rows.push({task,durationMs,completedAt});
+ }
+ rows.sort((a,b)=>Date.parse(b.completedAt)-Date.parse(a.completedAt));
+ const totalMs=rows.reduce((sum,row)=>sum+row.durationMs,0);
+ return {rows,unmeasured,count:rows.length,averageMs:rows.length?totalMs/rows.length:null,minMs:rows.length?rows.reduce((min,r)=>Math.min(min,r.durationMs),Infinity):null,maxMs:rows.length?rows.reduce((max,r)=>Math.max(max,r.durationMs),0):null};
 }
 export function openingBuckets(tasks:ProcessTask[],now:Date,period:'week'|'month'|'year'){
  const day=new Date(now.getFullYear(),now.getMonth(),now.getDate());

@@ -9,6 +9,9 @@
 
 Antes de editar, siga o [Protocolo 0](docs/PROTOCOLOS_0_1.md): crie ID único da solicitação, registre pedido sanitizado, escopo e resultado esperado. Depois de editar, siga o Protocolo 1: declare em cada PR, no bloco estruturado documentado, todos os eventos realizados e desfeitos, antes/depois, motivo, PR anterior e validação efetiva. Preserve registros antigos; nova solicitação de desfazimento exige novo ID e referência anterior. Não omita mudanças intermediárias que desapareceram do diff. Não copie dados de clientes, segredos ou logs brutos. A aba Histórico de alterações e as exportações leem o bloco validado através do catálogo privado existente; ausência de declaração não comprova ausência de alteração.
 
+### Registro de atualizações — uma entrada por PR
+Toda PR deve fornecer uma descrição funcional sanitizada (sem dados de clientes, credenciais ou logs privados). O painel Sobre o FLOWTASK → Atualizações do sistema consolida registros pelo número da PR. Não crie nova entrada para retries, builds skipped ou republicações da mesma alteração. Preserve as descrições anteriores e acrescente ao registro `src/content/systemUpdateJournal.ts` somente uma entrada por PR, após confirmar o número real. Não marque como publicada uma atualização que não tenha evidência de build/deploy. O catálogo privado continua sendo a fonte do histórico detalhado.
+
 ### 1. Identifique o projeto antes de editar
 
 - Repositório de referência: `yhanlopes23-arch/FLOWTASK` (FLOWTASK original). Não confunda com outras versões, protótipos ou repositórios.
