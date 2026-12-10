@@ -1,15 +1,22 @@
-import type {ProcessTask} from '../types';
+import type {ProcessTask,Stage} from '../types';
 import {getReviewRequirements} from './reviewPendings';
+import {inspectionDeadlineApplies} from './processCompletion';
+import {validateInspectionPhotoDate} from './processCalculations';
+type AdministrativeStatusTask=Pick<ProcessTask,'category'|'adminCancellationData'> & Partial<Pick<ProcessTask,'currentStageId'|'completionRegistration'|'approvals'|'approvalEffectiveRegistration'|'isArchived'>>;
 
 /** Indicador da aba ADM: reflete dados administrativos já persistidos.
  * Não confundir dados administrativos com o checklist da Revisão. */
-export function administrativePendingPanel(task:Pick<ProcessTask,'category'|'adminCancellationData'>):'dados'|'vistoria'|null{
+export function administrativePendingPanel(task:AdministrativeStatusTask,stages:Stage[]=[],now:Date=new Date()):'dados'|'vistoria'|null{
  const data=task.adminCancellationData;
  if(task.category==='Distrato Bilateral')return data&&(data.calculationDate||data.formalizationDate||data.cartorioSentDate||data.cartorioReturnDate||data.administrativeNotes?.trim())?null:'dados';
- return data?.inspectionPhotoDate&&data.inspectionStatus==='valida'&&data.hasInspectionPhoto!==false?null:'vistoria';
+ const date=data?.inspectionPhotoDate;
+ if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||Date.parse(date)>now.getTime()||data.hasInspectionPhoto===false)return 'vistoria';
+ // A validade histórica não deve reabrir uma pendência após aprovação ou conclusão.
+ const deadlineApplies=inspectionDeadlineApplies({...task,currentStageId:task.currentStageId||''},stages);
+ return !deadlineApplies||(task.currentStageId? !validateInspectionPhotoDate(date,now).isExpired:data.inspectionStatus==='valida')?null:'vistoria';
 }
-export function isAdministrativeCancellationComplete(task:Pick<ProcessTask,'category'|'adminCancellationData'>):boolean{
- return administrativePendingPanel(task)===null;
+export function isAdministrativeCancellationComplete(task:AdministrativeStatusTask,stages:Stage[]=[],now:Date=new Date()):boolean{
+ return administrativePendingPanel(task,stages,now)===null;
 }
 
 /** Indicador da aba Revisão: apenas conferência efetivamente salva e encerrada.
