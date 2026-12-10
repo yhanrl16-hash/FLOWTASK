@@ -1,3 +1,4 @@
+import {synchronizeTaxControlDebtPending} from './taxControlDebtPending';
 import {judicialReviewRuleApplies,isObsoleteJudicialReviewPending,reviewClientBlocksApply} from './judicialReviewChecklist';
 import {stageReviewPendings} from './postApprovalRequirements';
 import {inspectionDeadlineApplies} from './processCompletion';
@@ -216,7 +217,7 @@ export function effectiveInspectionPendings(task:ProcessTask,items:readonly Pend
 export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):PendingItem[]{
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
- const items=(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
+ const items=(synchronizeTaxControlDebtPending(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)),undefined,stages).pendings||[]).map(item=>
   (isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
    [ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>item.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id))||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
