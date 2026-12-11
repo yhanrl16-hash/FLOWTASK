@@ -3,11 +3,21 @@ import type {ProcessTask} from '../types';
 import {useAccess} from './AccessGate';
 import {canEditProcess} from '../services/accessPolicy';
 import {standardTaskName} from '../utils/processIdentity';
-import {changeProcessIdentity,normalizeTaskNameOnOpen} from '../services/processIdentity';
+import {changeProcessIdentity,normalizeTaskNameOnOpen,populateProcessExportKeyOnOpen} from '../services/processIdentity';
+import {withMissingProcessExportKey} from '../utils/processExportKey';
 export function useAutomaticTaskName(task:ProcessTask){
  const {profile}=useAccess();
  const attempted=useRef('');
  const expected=standardTaskName(task);
+ const keyAttempt=useRef('');
+ const needsKey=withMissingProcessExportKey(task,'','')!==task;
+ useEffect(()=>{
+  if(!profile||!canEditProcess(profile)||!needsKey)return;
+  const signature=JSON.stringify([task.id,task.enterprise,task.customFields]);
+  if(keyAttempt.current===signature)return;
+  keyAttempt.current=signature;
+  void populateProcessExportKeyOnOpen(task.id,profile).catch(error=>{keyAttempt.current='';console.warn('Geração automática da CHAVE não confirmada',error);});
+ },[profile,task.id,task.enterprise,task.customFields,needsKey]);
  useEffect(()=>{
   if(!profile||!canEditProcess(profile)||!task.clientId||!task.clientName||!task.quadra||!task.lote||!expected||expected.length>500||expected===task.taskName)return;
   const key=JSON.stringify([task.id,task.taskName,expected]);
