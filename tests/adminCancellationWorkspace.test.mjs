@@ -62,15 +62,25 @@ assert.match(editor,/className="ft-acc-inspection-grid grid gap-3"/);
 assert.match(editor,/className="ft-acc-blocks-actions flex flex-wrap/);
 assert.match(editor,/className="ft-acc-form-grid grid grid-cols-1 gap-3"/);
 
- // Os menus começam recolhidos e preservam os componentes montados.
-assert.match(workspace,/useState<AdminPanelId\[\]>\(\(\)=>\[\.\.\.ids\]\)/);
+ // Os menus começam abertos; só os módulos permitidos podem ser recolhidos.
+assert.match(workspace,/useState<AdminPanelId\[\]>\(\[\]\)/);
+assert.match(workspace,/setPrefs\(readPrefs\(userId\)\);setLocked\(true\);setFocus\(null\);setCollapsed\(\[\]\)/);
+assert.match(workspace,/const collapsibleIds=ids.filter\(id=>id!=='resumo'\)/);
+assert.match(workspace,/const isCollapsed=canCollapse&&collapsed.includes\(id\)/);
+assert.match(workspace,/setCollapsed\(\[\.\.\.collapsibleIds\]\)/);
+assert.match(workspace,/\{canCollapse\?<button/);
 assert.match(workspace,/className="ft-acc-menu-trigger" aria-expanded=\{!isCollapsed\} aria-controls=/);
 assert.match(workspace,/hidden=\{isCollapsed\} id=\{menuId\+'-'\+id\}[^>]*>\{p.content\}/);
 assert.match(workspace,/isCollapsed&&<div[^>]*>\{p.summary\}/);
 assert.match(workspace,/setCollapsed\(old=>old.filter\(id=>id!==target.id\)\)/);
 assert.match(workspace,/Expandir todos/);
 assert.match(workspace,/Recolher todos/);
-assert.match(workspace,/hidden=\{!summaryOpen\}/);
-assert.match(workspace,/hidden=\{!commentOpen\}/);
+assert.doesNotMatch(workspace,/summaryOpen|commentOpen|sidebarOpen|Recolher painel lateral/);
+assert.match(workspace,/<aside className="ft-acc-side space-y-3 min-w-0">/);
+assert.match(workspace,/<h3 className="text-sm font-bold">Resumo financeiro<\/h3>/);
+assert.match(workspace,/<h3 className="text-sm font-bold">Comentário oficial<\/h3>/);
+assert.match(workspace,/<div id=\{menuId\+'-summary'\} className="min-w-0 mt-2">\{sidebar\}<\/div>/);
+assert.match(workspace,/<div id=\{menuId\+'-comment'\} className="min-w-0 mt-2">\{comment\}<\/div>/);
+assert.match(css,/\.ft-acc-body \{grid-template-columns:minmax\(0,1fr\) minmax\(310px,34%\)/);
 assert.match(editor,/title:'Custas de IPTU & IPTU em Aberto Proporcional'/);
 assert.match(css,/data-wide="true"\]\[data-collapsed="true"\]\{grid-column:span 1/);
