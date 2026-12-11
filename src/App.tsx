@@ -1,4 +1,5 @@
 import './workspaceTabs.css';
+import {makeFlowTaxComposition,stableComposition,sameFlowTaxValues,type FlowTaxDraft,type FlowTaxComposition} from './utils/flowTaxComposition';
 import {CorrespondenceProtocolView} from './components/CorrespondenceProtocolView';
 import {manualClearanceNotices,reconcileManualClearanceNotices} from './utils/manualClearanceNotices';
 import {paymentCalendarDay as manualAlertCalendarDay} from './utils/paymentDataValidation';
@@ -1629,6 +1630,27 @@ export function App() {
    * Cancelamento ADM utilizam. Rejeita alterações se o valor mudou enquanto
    * o usuário editava; evita perder atualizações de outro dispositivo.
    */
+  const handleSaveFlowTax=async(expected:ProcessTask,draft:FlowTaxDraft,signature:string):Promise<FlowTaxComposition|null>=>{
+    if(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(expected.id))throw Error('A base compartilhada ou a permissão de edição não está disponível.');
+    const raw=remoteBaseline.current.get(expected.id);
+    if(!raw)throw Error('A versão confirmada do processo não está disponível.');
+    const baseline=JSON.parse(raw) as ProcessTask;
+    if(stableComposition(expected.flowTaxComposition)!==stableComposition(baseline.flowTaxComposition))throw Error('A composição foi alterada em outra sessão. Restaure a origem.');
+    const timestamp=new Date().toISOString();
+    const composition=makeFlowTaxComposition(baseline,draft,signature,timestamp,currentUser.name);
+    if(sameFlowTaxValues(baseline.flowTaxComposition,composition))return baseline.flowTaxComposition||composition;
+    const candidate={...baseline,flowTaxComposition:composition,auditLogs:[{
+      id:'audit-flowtax-'+crypto.randomUUID(),taskId:baseline.id,processNumber:baseline.processNumber,timestamp,user:currentUser.name,
+      action:'Composição FlowTax importada',details:'Tributos e custas conciliados na composição do processo; não constitui pagamento nem substitui o cálculo contratual.'
+    },...(baseline.auditLogs||[])]};
+    const committed=await saveSharedProcess(candidate,true,currentUser.name,baseline,{stages,flowTaxExpectedSignature:signature});
+    if(!committed||stableComposition(committed.flowTaxComposition)!==stableComposition(composition))return null;
+    remoteBaseline.current.set(committed.id,JSON.stringify(committed));
+    setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
+    setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
+    return committed.flowTaxComposition||null;
+  };
+
   const handleSaveSimulationSource=(taskId:string,sourceId:string,amount:number,expectedAmount:number):boolean=>{
     if(!canEditProcess(currentUser))return false;
     const current=tasks.find(task=>task.id===taskId);
@@ -2356,7 +2378,7 @@ export function App() {
             />;
           })()}
 
-          {isSimulationView(currentView)&&<SimulationView baseReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0} tasks={tasks} userId={currentUser.id} onSaveMunicipalPaymentTexts={handleSaveMunicipalPaymentTexts} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
+          {isSimulationView(currentView)&&<SimulationView onSaveFlowTax={canEditProcess(currentUser)?handleSaveFlowTax:undefined} baseReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0} tasks={tasks} userId={currentUser.id} onSaveMunicipalPaymentTexts={handleSaveMunicipalPaymentTexts} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
           <AccountSessionPanel user={currentUser} location={currentPresenceLocation} visible={currentView==='advanced_settings'&&effectiveSettingsTab==='session'} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} onTheme={()=>openNavigationSettings('appearance')} onNavigation={()=>openNavigationSettings('navigation')}/>

@@ -549,6 +549,8 @@ export interface ProcessPaymentEntry {
   updatedBy:string;
 }
 export interface ProcessTask {
+  /** Composição de conferência FlowTax vinculada ao processo, sem gerar pagamento. */
+  flowTaxComposition?:import('../utils/flowTaxComposition').FlowTaxComposition;
   /** Motivo cadastral único, independente da etapa e dos módulos financeiros. */
   terminationReason?: string;
   /** Formato do dossiê inteiro, escolhido explicitamente na aba Documentos. */
