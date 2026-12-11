@@ -19,7 +19,7 @@ export function distratoIptuSync(task: Pick<ProcessTask,'category'|'adminCancell
  const calculated=fiscal?.hasCalculatedSource?fiscal.iptuAmount:undefined;
  const stored=data?.outstandingIptuAmount??0;
  const manual=data?.outstandingIptuSource==='manual'||(data?.outstandingIptuSource!=='calculated'&&stored>0);
- const verified=Boolean(fiscal?.hasCalculatedSource&&fiscal.iptu.daysElapsed>0&&!fiscal.iptu.error&&normalizeSaleDate(admin?.saleDate)&&fiscal.iptu.itemResults.every(item=>revenueYear(item)!==undefined&&finiteNonnegative(item.amount)));
+ const verified=Boolean(fiscal?.hasCalculatedSource&&fiscal.iptu.daysElapsed>0&&!fiscal.iptu.error&&normalizeSaleDate(admin?.saleDate)&&fiscal.iptu.itemResults.filter(item=>!item.isCost).every(item=>revenueYear(item)!==undefined&&finiteNonnegative(item.amount)));
  const source=manual&&!verified?'manual' as const:calculated!==undefined||data?.outstandingIptuSource==='calculated'?'calculated' as const:undefined;
  const amount=source==='manual'?stored:calculated??(source==='calculated'?0:stored);
  const difference=manual&&calculated!==undefined?Math.abs(cents(stored)-cents(calculated))/100:0;
@@ -31,7 +31,7 @@ type LinkedChargesSource={category?:ProcessTask['category'];adminCancellationDat
 export function distratoCostsSync(task:LinkedChargesSource,data?:Partial<DistratoScreenData>){
  const admin=task.adminCancellationData;
  const linked=task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral';
- const items=linked&&admin?administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],task.category!)},task.category):[];
+ const items=linked&&admin?administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],task.category!),iptuRevenueItems:allowedCostItems(admin.iptuRevenueItems||[],task.category!)},task.category):[];
  const total=items.reduce((sum,item)=>sum+cents(item.amount),0)/100;
  const calculated=total>0||data?.outstandingSaleCostsSource==='calculated'&&linked?total:undefined;
  const stored=data?.outstandingSaleCostsAmount??0;
@@ -129,7 +129,7 @@ export function canonicalDistratoAllocation(
    const admin=source.adminCancellationData;
    // Zero vinculado é válido após a remoção das custas, mas não pode ocultar
    // IPTU ou outros descontos administrativos ainda existentes.
-   if(d.outstandingSaleCostsSource!=='calculated'||!admin||administrativeChargeSummary(admin).iptuAmount>0||administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],source.category!)},source.category).length||additionalRevenueTotal(admin.additionalRevenues,true,admin.saleDate)>0||(admin.refundDeductions||[]).some(item=>!item.includedInCharges&&item.amount>0))return undefined;
+   if(d.outstandingSaleCostsSource!=='calculated'||!admin||administrativeChargeSummary(admin).iptuAmount>0||administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],source.category!),iptuRevenueItems:allowedCostItems(admin.iptuRevenueItems||[],source.category!)},source.category).length||additionalRevenueTotal(admin.additionalRevenues,true,admin.saleDate)>0||(admin.refundDeductions||[]).some(item=>!item.includedInCharges&&item.amount>0))return undefined;
   }
   const available=Math.max(0,base);
   const allocatedIptu=Math.min(available,iptu);

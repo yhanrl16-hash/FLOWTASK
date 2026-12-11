@@ -9,7 +9,7 @@ import {administrativeChargeSummary} from './administrativeCharges';
 import {buildFinancialSummary} from './financialSummary';
 import {confirmedDistratoCommentValues} from './distratoCommentValues';
 import {confirmedImportedDistratoAllocation} from './confirmedImportedDistratoAllocation';
-import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
+import {canonicalDistratoAllocation,reconcileCalculatedDistrato} from './canonicalDistratoAllocation';
 import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
 
 /** Official standardized narratives only; this module does not alter accounting calculations. */
@@ -123,14 +123,14 @@ function taxPeriods(task:ProcessTask):string {
   periods.set(label,references);
  };
  rows.forEach((row,index)=>{
-  if(!positive(charges.iptu.itemResults[index]?.calculatedAmount))return;
+  if(charges.iptu.itemResults[index]?.isCost||!positive(charges.iptu.itemResults[index]?.calculatedAmount))return;
   if(row.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(row.description||''))return;
   const kind=classifyMunicipalRevenue(row);
   const label=kind?labels.get(kind)||'':upper(row.description);
   const legacyPeriod=kind==='iptu'?a.iptuYearsDescription:kind==='lixo'?a.wasteFeeYearsDescription:undefined;
   add(label,row.period?.trim()||(Number.isInteger(row.year)?String(row.year):legacyPeriod));
  });
- if(!rows.length&&positive(charges.iptuAmount))add('IPTU',a.iptuYearsDescription);
+ if(!charges.iptu.itemResults.some(item=>!item.isCost)&&positive(charges.iptuAmount))add('IPTU',a.iptuYearsDescription);
  if(!periods.has('LIXO')&&positive(a.wasteFeeProportionalAmount))add('LIXO',a.wasteFeeYearsDescription);
  for(const row of a.additionalRevenues||[]){
   if(!positive(row.amount))continue;
@@ -252,13 +252,11 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // inclusive quando estiver ausente. Em processos apenas com Tela de
  // Distrato, usar a fonte confirmada somente quando não houver alocação.
  const secondInstallmentCosts=financial?.allocationRows.find(row=>row.number===2)?.amount;
- const costs=(canonical?task.distratoData?.outstandingSaleCostsAmount:undefined)??canonical?.costs??(maintenanceLinked?maintenanceLinked.costsCents/100:undefined)??importedDistrato?.costs??(imported?imported.costs:
+ const reconciled=canonical?reconcileCalculatedDistrato(task)??task.distratoData:undefined;
+ const costs=reconciled?.outstandingSaleCostsAmount??canonical?.costs??(maintenanceLinked?maintenanceLinked.costsCents/100:undefined)??importedDistrato?.costs??(imported?imported.costs:
   amount(secondInstallmentCosts)?secondInstallmentCosts:distratoValues?.costs);
  // O valor "Custas de IPTU" lançado na ficha tributária não comprova
  // IPTU em aberto, portanto segue separado da verificação do principal.
- const iptuCostCents=imported?0:(charges?.iptu.itemResults||[]).reduce((sum,item)=>
-  sum+(item.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(item.description||'')
-   ?Math.round(item.calculatedAmount*100):0),0);
  const iptuAdminFeeCents=imported?0:Math.round((charges?.iptu.adminFeeAmount||0)*100);
  // Fora do CSV conciliado, IPTU espelha a alocação tributária do resumo.
  // No distrato importado conciliado, a 2ª parcela exibe IPTU da Tela de
@@ -270,8 +268,8 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // aberto. Não transformar essa custa em tributo, mesmo se o demonstrativo
  // legado a houver incluído indevidamente na primeira alocação.
  const confirmedTaxPrincipalCents=Math.max(0,
-  Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents);
- const openIptu=(canonical?task.distratoData?.outstandingIptuAmount:undefined)??canonical?.iptu??(maintenanceLinked?maintenanceLinked.iptuCents/100:undefined)??importedDistrato?.iptu??(amount(firstInstallmentIptu)
+  Math.round((charges?.iptuAmount||0)*100)-iptuAdminFeeCents);
+ const openIptu=reconciled?.outstandingIptuAmount??canonical?.iptu??(maintenanceLinked?maintenanceLinked.iptuCents/100:undefined)??importedDistrato?.iptu??(amount(firstInstallmentIptu)
   ?confirmedTaxPrincipalCents>0?Math.max(0,Math.round(firstInstallmentIptu*100))/100:0
   :distratoValues?.iptu??confirmedTaxPrincipalCents/100);
  // Uma primeira parcela administrativa igual a zero não prova inexistência

@@ -16,6 +16,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:743',pr:743,title:'Custas de IPTU com edição de valor no painel de custas administrativas',date:'2026-12-10',includedInBuild:false},
  {id:'pr:744',pr:744,title:'FlowTax: composição de custas, abas coloridas e importação para o processo',date:'2026-12-10',includedInBuild:false},
  {id:'pr:745',pr:745,title:'Cancelamento ADM: menus suspensos, recolhidos e expansíveis',date:'2026-12-10',includedInBuild:false},
+ {id:'pr:746',pr:746,title:'Custas de IPTU separadas do proporcional e da taxa administrativa',date:'2026-12-10',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};

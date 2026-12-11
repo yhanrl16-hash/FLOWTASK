@@ -1962,7 +1962,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   onChange={(e) => setIptuCosts(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 /></QuickSumInput>
-                <span className="text-[10px] text-slate-400">Taxas de emissão/certidão</span>
+                <span className="text-[10px] text-slate-400">Taxas de emissão/certidão — valor integral, sem taxa administrativa</span>
+                <p className="mt-2 text-xs font-bold">Total de custas de IPTU (base + lançamentos): {formatBRL((Math.round(iptuCosts*100)+Math.round(datePropCalc.iptuCostsAmount*100))/100)}</p>
               </div>
 
             </div>
