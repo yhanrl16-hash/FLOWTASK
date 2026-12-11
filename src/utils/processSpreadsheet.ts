@@ -109,7 +109,7 @@ function originalColumn(task:ProcessTask,label:string):string{
 export const ADMIN_EXPORT_ZERO_FIELDS=['IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','VALOR DA VISTORIA','VALOR DAS CUSTAS'] as const;
 export const ADMIN_EXPORT_OPTIONAL_FIELDS=['CPF/CNPJ DO CLIENTE'] as const;
 function legacyAssistantReference(task:ProcessTask):string{
- const legacy=originalColumn(task,'N° ASSISTENTE')||originalColumn(task,'Nº ASSISTENTE');
+ const legacy=originalColumn(task,'PROCESSOS DE PGTO')||originalColumn(task,'N° ASSISTENTE')||originalColumn(task,'Nº ASSISTENTE');
  if(/^Divergência/i.test(legacy))return legacy;
  return [...new Set(legacy.split(/\s+\/\s+/).map(v=>v.trim()).filter(v=>validPaymentReference(v)))].join(' / ');
 }
