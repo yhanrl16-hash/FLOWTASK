@@ -3,6 +3,7 @@ import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
+import {processExportKey} from '../utils/processExportKey';
 import {spcReviewStatusLabel} from '../utils/spcReviewStatus';
 import {processTerminationReason} from '../utils/terminationReason';
 import {auditProcessCompanyWork} from '../utils/companyWorkAudit';
@@ -33,6 +34,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
   {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
   {title:'Identificação do imóvel',value:propertyValue},
+  {title:'CHAVE',value:processExportKey(task)||'Aguardando obra e venda',readOnly:true},
   {title:'CCI',value:String(Object.entries(task.customFields||{}).find(([key])=>key.trim().toUpperCase()==='CCI')?.[1]??'').trim()||'Não informado'},
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},

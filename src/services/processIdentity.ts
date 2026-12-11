@@ -4,6 +4,7 @@ import {collection,doc,getDocsFromServer,runTransaction} from 'firebase/firestor
 import {accessDb} from './accountAccess';
 import type {ProcessTask} from '../types';
 import {allocateProcessIdentities} from '../utils/processIdentity';
+import {withMissingProcessExportKey} from '../utils/processExportKey';
 import {ProcessCreationError} from '../utils/processRegistration';
 const processes=collection(accessDb,'flowtaskProcesses');
 const sequences=collection(accessDb,'flowtaskProcessSequences');
@@ -21,9 +22,11 @@ export async function createProcessesWithIdentity(incoming:ProcessTask[],actor:s
   const current=await Promise.all(refs.map(ref=>tx.get(ref)));
   if(current.some(row=>row.exists()))throw Error('Um registro já existe ou foi importado em outra sessão. Atualize a prévia.');
   const result=allocateProcessIdentities(incoming,existing,Number(counter.data()?.lastNumber)||0,year,actor,forceNew);
-  for(let i=0;i<result.tasks.length;i++)tx.set(refs[i],{task:clean(result.tasks[i]),updatedAt:new Date().toISOString()});
-  tx.set(counterRef,{year,lastNumber:result.lastNumber,updatedAt:new Date().toISOString()});
-  return result.tasks;
+  const stamp=new Date().toISOString();
+  const keyed=result.tasks.map(task=>withMissingProcessExportKey(task,actor,stamp));
+  for(let i=0;i<keyed.length;i++)tx.set(refs[i],{task:clean(keyed[i]),updatedAt:stamp});
+  tx.set(counterRef,{year,lastNumber:result.lastNumber,updatedAt:stamp});
+  return keyed;
  }).catch(error=>{throw new ProcessCreationError('reserva da sequência anual e gravação do processo',error);});
 }
 /** Re-read each historical row before changing only its name, number and audit. */
@@ -168,4 +171,45 @@ export async function normalizeTaskNameOnOpen(taskId:string,actor:AccountProfile
    details:'Nome derivado do cadastro atual; número do processo e demais dados preservados.'
   }],updatedAt:stamp});
  });
+}
+
+/** Completar a chave de processos antigos ao abrir; transação relê a origem e não sobrescreve chaves existentes. */
+export async function populateProcessExportKeyOnOpen(taskId:string,actor:AccountProfile|null):Promise<void>{
+ if(!actor||!canEditProcess(actor))return;
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(processes,taskId),snap=await tx.get(ref);
+  if(!snap.exists())return;
+  const current=snap.data().task as ProcessTask;
+  const stamp=new Date().toISOString(),updated=withMissingProcessExportKey(current,actor.name,stamp);
+  if(updated===current)return;
+  tx.update(ref,{'task.customFields':updated.customFields,'task.auditLogs':updated.auditLogs,updatedAt:stamp});
+ });
+}
+
+/** Completa chaves ausentes em lote, somente por administrador autorizado.
+ * Transações pequenas relêem cada documento; nenhuma chave existente é sobrescrita. */
+export async function populateMissingProcessExportKeys(actor:AccountProfile|null):Promise<number>{
+ if(!actor||actor.role!=='Administrador'||!canEditProcess(actor))throw Error('Somente administradores autorizados podem completar chaves em lote.');
+ const snapshot=await getDocsFromServer(processes);
+ const candidates=snapshot.docs.filter(d=>{const task=d.data().task as ProcessTask|undefined;return task&&withMissingProcessExportKey(task,'','')!==task;});
+ let changed=0;
+ for(let offset=0;offset<candidates.length;offset+=20){
+  try{
+   changed+=await runTransaction(accessDb,async tx=>{
+    const refs=candidates.slice(offset,offset+20).map(d=>doc(processes,d.id));
+    const current=await Promise.all(refs.map(ref=>tx.get(ref)));
+    const stamp=new Date().toISOString();let count=0;
+    current.forEach((snap,i)=>{
+     if(!snap.exists())return;
+     const task=snap.data().task as ProcessTask;
+     if(!task||task.id!==refs[i].id)return;
+     const updated=withMissingProcessExportKey(task,actor.name,stamp);
+     if(updated===task)return;
+     tx.update(refs[i],{'task.customFields':updated.customFields,'task.auditLogs':updated.auditLogs,updatedAt:stamp});count++;
+    });
+    return count;
+   });
+  }catch(error){throw Error('Geração interrompida após '+changed+' chave(s) confirmada(s). '+(error instanceof Error?error.message:String(error)));}
+ }
+ return changed;
 }
