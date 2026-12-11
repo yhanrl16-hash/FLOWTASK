@@ -817,6 +817,28 @@
         660
       , 750],
       "safety": "Não inventar valores, alterar cálculos, avançar etapas, reabrir arquivos ou concluir sem fonte preenchida."
+    },
+    {
+      "id": "LOGIC-053",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Bloqueios cadastrais legados continuam como pendências ativas após aprovação efetiva.",
+      "rootCause": "Projeção por etapa reconhecia IDs do checklist, mas não todos os registros cadastrais legados; faltava condição explícita com data e hora válida.",
+      "expected": "Retirar bloqueios cadastrais ativos da projeção quando etapa compatível e aprovação efetiva válida; preservar histórico e demais pendências.",
+      "sources": [
+        "src/utils/postApprovalRequirements.ts",
+        "src/utils/reviewPendings.ts",
+        "src/utils/visibleProcessPendings.ts"
+      ],
+      "tests": [
+        "tests/approvedClientBlockPendings.test.ts"
+      ],
+      "relatedPRs": [
+        326,
+        450,
+        750
+      ],
+      "safety": "Não liberar bloqueios no cadastro, declarar baixa fictícia, excluir histórico ou alterar pagamentos, tributos e etapas."
     }
   ]
 }
