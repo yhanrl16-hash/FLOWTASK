@@ -1,4 +1,5 @@
 import type {ProcessTask,Stage,User} from '../types';
+import {allowsFinanceArchiveProtocol} from './documentMedium';
 import {missingArchiveRequirements} from './postApprovalRequirements';
 import {archiveNavigationBucket} from './archiveNavigation';
 import {financeDispatchPaymentState,financeRemittances,financeDispatchBuckets,financeQueueRequested} from './financeDispatch';
@@ -14,6 +15,7 @@ const queueRequest=(task:ProcessTask,actor:Pick<User,'id'|'name'>,at:string,kind
 });
 export function applyFinanceQueueAction(task:ProcessTask,stages:Stage[],actor:Pick<User,'id'|'name'>,at:string,kind:FinanceQueueAction):ProcessTask{
  if(kind==='copy'){
+  if(!allowsFinanceArchiveProtocol(task))throw Error('Processo digital não integra o protocolo de arquivo financeiro.');
   const bucket=archiveNavigationBucket(task,stages);
   if(!bucket)throw Error('O processo não pertence à Central de Arquivo.');
   if(bucket==='pending'&&missingArchiveRequirements(task).length)throw Error('Regularize os requisitos do Arquivo antes de criar a cópia financeira.');

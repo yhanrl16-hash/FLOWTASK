@@ -1,4 +1,5 @@
 import {jsPDF} from 'jspdf';
+import {allowsFinanceArchiveProtocol} from './documentMedium';
 import {reportAutoTable as autoTable} from './reportModelTable';
 import type {ProcessTask,Stage} from '../types';
 import {financeDispatchPaymentState,financeDispatchBuckets,financeRemittances} from './financeDispatch';
@@ -9,7 +10,7 @@ import {archiveReportIdentifier,archiveReportLoteamento,type ArchiveReportSigner
 
 export function createFinanceDispatchPdf(tasks:ProcessTask[],stages:Stage[],options:{sent?:boolean;issuedAt?:Date;sender?:ArchiveReportSigner;receiver?:ArchiveReportSigner;batchId?:string}={}){
  const {sent=false,issuedAt=new Date(),sender,receiver,batchId}=options;
- const rows=financeDispatchBuckets(tasks,stages)[sent?'sent':'pending'].filter(task=>!batchId||financeRemittances(task).some(row=>row.batchId===batchId));
+ const rows=financeDispatchBuckets(tasks,stages)[sent?'sent':'pending'].filter(task=>allowsFinanceArchiveProtocol(task)&&(!batchId||financeRemittances(task).some(row=>row.batchId===batchId)));
  if(!rows.length)throw Error('Não há processos para incluir no relatório do Financeiro.');
  const paymentRows=rows.map(task=>({task,payment:financeDispatchPaymentState(task)}));
  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});

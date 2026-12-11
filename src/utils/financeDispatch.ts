@@ -1,4 +1,5 @@
 import type {ProcessTask,Stage} from '../types';
+import {allowsFinanceArchiveProtocol} from './documentMedium';
 import {isArchiveFinanceStage} from './archiveStageCatalog';
 import {hasRecordedArchiveTransition} from './processNavigationCounts';
 import {missingArchiveRequirements} from './postApprovalRequirements';
@@ -76,7 +77,7 @@ const financeTaskCanceled=(task:ProcessTask,stages:Stage[])=>isTaskCanceled(task
 function financeDispatchReady(task:ProcessTask,stages:Stage[],archiveDeliveryInSameTransaction=false):boolean{
  const stage=stages.find(s=>s.id===task.currentStageId);
  const doubleRouting=isArchiveFinanceStage(stage)&&hasRecordedArchiveTransition(task,stage)&&missingArchiveRequirements(task).length===0;
- return !financeTaskCanceled(task,stages)&&
+ return allowsFinanceArchiveProtocol(task)&&!financeTaskCanceled(task,stages)&&
   (archiveDeliveryInSameTransaction||Boolean(confirmedArchiveDelivery(task))||doubleRouting||(financeQueueRequested(task)&&(task.financeQueueRequest?.kind==='return'||missingArchiveRequirements(task).length===0)))&&financeDispatchPaymentState(task).complete;
 }
 export function financeDispatchEligible(task:ProcessTask,stages:Stage[]):boolean{return financeDispatchReady(task,stages);}
@@ -88,12 +89,13 @@ export function financeDispatchBuckets(tasks:readonly ProcessTask[],stages:Stage
   seen.add(task.id);
   // Histórico de remessa já registrada não pode ser apagado por alteração posterior.
   if(financeRemittances(task).length)sent.push(task);
-  else if(financeDispatchEligible(task,stages)||(!financeTaskCanceled(task,stages)&&financeQueueRequested(task)&&task.financeQueueRequest?.kind==='return'))pending.push(task);
+  else if(allowsFinanceArchiveProtocol(task)&&(financeDispatchEligible(task,stages)||(!financeTaskCanceled(task,stages)&&financeQueueRequested(task)&&task.financeQueueRequest?.kind==='return')))pending.push(task);
  }
  return {pending,sent};
 }
 export function assertFinanceDispatch(task:ProcessTask,stages:Stage[],batchId:string,archiveDeliveryInSameTransaction=false){
  if(financeRemittances(task).some(row=>row.batchId===batchId))return;
+ if(!allowsFinanceArchiveProtocol(task))throw Error('Processo digital não integra o protocolo de arquivo financeiro. Utilize o Arquivo Geral, se necessário.');
  if((task.remittances||[]).some(row=>row.batchId===batchId))throw Error('Protocolo já utilizado para outro destino.');
  if(financeRemittances(task).length)throw Error('Processo já encaminhado ao Financeiro. Consulte a remessa existente.');
  if(!financeDispatchReady(task,stages,archiveDeliveryInSameTransaction))throw Error('Financeiro: exige encaminhamento válido do Arquivo, etapa ARQUIVO/FINANCEIRO ou vínculo financeiro autorizado, além de pagamento superior a R$ 0,00 com número e data válidos.');

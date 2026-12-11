@@ -23,3 +23,8 @@ export function createPhysicalDocument(input:{id:string;name:string;notes:string
 export function processArchiveMediumLabel(task:Pick<ProcessTask,'archiveMedium'>):string{
  return documentMediumLabel(task.archiveMedium);
 }
+
+/** A exclusão se refere ao formato do processo, não aos anexos individuais. */
+export function allowsFinanceArchiveProtocol(task:Pick<ProcessTask,'archiveMedium'>):boolean{
+ return task.archiveMedium!=='digital';
+}
