@@ -21,6 +21,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:750',pr:750,title:'Pendências de exportação, ID integral e notas amplas sem novos bloqueios após aprovação',date:'2026-12-11',includedInBuild:false},
  {id:'pr:753',pr:753,title:'Exportação: CHAVE automática, campos opcionais, zeros e referência única de pagamento',date:'2026-12-11',includedInBuild:false},
  {id:'pr:752',pr:752,title:'FLOWREPORT: seleção de informações na exportação individual',date:'2026-12-11',includedInBuild:false},
+ {id:'pr:754',pr:754,title:'Pendências de exportação: preenchimento direto nas fontes do processo',date:'2026-12-11',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
