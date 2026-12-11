@@ -80,7 +80,7 @@ export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,st
   case 'STATUS DO PROCESSO DE DISTRATO':next={...task,adminCancellationData:{...a,forwardingStatusText:value}};break;
   case 'PROCESSOS DE PGTO':
    if(!value.split(/\s*\/\s*/).every(v=>validPaymentReference(v)))throw Error('Informe referências válidas, separadas por /.');
-   next=custom(task,h,value);break;
+   next=custom(task,h,[...new Set(value.split(/\s*\/\s*/).map(v=>v.trim()))].join(' / '));break;
   case 'CCI':case 'USR. CADASTRO':case 'INSUMO DISTRATO':next=custom(task,h,value);break;
   default:throw Error('Este campo precisa ser preenchido na fonte correspondente.');
  }
