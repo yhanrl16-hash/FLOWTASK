@@ -47,6 +47,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     `Emissão: ${emitedAt}`,
     ...(!complete?['RELATÓRIO PERSONALIZADO — somente seções selecionadas','Referência do processo: '+(task.processNumber||task.id||'Não informado')]:[]),
   ],true,false);
+  const contentStartY=currentY;
   const room=(height=55)=>{if(currentY>pageHeight-height){doc.addPage();currentY=20;}};
 
   if(includes('executive'))currentY = appendExecutiveSummary(doc,task,stages,currentY,issuedAt);
@@ -105,7 +106,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   }
   if(includes('customFields')){
   const extraRows=compactReportDetails(Object.entries(task.customFields || {}).filter(([key,value])=>key.startsWith('extra:')&&hasReportValue(value)).map(([key,value])=>[task.customFieldLabels?.[key] || key,value]));
-  if(extraRows.length){autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+4;}
+  if(extraRows.length){room(35);autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+4;}
 
   }
 
@@ -510,8 +511,8 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   const commentsGenerated = includes('officialComment')||includes('paymentComment')?getGeneratedCommentsForTask(task):{processComment:'',paymentComment:''};
   // Atualiza somente a linha factual ausente, preservando comentários personalizados.
   const savedProcessComment = task.generatedProcessComment || commentsGenerated.processComment;
-  const processCommentText = finalCommentText(withAdministrativeDefaultingDate(task,savedProcessComment),true);
-  const paymentCommentText = finalCommentText(task.generatedPaymentComment || commentsGenerated.paymentComment,true);
+  const processCommentText = includes('officialComment')?finalCommentText(withAdministrativeDefaultingDate(task,savedProcessComment),true):'';
+  const paymentCommentText = includes('paymentComment')?finalCommentText(task.generatedPaymentComment || commentsGenerated.paymentComment,true):'';
 
   // Renderiza comentários como texto simples, sem grade ou bordas. Cada linha pode
   // continuar na página seguinte sem deslocar o comentário inteiro.
@@ -581,6 +582,10 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   doc.text('Conferência Jurídica / Distratos', 22 + colWidth * 1.5, currentY, { align: 'center' });
   doc.text('Depto Financeiro / Liquidação', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
+  }
+  if(!complete&&doc.getNumberOfPages()===1&&currentY===contentStartY){
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(71,85,105);
+    doc.text('Nenhuma informação disponível nas seções selecionadas.',14,currentY);
   }
   // Rodapé das páginas
   const totalPages = doc.getNumberOfPages();
