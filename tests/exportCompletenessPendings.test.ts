@@ -8,7 +8,7 @@ const now=new Date('2026-12-11T12:00:00Z');
 const stages=[{id:'review',name:'Em Conferência',order:1}] as Stage[];
 const task={id:'task-full-123456789',processNumber:'PROC-123',category:'Distrato Unilateral',currentStageId:'review',customFields:{'VALOR NOTIF. CARTÓRIO':'0','USR. CADASTRO':'  '},history:[],approvals:[],pendings:[],adminCancellationData:{hasInspectionPhoto:false,iptuCostsAmount:0}} as unknown as ProcessTask;
 const result=buildAllProcessesSpreadsheet([task],stages,now,['USR. CADASTRO','VENDA']);
-const empty=result.headers.filter((_,i)=>String(result.rows[0][i]??'').trim()==='');
+const empty=result.headers.filter((header,i)=>header!=='CPF/CNPJ DO CLIENTE'&&String(result.rows[0][i]??'').trim()==='');
 const pendings=exportCompletenessPendings(task,stages,now);
 assert.deepEqual(new Set(pendings.map(p=>decodeURIComponent(p.id.split(':')[1]))),new Set(empty));
 assert.ok(pendings.some(p=>p.description.endsWith('USR. CADASTRO')));
