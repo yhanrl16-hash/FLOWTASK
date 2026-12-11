@@ -793,6 +793,30 @@
       ],
       "relatedPRs": [749],
       "safety": "Preservar filtros e dados operacionais, rolagem isolada de diálogos e configurações de aparência; validar em navegador e CI."
+    },
+    {
+      "id": "LOGIC-052",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Campos vazios na exportação administrativa não aparecem como pendências; nota de pendências não exibe ID interno integral e desperdiça largura.",
+      "rootCause": "Exportador e projeção de pendências independentes; nota automática usa número cadastrado e uma coluna estreita.",
+      "expected": "Conferir todos os cabeçalhos da exportação pela mesma fonte, exibir ID interno e distribuir grupos na largura disponível.",
+      "sources": [
+        "src/utils/processSpreadsheet.ts",
+        "src/utils/exportCompletenessPendings.ts",
+        "src/utils/visibleProcessPendings.ts",
+        "src/utils/systemPendingNote.ts",
+        "src/components/NotesView.tsx"
+      ],
+      "tests": [
+        "tests/exportCompletenessPendings.test.ts",
+        "tests/systemPendingNote.test.ts"
+      ],
+      "relatedPRs": [
+        731,
+        660
+      ],
+      "safety": "Não inventar valores, alterar cálculos, avançar etapas, reabrir arquivos ou concluir sem fonte preenchida."
     }
   ]
 }
