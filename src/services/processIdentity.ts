@@ -185,3 +185,31 @@ export async function populateProcessExportKeyOnOpen(taskId:string,actor:Account
   tx.update(ref,{'task.customFields':updated.customFields,'task.auditLogs':updated.auditLogs,updatedAt:stamp});
  });
 }
+
+/** Completa chaves ausentes em lote, somente por administrador autorizado.
+ * Transações pequenas relêem cada documento; nenhuma chave existente é sobrescrita. */
+export async function populateMissingProcessExportKeys(actor:AccountProfile|null):Promise<number>{
+ if(!actor||actor.role!=='Administrador'||!canEditProcess(actor))throw Error('Somente administradores autorizados podem completar chaves em lote.');
+ const snapshot=await getDocsFromServer(processes);
+ const candidates=snapshot.docs.filter(d=>{const task=d.data().task as ProcessTask|undefined;return task&&withMissingProcessExportKey(task,'','')!==task;});
+ let changed=0;
+ for(let offset=0;offset<candidates.length;offset+=20){
+  try{
+   changed+=await runTransaction(accessDb,async tx=>{
+    const refs=candidates.slice(offset,offset+20).map(d=>doc(processes,d.id));
+    const current=await Promise.all(refs.map(ref=>tx.get(ref)));
+    const stamp=new Date().toISOString();let count=0;
+    current.forEach((snap,i)=>{
+     if(!snap.exists())return;
+     const task=snap.data().task as ProcessTask;
+     if(!task||task.id!==refs[i].id)return;
+     const updated=withMissingProcessExportKey(task,actor.name,stamp);
+     if(updated===task)return;
+     tx.update(refs[i],{'task.customFields':updated.customFields,'task.auditLogs':updated.auditLogs,updatedAt:stamp});count++;
+    });
+    return count;
+   });
+  }catch(error){throw Error('Geração interrompida após '+changed+' chave(s) confirmada(s). '+(error instanceof Error?error.message:String(error)));}
+ }
+ return changed;
+}
