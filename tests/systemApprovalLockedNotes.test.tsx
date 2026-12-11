@@ -131,6 +131,7 @@ assert.ok(view.includes('shownSystem.map(note=>layout===\'grid\'?<SystemNoteTile
 assert.ok(view.includes('layout===\'grid\'?<NoteTile'),'Notas manuais continuam no mosaico');
 assert.ok(view.includes('observer.observe(card)'),'ResizeObserver reposiciona cartões após expandir');
 assert.ok(view.includes('className="ft-note-tile ft-system-note-tile"'),'Cartões automáticos usam grade de altura natural');
+assert.ok(view.includes('data-system-note-kind={note.kind}'),'Nota extensa pode ocupar toda a largura');
 assert.doesNotMatch(view,/grid grid-cols-1 items-start gap-3 lg:grid-cols-2/,
  'Não criar uma linha separada com altura fixa pela maior das notas automáticas');
 assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemNote\)\[\]/);

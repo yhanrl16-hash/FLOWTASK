@@ -317,12 +317,12 @@ export function SystemApprovalNoteCard({note}:{note:SystemNote}){
    <summary className="cursor-pointer text-xs font-bold text-slate-950">
     {note.kind==='pendings'?'Visualizar ID e detalhes das pendências':'Visualizar resumo numerado dos processos (1., 2., 3.…)'}
    </summary>
-   <pre className="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">
+   {note.kind==='pendings'&&note.groups.length>0?<div className="ft-system-pending-groups mt-3">{note.groups.map((group,index)=><pre key={index} className="ft-system-pending-group whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">{group}</pre>)}</div>:<pre className="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">
     {note.content}
-   </pre>
+   </pre>}
   </details>
   <p className="text-[11px] font-semibold text-slate-800">
-   {note.kind==='pendings'?'Atualização automática conforme as pendências e etapas confirmadas. Resolva ou dispense os itens no processo de origem.':'Atualização automática conforme a etapa cadastrada. Não é possível alterar, excluir ou dispensar esta nota.'}
+   {note.kind==='pendings'?'Atualização automática: pendências operacionais e campos vazios da exportação. Os campos de exportação desaparecem somente quando a fonte deixa de estar vazia.':'Atualização automática conforme a etapa cadastrada. Não é possível alterar, excluir ou dispensar esta nota.'}
   </p>
  </article>;
 }
@@ -346,7 +346,7 @@ function SystemNoteTile({note}:{note:SystemNote}){
   observer.observe(card);
   return()=>observer.disconnect();
  },[]);
- return <div ref={tileRef} className="ft-note-tile ft-system-note-tile">
+ return <div ref={tileRef} className="ft-note-tile ft-system-note-tile" data-system-note-kind={note.kind}>
   <SystemApprovalNoteCard note={note}/>
  </div>;
 }
@@ -359,7 +359,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  actorNameRef.current=actorName;
  // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
  // partir dos mesmos processos e etapas da aba Aprovações.
- const systemNotes:readonly SystemNote[]=processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemPendingNote(tasks,stages)]:[];
+ const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemPendingNote(tasks,stages)]:[],[processDataReady,tasks,stages]);
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
  const [scope,setScope]=useState<NotesScope>('all');
@@ -605,6 +605,6 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
     </section>)}
    {ready&&!error&&!visiblePrintNotes.length&&<p className="rounded-xl border border-dashed p-6 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>{query||categoryFilter?'Nenhuma nota corresponde aos filtros.':'Nenhuma nota nesta visualização.'}</p>}
   </div>
-  <p className="text-xs opacity-70">Notas manuais públicas podem ser editadas e excluídas pelos usuários ativos; notas privadas pertencem à sua conta. Os dois resumos automáticos são somente leitura e não podem ser editados ou excluídos.</p>
+  <p className="text-xs opacity-70">Notas manuais públicas podem ser editadas e excluídas pelos usuários ativos; notas privadas pertencem à sua conta. As notas automáticas são somente leitura e não podem ser editados ou excluídos.</p>
  </section>;
 }

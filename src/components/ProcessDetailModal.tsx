@@ -1,3 +1,4 @@
+import {exportCompletenessPendings,isExportCompletenessPending} from '../utils/exportCompletenessPendings';
 import {visibleProcessPendings} from '../utils/visibleProcessPendings';
 import {PendingInformationEditor,pendingInformationField,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
 import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
@@ -413,7 +414,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const finalReview=reviewMode==='final';
   const reviewTask=reviewMode==='payment'||reviewMode==='settlement'||reviewMode==='final'?ensurePostApprovalPendings(task,new Date().toISOString()):postApprovalReview&&reviewMode!=='inactive'?ensureJudicialPaymentCategoryPending(task,new Date().toISOString()):task;
   const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':reviewMode==='approval'?'Revisão de aprovação':reviewMode==='correction'?'Revisão de correção':'Revisão';
-  const visiblePendings=visibleProcessPendings(task,stages);
+  const operationalPendings=visibleProcessPendings(task,stages);
+  const visiblePendings=[...operationalPendings,...exportCompletenessPendings(task,stages)];
   const awaitingApproval=isAwaitingApprovalForwarding(task,stages);
   const missingForwardingDate=missingApprovalForwardingDateTime(task,stages);
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
@@ -682,7 +684,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const savePendingInformation=async(pendingId:string,value:string,expected:string):Promise<boolean>=>{
-    if(!canEditAdmin||!value.trim()||value.length>3000)return false;
+    if(!canEditAdmin||isExportCompletenessPending(pendingId)||!value.trim()||value.length>3000)return false;
     const pending=visiblePendings.find(p=>p.id===pendingId);
     if(!pending||pendingInformationValue(task,pending)!==expected)return false;
     const isReview=pendingId.startsWith('review-pending:');
@@ -704,7 +706,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     return onUpdateTask(updated)===true;
   };
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
-    if(!canEditAdmin)return;
+    if(!canEditAdmin||isExportCompletenessPending(pendingId))return;
     if(postApprovalReview&&pendingId.startsWith('review-pending:')){window.alert('O checklist anterior está preservado. Utilize a revisão da etapa atual.');return;}
     if(pendingId===APPROVAL_FORWARDING_PENDING_ID){
      selectProcessTab('aprovacao');
@@ -1519,7 +1521,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {visibleTab === 'resumo' && (
             <div className="ft-command-client-sheet ft-summary-command-center" aria-label="Resumo e dados do cliente">
               <ProcessOverviewTab task={task} userId={currentUser.id} stages={stages} now={now} sla={sla} isSlaActive={isSlaActive}
-                activePendings={visiblePendings}
+                activePendings={operationalPendings}
                 reviewPending={reviewMode==='inactive'?undefined:reviewTabPending}
                 adminPending={task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral'||task.adminCancellationData?adminTabPending:undefined}
                 onNavigate={destination=>selectProcessTab(destination)}
@@ -1606,7 +1608,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} activePendings={visiblePendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
+          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} activePendings={operationalPendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
           {activeTab === 'revisao' && reviewMode==='pre' && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
               {reviewSaveFeedback?.taskId===task.id&&(
@@ -2106,8 +2108,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span><strong>Responsável:</strong> {resolveDirectoryPerson(personDirectory,p.assigneeId||p.assignee)?.name||p.assignee}</span>
-                          <span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>
+                          {isExportCompletenessPending(p.id)?<span>Completude da exportação · sem prazo operacional</span>:<span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>}
                         </div>
+                        {isExportCompletenessPending(p.id)&&<p className="text-xs">{p.notes}</p>}
                         {p.id===TAX_CONTROL_DEBT_PENDING_ID&&<TaxControlDebtDetails task={task}/>}
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                          {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
@@ -2132,8 +2135,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
-                        {canEditAdmin&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
-                        {p.status !== 'concluida' && (
+                        {canEditAdmin&&!isExportCompletenessPending(p.id)&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
+                        {isExportCompletenessPending(p.id)?(canEditAdmin&&onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">Editar dados do processo</button>):p.status !== 'concluida' && (
                           p.id===APPROVAL_FORWARDING_PENDING_ID ? (
                              <button type="button" onClick={()=>selectProcessTab('aprovacao')}
                               className="rounded-lg bg-purple-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-purple-800">
