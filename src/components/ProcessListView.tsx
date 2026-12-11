@@ -91,6 +91,7 @@ interface ProcessListViewProps {
   processHub?:boolean;
   hubUserName?:string;
   onCorrectCompanyWork?: React.ComponentProps<typeof CompanyWorkAuditPanel>['onCorrect'];
+  onPopulateExportKeys?:()=>Promise<number>;
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   archiveOnlyRemittance?:boolean;
@@ -165,6 +166,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   onBulkApprovalDecision,
   initialSelectedIds,
   onForwardingConfirmed,
+  onPopulateExportKeys,
   onRestoreNamesAll,
   onCorrectCompanyWork,
   stages,
@@ -203,6 +205,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
   const [exportHeaderOrder,setExportHeaderOrder]=useState(loadExportHeaderOrder);
+  const [keyFillBusy,setKeyFillBusy]=useState(false);
+  const [keyFillStatus,setKeyFillStatus]=useState('');
   const updateExportHeaderOrder=(order:typeof exportHeaderOrder)=>{
     setExportHeaderOrder(order);
     try { localStorage.setItem(EXPORT_HEADER_ORDER_KEY,JSON.stringify(order)); }
@@ -1141,6 +1145,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <summary className="cursor-pointer text-sm font-bold">Ordem dos cabeçalhos da exportação</summary>
             <div className="mt-3 space-y-2">
               <p className="text-xs">A ordem do CSV é salva neste navegador.</p>
+              {onPopulateExportKeys&&<div className="space-y-2 rounded border p-2">
+                <p className="text-xs">Completar CHAVE = Obra + Venda nos processos existentes que ainda não possuem chave. Registros sem obra ou venda não são modificados.</p>
+                <button type="button" disabled={keyFillBusy||!processSpreadsheetReady} onClick={async()=>{if(!window.confirm('Gerar as chaves ausentes de toda a base confirmada, sem alterar chaves existentes?'))return;setKeyFillBusy(true);setKeyFillStatus('');try{const count=await onPopulateExportKeys();setKeyFillStatus(count+' chave(s) gerada(s) e confirmada(s).');}catch(error){setKeyFillStatus(error instanceof Error?error.message:String(error));}finally{setKeyFillBusy(false);}}} className="rounded border px-3 py-1.5 text-xs font-bold disabled:opacity-50">Gerar chaves ausentes em lote</button>
+                {keyFillStatus&&<p role="status" className="text-xs">{keyFillStatus}</p>}
+              </div>}
               <button type="button" onClick={()=>updateExportHeaderOrder(normalizeAdminExportHeaders())}
                 className="rounded border px-3 py-1.5 text-xs font-bold">Restaurar ordem padrão</button>
               <ol className="max-h-72 space-y-1 overflow-y-auto">
