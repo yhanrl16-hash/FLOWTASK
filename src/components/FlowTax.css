@@ -25,3 +25,12 @@
 .ft-flowtax .ft-tax-selected-row{outline:1px solid var(--ft-accent,#579bff);outline-offset:-1px}
 .ft-flowtax .ft-tax-inspector{max-height:30dvh;overflow:auto;scrollbar-width:thin}
 .ft-flowtax .ft-tax-matrix button:focus-visible{outline:2px solid #579bff;outline-offset:2px}
+
+/* Guias FlowTax, contrastantes mesmo com fundo de cartão transparente. */
+.ft-flowtax .ft-tax-tab[data-tax-tab="composition"]{--tax-tab-color:#1d4ed8;--tax-tab-accent:#60a5fa;}
+.ft-flowtax .ft-tax-tab[data-tax-tab="entries"]{--tax-tab-color:#047857;--tax-tab-accent:#34d399;}
+.ft-flowtax .ft-tax-tab[data-tax-tab="review"]{--tax-tab-color:#92400e;--tax-tab-accent:#fbbf24;}
+.ft-flowtax .ft-tax-tab[data-tax-tab="history"]{--tax-tab-color:#6d28d9;--tax-tab-accent:#a78bfa;}
+.flowtask-app .ft-flowtax .ft-tax-tab[aria-pressed="false"]{border-color:var(--tax-tab-accent)!important;box-shadow:inset 0 -2px 0 var(--tax-tab-accent);background:color-mix(in srgb,var(--tax-tab-color) 15%,transparent)!important;}
+.flowtask-app .ft-flowtax .ft-tax-tab[aria-pressed="true"]{background:var(--tax-tab-color)!important;border-color:var(--tax-tab-accent)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:inset 0 -3px 0 var(--tax-tab-accent);font-weight:800;}
+.flowtask-app .ft-flowtax .ft-tax-import:not(:disabled){background:#047857!important;border-color:#34d399!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:700;}

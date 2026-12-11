@@ -21,6 +21,7 @@ import {archiveNavigationBucket} from '../utils/archiveNavigation';
 import {appendProcessRemittance,validateRemittance,validateRemittanceDay,validateRemittanceDateTime,currentRemittanceDay} from '../utils/processRemittance';
 import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
+import {flowTaxSources,stableComposition} from '../utils/flowTaxComposition';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings,paymentEntriesEqual} from '../utils/processFieldReconciliation';
 import {validateImportedCommentSelection,type ImportedCommentAmount} from '../utils/importedCommentAmounts';
 import {synchronizeTaxControlDebtPending} from '../utils/taxControlDebtPending';
@@ -56,7 +57,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{requireUnchangedPaymentEntries?:boolean;commentOnlySelection?:{rows:readonly ImportedCommentAmount[];amountCents:number};recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;stageException?:{actor:AccountProfile;reason:string}}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{flowTaxExpectedSignature?:string;requireUnchangedPaymentEntries?:boolean;commentOnlySelection?:{rows:readonly ImportedCommentAmount[];amountCents:number};recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -64,6 +65,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const ref=doc(processes,task.id),snapshot=await tx.get(ref);
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
+   if(options.flowTaxExpectedSignature!==undefined&&(flowTaxSources(current).signature!==options.flowTaxExpectedSignature||stableComposition(current.flowTaxComposition)!==stableComposition(baseline?.flowTaxComposition)))throw Error('A composição ou os valores de origem mudaram em outra sessão. Confira o processo antes de importar.');
    // A transferência dos dados do gerador deve validar a mesma lista usada
    // para identificar duplicidade e calcular o excedente, inclusive se reutilizou
    // um pagamento sem precisar alterar seus campos.
