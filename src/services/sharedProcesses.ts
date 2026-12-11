@@ -11,6 +11,7 @@ import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,expli
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
+import {withMissingProcessExportKey} from '../utils/processExportKey';
 import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
 import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
 import {buildFinalHandoffComment,isFinalCommentStage} from '../utils/finalHandoffComment';
@@ -191,8 +192,9 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // If an already-remitted record loses an obligatory confirmation, persist the recall.
    const previouslyBlocked=Boolean(options.stages&&requiresArchiveRecall(current,options.stages));
    const validated=options.stages&&(previouslyBlocked||needsStageRecall(result,options.stages))?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt,previouslyBlocked)):result;
-   tx.update(ref,{...payload,task:validated});
-   return validated;
+   const keyed=clean(withMissingProcessExportKey(validated,actor,payload.updatedAt));
+   tx.update(ref,{...payload,task:keyed});
+   return keyed;
   });
  }else{
   const prepared=synchronizeTaxControlDebtPending(options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task),payload.updatedAt,options.stages);
