@@ -842,6 +842,29 @@
         750
       ],
       "safety": "Não apagar CPF/CNPJ ou originais importados, não lançar zeros no financeiro, não alterar identificadores ou reativar referências canceladas."
+    },
+    {
+      "id": "LOGIC-054",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Pendências de completude encaminham ao editor genérico em vez de permitir preencher a informação no cartão.",
+      "rootCause": "Ausência de mapeamento da pendência para a fonte canônica e de confirmação específica do salvamento.",
+      "expected": "Editar na origem, validar e confirmar antes de retirar pendência; preservar cálculos, identidade, aprovação e dados históricos.",
+      "sources": [
+        "src/utils/exportPendingFields.ts",
+        "src/components/ExportPendingInformationEditor.tsx",
+        "src/components/ProcessDetailModal.tsx",
+        "src/App.tsx"
+      ],
+      "tests": [
+        "tests/inlineExportPendingFields.test.ts"
+      ],
+      "relatedPRs": [
+        750,
+        753,
+        754
+      ],
+      "safety": "Não fabricar dados, pagamentos ou decisões; usar controles oficiais para etapas, cálculo e aprovação."
     }
   ]
 }
