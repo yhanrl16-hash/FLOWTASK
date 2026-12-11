@@ -120,7 +120,7 @@
    Never stretch a short card to the height of its neighbours. */
 .ft-operations-center :is(.ops-kpi-grid,.ops-mid-grid,.ops-bottom-grid,.ft-glass-kpis,.ft-glass-primary-grid,.ft-glass-secondary-grid,.ft-indicator-group .grid,[data-dashboard-window="section-operational"],[data-dashboard-window="section-risk-volume"]){align-items:start!important;grid-auto-rows:auto!important}
 .ft-operations-center :is(.ops-card,.ft-glass-card,.ft-glass-welcome-chart,.ft-indicator-card,.ft-theme-panel){height:auto!important;min-height:0!important;align-self:start!important;box-sizing:border-box;min-width:0}
-.ft-operations-center :is(.ops-card,.ft-glass-card,.ft-glass-welcome-chart,.ft-theme-panel){max-height:min(520px,72dvh);overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+.ft-operations-center :is(.ops-card,.ft-glass-card,.ft-glass-welcome-chart,.ft-theme-panel){max-height:min(520px,72dvh);overflow:auto;overscroll-behavior-y:auto;scrollbar-width:thin}
 .ft-operations-center .ops-kpi,.ft-operations-center .ft-indicator-card{max-height:none;overflow:visible}
 .ft-operations-center :is(.ops-list,.ops-drill){max-height:min(320px,48dvh);overflow-y:auto;scrollbar-width:thin}
 .ft-operations-center :is(.ops-integrated-group,.ops-integrated-unavailable){height:auto!important;min-height:0!important;align-items:stretch}
@@ -129,7 +129,7 @@
 
 /* Bound each long content area rather than stretching the surrounding group. */
 .ft-operations-center .ops-integrated-group > :is(.ft-theme-panel,.ops-card,.ft-glass-card){width:100%;max-height:min(520px,72dvh)}
-.ft-operations-center .ops-integrated-group[aria-label="Relatórios"]>div:not([hidden]),.ft-operations-center .ops-integrated-group[aria-label="Flow Risk"]>div,.ft-operations-center .ops-integrated-group[aria-label="Automações"]>div,.ft-operations-center .ops-integrated-group[aria-label="Analytics avançado"]>div{min-height:0;height:auto;max-height:min(600px,78dvh);overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+.ft-operations-center .ops-integrated-group[aria-label="Relatórios"]>div:not([hidden]),.ft-operations-center .ops-integrated-group[aria-label="Flow Risk"]>div,.ft-operations-center .ops-integrated-group[aria-label="Automações"]>div,.ft-operations-center .ops-integrated-group[aria-label="Analytics avançado"]>div{min-height:0;height:auto;max-height:min(600px,78dvh);overflow:auto;overscroll-behavior-y:auto;scrollbar-width:thin}
 
 /* DASHBOARD-MOSAIC: one compact group of operational cards, not a global
    flattened dashboard. Preserve intrinsic heights and all existing scroll caps.
@@ -195,7 +195,7 @@
 .ft-flowcommand .fc-line{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;padding:3px 0;border-top:1px solid #8495aa35}
 .ft-flowcommand .fc-line strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ft-flowcommand .fc-danger{color:inherit;border-left:3px solid #fb7185;padding-left:4px}
-.ft-flowcommand .fc-scroll{max-height:min(245px,38dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ft-flowcommand .fc-scroll{max-height:min(245px,38dvh);overflow:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto;scrollbar-width:thin}
 .ft-flowcommand .fc-table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;font-variant-numeric:tabular-nums}
 .ft-flowcommand .fc-table th,.ft-flowcommand .fc-table td{padding:4px 5px;text-align:right;border-bottom:1px solid #8495aa35}
 .ft-flowcommand .fc-table :is(th,td):first-child{text-align:left}
@@ -370,3 +370,11 @@
 .ft-flowcommand .fc-tool-section{width:100%;max-height:none;overflow:visible}
 @container(max-width:710px){.ft-flowcommand .ops-mosaic-grid>.fc-wide{grid-column:span 1}.ft-flowcommand .fc-sla-overview{flex-direction:column}.ft-flowcommand .fc-sla-speedometer{flex:auto}.ft-flowcommand .fc-sla-meter{max-width:170px}.ft-flowcommand .fc-sla-overview .fc-sla-strip{width:100%}}
 @supports not (container-type:inline-size){@media(max-width:760px){.ft-flowcommand .ops-mosaic-grid>.fc-wide{grid-column:span 1}.ft-flowcommand .fc-sla-overview{flex-direction:column}.ft-flowcommand .fc-sla-speedometer{flex:auto}.ft-flowcommand .fc-sla-meter{max-width:170px}.ft-flowcommand .fc-sla-overview .fc-sla-strip{width:100%}}}
+
+/* DASHBOARD-SCROLL-CONTINUITY: keep bounded card scrolling, but release vertical
+   wheel/touch gestures to the parent at the card edge. Translucent paint does
+   not require live sampling of the animated wallpaper beneath every card. */
+.flowtask-app[data-design-theme] main.ft-unified-dashboard .ft-operations-center :is(.ops-card,.ft-glass-card,.ft-glass-kpi,.ft-glass-welcome-chart,.ft-theme-panel,[class*="backdrop-blur"]):not([role="dialog"]):not([role="dialog"] *) {
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}

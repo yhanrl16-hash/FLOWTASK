@@ -777,6 +777,22 @@
       ],
       "relatedPRs": [],
       "safety": "Não inferir números de venda, comentários ou valores; não reativar vínculos cancelados; preservar dados, identificadores, ordem personalizada e JSON integral."
+    },
+    {
+      "id": "LOGIC-051",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Rolagem vertical da Dashboard parece travar sobre janelas enquanto o globo ambiental continua girando.",
+      "rootCause": "Contêineres internos bloqueavam encadeamento vertical com overscroll-behavior:contain; filtros de fundo nas superfícies operacionais são custo adicional possível, sem medição no navegador.",
+      "expected": "Propagar rolagem vertical ao limite dos cartões mantendo rolagem interna, transparência, dimensões, controles e animação ambiental.",
+      "sources": [
+        "src/components/OperationsCenter.css"
+      ],
+      "tests": [
+        "tests/dashboardScrollContinuity.test.mjs"
+      ],
+      "relatedPRs": [749],
+      "safety": "Preservar filtros e dados operacionais, rolagem isolada de diálogos e configurações de aparência; validar em navegador e CI."
     }
   ]
 }
