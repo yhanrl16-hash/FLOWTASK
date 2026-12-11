@@ -102,13 +102,8 @@ function originalColumn(task:ProcessTask,label:string):string{
  const index=task.csvImport?.headers.findIndex(h=>mapped?h===mapped:aliases.includes(csvHeaderKey(h)))??-1;
  return index>=0?task.csvImport?.row[index]||'':'';
 }
-export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]){
- if(!Number.isFinite(now.getTime()))throw Error('Data de emissão inválida.');
- const headers=normalizeAdminExportHeaders(headerOrder);
- const ids=new Set<string>();
- const rows=tasks.map(task=>{
-  if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
-  ids.add(task.id);
+/** Fonte canônica dos valores administrativos; reutilizada na auditoria de completude. */
+export function administrativeExportFields(task:ProcessTask,stages:readonly Stage[],now:Date){
   const a=task.adminCancellationData,d=task.distratoData;
   const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
   const original=(label:string)=>originalColumn(task,label);
@@ -166,6 +161,16 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
    'Nº DO PROCESSO': task.processNumber || '',
    'PROCESSOS DE PGTO': exportedPaymentReferences(task),
   } satisfies Record<typeof ADMIN_EXPORT_HEADERS[number], string | undefined>;
+  return fields;
+}
+export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]){
+ if(!Number.isFinite(now.getTime()))throw Error('Data de emissão inválida.');
+ const headers=normalizeAdminExportHeaders(headerOrder);
+ const ids=new Set<string>();
+ const rows=tasks.map(task=>{
+  if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
+  ids.add(task.id);
+  const fields=administrativeExportFields(task,stages,now);
   return headers.map(header=>fields[header] ?? '');
  });
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
