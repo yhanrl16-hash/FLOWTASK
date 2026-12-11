@@ -20,13 +20,18 @@ import { formatBRL, validateInspectionPhotoDate, calculateJudicialAgreementCompo
 import { formatDateTime, calculateProcessSLA, isStageAfterApproval } from './sla';
 import { getGeneratedCommentsForTask } from './processCommentGenerator';
 import {appendExecutiveSummary,appendExecutivePayments,appendExecutiveHistory} from './executiveProcessReport';
+import {INDIVIDUAL_REPORT_SECTIONS,normalizeIndividualReportSections,type IndividualReportSection} from './individualReportSections';
 
 /**
  * Gera e baixa o Relatório Oficial em PDF Completo do Processo
  * com todos os dados cadastrais, financeiros, telas de distrato, acordos,
  * cancelamentos administrativos, vistorias, cartório, bloqueios Sistema S e histórico.
  */
-export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
+export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [], sections?:readonly IndividualReportSection[], issuedAt=new Date()) {
+  const selected=normalizeIndividualReportSections(sections);
+  if(!selected.length)throw Error('Selecione pelo menos uma seção para exportar.');
+  const includes=(id:IndividualReportSection)=>selected.includes(id);
+  const complete=selected.length===INDIVIDUAL_REPORT_SECTIONS.length;
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -36,17 +41,19 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const issuedAt = new Date();
   const emitedAt = issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
 
   let currentY = drawReportHeader(doc, 'RELATÓRIO COMPLETO DO PROCESSO', [
     `Emissão: ${emitedAt}`,
+    ...(!complete?['RELATÓRIO PERSONALIZADO — somente seções selecionadas','Referência do processo: '+(task.processNumber||task.id||'Não informado')]:[]),
   ],true,false);
+  const room=(height=55)=>{if(currentY>pageHeight-height){doc.addPage();currentY=20;}};
 
-  currentY = appendExecutiveSummary(doc,task,stages,currentY,issuedAt);
-  if (currentY > pageHeight - 55) { doc.addPage(); currentY = 20; }
+  if(includes('executive'))currentY = appendExecutiveSummary(doc,task,stages,currentY,issuedAt);
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
+  if(includes('identification')){
+  room();
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
@@ -95,11 +102,16 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   currentY = (doc as any).lastAutoTable.finalY + 4;
 
+  }
+  if(includes('customFields')){
   const extraRows=compactReportDetails(Object.entries(task.customFields || {}).filter(([key,value])=>key.startsWith('extra:')&&hasReportValue(value)).map(([key,value])=>[task.customFieldLabels?.[key] || key,value]));
   if(extraRows.length){autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+4;}
 
+  }
+
   // 2. TELA DE DISTRATO E MEMÓRIA DE CÁLCULO FINANCEIRO
-  if (task.distratoData) {
+  if (includes('distrato') && task.distratoData) {
+    room();
     const d = task.distratoData;
     doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
@@ -148,7 +160,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   }
 
   // 3. CANCELAMENTO SOB ACORDO JUDICIAL (SE ACORDO JURÍDICO)
-  if (task.category === 'Acordo Jurídico' || task.agreementData) {
+  if (includes('judicial') && (task.category === 'Acordo Jurídico' || task.agreementData)) {
     const a = task.agreementData || {
       agreementAmount: 0,
       iptuWithheldAmount: 0,
@@ -231,22 +243,19 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const judicialRows=task.category==='Acordo Jurídico'?[...(task.agreementData?.applicantInstallments||[]).map(r=>['Titular',String(r.number),r.dueDate,formatBRL(r.amount)]),...(task.agreementData?.lawyerInstallments||[]).map(r=>['Advogado',String(r.number),r.dueDate,formatBRL(r.amount)])]:[];
   const groupRows=(task.installmentMaintenanceGroups||[]).filter(g=>g.confirmed).flatMap(g=>g.simulation.rows.map(r=>[g.recipient+' — '+g.purpose,String(r.number),g.dueDates?.[r.number]||(r.number===1?g.firstDueDate:''),formatBRL(r.amountCents/100)]));
   for(const [heading,rows] of [['Cronograma judicial',judicialRows],['Grupos de manutenção confirmados (planejamento independente)',groupRows]] as const){
-    if(!rows.length)continue;
+    if(!rows.length||!includes(heading==='Cronograma judicial'?'judicialSchedule':'maintenance'))continue;
+    room(35);
     autoTable(doc,{startY:currentY,head:[[heading,'Parcela','Vencimento','Valor']],body:rows,styles:{fontSize:8},margin:{left:14,right:14}});
     currentY=(doc as any).lastAutoTable.finalY+4;
   }
 
   // 4. CANCELAMENTO ADMINISTRATIVO (VISTORIA, CARTÓRIO, IPTU E BLOQUEIOS SISTEMA S)
   if (
+    (includes('administrative')||includes('adminInstallments')||includes('adminRefund')||includes('adminNotes')||includes('taxes')||includes('blocks'))&&(
     task.category === 'Distrato Unilateral' ||
     task.category === 'Distrato Bilateral' ||
-    task.adminCancellationData
+    task.adminCancellationData)
   ) {
-    if (currentY > pageHeight - 65) {
-      doc.addPage();
-      currentY = 20;
-    }
-
     const adm = task.adminCancellationData || {
       inspectionCost: 0,
       inspectionPhotoDate: '',
@@ -262,6 +271,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       iptuPendingAmount: 0,
     };
 
+    if(includes('administrative')){
+    room(65);
     const inspValidation = validateInspectionPhotoDate(adm.inspectionPhotoDate);
 
     doc.setFontSize(9);
@@ -317,18 +328,21 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     currentY = (doc as any).lastAutoTable.finalY + 4;
 
+    }
     // Only supplied overdue/notification installments are printed. Do not repeat them in the final financial summary.
     const declaredInstallments=[
       ...(adm.overdueInstallments||[]).filter(i=>i.number.trim()&&hasPostedAmount(i.amount)).map(i=>['Em atraso',i.number,i.dueDate?i.dueDate.split('-').reverse().join('/'): '',formatBRL(i.amount)]),
       ...(adm.notificationInstallments||[]).filter(i=>i.number.trim()&&hasPostedAmount(i.amount)).map(i=>['Notificação administrativa',i.number,i.dueDate?i.dueDate.split('-').reverse().join('/'): '',formatBRL(i.amount)]),
     ];
-    if(declaredInstallments.length){
+    if(includes('adminInstallments')&&declaredInstallments.length){
+      room(35);
       autoTable(doc,{startY:currentY,head:[['Origem','Parcela','Vencimento','Valor']],body:declaredInstallments,
         theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});
       currentY=(doc as any).lastAutoTable.finalY+4;
     }
 
-    if (hasPostedAmount(adm.refundBaseAmount) || adm.refundDeductions?.some(item=>hasPostedAmount(item.amount)) || adm.additionalRevenues?.some(item=>hasPostedAmount(item.amount)) || adm.refundFinalDueDate) {
+    if (includes('adminRefund')&&(hasPostedAmount(adm.refundBaseAmount) || adm.refundDeductions?.some(item=>hasPostedAmount(item.amount)) || adm.additionalRevenues?.some(item=>hasPostedAmount(item.amount)) || adm.refundFinalDueDate)) {
+      room(35);
       const refund = getAdministrativeRefund(task);
       autoTable(doc, {
         startY: currentY,
@@ -346,7 +360,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = (doc as any).lastAutoTable.finalY + 4;
     }
 
-    if (adm.administrativeNotes || adm.requestDate || adm.formalizationDate || adm.analystName) {
+    if (includes('adminNotes')&&(adm.administrativeNotes || adm.requestDate || adm.formalizationDate || adm.analystName)) {
+      room(35);
       autoTable(doc, {
         startY: currentY,
         body: [
@@ -361,7 +376,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = (doc as any).lastAutoTable.finalY + 4;
     }
 
-    if (adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length) {
+    if (includes('taxes')&&(adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length)) {
+      room(35);
       const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor,adm.saleDate);
       autoTable(doc, {
         startY: currentY,
@@ -381,7 +397,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = (doc as any).lastAutoTable.finalY + 4;
     }
 
-    if (currentY > pageHeight - 65) { doc.addPage(); currentY = 20; }
+    if(includes('blocks')){
+    room(65);
     // Conferência Obrigatória das 4 Categorias de Bloqueio no Sistema S
     doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
@@ -423,13 +440,15 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     });
 
     currentY = (doc as any).lastAutoTable.finalY + 4;
+    }
   }
 
-  currentY = appendFinancialSummary(doc, task, currentY);
-  currentY = appendExecutivePayments(doc, task, currentY, issuedAt);
-  currentY = appendProcessChecklist(doc, task, currentY);
+  if(includes('financialSummary'))currentY = appendFinancialSummary(doc, task, currentY);
+  if(includes('payments'))currentY = appendExecutivePayments(doc, task, currentY, issuedAt);
+  if(includes('checklist'))currentY = appendProcessChecklist(doc, task, currentY);
 
   // 5. STATUS ATUAL, SLA DE 48H E HISTÓRICO
+  if(includes('sla')){
   if (currentY > pageHeight - 50) {
     doc.addPage();
     currentY = 20;
@@ -483,10 +502,12 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   currentY = (doc as any).lastAutoTable.finalY + 4;
 
-  currentY = appendExecutiveHistory(doc,task,currentY);
+  }
+  if(includes('history'))currentY = appendExecutiveHistory(doc,task,currentY);
 
   // 6. COMENTÁRIO OFICIAL PADRONIZADO DO PROCESSO
-  const commentsGenerated = getGeneratedCommentsForTask(task);
+  if(includes('officialComment')||includes('paymentComment')||includes('accountingComments')){
+  const commentsGenerated = includes('officialComment')||includes('paymentComment')?getGeneratedCommentsForTask(task):{processComment:'',paymentComment:''};
   // Atualiza somente a linha factual ausente, preservando comentários personalizados.
   const savedProcessComment = task.generatedProcessComment || commentsGenerated.processComment;
   const processCommentText = finalCommentText(withAdministrativeDefaultingDate(task,savedProcessComment),true);
@@ -525,16 +546,18 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     }
     currentY += 4;
   };
-  writeComment('6. Comentário Padronizado Oficial do Processo', processCommentText, [15, 23, 42]);
-  if (paymentCommentText) {
+  if(includes('officialComment'))writeComment('6. Comentário Padronizado Oficial do Processo', processCommentText, [15, 23, 42]);
+  if (includes('paymentComment')&&paymentCommentText) {
     writeComment('Comentário para Processo de Pagamento / Tesouraria:', paymentCommentText, [30, 58, 138]);
   }
 
-  for (const [model,content] of Object.entries(task.generatedFinancialComments||{})) {
+  if(includes('accountingComments'))for (const [model,content] of Object.entries(task.generatedFinancialComments||{})) {
     if (content.trim()) writeComment('Registro contábil salvo: '+model,content,[15,23,42]);
   }
 
+  }
   // Campo de Assinaturas e Autenticação
+  if(includes('signatures')){
   if (currentY > pageHeight - 40) {
     doc.addPage();
     currentY = 20;
@@ -558,6 +581,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   doc.text('Conferência Jurídica / Distratos', 22 + colWidth * 1.5, currentY, { align: 'center' });
   doc.text('Depto Financeiro / Liquidação', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
+  }
   // Rodapé das páginas
   const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
@@ -572,6 +596,11 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     );
   }
 
+  return doc;
+}
+export function exportProcessFullPDF(task:ProcessTask,stages:Stage[]=[],sections?:readonly IndividualReportSection[]){
+  const issuedAt=new Date();
+  const doc=buildIndividualProcessPDF(task,stages,sections,issuedAt);
   downloadPdf(doc, `Relatorio_Processo_${(task.processNumber||'sem_numero').replace(/[^a-zA-Z0-9_-]/g,'_')}_${issuedAt.toISOString().slice(0, 10)}.pdf`);
 }
 
