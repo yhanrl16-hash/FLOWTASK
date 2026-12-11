@@ -30,6 +30,8 @@ import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {correctCompanyWorkRecords} from './services/companyWorkCorrection';
 import {restoreStandardTaskNames,standardizeExistingProcesses,populateMissingProcessExportKeys} from './services/processIdentity';
+import {applyExportPendingValue} from './utils/exportPendingFields';
+import {exportCompletenessPendings} from './utils/exportCompletenessPendings';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
@@ -1572,6 +1574,21 @@ export function App() {
   /** Apenas para salvamentos administrativos: aguarda o Firestore e confere o
    * resultado reconciliado em vez de interpretar atualização local como sucesso.
    */
+  const handleSaveExportPendingValue=async(expected:ProcessTask,pendingId:string,value:string):Promise<boolean>=>{
+    if(!sharedReady||sharedError||!sharedStagesReady||sharedStagesError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(expected.id))return false;
+    const raw=remoteBaseline.current.get(expected.id);
+    if(!raw)return false;
+    const baseline=JSON.parse(raw) as ProcessTask;
+    const stamp=new Date(),next=applyExportPendingValue(expected,pendingId,value,stages,stamp);
+    if(JSON.stringify(expected)!==JSON.stringify(baseline))throw Error('O processo mudou desde a abertura. Atualize a pendência antes de salvar.');
+    const candidate={...next,auditLogs:[{id:'audit-export-pending-'+crypto.randomUUID(),taskId:next.id,processNumber:next.processNumber,timestamp:stamp.toISOString(),user:currentUser.name,action:'Informação preenchida na pendência de exportação',newValue:value,details:pendingId},...(next.auditLogs||[])]};
+    const committed=await saveSharedProcess(candidate,true,currentUser.name,baseline,{stages});
+    if(!committed)return false;
+    remoteBaseline.current.set(committed.id,JSON.stringify(committed));
+    setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
+    setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
+    return !exportCompletenessPendings(committed,stages,new Date()).some(item=>item.id===pendingId);
+  };
   const handleSavePaymentEntriesConfirmed=async(updatedTask:ProcessTask):Promise<boolean>=>{
     if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(updatedTask.id))return false;
     const baseline=tasks.find(item=>item.id===updatedTask.id);
@@ -2456,6 +2473,7 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+           onSaveExportPendingValue={handleSaveExportPendingValue}
            onSavePendingSourceValue={handleSaveSimulationSource}
            onAddPendingSourceItem={handleAddSimulationSource}
           onSaveSaleModality={handleSaveSaleModality}
