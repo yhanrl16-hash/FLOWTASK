@@ -18,7 +18,7 @@
  .ft-acc-grid[data-list="false"][data-masonry="true"] > article {grid-row:span var(--acc-rows,1);margin-bottom:8px;}
 }
 @container (min-width:1180px){
- .ft-acc-body[data-sidebar="true"] {grid-template-columns:minmax(0,1fr) minmax(310px,34%);}
+ .ft-acc-body {grid-template-columns:minmax(0,1fr) minmax(310px,34%);}
  .ft-acc-side {position:sticky;top:12px;max-height:calc(100dvh - 155px);overflow:auto;}
 }
 
