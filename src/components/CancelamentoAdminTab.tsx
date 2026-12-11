@@ -1936,11 +1936,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               ))}
             </div>
           </div></>)},
-{id:'iptu',title:'IPTU e receitas municipais',group:'financeiro',summary:(<strong>{formatBRL(confirmedIptu)} — IPTU previsto</strong>),content:(<>          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+{id:'iptu',title:'Custas de IPTU & IPTU em Aberto Proporcional',group:'financeiro',summary:(<strong>{formatBRL(confirmedIptu)} — IPTU previsto</strong>),content:(<>          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                 <Calculator className="w-4 h-4 text-emerald-600" />
-                Custas de IPTU & IPTU em Aberto Proporcional
+                IPTU e receitas municipais
               </h4>
               <span className="text-xs text-slate-500">
                 Cálculo sob taxa administrativa e período proporcional
@@ -2103,7 +2103,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   />
                 </div>
               )}</>}</div></>)},
-{id:'custas',title:'Custas administrativas e cartorárias',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)} — custas previstas</strong>),content:(<>          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+{id:'custas',title:'Custas administrativas, cartorárias e de IPTU',group:'financeiro',summary:(<strong>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)} — custas previstas</strong>),content:(<>          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
               <CurrencyInput type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
                 onChange={e=>setCartorioCosts(Math.max(0,Number(e.target.value)||0))}

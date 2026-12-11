@@ -61,3 +61,16 @@ assert.match(css,/\.ft-acc-blocks-grid \{grid-template-columns:repeat\(auto-fit/
 assert.match(editor,/className="ft-acc-inspection-grid grid gap-3"/);
 assert.match(editor,/className="ft-acc-blocks-actions flex flex-wrap/);
 assert.match(editor,/className="ft-acc-form-grid grid grid-cols-1 gap-3"/);
+
+ // Os menus começam recolhidos e preservam os componentes montados.
+assert.match(workspace,/useState<AdminPanelId\[\]>\(\(\)=>\[\.\.\.ids\]\)/);
+assert.match(workspace,/className="ft-acc-menu-trigger" aria-expanded=\{!isCollapsed\} aria-controls=/);
+assert.match(workspace,/hidden=\{isCollapsed\} id=\{menuId\+'-'\+id\}[^>]*>\{p.content\}/);
+assert.match(workspace,/isCollapsed&&<div[^>]*>\{p.summary\}/);
+assert.match(workspace,/setCollapsed\(old=>old.filter\(id=>id!==target.id\)\)/);
+assert.match(workspace,/Expandir todos/);
+assert.match(workspace,/Recolher todos/);
+assert.match(workspace,/hidden=\{!summaryOpen\}/);
+assert.match(workspace,/hidden=\{!commentOpen\}/);
+assert.match(editor,/title:'Custas de IPTU & IPTU em Aberto Proporcional'/);
+assert.match(css,/data-wide="true"\]\[data-collapsed="true"\]\{grid-column:span 1/);
