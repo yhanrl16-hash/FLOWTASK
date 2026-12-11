@@ -4792,3 +4792,12 @@ dialog.ft-quick-sum-dialog::backdrop{background:rgb(0 0 0 / 55%);}
 .ft-quick-sum-dialog .ft-quick-sum-apply{background:#047857;color:#fff;}
 .ft-quick-sum-dialog .ft-quick-sum-cancel{background:#1e293b;color:#f8fafc;border-color:#94a3b8;}
 .ft-quick-sum-dialog :is(button,input):focus-visible{outline:2px solid #67e8f9;outline-offset:2px;}
+
+/* Notas automáticas: os dois resumos curtos dividem a primeira faixa; a nota de
+   pendências ocupa a largura disponível, com grupos completos em colunas. */
+.flowtask-app .ft-notes-mosaic[aria-label="Notas automáticas"] > [data-system-note-kind="pendings"]{grid-column:1/-1;}
+.flowtask-app .ft-system-pending-groups{columns:1;column-gap:1rem;}
+.flowtask-app .ft-system-pending-group{break-inside:avoid;overflow-wrap:anywhere;margin:0 0 .75rem;padding:.65rem;border:1px solid #64748b40;border-radius:.5rem;}
+@media(min-width:640px){.flowtask-app .ft-notes-mosaic[aria-label="Notas automáticas"]{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(min-width:1100px){.flowtask-app .ft-system-pending-groups{columns:2;}}
+.flowtask-app .ft-nexus-integrated .ft-system-pending-groups{columns:1;}
