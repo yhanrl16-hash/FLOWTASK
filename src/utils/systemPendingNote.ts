@@ -28,7 +28,7 @@ export function buildSystemPendingNote(tasks:readonly ProcessTask[],stages:reado
   seen.add(task.id);
   const inactive=task.isArchived||isTaskCanceled(task.currentStageId,catalog)||isTaskCompletedOrFinal(task.currentStageId,catalog)||isProcessInNavigationGroup(task,catalog,'archive');
   // A auditoria da planilha inclui toda a base exportada; pendências operacionais antigas permanecem excluídas dos inativos.
-  const items=inactive?exportCompletenessPendings(task,catalog,now):visibleProcessPendings(task,catalog,now.toISOString());
+  const items=[...(inactive?[]:visibleProcessPendings(task,catalog,now.toISOString())),...exportCompletenessPendings(task,catalog,now)];
   if(!items.length)continue;
   pendingCount+=items.length;
   const stage=catalog.find(s=>s.id===task.currentStageId)?.name;
