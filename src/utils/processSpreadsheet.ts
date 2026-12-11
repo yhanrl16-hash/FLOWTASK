@@ -94,6 +94,7 @@ export function normalizeAdminExportHeaders(order: readonly unknown[] = []) {
 }
 const moneyCell=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?value.toFixed(2).replace('.',','):'';
 const fullDateTime=(value:unknown)=>dateTime(value).filter(Boolean).join(' ');
+const importedDateTime=(value:string)=>fullDateTime(value)||value;
 const civilDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value?value.split('-').reverse().join('/'):fullDateTime(value);
 function originalColumn(task:ProcessTask,label:string):string{
  const key=csvHeaderKey(label);
@@ -159,8 +160,8 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'VALOR DAS CUSTAS': snapshot ? moneyCell(snapshot.costs) : hasFinance ? moneyCell(allocation(2)) : original('VALOR DAS CUSTAS'),
    'VALOR A SER PROVISIONADO': snapshot ? (snapshot.provisioned===undefined ? snapshot.provisionedStatus || '' : moneyCell(snapshot.provisioned)) : hasFinance ? moneyCell(financial.finalAmount) : original('VALOR A SER PROVISIONADO'),
    'USR. CADASTRO': original('USR. CADASTRO'),
-   'DATA E HORA QUE O ACORDO FOI FEITO': fullDateTime(a?.formalizationDate) || original('DATA E HORA QUE O ACORDO FOI FEITO'),
-   'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)': fullDateTime(reviewHistory[0]?.timestamp) || original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)'),
+   'DATA E HORA QUE O ACORDO FOI FEITO': fullDateTime(a?.formalizationDate) || importedDateTime(original('DATA E HORA QUE O ACORDO FOI FEITO')),
+   'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)': fullDateTime(reviewHistory[0]?.timestamp) || importedDateTime(original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)')),
    'STATUS DO PROCESSO DE DISTRATO': original('STATUS DO PROCESSO DE DISTRATO') || a?.forwardingStatusText || '',
    'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).': fullDateTime(task.approvalForwardedAt) || original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'),
    'DATA E HORA DA APROVAÇÃO': fullDateTime(approval?.at) || original('DATA E HORA DA APROVAÇÃO'),
