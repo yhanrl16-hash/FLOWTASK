@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
 import {financeDispatchAmount,financeDispatchBuckets,assertFinanceDispatch,financeDispatchEligible,financeDispatchPaymentState} from '../src/utils/financeDispatch';
 import {createFinanceDispatchPdf} from '../src/utils/financeDispatchReport';
+import {allowsFinanceArchiveProtocol} from '../src/utils/documentMedium';
+import {applyFinanceQueueAction} from '../src/utils/financeDispatchActions';
 const stages=[{id:'approved',name:'Processo Aprovado'},{id:'review',name:'Conferência'}] as Stage[];
 const base={id:'one',processNumber:'PROC-001',clientName:'Cliente teste',enterprise:'A4',loteamento:'Residencial Teste (A4)',quadra:'01',lote:'02',category:'Distrato Unilateral',currentStageId:'approved',approvalEffectiveRegistration:{approvedAt:'2026-12-04T12:00:00Z'},adminCancellationData:{refundBaseAmount:125.55}} as unknown as ProcessTask;
 const archive={id:'arc-1',batchId:'arc-batch',destination:'Arquivo Geral',notes:'',sentAt:'2026-12-04T15:00:00Z',effectiveSentAt:'2026-12-04T14:00:00Z',sentById:'u',sentBy:'Operador'} as const;
@@ -85,3 +87,29 @@ const multiplePdf=createFinanceDispatchPdf([delivered,differentDates],stages,{se
 assert.ok(!multiplePdf.includes('08:30')&&!multiplePdf.includes('08:45'),'Não atribuir data única quando remessas têm horários distintos');
 assert.ok(multiplePdf.includes('(1)')&&multiplePdf.includes('(2)'),'A ordem segue a sequência de processos do relatório');
 console.log('Financeiro: elegibilidade, duplicidade e emissão institucional.');
+
+// Formato do processo, não dos documentos anexados: excluir apenas digitais.
+const digital:ProcessTask={...ready,id:'digital',archiveMedium:'digital',clientName:'DIGITAL EXCLUIDO'};
+const physical:ProcessTask={...ready,id:'physical',archiveMedium:'fisico',clientName:'FISICO INCLUIDO'};
+const digitalSent:ProcessTask={...delivered,id:'digital-sent',archiveMedium:'digital',clientName:'DIGITAL HISTORICO'};
+assert.equal(allowsFinanceArchiveProtocol(digital),false);
+assert.equal(allowsFinanceArchiveProtocol(physical),true);
+assert.equal(allowsFinanceArchiveProtocol(ready),true,'Formato não informado mantém regra anterior');
+assert.equal(financeDispatchEligible(digital,stages),false);
+assert.equal(financeDispatchEligible(physical,stages),true);
+assert.equal(financeDispatchAmount(digital),financeDispatchAmount(ready),'Não altera pagamentos');
+assert.deepEqual(financeDispatchBuckets([digital,physical,digitalSent],stages).pending.map(t=>t.id),['physical']);
+assert.deepEqual(financeDispatchBuckets([digitalSent],stages).sent.map(t=>t.id),['digital-sent'],'Histórico preservado');
+const digitalReturned:ProcessTask={...digital,financeQueueRequest:{kind:'return',stageId:digital.currentStageId,stageStartedAt:digital.currentStageStartedAt||'',at:'2026-12-11',byId:'u'}};
+assert.equal(financeDispatchBuckets([digitalReturned],stages).pending.length,0);
+assert.throws(()=>assertFinanceDispatch(digital,stages,'new-batch'),/digital/);
+assert.throws(()=>assertFinanceDispatch(digital,stages,'new-batch',true),/digital/);
+assert.throws(()=>applyFinanceQueueAction(digital,stages,{id:'u',name:'Operador'},'2026-12-11','copy'),/digital/);
+assert.doesNotThrow(()=>assertFinanceDispatch(digitalSent,stages,'batch1'),'Remessa antiga idempotente');
+const mixedProtocol=createFinanceDispatchPdf([digital,physical],stages).output();
+assert.ok(mixedProtocol.includes('FISICO INCLUIDO')&&!mixedProtocol.includes('DIGITAL EXCLUIDO'));
+assert.ok(mixedProtocol.includes('Total de processos: 1'));
+assert.throws(()=>createFinanceDispatchPdf([digital],stages),/Não há processos/);
+const historyProtocol=createFinanceDispatchPdf([digitalSent,delivered],stages,{sent:true,batchId:'batch1'}).output();
+assert.ok(!historyProtocol.includes('DIGITAL HISTORICO')&&historyProtocol.includes('Total de processos: 1'));
+assert.throws(()=>createFinanceDispatchPdf([digitalSent],stages,{sent:true}),/Não há processos/);

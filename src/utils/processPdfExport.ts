@@ -1,4 +1,4 @@
-import {documentMediumInventory,processArchiveMediumLabel} from './documentMedium';
+import {documentMediumInventory,processArchiveMediumLabel,allowsFinanceArchiveProtocol} from './documentMedium';
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
@@ -592,7 +592,12 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   const emitedAt=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
 
   // Filtrar se for um processo específico ou todos os arquivados
-  const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection);
+  const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection).filter(t=>{
+    const entry=options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0];
+    const destination=entry?.destination||t.archiveDestination||'Arquivo & Financeiro';
+    return destination==='Arquivo Geral'||allowsFinanceArchiveProtocol(t);
+  });
+  if(!targetTasks.length)throw Error('Não há processos elegíveis para a guia de remessa. Processos digitais não integram o protocolo financeiro.');
 
   // Cabeçalho Oficial de Remessa
   let currentY = drawReportHeader(doc, 'GUIA DE REMESSA DE PROCESSOS', [
