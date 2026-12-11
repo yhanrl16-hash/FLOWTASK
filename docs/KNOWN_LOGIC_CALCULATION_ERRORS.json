@@ -817,6 +817,31 @@
         660
       , 750],
       "safety": "Não inventar valores, alterar cálculos, avançar etapas, reabrir arquivos ou concluir sem fonte preenchida."
+    },
+    {
+      "id": "LOGIC-053",
+      "domain": "exportacao",
+      "status": "correcao_proposta",
+      "symptom": "Exportação gera pendências de campos opcionais, chave ausente e duplicidade de referência de pagamento.",
+      "rootCause": "Auditoria exigia todos os cabeçalhos vazios; não derivava chave nem unificava a referência antiga da assistente.",
+      "expected": "Gerar chave ausente com obra e venda; CPF/CNPJ opcional; rubricas individuais ausentes exportadas como zero; retirar colunas dispensadas e unificar referência.",
+      "sources": [
+        "src/utils/processExportKey.ts",
+        "src/utils/processSpreadsheet.ts",
+        "src/utils/exportCompletenessPendings.ts",
+        "src/services/processIdentity.ts",
+        "src/services/sharedProcesses.ts"
+      ],
+      "tests": [
+        "tests/exportFieldRules.test.ts",
+        "tests/processSpreadsheet.test.ts",
+        "tests/exportCompletenessPendings.test.ts"
+      ],
+      "relatedPRs": [
+        660,
+        750
+      ],
+      "safety": "Não apagar CPF/CNPJ ou originais importados, não lançar zeros no financeiro, não alterar identificadores ou reativar referências canceladas."
     }
   ]
 }
