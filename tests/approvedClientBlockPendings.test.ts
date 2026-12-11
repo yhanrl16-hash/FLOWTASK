@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import type {PendingItem,ProcessTask,Stage} from '../src/types';
+import {stageReviewPendings,hasEffectiveApprovalForClientBlocks,isClientBlockPending} from '../src/utils/postApprovalRequirements';
+import {visibleProcessPendings} from '../src/utils/visibleProcessPendings';
+const now='2026-12-11T13:00:00Z',approvedAt='2026-12-10T12:30:00Z';
+const stages=[{id:'review',name:'Em Conferência',order:1},{id:'approval',name:'Aguardando Aprovação',order:2,isApprovalStage:true,sidebarGroup:'approvals'},{id:'signed',name:'Aprovado',order:3},{id:'payment',name:'Programação Financeira',order:4,isPaymentStage:true}] as Stage[];
+const item=(id:string,description:string):PendingItem=>({id,description,status:'pendente',createdAt:approvedAt,deadline:'',assignee:'Teste'});
+const blocks=[item('review-pending:block:05','Revisão — Bloqueio: Código 05'),item('review-pending:consultation:client-blocks','Realizar a consulta cadastral de bloqueios do cliente'),item('legacy-1','Código 06 — Bloqueio de carta de cobrança'),item('legacy-2','Bloqueio cadastral do cliente')];
+const financial=item('manual-fin','Bloqueio financeiro de pagamento');
+const other=item('manual-doc','Anexar comprovante');
+const base={id:'synthetic',category:'Distrato Bilateral',currentStageId:'signed',approvalForwardedAt:'2026-12-10T10:00:00Z',pendings:[...blocks,financial,other],approvals:[],customFields:{},history:[],paymentEntries:[],comments:[],documents:[]} as unknown as ProcessTask;
+const approved={...base,approvalEffectiveRegistration:{approvedAt,registeredAt:approvedAt,registeredBy:'Teste',registeredById:'test'}};
+assert.ok(blocks.every(isClientBlockPending));
+assert.ok(!isClientBlockPending(financial));
+assert.ok(hasEffectiveApprovalForClientBlocks(approved,stages,new Date(now)));
+const active=(t:ProcessTask)=>stageReviewPendings(t,stages,now).filter(p=>p.status==='pendente'||p.status==='em_andamento');
+for(const id of ['signed','payment']){
+ const task={...approved,currentStageId:id};
+ assert.ok(!active(task).some(isClientBlockPending));
+ assert.ok(!visibleProcessPendings(task,stages,now).some(isClientBlockPending));
+ assert.ok(active(task).some(p=>p.id===financial.id));
+ assert.ok(active(task).some(p=>p.id===other.id));
+}
+assert.ok(active(base).some(p=>p.id==='legacy-1'),'Etapa isolada não comprova data de aprovação');
+const invalid={...approved,approvalEffectiveRegistration:{...approved.approvalEffectiveRegistration,approvedAt:'2026-12-12T12:00:00Z'}};
+assert.ok(!hasEffectiveApprovalForClientBlocks(invalid,stages,new Date(now)));
+assert.ok(active(invalid).some(p=>p.id==='legacy-2'));
+const returned={...approved,currentStageId:'review'};
+assert.ok(!hasEffectiveApprovalForClientBlocks(returned,stages,new Date(now)));
+assert.ok(active(returned).some(p=>p.id==='legacy-1'));
+assert.ok(approved.pendings.every(p=>p.status==='pendente'),'Não gravar baixa fictícia nem alterar histórico');
+console.log('Bloqueios cadastrais: dispensa na projeção após aprovação efetiva, sem modificar status cadastral ou obrigações financeiras.');
