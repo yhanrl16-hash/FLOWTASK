@@ -1579,8 +1579,9 @@ export function App() {
     const raw=remoteBaseline.current.get(expected.id);
     if(!raw)return false;
     const baseline=JSON.parse(raw) as ProcessTask;
-    const stamp=new Date(),next=applyExportPendingValue(expected,pendingId,value,stages,stamp);
-    if(JSON.stringify(expected)!==JSON.stringify(baseline))throw Error('O processo mudou desde a abertura. Atualize a pendência antes de salvar.');
+    const stamp=new Date();
+    if(expected.currentStageId!==baseline.currentStageId||!exportCompletenessPendings(expected,stages,stamp).some(item=>item.id===pendingId))throw Error('O processo mudou desde a abertura. Atualize a pendência antes de salvar.');
+    const next=applyExportPendingValue(baseline,pendingId,value,stages,stamp);
     const candidate={...next,auditLogs:[{id:'audit-export-pending-'+crypto.randomUUID(),taskId:next.id,processNumber:next.processNumber,timestamp:stamp.toISOString(),user:currentUser.name,action:'Informação preenchida na pendência de exportação',newValue:value,details:pendingId},...(next.auditLogs||[])]};
     const committed=await saveSharedProcess(candidate,true,currentUser.name,baseline,{stages});
     if(!committed)return false;
