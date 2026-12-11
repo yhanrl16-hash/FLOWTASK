@@ -1,4 +1,4 @@
-import {isExportCompletenessPending} from '../utils/exportCompletenessPendings';
+import {exportCompletenessPendings,isExportCompletenessPending} from '../utils/exportCompletenessPendings';
 import {visibleProcessPendings} from '../utils/visibleProcessPendings';
 import {PendingInformationEditor,pendingInformationField,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
 import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
@@ -414,7 +414,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const finalReview=reviewMode==='final';
   const reviewTask=reviewMode==='payment'||reviewMode==='settlement'||reviewMode==='final'?ensurePostApprovalPendings(task,new Date().toISOString()):postApprovalReview&&reviewMode!=='inactive'?ensureJudicialPaymentCategoryPending(task,new Date().toISOString()):task;
   const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':reviewMode==='approval'?'Revisão de aprovação':reviewMode==='correction'?'Revisão de correção':'Revisão';
-  const visiblePendings=visibleProcessPendings(task,stages);
+  const operationalPendings=visibleProcessPendings(task,stages);
+  const visiblePendings=[...operationalPendings,...exportCompletenessPendings(task,stages)];
   const awaitingApproval=isAwaitingApprovalForwarding(task,stages);
   const missingForwardingDate=missingApprovalForwardingDateTime(task,stages);
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
@@ -1520,7 +1521,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {visibleTab === 'resumo' && (
             <div className="ft-command-client-sheet ft-summary-command-center" aria-label="Resumo e dados do cliente">
               <ProcessOverviewTab task={task} userId={currentUser.id} stages={stages} now={now} sla={sla} isSlaActive={isSlaActive}
-                activePendings={visiblePendings}
+                activePendings={operationalPendings}
                 reviewPending={reviewMode==='inactive'?undefined:reviewTabPending}
                 adminPending={task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral'||task.adminCancellationData?adminTabPending:undefined}
                 onNavigate={destination=>selectProcessTab(destination)}
@@ -1607,7 +1608,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} activePendings={visiblePendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
+          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} activePendings={operationalPendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
           {activeTab === 'revisao' && reviewMode==='pre' && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
               {reviewSaveFeedback?.taskId===task.id&&(
@@ -2110,7 +2111,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           {isExportCompletenessPending(p.id)?<span>Completude da exportação · sem prazo operacional</span>:<span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>}
                         </div>
                         {isExportCompletenessPending(p.id)&&<p className="text-xs">{p.notes}</p>}
-                        {p.id===TAX_CONTROL_DEBT_PENDING_ID&&<TaxControlDebtDetails task={task}/>
+                        {p.id===TAX_CONTROL_DEBT_PENDING_ID&&<TaxControlDebtDetails task={task}/>}
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                          {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
                         {canEditAdmin&&expandedPendingEditor===task.id+':'+p.id&&<div className="mt-2 space-y-3">
