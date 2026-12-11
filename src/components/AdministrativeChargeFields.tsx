@@ -11,7 +11,7 @@ import {useFormCatalog} from './ConfiguredProcessFields';
 import type {ProcessCategory} from '../types';
 import React from 'react';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
-import { optionalIptuPeriod, calculationDateFromDays, additionalRevenueTotal, isAutomaticAnnualMunicipalRevenue } from '../utils/administrativeCharges';
+import { optionalIptuPeriod, calculationDateFromDays, additionalRevenueTotal, isAutomaticAnnualMunicipalRevenue, isIptuCost } from '../utils/administrativeCharges';
 import { formatBRL } from '../utils/processCalculations';
 import { NewBadge } from './NewBadge';
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-800';
@@ -43,14 +43,14 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
       setDaysError(e instanceof Error?e.message:'Quantidade de dias inválida.');
     }
   };
-  const currentAmount=items.length?result.itemResults.filter(item=>item.year===result.year).reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100:result.proportionalAmount;
+  const currentAmount=result.itemResults.some(item=>!item.isCost)?result.itemResults.filter(item=>!item.isCost&&item.year===result.year).reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100:result.proportionalAmount;
   const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item) ?? '')&&!item.outsideClientResponsibility);
   const annualIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
   const proportionalIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100;
   const canUseProportional=(item:AnnualRevenue)=>{
     const type=options.find(t=>t.id===item.costTypeId);
     const kind=classifyMunicipalRevenue(item);
-    if(item.costTypeId==='iptu-cost'||kind==='honorarios')return false;
+    if(isIptuCost(item)||kind==='honorarios')return false;
     return type?type.calculationMode==='annual_proportional':kind==='iptu'||kind==='lixo'||kind==='cip'||item.calculationMode==='annual_proportional';
   };
   const integralCurrent=annualCurrentYear.filter(item=>!item.isProportional&&item.amount>0);
@@ -65,7 +65,7 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
       <label className="text-xs text-slate-600">Data inicial do ano<input aria-label="Data inicial do IPTU" type="date" value={result.effectiveStart} readOnly className={input} /></label>
       <label className="text-xs text-slate-600">Data de cálculo<input data-collab-field="admin.calculationDate" aria-label="Data do processo para IPTU" type="date" value={date} disabled={disabled} onChange={e => onDate(e.target.value)} className={input} /></label>
       <label className="text-xs text-slate-600">Quantidade de dias (inclui o primeiro)<NewBadge feature="editable-calculation-days-v1" label="Dias e data de cálculo sincronizados"/><input data-collab-field="admin.calculationDays" aria-label="Quantidade de dias do cálculo IPTU" type="number" min="1" max={result.totalDaysInYear} step="1" value={daysDraft} disabled={disabled} onChange={e=>changeDays(e.target.value)} aria-invalid={Boolean(daysError)} className={input}/><span className="mt-1 block text-[11px]">Data = 01/01/{result.year} + (dias − 1). Limite: {result.totalDaysInYear} dias.</span></label>
-      {!items.length && <label className="text-xs text-slate-600">Valor base anual (R$)<QuickSumInput><input data-collab-field="admin.iptuAnnualBase" aria-label="Valor base anual do IPTU" type="number" min="0" step="0.01" value={annualBase} disabled={disabled} onChange={e => onBase(Math.max(0, Number(e.target.value) || 0))} className={input} /></QuickSumInput></label>}
+      {!items.some(item=>!isIptuCost(item)) && <label className="text-xs text-slate-600">Valor base anual (R$)<QuickSumInput><input data-collab-field="admin.iptuAnnualBase" aria-label="Valor base anual do IPTU" type="number" min="0" step="0.01" value={annualBase} disabled={disabled} onChange={e => onBase(Math.max(0, Number(e.target.value) || 0))} className={input} /></QuickSumInput></label>}
       <label className="text-xs text-slate-600">Divisor do proporcional (dias)<NewBadge feature="editable-iptu-divisor-v1" label="Divisor configurável por processo"/><input data-collab-field="admin.iptuDivisor" aria-label="Divisor do proporcional IPTU" type="number" min="0.01" step="any" value={divisor} disabled={disabled||!onDivisor} onChange={e=>{const value=Number(e.target.value);if(Number.isFinite(value)&&value>0)onDivisor?.(value);}} className={input}/><span className="mt-1 block text-[11px]">Padrão: 360 dias (comercial); 365 ou 366 também são permitidos. Não altera a contagem de dias entre as datas.</span>{onDivisor&&<button type="button" disabled={disabled} onClick={()=>onDivisor(360)} className="mt-1 text-xs font-semibold text-blue-700 underline">Usar ano comercial: 360 dias</button>}</label>
       <div className="space-y-1"><label className="text-xs text-slate-600">Taxa administrativa (%) — definida nas Configurações<input aria-label="Taxa administrativa do IPTU" type="number" value={rate} readOnly disabled className={input} /></label>
       {onIncludeAdminFee&&<label className="flex items-center gap-2 text-xs font-semibold text-slate-800"><input type="checkbox" aria-label="Incluir taxa administrativa no cálculo do IPTU" checked={includeAdminFee} disabled={disabled} onChange={e=>onIncludeAdminFee(e.target.checked)}/>Incluir taxa administrativa no cálculo do IPTU</label>}
@@ -75,7 +75,7 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
     <p className="text-xs font-semibold">Diferença entre as datas + 1 (divisor {divisor} dias): <output aria-label="Dias inclusivos do IPTU">{result.daysElapsed} dias</output></p>
     {daysError && <p role="alert" className="text-xs text-rose-700">{daysError} A data anterior foi mantida.</p>}
     {result.error && <p role="alert" className="text-xs text-rose-700">{result.error}</p>}
-    <p className="text-xs text-slate-600">IPTU, lixo e CIP anuais do exercício da data de cálculo são proporcionais automaticamente. Nos detalhes avançados, desmarque “Usar data de cálculo” somente se o valor já for o montante devido. Exercícios anteriores e honorários permanecem integrais; outras receitas respeitam sua marcação. O proporcional usa os dias corridos inclusivos divididos pelo divisor informado ({divisor} dias), limitado a 100% da receita. A parcela da empresa é o complemento do valor informado. Quando incluída, a taxa administrativa incide somente sobre a parcela do cliente. Valores não preenchidos não são lançados. Campos opcionais.</p>
+    <p className="text-xs text-slate-600">IPTU, lixo e CIP anuais do exercício da data de cálculo são proporcionais automaticamente. Nos detalhes avançados, desmarque “Usar data de cálculo” somente se o valor já for o montante devido. Exercícios anteriores e honorários permanecem integrais; outras receitas respeitam sua marcação. O proporcional usa os dias corridos inclusivos divididos pelo divisor informado ({divisor} dias), limitado a 100% da receita. A parcela da empresa é o complemento do valor informado. Quando incluída, a taxa administrativa incide somente sobre a parcela tributária do cliente. Custas de IPTU são integrais e ficam fora dessa base. Valores não preenchidos não são lançados. Campos opcionais.</p>
     {annualCurrentYear.length>0&&<div className="grid gap-2 rounded-lg border border-blue-300 bg-slate-900/80 p-3 text-xs text-slate-100 sm:grid-cols-3" aria-label="Conferência da base anual da planilha">
       <div><span className="block text-slate-300">IPTU + lixo anual ({result.year})</span><strong className="text-sm">{formatBRL(annualIptuAndWaste)}</strong></div>
       <div><span className="block text-slate-300">Dias proporcionais</span><strong className="text-sm">{result.daysElapsed}/{result.calculationYearDays}</strong></div>
@@ -89,24 +89,25 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
       <label className="text-xs">Receita<input data-collab-field={rowField('iptu',item.id,'description')} aria-label={`Receita IPTU ${i + 1}`} value={item.description} disabled={disabled} onChange={e => update(item.id, {description: e.target.value})} className={input} /></label>
       <label className="text-xs">Ano / exercício<input data-collab-field={rowField('iptu',item.id,'year')} aria-label={`Ano IPTU ${i + 1}`} type="number" min="1900" max="9999" step="1" value={item.year ?? ''} disabled={disabled || !onItems} onChange={e=>{const value=e.target.value;if(value===''){update(item.id,{year:undefined});return;}const year=Number(value);if(Number.isInteger(year)&&year>=0&&year<=9999)update(item.id,{year});}} className={input} /></label>
       <label className="text-xs">{item.isProportional||(item.useCalculationDate && item.calculationMode!=='integral'&&item.annualCalculationOverride!=='integral')?'Valor anual (R$)':'Valor integral (R$)'}<QuickSumInput><input data-revenue-share={revenueShareDisplay(item)==='client'?'client':revenueShareDisplay(item)==='company'?'company':undefined} data-collab-field={rowField('iptu',item.id,'amount')} aria-label={`Valor IPTU ${i + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={disabled} onChange={e => update(item.id, {amount: Math.max(0, Number(e.target.value) || 0)})} className={input} /></QuickSumInput></label>
-      <label className="flex items-center gap-2 text-xs"><input data-collab-field={rowField('iptu',item.id,'useCalculationDate')} type="checkbox" aria-label={`Usar data de cálculo IPTU ${i+1}`} checked={item.annualCalculationOverride!=='integral'&&(item.isProportional||(item.useCalculationDate===true&&item.calculationMode!=='integral'))} disabled={disabled||!onItems||item.outsideClientResponsibility||(!canUseProportional(item)&&!isAutomaticAnnualMunicipalRevenue(item)&&item.calculationMode==='integral')} onChange={e=>{if(e.target.checked&&!canUseProportional(item)&&!isAutomaticAnnualMunicipalRevenue(item)&&item.calculationMode==='integral')return;update(item.id,{useCalculationDate:e.target.checked,annualCalculationOverride:e.target.checked?'auto':'integral',...(e.target.checked?{calculationMode:'annual_proportional' as const}:{})});}}/>Usar data de cálculo (proporcional)<NewBadge feature="iptu-explicit-proportional-v1" label="Proporcional automático no exercício da receita anual"/></label>
+      <label className="flex items-center gap-2 text-xs"><input data-collab-field={rowField('iptu',item.id,'useCalculationDate')} type="checkbox" aria-label={`Usar data de cálculo IPTU ${i+1}`} checked={!item.isCost&&item.annualCalculationOverride!=='integral'&&(item.isProportional||(item.useCalculationDate===true&&item.calculationMode!=='integral'))} disabled={disabled||!onItems||item.isCost||item.outsideClientResponsibility||(!canUseProportional(item)&&!isAutomaticAnnualMunicipalRevenue(item)&&item.calculationMode==='integral')} onChange={e=>{if(item.isCost)return;if(e.target.checked&&!canUseProportional(item)&&!isAutomaticAnnualMunicipalRevenue(item)&&item.calculationMode==='integral')return;update(item.id,{useCalculationDate:e.target.checked,annualCalculationOverride:e.target.checked?'auto':'integral',...(e.target.checked?{calculationMode:'annual_proportional' as const}:{})});}}/>Usar data de cálculo (proporcional)<NewBadge feature="iptu-explicit-proportional-v1" label="Proporcional automático no exercício da receita anual"/></label>
       <p className="text-xs font-semibold">{item.outsideClientResponsibility?'Não é responsabilidade do cliente — não descontado':item.future?'Exercício posterior ao cálculo: não somado':item.isProportional?'Proporcional: '+formatBRL(item.calculatedAmount):'Integral: '+formatBRL(item.calculatedAmount)}</p>
       {revenueShareDisplay(item)==='split'&&<div className="grid grid-cols-2 gap-2 text-xs sm:col-span-2" data-revenue-split="true"><div className="rounded border p-2" data-revenue-share="client">Cliente: <output className="font-bold">{formatBRL(item.clientAmount)}</output></div><div className="rounded border p-2" data-revenue-share="company">Empresa: <output className="font-bold">{formatBRL(item.companyAmount)}</output></div></div>}
       {revenueShareDisplay(item)==='company'&&<p className="rounded border p-2 text-xs sm:col-span-2" data-revenue-share="company" data-company-note="true">Empresa: <strong>{formatBRL(item.companyAmount)}</strong> — não descontado da restituição.</p>}
       <button type="button" disabled={disabled} onClick={() => onItems?.(items.filter(row => row.id !== item.id))} className="text-xs text-rose-700">Remover receita IPTU {i + 1}</button>
     </div>)}
     <label className="block text-xs">Tipo para adicionar<NewBadge feature="cost-type-menu-v1" label="Menu de tipos de custas"/><SearchableSelect aria-label="Tipo de receita IPTU para adicionar" value={newType?.id || ''} disabled={disabled} onChange={e=>setSelectedType(e.target.value)} className={input}>{options.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</SearchableSelect></label>
-    <button type="button" disabled={disabled || !newType} onClick={() => newType && onItems?.([...items, {id: crypto.randomUUID(), costTypeId:newType.id,calculationMode:newType.calculationMode,useCalculationDate:newType.calculationMode==='annual_proportional',description: newType.label, period: '', year: result.year, amount: items.length || newType.calculationMode==='integral' ? 0 : annualBase}])} className="rounded border border-emerald-400 bg-white px-3 py-2 text-xs font-bold text-emerald-800">Adicionar receita de IPTU / demais receitas</button>
+    <button type="button" disabled={disabled || !newType} onClick={() => newType && onItems?.([...items, {id: crypto.randomUUID(), costTypeId:newType.id,calculationMode:newType.calculationMode,useCalculationDate:newType.calculationMode==='annual_proportional',description: newType.label, period: '', year: result.year, amount: items.some(item=>!isIptuCost(item)) || newType.calculationMode==='integral' ? 0 : annualBase}])} className="rounded border border-emerald-400 bg-white px-3 py-2 text-xs font-bold text-emerald-800">Adicionar receita de IPTU / demais receitas</button>
     </div></details>
     {revenueShareDisplay(result)==='split'&&<div className="grid grid-cols-1 gap-2 rounded-lg border p-2 text-xs sm:grid-cols-3" aria-label="Totais da divisão de responsabilidade"><div className="rounded border p-2">Total das receitas <strong className="block">{formatBRL(result.totalRevenueAmount)}</strong></div><div className="rounded border p-2" data-revenue-share="client">Cliente — antes da taxa <strong className="block">{formatBRL(result.clientAmount)}</strong></div><div className="rounded border p-2" data-revenue-share="company">Empresa — sem desconto na restituição <strong className="block">{formatBRL(result.companyAmount)}</strong></div></div>}
     {revenueShareDisplay(result)==='company'&&<p className="rounded border p-2 text-xs" data-revenue-share="company" data-company-note="true">Total de responsabilidade da empresa: <strong>{formatBRL(result.companyAmount)}</strong> — sem desconto na restituição.</p>}
     <table className="w-full border-collapse text-xs"><tbody>{[
-      ['Valor devido pelo cliente sem a taxa administrativa',result.proportionalAmount],
+      ['IPTU e receitas em aberto — sem custas e sem taxa',result.proportionalAmount],
       [`Valor competente ao ano do distrato (${result.year})`,currentAmount],
       [`Taxa administrativa (${effectiveRate}%)${includeAdminFee?'':' — não incluída'}`,result.adminFeeAmount],
-      [includeAdminFee?'Valor devido pelo cliente com a taxa administrativa':'Valor devido pelo cliente — sem taxa administrativa',result.totalPendingAmount],
+      [includeAdminFee?'IPTU em aberto com taxa administrativa — sem custas':'IPTU em aberto — sem custas e sem taxa',result.totalPendingAmount],
     ].map(([label,value],i)=><tr key={String(label)} className={i===3?'border-y-2 border-slate-800 bg-white font-bold text-slate-950':'border-b border-slate-300 bg-white/70 text-slate-700'}><th className="p-2 text-left font-medium">{label}</th><td className="p-2 text-right font-semibold tabular-nums">{formatBRL(Number(value))}</td></tr>)}</tbody></table>
     
+    <p className="rounded-lg border border-slate-400 p-2 text-xs font-bold">Custas de IPTU lançadas na ficha (integrais, sem taxa): {formatBRL(result.iptuCostsAmount)}</p>
     {/* O quadro informativo do IPTU atualizado foi retirado a pedido.
         O divisor continua editável acima e as referências históricas já salvas
         permanecem no processo, sem impactar o cálculo financeiro. */}
@@ -130,7 +131,7 @@ export function AdditionalRevenueFields({
  const newType=allTypes.find(type=>type.id===selectedType)||allTypes[0];
  const visibleItems=category?allowedCostItems(items,category):items;
  // Exibir a mesma custa da ficha de IPTU, sem criar uma segunda cópia financeira.
- const municipalCosts=costsOnly&&onIptuItemsChange?iptuItems.filter(item=>item.costTypeId==='iptu-cost'):[];
+ const municipalCosts=costsOnly&&onIptuItemsChange?iptuItems.filter(isIptuCost):[];
  const visibleRows=[...visibleItems.map(item=>({item,source:'regular' as const})),...municipalCosts.map(item=>({item:{...item,discountFromRefund:false},source:'iptu' as const}))];
  const update=(id:string,patch:Partial<AdditionalRevenue>,source:'regular'|'iptu'='regular')=>{
   if(source==='iptu'){
@@ -157,7 +158,7 @@ export function AdditionalRevenueFields({
   {visibleRows.map(({item,source},index)=><div key={source+':'+item.id} data-cost-source={source} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">
    {costsOnly&&<label className="text-xs text-slate-600">Tipo de custa
     <SearchableSelect data-collab-field={rowField(source==='iptu'?'iptu':'costs',item.id,'costTypeId')}
-     aria-label={`Tipo de custa ${index+1}`} value={item.costTypeId||''}
+     aria-label={`Tipo de custa ${index+1}`} value={source==='iptu'?'iptu-cost':item.costTypeId||''}
      disabled={disabled||source==='iptu'} onChange={e=>{const type=regularTypes.find(t=>t.id===e.target.value);if(type)update(item.id,{costTypeId:type.id,description:type.label},source);}}
      className={input}>
      <option value="">Custa informada manualmente</option>
@@ -198,7 +199,7 @@ export function AdditionalRevenueFields({
    <button type="button" disabled={disabled} onClick={()=>remove(item.id,source)}
     className="text-right text-xs font-semibold text-rose-700">Remover receita {index+1}</button>
   </div>)}
-  {municipalCosts.length>0&&<p className="text-xs font-semibold">Custas de IPTU lançadas na ficha: {formatBRL(municipalCosts.reduce((sum,item)=>sum+Math.round(Math.max(0,item.amount)*100),0)/100)} — já vinculadas ao IPTU, não somadas novamente às custas administrativas.</p>}
+  {municipalCosts.length>0&&<p className="text-xs font-semibold">Custas de IPTU lançadas na ficha: {formatBRL(municipalCosts.reduce((sum,item)=>sum+Math.round(Math.max(0,item.amount)*100),0)/100)} — compõem exclusivamente a soma das custas, sem taxa administrativa.</p>}
   {costsOnly&&<label className="block text-xs">Tipo de custa para adicionar (todos os grupos)
    <SearchableSelect aria-label="Tipo de custa para adicionar" value={newType?.id||''}
     disabled={disabled} onChange={e=>setSelectedType(e.target.value)} className={input}>

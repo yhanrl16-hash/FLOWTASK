@@ -1,9 +1,11 @@
 import type {AnnualRevenue} from '../types';
+import {isIptuCost} from './administrativeCharges';
 export type MunicipalRevenueKind='iptu'|'lixo'|'cip'|'honorarios';
 export const MUNICIPAL_REVENUE_COLUMNS:ReadonlyArray<{kind:MunicipalRevenueKind;label:string}>=[
  {kind:'iptu',label:'IPTU'}, {kind:'lixo',label:'LIXO'}, {kind:'cip',label:'CIP'}, {kind:'honorarios',label:'HONORÁRIOS'}
 ];
 export function classifyMunicipalRevenue(item:AnnualRevenue):MunicipalRevenueKind|null{
+ if(isIptuCost(item))return null;
  const key=(item.costTypeId||'').toLocaleLowerCase('pt-BR');
  const desc=(item.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR');
  if(/honor[aá]ri/i.test(key)||/\bHONORARIOS?\b/.test(desc))return 'honorarios';
@@ -26,7 +28,7 @@ export function updateMunicipalRevenue(
   return items.map(i=>i.id===id?{...i,amount:rounded}:i);
  }
  const next=[...items];
- if(!next.length&&annualBase>0&&!(year===currentYear&&kind==='iptu'))
+ if(!next.some(item=>!isIptuCost(item))&&annualBase>0&&!(year===currentYear&&kind==='iptu'))
   next.push({id:crypto.randomUUID(),costTypeId:'iptu',description:'IPTU',period:String(currentYear),year:currentYear,amount:annualBase,calculationMode:'annual_proportional',useCalculationDate:true});
  next.push({id:crypto.randomUUID(),costTypeId:kind,description:kind==='lixo'?'Taxa de lixo':kind==='cip'?'CIP':kind==='honorarios'?'Honorários':'IPTU',period:String(year),year,amount:rounded,calculationMode:kind!=='honorarios'&&year===currentYear?'annual_proportional':'integral',useCalculationDate:kind!=='honorarios'&&year===currentYear});
  return next;

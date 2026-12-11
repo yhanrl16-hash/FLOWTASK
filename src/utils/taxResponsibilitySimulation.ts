@@ -1,5 +1,5 @@
 import type {AdministrativeCancellationData, AnnualRevenue} from '../types';
-import {optionalIptuPeriod,normalizeIptuCalculationDay} from './administrativeCharges';
+import {optionalIptuPeriod,normalizeIptuCalculationDay,isIptuCost} from './administrativeCharges';
 import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS} from './iptuRevenueMatrix';
 import {revenueYear,normalizeSaleDate} from './revenueResponsibility';
 
@@ -15,9 +15,9 @@ export function buildTaxResponsibility(admin:Partial<AdministrativeCancellationD
  if(!admin)return {rows,warnings:['Este processo não possui cálculo de IPTU cadastrado.']};
  const day=normalizeIptuCalculationDay(admin.calculationDate||'');
  const calculationYear=day?Number(day.slice(0,4)):undefined;
- let items:AnnualRevenue[]=admin.iptuRevenueItems||[];
+ let items:AnnualRevenue[]=(admin.iptuRevenueItems||[]).filter(item=>!isIptuCost(item));
  if(!items.length&&(admin.iptuBaseValue||0)>0)items=[{id:'legacy-base',description:'IPTU',costTypeId:'iptu',period:calculationYear?String(calculationYear):'',year:calculationYear,amount:admin.iptuBaseValue!,useCalculationDate:true,calculationMode:'annual_proportional'}];
- if(!items.length&&(admin.iptuPendingAmount||0)>0)warnings.push('IPTU agregado sem discriminação por exercício: confira o cálculo de origem. Não foi distribuído automaticamente.');
+ if(!items.length&&!(admin.iptuRevenueItems||[]).some(isIptuCost)&&(admin.iptuPendingAmount||0)>0)warnings.push('IPTU agregado sem discriminação por exercício: confira o cálculo de origem. Não foi distribuído automaticamente.');
  if((admin.wasteFeeAnnualAmount||0)>0||(admin.wasteFeeProportionalAmount||0)>0){
   if(!items.some(item=>classifyMunicipalRevenue(item)==='lixo'))warnings.push('Taxa de lixo legada sem exercício discriminado: confira a origem antes do lançamento.');
  }
