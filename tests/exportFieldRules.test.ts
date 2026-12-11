@@ -7,7 +7,7 @@ const now=new Date('2026-12-11T14:00:00Z');
 const task={id:'synthetic',processNumber:'PROC-TEST',enterprise:'001',customFields:{Venda:'00023'},category:'Distrato Bilateral',currentStageId:'review',history:[],approvals:[],pendings:[],paymentEntries:[],auditLogs:[]} as unknown as ProcessTask;
 assert.equal(processExportKey(task),'00100023');
 const keyed=withMissingProcessExportKey(task,'Operador',now.toISOString());
-assert.equal(keyed.customFields.Chave,'00100023');
+assert.equal(keyed.customFields?.Chave,'00100023');
 assert.equal(keyed.processNumber,task.processNumber);
 assert.equal(keyed.id,task.id);
 assert.equal(keyed.auditLogs.length,1);
@@ -28,5 +28,5 @@ assert.equal(administrativeExportFields(legacy,[],now)['PROCESSOS DE PGTO'],'000
 assert.equal(administrativeExportFields(legacy,[],now)['VALOR NOTIF. CARTÓRIO'],'123,45');
 const canceled={...legacy,paymentEntries:[{id:'p',processNumber:'00045',status:'cancelado'}] as ProcessTask['paymentEntries']};
 assert.equal(administrativeExportFields(canceled,[],now)['PROCESSOS DE PGTO'],'');
-assert.equal(task.customFields.Chave,undefined);
+assert.equal(task.customFields?.Chave,undefined);
 console.log('Chave automática, campos opcionais, zeros de exportação e referência única de pagamento.');
