@@ -139,6 +139,7 @@ import {synchronizeMaintenanceToAdmin} from '../utils/maintenanceAdminSynchroniz
 import { formatBRL } from '../utils/processCalculations';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
+import {INDIVIDUAL_REPORT_SECTIONS,normalizeIndividualReportSections,type IndividualReportSection} from '../utils/individualReportSections';
 import {downloadProcessDiagnosticLog,downloadProcessTechnicalLog,type ProcessDiagnosticContext} from '../utils/processDiagnosticLog';
 import {ProcessCommentTimeline} from './ProcessCommentTimeline';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
@@ -1164,11 +1165,20 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfExportError,setPdfExportError]=useState('');
 
+  const reportSelectionDialog=React.useRef<HTMLDialogElement>(null);
+  const [reportSections,setReportSections]=useState<IndividualReportSection[]>(()=>normalizeIndividualReportSections());
   const handleExportFullPDF = () => {
+    setReportSections(normalizeIndividualReportSections());
+    setPdfExportError('');
+    reportSelectionDialog.current?.showModal();
+  };
+  const confirmIndividualReport=()=>{
+    if(!reportSections.length)return;
     try {
       setIsExportingPdf(true);
       setPdfExportError('');
-      exportProcessFullPDF(task, stages);
+      exportProcessFullPDF(task, stages, reportSections);
+      reportSelectionDialog.current?.close();
       setTimeout(() => setIsExportingPdf(false), 800);
     } catch (e) {
       console.error(e);
@@ -1228,7 +1238,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const toolbarButtons:Record<string,React.ReactNode>={
     identity:<button type="button" title="Editar nome e número" aria-label="Editar nome e número" aria-expanded={fusionPopup==='identity'} onClick={()=>toggleFusion('identity')}><Pencil/></button>,
-    export:<button type="button" title="Exportar relatório completo" aria-label="Exportar relatório completo" disabled={isExportingPdf} onClick={handleExportFullPDF}><FileDown/></button>,
+    export:<button type="button" title="Exportar relatório individual — selecionar informações" aria-label="Exportar relatório individual — selecionar informações" disabled={isExportingPdf} onClick={handleExportFullPDF}><FileDown/></button>,
     archive:<button type="button" title="Gerenciar arquivamento" aria-label="Gerenciar arquivamento" onClick={()=>setShowArchiveModal(true)}><Archive/></button>,
     info:<button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>,
     actions:<button type="button" title="Funções auxiliares" aria-label="Funções auxiliares" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>,
@@ -1502,6 +1512,33 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {validRecordedDelivery(row)&&row.effectiveSentAt?'Entrega: '+formatRemittanceDelivery(row.effectiveSentAt)+' · registrado em '+formatDateTime(row.sentAt):'Entrega sem confirmação de data e hora · registrado em '+formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
+        <dialog ref={reportSelectionDialog} aria-label="Selecionar informações do relatório individual"
+         className="ft-individual-report-dialog" style={{position:'fixed',inset:0,margin:'auto',width:'min(760px,94vw)',maxHeight:'88dvh',overflow:'auto',background:'#142238',color:'#f8fafc',border:'1px solid #64748b',borderRadius:16,padding:20}}>
+         <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+           <h2 className="text-base font-bold">Personalizar relatório individual</h2>
+           <button type="button" aria-label="Fechar seleção" onClick={()=>reportSelectionDialog.current?.close()}><X size={18}/></button>
+          </div>
+          <p className="text-xs">Selecione as informações que devem constar no PDF. As seções são independentes; fichas e resumos podem reunir informações de outras seções. Cabeçalho e rodapé institucionais permanecem.</p>
+          <div className="flex flex-wrap items-center gap-2">
+           <button type="button" onClick={()=>setReportSections(normalizeIndividualReportSections())} className="rounded border px-3 py-1.5 text-xs font-bold">Selecionar tudo</button>
+           <button type="button" onClick={()=>setReportSections([])} className="rounded border px-3 py-1.5 text-xs font-bold">Desmarcar tudo</button>
+           <span className="text-xs" aria-live="polite">{reportSections.length} de {INDIVIDUAL_REPORT_SECTIONS.length} seções selecionadas</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+           {INDIVIDUAL_REPORT_SECTIONS.map(section=><label key={section.id} className="flex items-start gap-2 rounded-lg border p-2 cursor-pointer">
+            <input type="checkbox" checked={reportSections.includes(section.id)} onChange={event=>setReportSections(previous=>event.target.checked?[...previous,section.id]:previous.filter(id=>id!==section.id))} className="mt-1"/>
+            <span className="min-w-0"><strong className="block text-xs">{section.label}</strong><span className="text-[11px]">{section.detail}</span></span>
+           </label>)}
+          </div>
+          <p className="text-xs">Seções sem dados ou não aplicáveis à modalidade continuam sujeitas às regras do relatório original.</p>
+          {pdfExportError&&<p role="alert" className="text-xs">{pdfExportError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+           <button type="button" onClick={()=>reportSelectionDialog.current?.close()} className="rounded border px-3 py-2 text-xs font-bold">Cancelar</button>
+           <button type="button" disabled={isExportingPdf||!reportSections.length} onClick={confirmIndividualReport} className="rounded bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Gerar PDF {reportSections.length===INDIVIDUAL_REPORT_SECTIONS.length?'completo':'personalizado'}</button>
+          </div>
+         </div>
+        </dialog>
         
 
 
