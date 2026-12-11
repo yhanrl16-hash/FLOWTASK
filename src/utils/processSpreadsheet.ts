@@ -9,6 +9,8 @@ import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import {downloadExport} from './exportDownload';
 import {exportedPaymentReferences} from './exportedPaymentReferences';
+import {processExportKey} from './processExportKey';
+import {validPaymentReference} from './paymentDataValidation';
 
 /** CSV UTF-8 para Excel pt-BR, sem fórmulas executáveis. */
 export function processCsvCell(value:unknown):string{
@@ -74,11 +76,12 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
 }
-export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO','Nº DO PROCESSO','PROCESSOS DE PGTO'] as const;
+export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','STATUS DO PROCESSO','Nº DO PROCESSO','PROCESSOS DE PGTO'] as const;
 export function normalizeAdminExportHeaders(order: readonly unknown[] = []) {
  const headers = new Set<typeof ADMIN_EXPORT_HEADERS[number]>();
  for(const value of order){
-  const header = ADMIN_EXPORT_HEADERS.find(item=>item===value);
+  const migrated=value==='N° ASSISTENTE'||value==='Nº ASSISTENTE'?'PROCESSOS DE PGTO':value;
+  const header = ADMIN_EXPORT_HEADERS.find(item=>item===migrated);
   if(header)headers.add(header);
  }
  const normalized=[...headers, ...ADMIN_EXPORT_HEADERS.filter(header=>!headers.has(header))];
@@ -102,6 +105,14 @@ function originalColumn(task:ProcessTask,label:string):string{
  const index=task.csvImport?.headers.findIndex(h=>mapped?h===mapped:aliases.includes(csvHeaderKey(h)))??-1;
  return index>=0?task.csvImport?.row[index]||'':'';
 }
+/** Zero é uma convenção de exportação para rubricas individuais ausentes, não um lançamento financeiro. */
+export const ADMIN_EXPORT_ZERO_FIELDS=['IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','VALOR DA VISTORIA','VALOR DAS CUSTAS'] as const;
+export const ADMIN_EXPORT_OPTIONAL_FIELDS=['CPF/CNPJ DO CLIENTE'] as const;
+function legacyAssistantReference(task:ProcessTask):string{
+ const legacy=originalColumn(task,'N° ASSISTENTE')||originalColumn(task,'Nº ASSISTENTE');
+ if(/^Divergência/i.test(legacy))return legacy;
+ return [...new Set(legacy.split(/\s+\/\s+/).map(v=>v.trim()).filter(v=>validPaymentReference(v)))].join(' / ');
+}
 /** Fonte canônica dos valores administrativos; reutilizada na auditoria de completude. */
 export function administrativeExportFields(task:ProcessTask,stages:readonly Stage[],now:Date){
   const a=task.adminCancellationData,d=task.distratoData;
@@ -122,7 +133,7 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
   const approval=effectiveApprovalTime(task,stages,now);
   const fields = {
    'Obra': task.enterprise || original('Obra'),
-   'CHAVE': task.csvImport?.key || imported.key || original('CHAVE'),
+   'CHAVE': processExportKey(task),
    'LOTEAMENTO': task.loteamento || original('LOTEAMENTO'),
    'VENDA': taskSaleNumber(task) || imported.sale || original('VENDA'),
    'IDENTIFICADOR': task.quadra && task.lote ? 'QD '+task.quadra+' LT '+task.lote : imported.property || original('IDENTIFICADOR'),
@@ -154,13 +165,11 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).': fullDateTime(task.approvalForwardedAt) || original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'),
    'DATA E HORA DA APROVAÇÃO': fullDateTime(approval?.at) || original('DATA E HORA DA APROVAÇÃO'),
    'INSUMO DISTRATO': original('INSUMO DISTRATO'),
-   'INSUMO IPTU': original('INSUMO IPTU'),
-   'DATA E HORA DA ASSISTENTE': original('DATA E HORA DA ASSISTENTE'),
-   'N° ASSISTENTE': original('N° ASSISTENTE'),
    'STATUS DO PROCESSO': stage || original('STATUS DO PROCESSO'),
    'Nº DO PROCESSO': task.processNumber || '',
-   'PROCESSOS DE PGTO': exportedPaymentReferences(task),
+   'PROCESSOS DE PGTO': exportedPaymentReferences(task)||(!(task.paymentEntries||[]).length?legacyAssistantReference(task):''),
   } satisfies Record<typeof ADMIN_EXPORT_HEADERS[number], string | undefined>;
+  for(const header of ADMIN_EXPORT_ZERO_FIELDS){if(!String(fields[header]??'').trim())fields[header]='0';}
   return fields;
 }
 export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]){
