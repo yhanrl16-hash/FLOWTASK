@@ -18,6 +18,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:745',pr:745,title:'Cancelamento ADM: menus suspensos, recolhidos e expansíveis',date:'2026-12-10',includedInBuild:false},
  {id:'pr:746',pr:746,title:'Custas de IPTU separadas do proporcional e da taxa administrativa',date:'2026-12-10',includedInBuild:false},
  {id:'pr:749',pr:749,title:'Dashboard: continuidade da rolagem e otimização gráfica',date:'2026-12-11',includedInBuild:false},
+ {id:'pr:750',pr:750,title:'Pendências de exportação, ID integral e notas amplas sem novos bloqueios após aprovação',date:'2026-12-11',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
