@@ -15,7 +15,7 @@ Referências: https://developers.cloudflare.com/browser-run/script/ e https://de
 1. Entre como administrador ativo, com departamento ativo e política aceita.
 2. Abra Workspace → FlowTributos. A disponibilidade do motor é verificada automaticamente.
 3. Informe um CCI ou intervalo (até 500) e confirme a consulta autorizada.
-4. O controlador abre uma nova sessão remota por imóvel, pesquisa o CCI, confirma a linha exata e o botão azul, salva o cadastro, abre o extrato, identifica débitos ou ausência confirmada e salva o resultado antes de avançar.
+4. O controlador reutiliza uma sessão remota por lote, recarrega a página entre imóveis, pesquisa o CCI, confirma a linha exata e o botão azul, salva o cadastro, abre o extrato, identifica débitos ou ausência confirmada e salva o resultado antes de avançar.
 5. A fila usa alarmes persistentes. A interface consulta progresso/logs a cada cinco segundos. Fechar a página do FLOWTASK não cancela o lote.
 6. Exporte o relatório JSON antes de iniciar outro lote; há um último lote por usuário. O novo lote exige confirmação da substituição.
 7. Cancelar impede novas consultas, preservando os dados; uma operação remota em andamento pode levar até seu limite para terminar.
@@ -38,3 +38,7 @@ A extração é experimental para Porto Nacional. Somente considera cobertura co
 - Verificar custos, limites, logs, cancelamento e exportação.
 
 Os testes simulados do controlador não substituem o teste no Browser Run real. A interface antiga da extensão continua disponível separadamente, mas o Workspace não depende dela.
+
+## Correção cloud-2 — sessão reutilizada e HTTP 429
+
+A sessão é reutilizada entre imóveis e na recuperação de falhas comuns, exclusivamente para o próprio lote/usuário. Ao terminar ou cancelar, solicita-se seu fechamento. Sessões expiradas são readquiridas com espera mínima de 25 segundos; o sistema não tenta contornar cotas. HTTP 429 respeita Retry-After e usa espera progressiva, ou aguarda a próxima virada UTC quando o provedor identifica cota diária esgotada. O log registra a categoria, status HTTP, códigos e localização de erro do provedor, duração, modo de aquisição/reuso e consumo informado, sem incluir corpo bruto, URLs, credenciais ou identificadores de sessão. Erros de sintaxe/referência e configuração interrompem o lote sem classificar imóveis como sem débitos. Os scripts remotos agora são literais, para que o empacotamento do Worker não introduza dependências de helpers no contexto remoto. A cota diária continua aplicável; o ajuste não garante execução de centenas de consultas no plano gratuito. Valide no ambiente real antes de considerar a extração integral aprovada.
