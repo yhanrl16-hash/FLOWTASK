@@ -29,7 +29,7 @@ export function createFinanceDispatchPdf(tasks:ProcessTask[],stages:Stage[],opti
   if(tw>0)cell.styles.fontSize=Math.max(6,Math.min(cell.styles.fontSize,cell.styles.fontSize*(widths[column.index]-cell.padding('horizontal')-.2)/tw));
   doc.setFont(prior.fontName,prior.fontStyle);doc.setFontSize(size);
  }});
- const finalY=(doc as jsPDF & {lastAutoTable:{finalY:number}}).lastAutoTable.finalY+7;
+ const finalY=(doc as jsPDF & {lastAutoTable:{finalY:number}}).lastAutoTable.finalY+4;
  if(finalY>h-64)doc.addPage();
  const totalY=finalY>h-64?24:finalY;
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(15,23,42);

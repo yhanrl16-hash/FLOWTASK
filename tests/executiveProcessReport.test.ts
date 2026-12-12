@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {jsPDF} from 'jspdf';
 import type {ProcessTask} from '../src/types';
-import {executiveDistribution,executiveHistory,executiveStatus} from '../src/utils/executiveProcessReport';
+import {appendExecutiveSummary,executiveDistribution,executiveHistory,executiveStatus} from '../src/utils/executiveProcessReport';
 import {calculateDistratoTotals} from '../src/utils/processCalculations';
 import {exportProcessFullPDF} from '../src/utils/processPdfExport';
 import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
@@ -33,3 +34,10 @@ assert.equal((await blob.text()).slice(0,5),'%PDF-');
 assert.ok(blob.size>1000);
 clearExportFile();
 console.log('EPR: status, datas reais, composição conciliada, exportação PDF e ausência de mutação.');
+
+const compactDoc=new jsPDF({unit:'mm',format:'a4'});
+const compactEnd=appendExecutiveSummary(compactDoc,partial,[],40,new Date('2026-12-12T12:00:00Z'));
+assert.equal(compactDoc.getNumberOfPages(),1);
+assert.ok(compactEnd-40<110,'Executive summary should occupy less than 110mm with no financial distribution');
+const compactText=(compactDoc.internal as any).pages.flat().join('\n');
+for(const label of ['FICHA EXECUTIVA','INDICADORES OPERACIONAIS','Total pago','Retenção','Base disponível','Provisionado'])assert.ok(compactText.includes(label),label+' must remain in the PDF');

@@ -134,7 +134,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         margin: { left: 14, right: 14 },
       });
 
-      currentY = (doc as any).lastAutoTable.finalY + 10;
+      currentY = (doc as any).lastAutoTable.finalY+4;
 
       // Indicadores da visão geral, com as mesmas funções e o mesmo instante.
       const dashboardSections=[
@@ -152,7 +152,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(30,41,59);
         doc.text(section.title,14,currentY);
         autoTable(doc,{startY:currentY+4,head:[section.head],body:section.rows.length?section.rows:[['Sem registros','—']],theme:'grid',headStyles:{fillColor:[30,58,110],textColor:255},styles:{fontSize:8},margin:{left:14,right:14,bottom:18}});
-        currentY=(doc as any).lastAutoTable.finalY+9;
+        currentY=(doc as any).lastAutoTable.finalY+4;
       }
       // Subtotais independentes por categoria, departamento e bloqueio.
       const subtotalSections = [
@@ -174,7 +174,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           headStyles: { fillColor: [79,70,229], textColor: 255 },
           margin: { left: 14, right: 14 },
         });
-        currentY = (doc as any).lastAutoTable.finalY + 9;
+        currentY = (doc as any).lastAutoTable.finalY+4;
       }
 
       // O painel operacional é exportado com o mesmo período selecionado.
@@ -199,7 +199,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         theme:'grid',headStyles:{fillColor:[30,64,175],textColor:255},bodyStyles:{fontSize:8},
         margin:{left:14,right:14},
       });
-      currentY=(doc as any).lastAutoTable.finalY+10;
+      currentY=(doc as any).lastAutoTable.finalY+4;
       for(const section of [
        {title:'Etapas no período selecionado',head:['Etapa','Volume atual','Passagens','Tempo médio','Mediana'],rows:controlMetrics.stageRows.map(row=>[row.name,String(row.current),String(row.passages),formatReportElapsed(row.averageMs),formatReportElapsed(row.medianMs)])},
        {title:'Prioridades anteriores à aprovação - período selecionado',head:['Prioridade','Processos'],rows:controlMetrics.priorityRows.map(([priority,count])=>[priority.toUpperCase(),String(count)])},
@@ -208,7 +208,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
        if(currentY>240){doc.addPage();currentY=20;}
        doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(30,41,59);doc.text(section.title,14,currentY);
        autoTable(doc,{startY:currentY+4,head:[section.head],body:section.rows.length?section.rows:[['Sem registros']],theme:'grid',headStyles:{fillColor:[30,58,110],textColor:255},styles:{fontSize:8},margin:{left:14,right:14,bottom:18}});
-       currentY=(doc as any).lastAutoTable.finalY+9;
+       currentY=(doc as any).lastAutoTable.finalY+4;
       }
       if(currentY>230){doc.addPage();currentY=20;}
 
@@ -262,7 +262,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           },
           margin: { left: 14, right: 14 },
         });
-        currentY = (doc as any).lastAutoTable.finalY + 10;
+        currentY = (doc as any).lastAutoTable.finalY+4;
       } else {
         doc.setFontSize(8.5);
         doc.setFont('helvetica', 'italic');
@@ -308,7 +308,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         margin: { left: 14, right: 14 },
       });
 
-      currentY = (doc as any).lastAutoTable.finalY + 10;
+      currentY = (doc as any).lastAutoTable.finalY+4;
 
       // Check for page break
       if (currentY > 220) {
@@ -358,7 +358,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         margin: { left: 14, right: 14 },
       });
 
-      currentY = (doc as any).lastAutoTable.finalY + 10;
+      currentY = (doc as any).lastAutoTable.finalY+4;
       for (const task of tasks) currentY = appendProcessChecklist(doc, task, currentY);
 
       // Footer Page numbers

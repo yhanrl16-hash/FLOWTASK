@@ -21,17 +21,17 @@ const date=(v?:string)=>v&&Number.isFinite(Date.parse(v))?formatDateTime(v):'Nã
 const cents=(v:number)=>Math.round(v*100);
 const actualAmount=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n);
 const accent=()=>reportModelRGB(readReportModel(title).accent);
-const end=(doc:jsPDF)=>(doc as any).lastAutoTable.finalY+5;
+const end=(doc:jsPDF)=>(doc as any).lastAutoTable.finalY+2.5;
 const room=(doc:jsPDF,y:number,height=24)=>{if(y+height>doc.internal.pageSize.getHeight()-19){doc.addPage();return 20;}return y;};
 function heading(doc:jsPDF,y:number,label:string){
  y=room(doc,y);
  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...accent());
  doc.text(label,m,y);doc.setDrawColor(203,213,225);doc.setLineWidth(.18);
  doc.line(m,y+2,doc.internal.pageSize.getWidth()-m,y+2);
- return y+6;
+ return y+4;
 }
 function table(doc:jsPDF,y:number,headers:string[],rows:string[][]){
- autoTable(doc,{startY:y,head:[headers],body:rows,theme:'plain',headStyles:{fillColor:[241,245,249],textColor:[15,23,42],fontStyle:'bold'},styles:{fontSize:7.5,cellPadding:1.3,overflow:'linebreak',lineColor:[226,232,240],lineWidth:{bottom:.1}},margin:{left:m,right:m,top:20,bottom:19},rowPageBreak:'avoid',showHead:'everyPage'});
+ autoTable(doc,{startY:y,head:[headers],body:rows,theme:'plain',headStyles:{fillColor:[241,245,249],textColor:[15,23,42],fontStyle:'bold'},styles:{fontSize:7.5,cellPadding:0.9,overflow:'linebreak',lineColor:[226,232,240],lineWidth:{bottom:.1}},margin:{left:m,right:m,top:20,bottom:19},rowPageBreak:'avoid',showHead:'everyPage'});
  return end(doc);
 }
 export function executiveStatus(task:ProcessTask,stages:Stage[]){
@@ -72,17 +72,31 @@ export function appendExecutiveSummary(doc:jsPDF,task:ProcessTask,stages:Stage[]
  const cards: [string,string][] = imported?
  [['Distrato informado (CSV)',money(imported.distrato)],['Custas informadas (CSV)',money(imported.costs)],['Provisionado informado (CSV)',actualAmount(imported.provisioned)?money(imported.provisioned):display(imported.provisionedStatus)],['Provisionado final',imported.provisioned===undefined?'Não informado':money(s.provisioned)]]:
  [['Total pago',task.distratoData?money(s.totalPaid):'Não informado'],['Retenção',task.distratoData?money(s.retained):'Não informado'],['Base disponível',hasFinancial?money(s.base):'Não informado'],['Provisionado — valor a devolver',hasFinancial?money(s.provisioned):'Não informado']];
- y=room(doc,y,39);
- const cw=(w-3)/2;
- for(let i=0;i<cards.length;i++){
-  const x=m+(i%2)*(cw+3),top=y+Math.floor(i/2)*18;
-  doc.setFillColor(248,250,252);doc.setDrawColor(226,232,240);doc.roundedRect(x,top,cw,16,1.3,1.3,'FD');
-  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(71,85,105);doc.text(cards[i][0],x+3,top+5);
-  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(15,23,42);
-  const lines=doc.splitTextToSize(cards[i][1],cw-6) as string[];
-  doc.text(lines,x+3,top+10);
+ const gap=2;
+ const cw=(w-gap)/2;
+ // Fit content rather than reserving fixed tall cards. Measure both columns first.
+ for(let i=0;i<cards.length;i+=2){
+  const row=cards.slice(i,i+2).map(([label,value])=>{
+   doc.setFont('helvetica','normal');doc.setFontSize(7);
+   const labels=doc.splitTextToSize(label,cw-5) as string[];
+   doc.setFont('helvetica','bold');doc.setFontSize(11);
+   const values=doc.splitTextToSize(value,cw-5) as string[];
+   const valueY=3.5+(labels.length-1)*3+4.5;
+   return {labels,values,valueY,height:Math.max(12,valueY+(values.length-1)*4.5+2.5)};
+  });
+  const height=Math.max(...row.map(card=>card.height));
+  y=room(doc,y,height);
+  row.forEach((card,column)=>{
+   const x=m+column*(cw+gap);
+   doc.setFillColor(248,250,252);doc.setDrawColor(226,232,240);doc.roundedRect(x,y,cw,height,1.3,1.3,'FD');
+   doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(71,85,105);
+   card.labels.forEach((line,j)=>doc.text(line,x+2.5,y+3.5+j*3));
+   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(15,23,42);
+   card.values.forEach((line,j)=>doc.text(line,x+2.5,y+card.valueY+j*4.5));
+  });
+  y+=height+gap;
  }
- y+=39;
+ y+=1;
  const distribution=executiveDistribution(task);
  if(distribution){
   y=heading(doc,y,'DEMONSTRATIVO — DISTRIBUIÇÃO DO VALOR PAGO');

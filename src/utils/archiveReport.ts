@@ -151,7 +151,7 @@ export function createArchiveReportPdf(
   if(nextY+24>height-66){doc.addPage();nextY=16;}
   autoTable(doc,{
    startY:nextY,
-   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:6,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
+   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:6,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:1.2}}],['#','VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
    body:group.rows.flatMap(row=>{
     const extra=[...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])];
     const main=[String(row.number),row.saleNumber||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
@@ -175,7 +175,7 @@ export function createArchiveReportPdf(
    margin:{left:14,right:14,top:16,bottom:66},
    showHead:'everyPage',rowPageBreak:'avoid',
   });
-  nextY=(doc as jsPDF & {lastAutoTable:{finalY:number}}).lastAutoTable.finalY+7;
+  nextY=(doc as jsPDF & {lastAutoTable:{finalY:number}}).lastAutoTable.finalY+4;
  }
  if(nextY>height-66){doc.addPage();nextY=24;}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(15,23,42);
