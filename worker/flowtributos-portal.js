@@ -5,7 +5,8 @@ export function parseRange(input){
  if(!m)return [];const a=Number(m[1]),b=Number(m[2]||m[1]);if(a<1||b<a||b-a+1>500)return [];
  return Array.from({length:b-a+1},(_,i)=>String(a+i));
 }
-export function inspect({op,cci}){
+// Keep remote source as literal text: bundlers must not inject helper references into page.evaluate.
+const INSPECT_SOURCE=String.raw`function inspect({op,cci}){
  const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
  const text=e=>(e?.innerText||e?.textContent||'').trim().replace(/\s+/g,' ');
  const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[aria-hidden=true]')&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
@@ -75,36 +76,33 @@ export function inspect({op,cci}){
   return {loading,grid,context,explicit,expectedRows:gridCount===1?expectedRows:null,coverage:gridCount===1&&expectedRows!==null&&rows.length===expectedRows&&rows.length<=1500&&partial===0,zero:zero(summary['Total débito'])&&zero(summary['Total a pagar']),rows:rows.slice(0,1500),partial,headers:[...headers],summary};
  }
  return {};
-}
-export function buildScript(phase,cci){
- if(!/^\d{1,12}$/.test(cci)||!['select','extract'].includes(phase))throw Error('Invalid job');
- const body=phase==='select'?selectScript:extractScript;
- // Function source is fixed on the server; no arbitrary code, URL or selector from clients.
- return 'async ({ page }) => { const inspect='+inspect.toString()+'; const cci='+JSON.stringify(cci)+'; const portal='+JSON.stringify(PORTAL)+'; return ('+body.toString()+')(page,inspect,cci,portal); }';
-}
-async function selectScript(page,inspect,cci,portal){
+}`;
+const SELECT_SOURCE=String.raw`async function selectScript(page,inspect,cci,portal){
  const log=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),read=op=>page.evaluate(inspect,{op,cci}),click=p=>page.mouse.click(p.x,p.y);
  const add=(message,details)=>log.push({at:new Date().toISOString(),message,details});
  const fail=(state,message,property)=>({state,message,property,logs:log});
- const response=await page.goto(portal,{waitUntil:'domcontentloaded',timeout:20000});
+ const samePage=page.url()===portal;
+ const response=await (samePage?page.reload({waitUntil:'domcontentloaded',timeout:30000}):page.goto(portal,{waitUntil:'domcontentloaded',timeout:30000}));
  if(response&&[401,403,429].includes(response.status()))return fail('blocked','Portal restringiu o acesso: HTTP '+response.status());
- add('Página carregada');
+ add(samePage?'Página recarregada na mesma sessão':'Página carregada',{http:response?.status()??null});
  let form;
  for(let i=0;i<15;i++){form=await read('form');if(form.blocked)return fail('blocked','Restrição ou CAPTCHA no portal');if(form.field&&form.search&&!form.loading)break;await wait(800);}
- if(!form?.field||!form.search)return fail('error','Formulário CCI não reconhecido');
+ add('Inspeção do formulário',{fields:form?.fieldCount??0,searchButtons:form?.searchCount??0,loading:!!form?.loading});
+ if(!form?.field||!form.search||form.loading)return fail('error','Formulário CCI não reconhecido ou ainda carregando');
  await click(form.field);await page.keyboard.press('Control+A');await page.keyboard.type(cci);
  const search=await read('search');if(!search.search)return fail('error','CCI não confirmado no formulário');
  await click(search.search);add('CCI preenchido; pesquisa acionada');await wait(1000);
  let result,property;
  for(let i=0;i<25;i++){
   result=await read('result');if(result.blocked)return fail('blocked','Restrição ou CAPTCHA no portal',property);
+  if(i%5===0)add('Inspeção da seleção',{matches:result.matches,selected:!!result.selected,loading:!!result.loading});
   if(!result.loading&&result.notFound&&!result.matches)return fail('not_found','Imóvel não localizado');
   if(result.matches===1){property=result.property;if(result.selected&&result.show){add('Imóvel selecionado; botão azul',{matches:1});return {state:'selected',property,logs:log};}if(result.points.length){await click(result.points[i%result.points.length]);add('Tentativa de seleção',{attempt:i+1,matches:1});}}
   await wait(900);
  }
  return fail('error','Seleção inequívoca ou botão azul não confirmado',property);
-}
-async function extractScript(page,inspect,cci){
+}`;
+const EXTRACT_SOURCE=String.raw`async function extractScript(page,inspect,cci){
  const logs=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),read=op=>page.evaluate(inspect,{op,cci});
  const add=(message,details)=>logs.push({at:new Date().toISOString(),message,details});
  const selected=await read('result');
@@ -122,4 +120,9 @@ async function extractScript(page,inspect,cci){
   if(!data.loading&&stable>=3&&data.context&&data.rows.length)return {state:data.coverage?'complete':'partial',summary:data.summary,debts:data.rows,logs,message:data.coverage?'Quantidade de linhas confirmada pelo contador da grade':'Linhas carregadas extraídas; cobertura integral da grade não comprovada'};
  }
  return {state:'partial',summary:data?.summary||{},debts:data?.rows||[],logs,message:'Leitura incompleta; ausência de dívida não confirmada'};
+}`;
+export function buildScript(phase,cci){
+ if(!/^\d{1,12}$/.test(cci)||!['select','extract'].includes(phase))throw Error('Invalid job');
+ const body=phase==='select'?SELECT_SOURCE:EXTRACT_SOURCE;
+ return 'async ({ page }) => { const inspect='+INSPECT_SOURCE+'; const cci='+JSON.stringify(cci)+'; const portal='+JSON.stringify(PORTAL)+'; return ('+body+')(page,inspect,cci,portal); }';
 }
