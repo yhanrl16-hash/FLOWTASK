@@ -11,7 +11,7 @@ assert.match(access,/<HoloGlobe size=\{80\}/,'Keep the green holographic globe w
 assert.doesNotMatch(access,/grid-cols-4|lg:items-end|<HoloGlobe size=\{440\}/,'Remove side decorations and the old right-aligned login');
 assert.match(access,/disabled=\{busy\|\|!loginTermsAccepted\} onClick=\{\(\)=>action\(loginGoogle\)\}/,'Google login remains gated by terms and busy state');
 assert.match(access,/Acesso emergencial Guardian \(autorização separada\)/,'Keep emergency access independently authorized');
-assert.match(access,/ft-compact-access\[data-season\]/,'Keep the seasonal background');
+assert.doesNotMatch(access,/data-season|useSeasonalAppearance|seasonalWallpaperUrl/,'Entry screens must never apply seasonal themes');
 assert.match(access,/prefers-reduced-motion:reduce/,'Respect reduced motion preference');
 assert.match(access,/background:rgba\(17,30,27,\.88\)/,'Compact panel retains translucent dark contrast');
 assert.match(globe,/flowtask-globo-rede-neural-loop\.webm/,'Keep rotating transparent hologram');

@@ -842,6 +842,26 @@
         750
       ],
       "safety": "Não apagar CPF/CNPJ ou originais importados, não lançar zeros no financeiro, não alterar identificadores ou reativar referências canceladas."
+    },
+    {
+      "id": "LOGIC-054",
+      "domain": "interface",
+      "status": "correcao_proposta",
+      "symptom": "Tema sazonal aparece durante login e validação de acesso, antes do workspace.",
+      "rootCause": "AccessGate consultava calendário sazonal e aplicava wallpaper e atributo data-season às telas de entrada.",
+      "expected": "Somente o workspace autenticado aplica tema sazonal; entrada e validação usam wallpaper habitual e globo existente.",
+      "sources": [
+        "src/components/AccessGate.tsx",
+        "src/index.css"
+      ],
+      "tests": [
+        "tests/loginPanelGlassSpacing.test.mjs",
+        "tests/seasonalThemes.test.ts"
+      ],
+      "relatedPRs": [
+        755
+      ],
+      "safety": "Preservar autenticação, permissões, preferências, globo holográfico e calendário sazonal; confirmar CI e navegador."
     }
   ]
 }
