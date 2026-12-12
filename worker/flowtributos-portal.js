@@ -15,7 +15,7 @@ export function inspect({op,cci}){
  const buttons=n=>controls.filter(e=>norm(text(e)||e.value||e.title||e.getAttribute('aria-label'))===n&&enabled(e)).filter((e,i,a)=>!a.some(x=>x!==e&&e.contains(x)));
  const point=e=>{e.scrollIntoView({block:'nearest',inline:'nearest'});const r=e.getBoundingClientRect(),x=(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2,y=(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;const hit=document.elementFromPoint(x,y);return hit&&e.contains(hit)?{x,y}:null;};
  const leaves=[...document.querySelectorAll('body *')].filter(e=>visible(e)&&!['SCRIPT','STYLE','INPUT','SELECT','TEXTAREA','SVG','PATH'].includes(e.tagName)&&text(e)&&text(e).length<180&&![...e.children].some(c=>visible(c)&&text(c))).map(e=>({e,v:text(e),n:norm(text(e)),r:e.getBoundingClientRect()}));
- const blocked=location.origin!=='https://portonacional.prodataweb.inf.br'||[...document.querySelectorAll('iframe[src*=captcha],.g-recaptcha,.h-captcha,[data-sitekey]')].some(visible)||leaves.some(f=>/^(acesso (negado|bloqueado)|sessao expirada|sua sessao expirou|limite de consultas(?: atingido)?|too many requests|captcha obrigatorio|verifique que voce nao e um robo)[.!]?$/.test(f.n));
+ const blocked=[...document.querySelectorAll('input[type=password]')].some(visible)||location.origin!=='https://portonacional.prodataweb.inf.br'||[...document.querySelectorAll('iframe[src*=captcha],.g-recaptcha,.h-captcha,[data-sitekey]')].some(visible)||leaves.some(f=>/^(acesso (negado|bloqueado)|sessao expirada|sua sessao expirou|limite de consultas(?: atingido)?|too many requests|captcha obrigatorio|verifique que voce nao e um robo)[.!]?$/.test(f.n));
  const loading=[...document.querySelectorAll('[aria-busy=true],.loading,.spinner,.loading-mask,.k-loading-mask,.blockUI')].some(visible);
  if(blocked)return {blocked:true,loading};
  const fields=[...document.querySelectorAll('input:not([type=hidden]):not([type=button]):not([type=submit])')].filter(e=>visible(e)&&enabled(e)&&/^(codigo do imovel(?:\s*\(cci\))?|cci)\s*[:*]?$/.test(norm(label(e))));
@@ -47,12 +47,19 @@ export function inspect({op,cci}){
   const required=['DUAM','Exercício','Receita','Parcela','Vencimento','Valor débito'];
   const fragments=[];
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-  for(let n=walker.nextNode();n;n=walker.nextNode()){const e=n.parentElement,v=n.textContent.trim().replace(/\s+/g,' ');if(!v||v.length>180||!visible(e)||e.closest('script,style,select,textarea,svg'))continue;const rr=document.createRange();rr.selectNodeContents(n);const r=rr.getBoundingClientRect();if(r.width>0&&r.height>0)fragments.push({v,r,cy:(r.top+r.bottom)/2,k:kind(norm(v))||kind(norm(e.title))});}
-  const rows=[],headers=new Set();let partial=0,grid=false;
+  for(let n=walker.nextNode();n;n=walker.nextNode()){const e=n.parentElement,v=n.textContent.trim().replace(/\s+/g,' ');if(!v||v.length>180||!visible(e)||e.closest('script,style,select,textarea,svg'))continue;const rr=document.createRange();rr.selectNodeContents(n);const r=rr.getBoundingClientRect();if(r.width>0&&r.height>0)fragments.push({e,v,r,cy:(r.top+r.bottom)/2,k:kind(norm(v))||kind(norm(e.title))});}
+  const rows=[],headers=new Set();let partial=0,grid=false,gridCount=0,expectedRows=null;
   for(const a of fragments.filter(f=>f.k==='DUAM')){
    const hs=fragments.filter(f=>f.k&&Math.abs(f.cy-a.cy)<22&&f.r.left>=a.r.left-4).sort((x,y)=>x.r.left-y.r.left).filter((f,i,all)=>all.findIndex(x=>x.k===f.k)===i);
    if(!required.slice(0,5).every(k=>hs.some(h=>h.k===k)))continue;
-   grid=true;hs.forEach(h=>headers.add(h.k));const endY=fragments.filter(f=>f.k==='DUAM'&&f.cy>a.cy+22).sort((x,y)=>x.cy-y.cy)[0]?.cy??Infinity;
+   grid=true;gridCount++;
+   const container=a.e.closest('[role=grid],[role=table]');
+   const headerRow=a.e.closest('[role=row]');
+   // ARIA rowcount includes header rows. Require an explicit first header row and a single grid.
+   if(container&&headerRow?.getAttribute('aria-rowindex')==='1'&&headerRow.querySelector('[role=columnheader]')){
+    const n=Number(container.getAttribute('aria-rowcount'));if(Number.isInteger(n)&&n>=1)expectedRows=n-1;
+   }
+   hs.forEach(h=>headers.add(h.k));const endY=fragments.filter(f=>f.k==='DUAM'&&f.cy>a.cy+22).sort((x,y)=>x.cy-y.cy)[0]?.cy??Infinity;
    const cell=(i,y)=>fragments.filter(f=>Math.abs(f.cy-y)<10&&f.r.left>=hs[i].r.left-15&&f.r.left<(hs[i+1]?.r.left??hs[i].r.left+180)-3).sort((x,y)=>x.r.left-y.r.left).map(f=>f.v).join(' ');
    for(const d of fragments.filter(f=>f.cy>a.cy+12&&f.cy<endY&&/^\d{4,20}$/.test(f.v)&&Math.abs(f.r.left-a.r.left)<45)){
     const row={};hs.forEach((h,i)=>row[h.k]=cell(i,d.cy));
@@ -65,7 +72,7 @@ export function inspect({op,cci}){
   const context=grid||controls.some(e=>/^(pagamento a vista|talao da divida)$/.test(norm(text(e))));
   const explicit=leaves.some(f=>/^(nenhum debito( foi)? (encontrado|localizado)|nao (ha|existem) debitos(?: em aberto| para (?:este|o) imovel)?|(?:o )?imovel nao possui debitos|sem debitos|nao foram encontrados debitos|nao constam pendencias tributarias)[.!]?$/.test(f.n));
   const zero=v=>/^(?:R\$\s*)?0,00$/.test(v||'');
-  return {loading,grid,context,explicit,zero:zero(summary['Total débito'])&&zero(summary['Total a pagar']),rows:rows.slice(0,1500),partial,headers:[...headers],summary};
+  return {loading,grid,context,explicit,expectedRows:gridCount===1?expectedRows:null,coverage:gridCount===1&&expectedRows!==null&&rows.length===expectedRows&&rows.length<=1500&&partial===0,zero:zero(summary['Total débito'])&&zero(summary['Total a pagar']),rows:rows.slice(0,1500),partial,headers:[...headers],summary};
  }
  return {};
 }
@@ -110,9 +117,9 @@ async function extractScript(page,inspect,cci){
   if(data.blocked)return {state:'blocked',message:'Restrição ou CAPTCHA no portal',logs};
   const sig=JSON.stringify([data.rows,data.summary,data.explicit,data.context]);
   stable=!data.loading&&sig===signature?stable+1:0;signature=sig;
-  if(i%4===0)add('Inspeção da grade',{grid:data.grid,rows:data.rows.length,loading:data.loading,headers:data.headers,zero:data.zero,explicit:data.explicit});
+  if(i%4===0)add('Inspeção da grade',{grid:data.grid,rows:data.rows.length,loading:data.loading,headers:data.headers,zero:data.zero,explicit:data.explicit,expectedRows:data.expectedRows,coverage:data.coverage});
   if(!data.loading&&stable>=2&&(data.context||data.explicit)&&data.rows.length===0&&(data.explicit||data.zero))return {state:'no_debts',summary:data.summary,debts:[],logs,message:'Ausência confirmada no extrato'};
-  if(!data.loading&&stable>=3&&data.context&&data.rows.length)return {state:'partial',summary:data.summary,debts:data.rows,logs,message:'Linhas carregadas extraídas; cobertura integral da grade não comprovada'};
+  if(!data.loading&&stable>=3&&data.context&&data.rows.length)return {state:data.coverage?'complete':'partial',summary:data.summary,debts:data.rows,logs,message:data.coverage?'Quantidade de linhas confirmada pelo contador da grade':'Linhas carregadas extraídas; cobertura integral da grade não comprovada'};
  }
  return {state:'partial',summary:data?.summary||{},debts:data?.rows||[],logs,message:'Leitura incompleta; ausência de dívida não confirmada'};
 }
