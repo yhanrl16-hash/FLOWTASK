@@ -125,12 +125,16 @@ export class FlowTributosJob {
   this.running=true;
   let meta,cci,session;
   try{
-   meta=await this.load();if(!meta||!ACTIVE.has(meta.phase))return;
-   cci=meta.ccis[meta.index];if(!cci){await this.finish(meta);return;}
-   // Persistent watchdog: a lost invocation leaves an alarm and the current checkpoint.
-   await this.storage.setAlarm(Date.now()+150000);
-   meta.phase='running';stage(meta,cci,meta.step==='select'?'Abrindo nova página e pesquisando CCI':'Abrindo extrato e extraindo débitos');await this.save(meta);
-   session=meta.sessionId;
+   meta=await this.ctx.blockConcurrencyWhile(async()=>{
+    const m=await this.load();if(!m||!ACTIVE.has(m.phase))return null;
+    const current=m.ccis[m.index];if(!current){await this.finish(m);return null;}
+    // Persistent watchdog: a lost invocation leaves an alarm and the current checkpoint.
+    await this.storage.setAlarm(Date.now()+150000);
+    m.phase='running';stage(m,current,m.step==='select'?'Abrindo nova página e pesquisando CCI':'Abrindo extrato e extraindo débitos');await this.save(m);
+    return m;
+   });
+   if(!meta)return;
+   cci=meta.ccis[meta.index];session=meta.sessionId;
    let response,data;
    try{
     const opts=meta.step==='select'?{library:'playwright',timeout:85000,keepAlive:60000}:{library:'playwright',timeout:60000,sessionId:session,targetId:meta.targetId};
