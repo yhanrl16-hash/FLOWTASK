@@ -1,5 +1,5 @@
 import { buildScript, parseRange } from './flowtributos-portal.js';
-import firebaseConfig from '../firebase-applet-config.json';
+import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 
 const API='/api/flowtributos/';
 const ACTIVE=new Set(['starting','running','recovering','waiting']);
@@ -96,24 +96,32 @@ export class FlowTributosJob {
   const action=new URL(request.url).pathname.slice(1);
   if(action==='progress'||action==='report')return json({ok:true,data:await this.view(await this.load(),action==='report')});
   if(action==='cancel'){
-   const meta=await this.load();if(meta&&ACTIVE.has(meta.phase)){meta.phase='cancelled';stage(meta,meta.ccis[meta.index],'Cancelamento solicitado; dados preservados.');await this.save(meta);await this.storage.deleteAlarm();if(!this.running){await this.close(meta.sessionId);}}
+   const sessionToClose=await this.ctx.blockConcurrencyWhile(async()=>{
+    const meta=await this.load();
+    if(!meta||!ACTIVE.has(meta.phase))return null;
+    meta.phase='cancelled';stage(meta,meta.ccis[meta.index],'Cancelamento solicitado; dados preservados.');
+    await this.save(meta);await this.storage.deleteAlarm();
+    return this.running?null:meta.sessionId;
+   });
+   await this.close(sessionToClose);
    return json({ok:true});
   }
   if(action!=='start')return error('Operação desconhecida.',404);
   const payload=await request.json(),ccis=parseRange(payload.cci);
   if(!ccis.length||payload.authorized!==true)return error('Intervalo inválido.',400);
-  const old=await this.load();
-  if(this.running||(old&&ACTIVE.has(old.phase)))return error('Uma consulta já está em execução.',409);
-  // One latest batch per account; user must explicitly agree before replacing it.
-  if(old&&!payload.replace)return error('Confirme a substituição do último lote após exportá-lo.',409);
-  if(old)await this.storage.deleteAll();
-  const meta={id:crypto.randomUUID(),ccis,index:0,processed:0,confirmed:0,phase:'starting',step:'select',attempt:0,quotaWaits:0,logs:[],createdAt:new Date().toISOString(),sessionId:null,targetId:null};
-  stage(meta,ccis[0],'Lote iniciado. Consulta em nuvem, sem extensão.');
-  await this.save(meta);await this.storage.setAlarm(Date.now()+1000);
-  return json({ok:true,id:meta.id});
+  return this.ctx.blockConcurrencyWhile(async()=>{
+   const old=await this.load();
+   if(this.running||(old&&ACTIVE.has(old.phase)))return error('Uma consulta já está em execução.',409);
+   if(old&&!payload.replace)return error('Confirme a substituição do último lote após exportá-lo.',409);
+   if(old)await this.storage.deleteAll();
+   const meta={id:crypto.randomUUID(),ccis,index:0,processed:0,confirmed:0,phase:'starting',step:'select',attempt:0,quotaWaits:0,logs:[],createdAt:new Date().toISOString(),sessionId:null,targetId:null};
+   stage(meta,ccis[0],'Lote iniciado. Consulta em nuvem, sem extensão.');
+   await this.save(meta);await this.storage.setAlarm(Date.now()+1000);
+   return json({ok:true,id:meta.id});
+  });
  }
  async alarm(){
-  if(this.running)return;
+  if(this.running){await this.storage.setAlarm(Date.now()+150000);return;}
   this.running=true;
   let meta,cci,session;
   try{
@@ -131,48 +139,54 @@ export class FlowTributosJob {
     const body=await response.json().catch(()=>null);
     if(response.ok&&body?.success===true&&body.result&&typeof body.result==='object')data=body.result;
    }catch{/* network or runtime failure handled below */}
-   const latest=await this.load();
-   if(!latest||latest.id!==meta.id||latest.phase==='cancelled'){await this.close(session);return;}
-   meta=latest;
-   if(!data){
-    await this.close(session);meta.sessionId=null;meta.targetId=null;
-    if(response?.status===429){
+   // Never hold the object concurrency gate across a Browser Run request.
+   if(data&&meta.step==='select'&&data.state==='selected'&&session&&response?.headers.get('cf-browser-target-id')){
+    const accepted=await this.ctx.blockConcurrencyWhile(async()=>{
+     const latest=await this.load();if(!latest||latest.id!==meta.id||!ACTIVE.has(latest.phase))return false;
+     meta=latest;meta.quotaWaits=0;meta.internalFailures=0;
+     this.addScriptLogs(meta,cci,data);
+     await this.record(meta,cci,data);
+     meta.sessionId=session;meta.targetId=response.headers.get('cf-browser-target-id');meta.step='extract';
+     stage(meta,cci,'Cadastro salvo; próximo passo: abrir extrato.');await this.save(meta);await this.storage.setAlarm(Date.now()+1000);return true;
+    });
+    if(!accepted)await this.close(session);
+    return;
+   }
+   await this.close(session);
+   await this.ctx.blockConcurrencyWhile(async()=>{
+    const latest=await this.load();if(!latest||latest.id!==meta.id||!ACTIVE.has(latest.phase))return;
+    meta=latest;meta.sessionId=null;meta.targetId=null;meta.internalFailures=0;
+    if(!data&&response?.status===429){
      meta.quotaWaits=(meta.quotaWaits||0)+1;
      if(meta.quotaWaits>5){meta.phase='paused';stage(meta,cci,'Limite do Browser Run persistente. Consulte a cota antes de iniciar outro lote.');await this.save(meta);await this.storage.deleteAlarm();return;}
      const seconds=Number(response.headers.get('Retry-After'));const delay=Math.max(60000,Number.isFinite(seconds)?seconds*1000:0);
      meta.phase='waiting';meta.step='select';stage(meta,cci,'Limite do Browser Run; aguardando liberação.');await this.save(meta);await this.storage.setAlarm(Date.now()+delay);return;
     }
-    data={state:'error',message:'Falha técnica do navegador remoto'+(response?' (HTTP '+response.status+')':'')};
-   }
-   meta.quotaWaits=0;
-   // Preserve only structured diagnostics generated by fixed code; do not store page HTML, credentials or personal name/CPF.
-   const logs=(Array.isArray(data.logs)?data.logs:[]).slice(0,60).map(x=>event(cci,x.message,x.details));
-   data.logs=logs;append(meta,logs);
-   if(meta.step==='select'&&data.state==='selected'&&session&&response?.headers.get('cf-browser-target-id')){
-    await this.record(meta,cci,data);meta.sessionId=session;meta.targetId=response.headers.get('cf-browser-target-id');meta.step='extract';
-    stage(meta,cci,'Cadastro salvo; próximo passo: abrir extrato.');await this.save(meta);await this.storage.setAlarm(Date.now()+1000);return;
-   }
-   await this.close(session);meta.sessionId=null;meta.targetId=null;
-   // Cancellation can arrive while closing a browser; do not overwrite it.
-   if((await this.load())?.phase==='cancelled')return;
-   if(data.state==='blocked'||[401,403].includes(response?.status)){
-    await this.record(meta,cci,{...data,state:'blocked'});meta.phase='paused';stage(meta,cci,'Acesso restrito ou CAPTCHA. Automação interrompida sem contornar proteção.');await this.save(meta);await this.storage.deleteAlarm();return;
-   }
-   if(!['not_found','no_debts','partial','error'].includes(data.state))data={...data,state:'error',message:'Resposta incompleta do navegador'};
-   const row=await this.record(meta,cci,data);
-   const retryable=row.state==='error'||(row.state==='partial'&&!row.debts.length);
-   if(retryable&&meta.attempt<1){
-    meta.attempt++;meta.step='select';meta.phase='recovering';stage(meta,cci,'Falha ou grade vazia não confirmada: nova consulta em página limpa.');await this.save(meta);await this.storage.setAlarm(Date.now()+10000);return;
-   }
-   meta.processed++;if(['not_found','no_debts','complete'].includes(row.state))meta.confirmed++;
-   meta.index++;meta.attempt=0;meta.step='select';
-   stage(meta,cci,'Resultado salvo ('+row.state+'). Próxima consulta em nova página.');
-   if(meta.index>=meta.ccis.length){await this.finish(meta);return;}
-   await this.save(meta);await this.storage.setAlarm(Date.now()+5000);
+    if(!data)data={state:'error',message:'Falha técnica do navegador remoto'+(response?' (HTTP '+response.status+')':'')};
+    meta.quotaWaits=0;this.addScriptLogs(meta,cci,data);
+    if(data.state==='blocked'||[401,403].includes(response?.status)){
+     await this.record(meta,cci,{...data,state:'blocked'});meta.phase='paused';stage(meta,cci,'Acesso restrito ou CAPTCHA. Automação interrompida sem contornar proteção.');await this.save(meta);await this.storage.deleteAlarm();return;
+    }
+    if(!['not_found','no_debts','partial','complete','error'].includes(data.state))data={...data,state:'error',message:'Resposta incompleta do navegador'};
+    const row=await this.record(meta,cci,data);
+    const retryable=row.state==='error'||(row.state==='partial'&&!row.debts.length);
+    if(retryable&&meta.attempt<1){
+     meta.attempt++;meta.step='select';meta.phase='recovering';stage(meta,cci,'Falha ou grade vazia não confirmada: nova consulta em página limpa.');await this.save(meta);await this.storage.setAlarm(Date.now()+10000);return;
+    }
+    meta.processed++;if(['not_found','no_debts','complete'].includes(row.state))meta.confirmed++;
+    meta.index++;meta.attempt=0;meta.step='select';
+    stage(meta,cci,'Resultado salvo ('+row.state+'). Próxima consulta em nova página.');
+    if(meta.index>=meta.ccis.length){await this.finish(meta);return;}
+    await this.save(meta);await this.storage.setAlarm(Date.now()+5000);
+   });
   }catch{
    // Watchdog recovers the same checkpoint, not a blindly incremented CCI.
-   try{await this.close(session);const latest=await this.load();if(latest&&ACTIVE.has(latest.phase)){latest.sessionId=null;latest.targetId=null;latest.step='select';latest.phase='recovering';latest.internalFailures=(latest.internalFailures||0)+1;stage(latest,cci,'Falha interna; checkpoint preservado.');if(latest.internalFailures>=3){latest.phase='paused';await this.save(latest);await this.storage.deleteAlarm();}else{await this.save(latest);await this.storage.setAlarm(Date.now()+15000);}}}catch{/* Existing watchdog alarm remains if storage becomes unavailable. */}
+   try{await this.close(session);await this.ctx.blockConcurrencyWhile(async()=>{const latest=await this.load();if(latest&&ACTIVE.has(latest.phase)){latest.sessionId=null;latest.targetId=null;latest.step='select';latest.phase='recovering';latest.internalFailures=(latest.internalFailures||0)+1;stage(latest,cci,'Falha interna; checkpoint preservado.');if(latest.internalFailures>=3){latest.phase='paused';await this.save(latest);await this.storage.deleteAlarm();}else{await this.save(latest);await this.storage.setAlarm(Date.now()+15000);}}});}catch{/* Existing watchdog alarm remains if storage becomes unavailable. */}
   }finally{this.running=false;}
+ }
+ addScriptLogs(meta,cci,data){
+  const logs=(Array.isArray(data.logs)?data.logs:[]).slice(0,60).map(x=>({...event(cci,x.message,x.details),...(typeof x.at==='string'&&Number.isFinite(Date.parse(x.at))?{at:new Date(x.at).toISOString()}:{})}));
+  data.logs=logs;append(meta,logs);
  }
  async finish(meta){meta.phase=meta.confirmed===meta.ccis.length?'complete':'incomplete';stage(meta,'','Intervalo percorrido. Confira leituras parciais e falhas no relatório.');await this.save(meta);await this.storage.deleteAlarm();}
 }
