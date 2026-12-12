@@ -1,27 +1,40 @@
-# FlowTributos — integração piloto (protocolo v1)
+# FlowTributos — motor independente em nuvem
 
-## Instalação e uso
+O Workspace → FlowTributos passa a utilizar a API autenticada do próprio FLOWTASK. A extensão independente v0.22 não é modificada, não precisa ser instalada e não participa desse fluxo.
 
-1. Atualize a extensão independente para v0.22.0, na pasta já carregada no Chrome/Edge; recarregue a extensão. O ZIP é distribuído separadamente; não integra o build do FLOWTASK.
-2. Entre no FLOWTASK com perfil de administrador e abra Workspace → FlowTributos.
-3. Abra o painel lateral do FlowTributos na própria página HTTPS do FLOWTASK, clique em **Vincular página atual** e conceda acesso ao domínio específico. Confirme apenas em uma página confiável.
-4. Clique em Conectar extensão. Informe CCI ou intervalo (até 500) e confirme a consulta autorizada.
-5. A extensão abre uma aba do portal de Porto Nacional e uma aba executora própria. Mantenha as duas abertas. O painel lateral pode ser fechado.
-6. A central acompanha o estado, últimos 30 imóveis e log técnico, com atualização a cada 2,5 s. Exporte o relatório JSON do lote completo ou cancele a consulta.
-7. Caso a página do FLOWTASK seja recarregada, vincule novamente a mesma aba. Desvincule ao encerrar o trabalho.
+## Publicação
 
-## Arquitetura e segurança
+O Worker existente mantém os assets estáticos e passa a encaminhar somente /api/flowtributos/* para worker/index.js. A configuração Wrangler adiciona o binding Browser Run FLOWTRIBUTOS_BROWSER e o Durable Object SQLite FlowTributosJob. Não há pacote Puppeteer/Playwright adicional: usa-se o método script() do binding oficial com o runner Playwright. O recurso de custom scripts ainda é beta; confirme disponibilidade e quotas na conta de produção.
 
-A extensão injeta o bridge apenas na página explicitamente autorizada. O vínculo está limitado a origem, aba e documento, na sessão do navegador. O protocolo permite PING, START_QUERY, START_BATCH, GET_PROGRESS, GET_REPORT e CANCEL_QUERY. Não há comandos de execução arbitrária, pagamento ou emissão remota. O relatório local integral permanece na extensão; a comunicação omite os campos de nome e documento do titular. CCI e endereço também podem ser dados pessoais: use somente consultas autorizadas e proteja as exportações.
+Execute npm run check e npx wrangler deploy --dry-run antes de publicar pelo pipeline existente. A publicação efetiva cria a migração flowtributos-v1 e pode consumir quotas/cobranças de Browser Run e Durable Objects. Não é necessário colocar tokens Cloudflare no frontend nem alterar as regras Firestore. Para testar com Wrangler utilize o binding remoto conforme a documentação do Browser Run.
 
-A interface é inicialmente restrita a administradores do FLOWTASK. Essa verificação de interface não substitui autorização no servidor nem autenticação da extensão: scripts da página vinculada podem chamar o canal. Não vincule páginas não confiáveis. Não há alterações nas regras Firestore ou gravação automática em processos. A extensão não usa credenciais Firebase. O motor usa uma aba executora local (não um service worker persistente), preservando a trava exclusiva e o controlador de lote anterior. O fechamento do navegador ou da aba executora interrompe o motor; resultados já salvos permanecem locais. CAPTCHA e bloqueios do portal exigem normalização legítima. 
+Referências: https://developers.cloudflare.com/browser-run/script/ e https://developers.cloudflare.com/durable-objects/
 
-## Validação antes da publicação
+## Operação
 
-- Executar npm run check no repositório.
-- Instalar v0.22 e testar vínculo na origem real, reconexão, cancelamento e navegação para outra página.
-- Consultar um CCI autorizado e um intervalo curto com imóveis com/sem débitos; comparar com o portal.
-- Fechar o painel lateral sem fechar a aba executora; confirmar continuidade.
-- Verificar que outra aba/documento não consegue consultar os dados e que nome/CPF/CNPJ não são transmitidos.
+1. Entre como administrador ativo, com departamento ativo e política aceita.
+2. Abra Workspace → FlowTributos. A disponibilidade do motor é verificada automaticamente.
+3. Informe um CCI ou intervalo (até 500) e confirme a consulta autorizada.
+4. O controlador abre uma nova sessão remota por imóvel, pesquisa o CCI, confirma a linha exata e o botão azul, salva o cadastro, abre o extrato, identifica débitos ou ausência confirmada e salva o resultado antes de avançar.
+5. A fila usa alarmes persistentes. A interface consulta progresso/logs a cada cinco segundos. Fechar a página do FLOWTASK não cancela o lote.
+6. Exporte o relatório JSON antes de iniciar outro lote; há um último lote por usuário. O novo lote exige confirmação da substituição.
+7. Cancelar impede novas consultas, preservando os dados; uma operação remota em andamento pode levar até seu limite para terminar.
 
-Ainda não há integração automática com Controle de Tributos, permissões granulares do Identity Manager, associação a processos, emissão/download de boletos ou validação ao vivo no portal. Essas etapas dependem de revisão e confirmação dos resultados e do modelo de dados.
+## Segurança e limites
+
+A API exige token Firebase e valida o mesmo token através de leituras autorizadas pelo Firestore; confirma perfil de administrador, departamento e aceite vigente. O ID autenticado identifica o Durable Object privado. Não guarda o token nem aceita URLs, seletores ou código arbitrário do cliente. Nome e CPF/CNPJ não são extraídos por este motor. CCI, endereço e débitos ainda podem ser dados pessoais e precisam de autorização e proteção. Não há gravação automática nos processos nem em Firestore. A autorização é revalidada nas chamadas à API; o lote autorizado no início pode continuar após a página fechar, sem revalidação contínua da sessão do usuário no processamento em segundo plano.
+
+Há um reprocessamento automático de falhas comuns por CCI; após isso registra a falha e avança. A fila respeita limitações do Browser Run, aguarda Retry-After quando presente, e pausa em bloqueios persistentes, CAPTCHA ou restrição municipal. Não contorna essas proteções. A execução remota utiliza recursos pagos ou limitados conforme o plano da conta.
+
+A extração é experimental para Porto Nacional. Somente considera cobertura completa quando há contador explícito de linhas compatível e valores reconhecidos; as demais leituras ficam sinalizadas como parciais. Não confunde grade vazia com ausência de dívida. Limite de 300 linhas por imóvel e limite de tamanho do registro; truncamento é sinalizado. Ainda não percorre todas as páginas/grades virtualizadas nem emite boletos. O log mostra etapas em curso e eventos detalhados devolvidos ao término de cada script remoto, não uma transmissão de eventos DOM por segundo.
+
+## Testes antes da produção
+
+- node --test tests/flowtributos-cloud.test.mjs
+- npm run check e validação do Wrangler
+- Consultar um imóvel autorizado no portal real, confirmar extração e comparar valores com o portal.
+- Testar um intervalo curto com débitos, sem débitos e falhas; fechar a interface e voltar.
+- Confirmar acesso negado sem token, com não administrador e perfil inativo; conferir isolamento entre usuários.
+- Verificar custos, limites, logs, cancelamento e exportação.
+
+Os testes simulados do controlador não substituem o teste no Browser Run real. A interface antiga da extensão continua disponível separadamente, mas o Workspace não depende dela.
