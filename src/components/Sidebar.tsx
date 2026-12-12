@@ -30,7 +30,7 @@ import {
 import { User, ProcessTask, Stage } from '../types';
 import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 
-export type WorkspaceItem = 'calendar' | 'notes' | 'knowledge' | 'finance' | 'malote';
+export type WorkspaceItem = 'calendar' | 'notes' | 'knowledge' | 'finance' | 'malote' | 'flowtributos';
 
 export type NavView =
   | 'accounts'
