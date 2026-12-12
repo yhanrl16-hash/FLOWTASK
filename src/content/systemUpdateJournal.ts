@@ -23,6 +23,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:752',pr:752,title:'FLOWREPORT: seleção de informações na exportação individual',date:'2026-12-11',includedInBuild:false},
  {id:'pr:755',pr:755,title:'Temas sazonais exclusivos do ambiente autenticado',date:'2026-12-12',includedInBuild:false},
  {id:'pr:756',pr:756,title:'Globo holográfico ao lado do formulário de login',date:'2026-12-12',includedInBuild:false},
+ {id:'pr:757',pr:757,title:'Relatórios PDF compactos com melhor aproveitamento de página',date:'2026-12-12',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
