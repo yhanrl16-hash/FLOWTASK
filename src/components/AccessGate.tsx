@@ -170,9 +170,10 @@ export function AccessGate({children}:{children:React.ReactNode}){
   .ft-compact-access .ft-login-panel .ft-compact-guardian:hover { background:rgba(52,211,153,.1); }
   @media(prefers-reduced-motion:reduce) { .ft-compact-access .ft-login-panel { animation:none!important; } }
  `}</style>
+ <div className="ft-login-layout flex w-full max-w-[1000px] flex-col items-center justify-center gap-4 md:flex-row md:gap-8 lg:gap-12">
+  <div aria-hidden="true" className="ft-login-globe pointer-events-none flex aspect-square w-36 shrink-0 items-center justify-center sm:w-44 md:w-[min(440px,30vw)]"><HoloGlobe size={440}/></div>
  <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-[360px] space-y-3 rounded-2xl px-5 py-5 shadow-xl sm:px-6" style={{animation:'ftCompactEntrance .35s ease-out both'}}>
   <header className="flex flex-col items-center gap-1 text-center">
-   <div aria-hidden="true" className="pointer-events-none flex h-20 w-20 items-center justify-center"><HoloGlobe size={80}/></div>
    <div className="flex items-center justify-center gap-2"><FlowtaskBrandMark size="sm"/><h1 className="text-xl font-bold tracking-widest text-white">FLOWTASK</h1></div>
    <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-emerald-200">Workspace <span className="tracking-normal">v{APP_VERSION}</span></p>
    <h2 className="mt-2 text-sm font-semibold text-slate-800">{auth.currentUser?'Validação de acesso':'Entrar no sistema'}</h2>
@@ -214,6 +215,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   <p className="text-[11px] leading-snug text-slate-500">O acesso alternativo não substitui as permissões normais.</p>
  </div>
  </section>
+ </div>
  <footer className="relative z-10 w-full max-w-[360px] shrink-0 text-center text-[10px] leading-relaxed text-slate-300" aria-label="Autoria do FLOWTASK">
   <p>© 2026 Yhan Lopes. Todos os direitos reservados sobre os elementos de sua titularidade.</p>
  </footer>
