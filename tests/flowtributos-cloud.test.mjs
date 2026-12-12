@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRange, buildScript } from '../worker/flowtributos-portal.js';
-import { FlowTributosJob } from '../worker/index.js';
+import { FlowTributosJob, quotaDelay } from '../worker/index.js';
 
 function mock(results){
  const map=new Map(),calls=[],closed=[];let alarm=null;
@@ -9,8 +9,8 @@ function mock(results){
  const env={FLOWTRIBUTOS_BROWSER:{script:async(code,opts)=>{
    calls.push(opts);
    const next=results.shift();if(!next)throw Error('Unexpected browser call');
-   const [data,status=200]=next;
-   return Response.json({success:status===200,result:data},{status,headers:{'cf-browser-session-id':'session-'+calls.length,'cf-browser-target-id':'target'}});
+   const [data,status=200,errors=[],extra={}]=next;
+   return Response.json({success:status===200,result:data,errors},{status,headers:{...(status===200&&!opts.sessionId?{'cf-browser-session-id':'session-'+calls.length,'cf-browser-target-id':'target'}:{}),...extra}});
  },closeSession:async id=>{closed.push(id);}}};
  const job=new FlowTributosJob({storage,blockConcurrencyWhile:async fn=>fn()},env);
  const request=async(action,payload)=>{const r=await job.fetch(new Request('https://internal/'+action,{method:payload||action==='cancel'?'POST':'GET',...(payload?{body:JSON.stringify(payload)}:{})}));return {status:r.status,...await r.json()};};
@@ -53,4 +53,40 @@ test('Browser Run rate limit waits; municipal restriction stops',async()=>{
  await m.request('start',{cci:'1-2',authorized:true});await m.job.alarm();
  assert.equal((await m.request('progress')).data.phase,'waiting');
  await m.job.alarm();assert.equal((await m.request('progress')).data.phase,'paused');assert.equal(m.alarm(),null);
+});
+
+test('reuses one browser session through next CCI and recovery, then closes it',async()=>{
+ const m=mock([[{state:'selected'}],[{state:'no_debts'}],[{state:'error',message:'Formulário CCI não reconhecido'}],[{state:'selected'}],[{state:'complete',debts:[{DUAM:'12345',Receita:'IPTU'}]}]]);
+ await m.request('start',{cci:'42300-42301',authorized:true});
+ for(let i=0;i<5;i++)await m.job.alarm();
+ const data=(await m.request('report')).data;
+ assert.equal(data.phase,'complete');assert.equal(data.processed,2);
+ assert.equal(m.calls.filter(x=>!x.sessionId).length,1);
+ assert.deepEqual(m.closed,['session-1']);assert.equal(m.alarm(),null);
+ assert.ok(data.logs.some(x=>x.message.includes('Formulário CCI')));
+});
+test('daily quota waits without advancing, respects Retry-After, and can be cancelled',async()=>{
+ const m=mock([[null,429,[{code:2001,message:'Browser time limit exceeded for today'}],{'Retry-After':'60'}]]);
+ await m.request('start',{cci:'42300',authorized:true});await m.job.alarm();
+ const data=(await m.request('progress')).data;
+ assert.equal(data.phase,'waiting');assert.equal(data.processed,0);assert.ok(data.nextRetryAt);
+ assert.ok(data.logs.some(x=>x.details?.category==='daily_browser_quota'));
+ assert.equal(quotaDelay({category:'acquisition_rate',retryAfterSeconds:100},1,0),100000);
+ await m.request('cancel');assert.equal(m.alarm(),null);
+});
+test('script reference error preserves checkpoint, records code and location, and closes session',async()=>{
+ const m=mock([[null,422,[{code:2000,message:'ReferenceError: __name is not defined',detail:'Script location: line 3, column 15'}],{'cf-browser-session-id':'bad','cf-browser-target-id':'target'}]]);
+ await m.request('start',{cci:'42300-42301',authorized:true});await m.job.alarm();
+ const data=(await m.request('progress')).data;
+ assert.equal(data.phase,'paused');assert.equal(data.processed,0);
+ assert.ok(data.logs.some(x=>x.details?.identifier==='__name'&&x.details.locations[0].line===3));
+ assert.deepEqual(m.closed,['bad']);assert.equal(m.alarm(),null);
+});
+test('expired remote session reacquires only after delay',async()=>{
+ const m=mock([[{state:'selected'}],[null,410],[{state:'selected'}],[{state:'no_debts'}]]);
+ await m.request('start',{cci:'42300',authorized:true});await m.job.alarm();await m.job.alarm();
+ assert.ok(m.alarm()-Date.now()>24000);
+ await m.job.alarm();await m.job.alarm();
+ assert.equal((await m.request('report')).data.phase,'complete');
+ assert.equal(m.calls.filter(x=>!x.sessionId).length,2);
 });
