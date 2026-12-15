@@ -53,6 +53,9 @@ export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,st
   case 'VENDA':next=custom(task,'Venda',value);break;
   case 'CÓD. CLIENTE':next={...task,clientId:value};break;
   case 'NOME DO CLIENTE':next={...task,clientName:value};break;
+  case 'CPF/CNPJ DO CLIENTE':{const digits=value.replace(/\D/g,'');if(!/^(?:\d{11}|\d{14})$/.test(digits))throw Error('Informe CPF ou CNPJ com a quantidade correta de dígitos.');next={...task,clientDoc:digits};break;}
+  case 'ANO REF. IPTU':next=task.adminCancellationData?{...task,adminCancellationData:{...task.adminCancellationData,iptuYearsDescription:value}}:custom(task,h,value);break;
+  case 'Nº DE PARCELAS':{if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw Error('Informe uma quantidade inteira positiva.');next=task.adminCancellationData?{...task,adminCancellationData:{...task.adminCancellationData,refundInstallmentsCount:Number(value)}}:custom(task,h,value);break;}
   case 'IDENTIFICADOR':{
    const m=value.match(/^(?:QD|QUADRA)\s+([A-Z0-9-]+)\s+(?:LT|LOTE)\s+([A-Z0-9-]+)$/i);
    if(!m)throw Error('Use QD 01 LT 02.');
@@ -70,7 +73,7 @@ export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,st
    next=custom(task,h,iso);
    break;
   }
-  case 'STATUS DO PROCESSO DE DISTRATO':next={...task,adminCancellationData:{...a,forwardingStatusText:value}};break;
+  case 'STATUS DO PROCESSO DE DISTRATO':next=custom(task,h,value);break;
   case 'PROCESSOS DE PGTO':
    if(!value.split(/\s*\/\s*/).every(v=>validPaymentReference(v)))throw Error('Informe referências válidas, separadas por /.');
    next=custom(task,h,[...new Set(value.split(/\s*\/\s*/).map(v=>v.trim()))].join(' / '));break;
