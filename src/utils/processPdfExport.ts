@@ -48,7 +48,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     ...(!complete?['RELATÓRIO PERSONALIZADO — somente seções selecionadas','Referência do processo: '+(task.processNumber||task.id||'Não informado')]:[]),
   ],true,false);
   const contentStartY=currentY;
-  const room=(height=55)=>{if(currentY>pageHeight-height){doc.addPage();currentY=20;}};
+  const room=(height=38)=>{if(currentY>pageHeight-height){doc.addPage();currentY=16;}};
 
   if(includes('executive'))currentY = appendExecutiveSummary(doc,task,stages,currentY,issuedAt);
 
@@ -60,7 +60,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   doc.setFont('helvetica', 'bold');
   doc.text('1. Identificação Obrigatória do Processo & Imóvel', 14, currentY);
 
-  currentY += 4;
+  currentY += 3;
   const identificationRows = [
     [
       'ID do Cliente:', task.clientId || 'Não informado',
@@ -101,12 +101,12 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     margin: { left: 14, right: 14 },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 4;
+  currentY = (doc as any).lastAutoTable.finalY + 2.5;
 
   }
   if(includes('customFields')){
   const extraRows=compactReportDetails(Object.entries(task.customFields || {}).filter(([key,value])=>key.startsWith('extra:')&&hasReportValue(value)).map(([key,value])=>[task.customFieldLabels?.[key] || key,value]));
-  if(extraRows.length){room(35);autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+4;}
+  if(extraRows.length){room(35);autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY + 2.5;}
 
   }
 
@@ -119,7 +119,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     doc.setTextColor(15, 23, 42);
     doc.text('2. Memória de Cálculo • Tela de Distrato', 14, currentY);
 
-    currentY += 4;
+    currentY += 3;
     const distratoRows = [
       [
         'Valor Principal (R$):', formatBRL(d.paidPrincipalAmount),
@@ -157,7 +157,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 4;
+    currentY = (doc as any).lastAutoTable.finalY + 2.5;
   }
 
   // 3. CANCELAMENTO SOB ACORDO JUDICIAL (SE ACORDO JURÍDICO)
@@ -176,9 +176,9 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       terminationReason: 'Acordo Judicial',
     };
 
-    if (currentY > pageHeight - 65) {
+    if (currentY > pageHeight - 40) {
       doc.addPage();
-      currentY = 20;
+      currentY = 16;
     }
 
     doc.setFontSize(9);
@@ -186,7 +186,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     doc.setTextColor(30, 58, 138); // blue-900
     doc.text('3. Parâmetros do Acordo Judicial & Simulação de Parcelas', 14, currentY);
 
-    currentY += 4;
+    currentY += 3;
 
     const composition=calculateJudicialAgreementComposition(task.distratoData?.totalPaidAmount,task.distratoData?.totalToReceive,task.agreementData?.agreementAmount);
     const acordoRows = [
@@ -238,7 +238,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 4;
+    currentY = (doc as any).lastAutoTable.finalY + 2.5;
   }
 
   const judicialRows=task.category==='Acordo Jurídico'?[...(task.agreementData?.applicantInstallments||[]).map(r=>['Titular',String(r.number),r.dueDate,formatBRL(r.amount)]),...(task.agreementData?.lawyerInstallments||[]).map(r=>['Advogado',String(r.number),r.dueDate,formatBRL(r.amount)])]:[];
@@ -247,7 +247,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     if(!rows.length||!includes(heading==='Cronograma judicial'?'judicialSchedule':'maintenance'))continue;
     room(35);
     autoTable(doc,{startY:currentY,head:[[heading,'Parcela','Vencimento','Valor']],body:rows,styles:{fontSize:8},margin:{left:14,right:14}});
-    currentY=(doc as any).lastAutoTable.finalY+4;
+    currentY=(doc as any).lastAutoTable.finalY + 2.5;
   }
 
   // 4. CANCELAMENTO ADMINISTRATIVO (VISTORIA, CARTÓRIO, IPTU E BLOQUEIOS SISTEMA S)
@@ -273,7 +273,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     };
 
     if(includes('administrative')){
-    room(65);
+    room(40);
     const inspValidation = validateInspectionPhotoDate(adm.inspectionPhotoDate);
 
     doc.setFontSize(9);
@@ -285,7 +285,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       currentY
     );
 
-    currentY += 4;
+    currentY += 3;
     const adminRows = [
       ...(task.category === 'Distrato Bilateral' ? [] : [[
         'Data da Foto da Vistoria:', adm.inspectionPhotoDate || '',
@@ -327,7 +327,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 4;
+    currentY = (doc as any).lastAutoTable.finalY + 2.5;
 
     }
     // Only supplied overdue/notification installments are printed. Do not repeat them in the final financial summary.
@@ -339,7 +339,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       room(35);
       autoTable(doc,{startY:currentY,head:[['Origem','Parcela','Vencimento','Valor']],body:declaredInstallments,
         theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});
-      currentY=(doc as any).lastAutoTable.finalY+4;
+      currentY=(doc as any).lastAutoTable.finalY + 2.5;
     }
 
     if (includes('adminRefund')&&(hasPostedAmount(adm.refundBaseAmount) || adm.refundDeductions?.some(item=>hasPostedAmount(item.amount)) || adm.additionalRevenues?.some(item=>hasPostedAmount(item.amount)) || adm.refundFinalDueDate)) {
@@ -358,7 +358,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
         styles: { fontSize: 8, cellPadding: 0.9 },
         margin: { left: 14, right: 14 },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 4;
+      currentY = (doc as any).lastAutoTable.finalY + 2.5;
     }
 
     if (includes('adminNotes')&&(adm.administrativeNotes || adm.requestDate || adm.formalizationDate || adm.analystName)) {
@@ -374,7 +374,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
         ],
         theme: 'grid', styles: { fontSize: 8, cellPadding: 0.9 }, margin: { left: 14, right: 14 },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 4;
+      currentY = (doc as any).lastAutoTable.finalY + 2.5;
     }
 
     if (includes('taxes')&&(adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length)) {
@@ -395,11 +395,11 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
           ...(adm.additionalRevenues || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Receita', item.period || '', formatBRL(item.amount), isOutsideClientResponsibility(item,adm.saleDate)?'Não é responsabilidade do cliente — não descontada':item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 0.9 }, margin: { left: 14, right: 14, bottom: 18 },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 4;
+      currentY = (doc as any).lastAutoTable.finalY + 2.5;
     }
 
     if(includes('blocks')){
-    room(65);
+    room(40);
     // Conferência Obrigatória das 4 Categorias de Bloqueio no Sistema S
     doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
@@ -440,7 +440,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 4;
+    currentY = (doc as any).lastAutoTable.finalY + 2.5;
     }
   }
 
@@ -450,9 +450,9 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
 
   // 5. STATUS ATUAL, SLA DE 48H E HISTÓRICO
   if(includes('sla')){
-  if (currentY > pageHeight - 50) {
+  if (currentY > pageHeight - 38) {
     doc.addPage();
-    currentY = 20;
+    currentY = 16;
   }
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
@@ -464,7 +464,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   doc.setTextColor(15, 23, 42);
   doc.text('5. Controle Operacional de Prazos (SLA 48h) & Auditoria', 14, currentY);
 
-  currentY += 4;
+  currentY += 3;
   const operationalRows = [
     [
       'Etapa Atual:', currentStage?.name || 'Não definida',
@@ -501,7 +501,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     margin: { left: 14, right: 14 },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 4;
+  currentY = (doc as any).lastAutoTable.finalY + 2.5;
 
   }
   if(includes('history'))currentY = appendExecutiveHistory(doc,task,currentY);
@@ -520,11 +520,11 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
     const left = 14;
     const right = 14;
     const bottom = pageHeight - 16;
-    const lineHeight = 3.65;
-    const headingHeight = 5;
+    const lineHeight = 3.2;
+    const headingHeight = 4.5;
     if (currentY + headingHeight + lineHeight > bottom) {
       doc.addPage();
-      currentY = 20;
+      currentY = 16;
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
@@ -539,13 +539,13 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
       for (const line of lines) {
         if (currentY + lineHeight > bottom) {
           doc.addPage();
-          currentY = 20;
+          currentY = 16;
         }
         if (line) doc.text(line, left, currentY);
         currentY += lineHeight;
       }
     }
-    currentY += 4;
+    currentY += 3;
   };
   if(includes('officialComment'))writeComment('6. Comentário Padronizado Oficial do Processo', processCommentText, [15, 23, 42]);
   if (includes('paymentComment')&&paymentCommentText) {
@@ -561,10 +561,10 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   if(includes('signatures')){
   if (currentY > pageHeight - 40) {
     doc.addPage();
-    currentY = 20;
+    currentY = 16;
   }
 
-  if (currentY > pageHeight - 55) { doc.addPage(); currentY = 20; }
+  if (currentY > pageHeight - 55) { doc.addPage(); currentY = 16; }
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text('DECLARAÇÃO DE CONFERÊNCIA E HOMOLOGAÇÃO:', 14, currentY);
@@ -576,7 +576,7 @@ export function buildIndividualProcessPDF(task: ProcessTask, stages: Stage[] = [
   doc.line(22 + colWidth, currentY, 22 + colWidth * 2, currentY);
   doc.line(30 + colWidth * 2, currentY, 30 + colWidth * 3, currentY);
 
-  currentY += 4;
+  currentY += 3;
   doc.setFontSize(7);
   doc.text('Responsável pelo Processo', 14 + colWidth / 2, currentY, { align: 'center' });
   doc.text('Conferência Jurídica / Distratos', 22 + colWidth * 1.5, currentY, { align: 'center' });
@@ -685,7 +685,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       fontStyle: 'bold',
       halign: 'center',
     },
-    styles: { fontSize: 6.5, cellPadding: 2 },
+    styles: { fontSize: 6.5, cellPadding: 1.2 },
     columnStyles: {
       0: { halign: 'center', cellWidth: 7 },
       1: { fontStyle: 'bold', cellWidth: 15 },
@@ -700,11 +700,11 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     margin: { left: 14, right: 14 },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 8;
+  currentY = (doc as any).lastAutoTable.finalY + 4;
   // Individual inventory, preserving the format explicitly recorded for each document.
   const inventoryRows=targetTasks.map((t,index)=>[String(index+1),t.clientName||'Não informado',documentMediumInventory(t)]);
-  autoTable(doc,{startY:currentY,head:[['Item','Titular','Relação de documentos e formato']],body:inventoryRows,theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[79,70,229]},columnStyles:{0:{cellWidth:10},1:{cellWidth:47},2:{cellWidth:125}},margin:{left:14,right:14,bottom:18},showHead:'everyPage'});
-  currentY = (doc as any).lastAutoTable.finalY + 14;
+  autoTable(doc,{startY:currentY,head:[['Item','Titular','Relação de documentos e formato']],body:inventoryRows,theme:'grid',styles:{fontSize:7,cellPadding:1.2,overflow:'linebreak'},headStyles:{fillColor:[79,70,229]},columnStyles:{0:{cellWidth:10},1:{cellWidth:47},2:{cellWidth:125}},margin:{left:14,right:14,bottom:18},showHead:'everyPage'});
+  currentY = (doc as any).lastAutoTable.finalY + 5;
 
   if (currentY > pageHeight - 60) {
     doc.addPage();
