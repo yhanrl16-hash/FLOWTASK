@@ -2628,7 +2628,8 @@ export function App() {
           }}
           onImportAllProcesses={async(source,rows,reason)=>{
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError||!sharedStagesReady||sharedStagesError||processSyncPending!==0)throw Error('Aguarde a conexão e sincronização da base compartilhada antes de importar.');
-            return importAllProcessesSpreadsheet(source,rows,stages,currentUser,reason);
+            if(rows.some(row=>row.destinationId)&&assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
+            return importAllProcessesSpreadsheet(source,rows,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},assigneeDirectory);
           }}
           onImportAssociatedTasks={async incoming=>{
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
