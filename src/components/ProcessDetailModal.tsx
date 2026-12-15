@@ -1,4 +1,6 @@
 import {exportCompletenessPendings,isExportCompletenessPending} from '../utils/exportCompletenessPendings';
+import {exportPendingEditorSpec} from '../utils/exportPendingFields';
+import {ExportPendingInformationEditor} from './ExportPendingInformationEditor';
 import {visibleProcessPendings} from '../utils/visibleProcessPendings';
 import {PendingInformationEditor,pendingInformationField,pendingInformationValue,patchPendingConference} from './PendingInformationEditor';
 import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
@@ -183,6 +185,7 @@ interface ProcessDetailModalProps {
   onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
+  onSaveExportPendingValue?:(expected:ProcessTask,pendingId:string,value:string)=>Promise<boolean>;
   onSavePendingSourceValue?:(taskId:string,sourceId:string,amount:number,expectedAmount:number)=>boolean;
   onAddPendingSourceItem?:(taskId:string,item:SimulationNewItem)=>boolean;
   onSavePaymentEntriesConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
@@ -220,6 +223,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onProcessNotification,
   onOpenTransfer,
   onUpdateTask,
+  onSaveExportPendingValue,
   onSavePendingSourceValue,
   onAddPendingSourceItem,
   onSavePaymentEntriesConfirmed,
@@ -905,6 +909,30 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setEffectiveApprovalMessage(ok?(remove?'Registro manual removido.':awaitingApproval?'Processo aprovado e data e hora confirmadas.':'Data e hora da aprovação salvas no Firestore.'):'O Firestore não confirmou a gravação.');
     }catch(error){setEffectiveApprovalMessage(error instanceof Error?error.message:String(error));}
     finally{setEffectiveApprovalBusy(false);}
+  };
+
+  const saveExportPending=async(p:PendingItem,value:string):Promise<boolean>=>{
+    if(!canEditAdmin||!exportCompletenessPendings(task,stages).some(item=>item.id===p.id))return false;
+    const spec=exportPendingEditorSpec(p.id,task);
+    if(spec?.kind==='approval'){
+     if(!canDecideApproval||!onSaveEffectiveApprovalTime)throw Error('Sem permissão para registrar a aprovação.');
+     if(missingApprovalForwardingDateTime(task,stages))throw Error('Informe primeiro o encaminhamento para aprovação.');
+     const iso=approvalLocalDateTimeToIso(value);
+     const error=iso?validateEffectiveApprovalTime(task,iso,new Date()):'Informe data e hora válidas.';
+     if(error||!iso)throw Error(error);
+     if(awaitingApproval&&!approvalNextStage)throw Error('Configure a etapa seguinte antes de aprovar.');
+     if(awaitingApproval&&!window.confirm('Registrar a aprovação efetiva e avançar o processo?'))return false;
+     return onSaveEffectiveApprovalTime(task,iso,awaitingApproval?(latest,at)=>buildApprovalDecision(latest,stages,currentUser,'aprovado','Aprovação registrada pela pendência de exportação.',at):undefined);
+    }
+    if(spec?.kind==='forward'){
+     const iso=approvalLocalDateTimeToIso(value);
+     if(!iso||Date.parse(iso)>Date.now()||task.approvalEffectiveRegistration&&Date.parse(iso)>Date.parse(task.approvalEffectiveRegistration.approvedAt))throw Error('Informe data e hora válidas, anteriores à aprovação e sem horário futuro.');
+     if(!onSaveApprovalForwardingConfirmed)return false;
+     const stamp=new Date().toISOString();
+     const updated=synchronizeApprovalForwardingPending({...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name},stages,stamp,task);
+     return onSaveApprovalForwardingConfirmed({...updated,comments:approvalTimeComments(updated,currentUser,'forward',task.approvalForwardedAt,iso,stamp,'comment-approval-forward-'+crypto.randomUUID()),auditLogs:[recordAudit('Encaminhamento informado na pendência',task.approvalForwardedAt,iso),...(task.auditLogs||[])]});
+    }
+    return Boolean(await onSaveExportPendingValue?.(task,p.id,value));
   };
 
   const handleSubmitApproval = (e: React.FormEvent) => {
@@ -2152,7 +2180,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                          {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
                         {canEditAdmin&&expandedPendingEditor===task.id+':'+p.id&&<div className="mt-2 space-y-3">
-                          {p.id===APPROVAL_FORWARDING_PENDING_ID?<section className="rounded border p-3 space-y-2">
+                          {isExportCompletenessPending(p.id)?(()=>{const spec=exportPendingEditorSpec(p.id,task);if(!spec)return null;switch(spec.kind){
+                            case 'financial':return <ProcessSimulationFinancialEditor task={task} canEdit={canEditAdmin} onSaveSourceValue={onSavePendingSourceValue} onAddSourceItem={onAddPendingSourceItem} onNavigateToSource={(_,tab)=>selectProcessTab(tab)}/>;
+                            case 'payment':return <ProcessPaymentEntries key={task.id+':export-payment'} task={task} actor={currentUser.name} onSave={onSavePaymentEntriesConfirmed?entries=>onSavePaymentEntriesConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado pela pendência de exportação',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>;
+                            case 'key':return <p className="text-xs">Preencha as pendências de Obra e VENDA. A CHAVE será gerada automaticamente.</p>;
+                            case 'stage':return <button type="button" onClick={()=>onOpenStageChange(task)} className="rounded border p-2 text-xs">Selecionar etapa real</button>;
+                            case 'category':case 'identity':return <button type="button" onClick={()=>onOpenEdit?.(task)} className="rounded border p-2 text-xs">Abrir cadastro de origem</button>;
+                            default:return <ExportPendingInformationEditor key={task.id+':'+p.id} task={task} pending={p} onSave={value=>saveExportPending(p,value)}/>;
+                          }})():p.id===APPROVAL_FORWARDING_PENDING_ID?<section className="rounded border p-3 space-y-2">
                             <label className="block text-xs font-bold">Data e hora do encaminhamento<input type="datetime-local" value={approvalForwardingInput} onChange={e=>{setApprovalForwardingInput(e.target.value);setApprovalForwardingError('');setApprovalForwardingSaveState('idle');}} disabled={approvalForwardingSaveState==='saving'} className="mt-1 block w-full rounded border p-2"/></label>
                             <button type="button" disabled={approvalForwardingSaveState==='saving'||!approvalForwardingInput} onClick={()=>void saveApprovalForwardingDateTime()} className="rounded bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{approvalForwardingSaveState==='saving'?'Salvando...':'Salvar data e hora'}</button>
                             {approvalForwardingError&&<p role="alert" className="text-xs">{approvalForwardingError}</p>}
@@ -2172,8 +2207,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
-                        {canEditAdmin&&!isExportCompletenessPending(p.id)&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
-                        {isExportCompletenessPending(p.id)?(canEditAdmin&&onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">Editar dados do processo</button>):p.status !== 'concluida' && (
+                        {canEditAdmin&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
+                        {!isExportCompletenessPending(p.id)&&p.status !== 'concluida' && (
                           p.id===APPROVAL_FORWARDING_PENDING_ID ? (
                              <button type="button" onClick={()=>selectProcessTab('aprovacao')}
                               className="rounded-lg bg-purple-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-purple-800">
