@@ -62,7 +62,7 @@ assert.equal(cell(0,'DATA E HORA DA APROVAÇÃO'),'');
 assert.equal(cell(1,'DATA E HORA DA APROVAÇÃO'),'26/11/2026 12:11:00');
 assert.equal(cell(0,'VALOR A SER PROVISIONADO'),'');
 assert.equal(cell(0,'STATUS DO PROCESSO'),'Arquivo');
-assert.ok(!template.headers.some(h=>['N° ASSISTENTE','INSUMO IPTU','DATA E HORA DA ASSISTENTE','INSUMO DISTRATO'].includes(h)));
+assert.ok(!template.headers.some(h=>['N° ASSISTENTE','INSUMO IPTU','DATA E HORA DA ASSISTENTE','INSUMO DISTRATO','INSUMO DISTRAT'].includes(h)));
 assert.equal(cell(0,'VALOR NOTIF. CARTÓRIO'),'0');
 assert.equal(cell(0,'ANO REF. IPTU'),'0');
 
@@ -72,7 +72,10 @@ const importedTask: ProcessTask = {
  ...task,
  csvImport:{source:'administrative-csv',key:'OB0004',importedAt:now.toISOString(),importedBy:'Operador',amountMeaning:'sourceValues',headers:columns,row:originalValues},
 };
-const mapped = buildAllProcessesSpreadsheet([importedTask],stages,now);
+const mapped = buildAllProcessesSpreadsheet([importedTask],stages,now,['INSUMO DISTRATO','INSUMO DISTRAT']);
+assert.deepEqual(mapped.headers,[...ADMIN_EXPORT_HEADERS]);
+assert.ok(!mapped.csv.includes('D-001'));
+assert.equal(importedTask.csvImport?.row[2],'D-001');
 for(const index of [0,1]){
  assert.equal(mapped.rows[0][mapped.headers.indexOf(columns[index] as typeof ADMIN_EXPORT_HEADERS[number])],originalValues[index]);
 }
