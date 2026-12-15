@@ -65,7 +65,7 @@ export const CSV_ASSOCIATIONS=[
  ['ANO REF. IPTU','Descrição dos exercícios de IPTU'],['INADIMPLÊNCIA DESDE','Cliente inadimplente desde'],
  ['Nº DE PARCELAS','Dado original; conferir se dívida ou restituição'],['VALOR NOTIF. CARTÓRIO','Demais custas: notificação via cartório'],
  ['PUBLICAÇÃO EDITAL','Demais custas: publicação de edital'],['TAXA CARTÓRIO','Custas de cartório'],['CARTA COBRANÇA','Demais custas: carta de cobrança ADM'],
- ['CUSTAS DE IPTU','Custas de IPTU'],['STATUS DA VISTORIA','Status original de benfeitoria/construção'],
+ ['CUSTAS DE IPTU','Custas de IPTU'],['DATA DA VISTORIA','Data da vistoria unilateral'],['STATUS DA VISTORIA','Status original de benfeitoria/construção'],
  ['VALOR DA VISTORIA','Custo de vistoria (somente unilateral)'],['VISTORIA COM FOTO','Possui vistoria com foto'],
  ['TIPO DO DISTRATO','Categoria do processo + descrição original'],['VALOR DAS CUSTAS','Total informado, sem somar novamente os detalhes'],
  ['VALOR A SER PROVISIONADO','Provisionado informado; situação em texto preservada'],['USR. CADASTRO','Usuário de cadastro original'],
@@ -341,12 +341,12 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
  const work=csvCompanyWork(get('CÓD. OBRA'));
  const property=parseCsvProperty(get('IDENTIFICADOR'));
  const id='csv-adm-'+encodeURIComponent(csvHeaderKey(row.key));
- const admin:AdministrativeCancellationData={inspectionCost:category==='Distrato Unilateral'?(money('VALOR DA VISTORIA')||0):0,inspectionPhotoDate:'',inspectionStatus:'vencida',daysSincePhoto:0,hasConstruction:csvHeaderKey(get('STATUS DA VISTORIA')).includes('COMCONSTRUCAO')&&!csvHeaderKey(get('STATUS DA VISTORIA')).includes('SEMCONSTRUCAO'),
+ const admin:AdministrativeCancellationData={inspectionCost:category==='Distrato Unilateral'?(money('VALOR DA VISTORIA')||0):0,inspectionPhotoDate:category==='Distrato Unilateral'?(csvDate(get('DATA DA VISTORIA'))||(/^\d{4}-\d{2}-\d{2}$/.test(get('DATA DA VISTORIA'))?get('DATA DA VISTORIA'):'')):'',inspectionStatus:'vencida',daysSincePhoto:0,hasConstruction:csvHeaderKey(get('STATUS DA VISTORIA')).includes('COMCONSTRUCAO')&&!csvHeaderKey(get('STATUS DA VISTORIA')).includes('SEMCONSTRUCAO'),
   hadCartorioNotification:(money('VALOR NOTIF. CARTÓRIO')||0)>0,cartorioCostsAmount:money('TAXA CARTÓRIO')||0,
   iptuCostsAmount:money('CUSTAS DE IPTU')||0,iptuBaseValue:0,iptuAdminRate:0,iptuProportionalMonths:0,iptuPendingAmount:money('IPTU EM ABERTO (CLIENTE)')||0,
   iptuYearsDescription:get('ANO REF. IPTU'),forwardingStatusText:get('STATUS DO PROCESSO DE DISTRATO'),
   ...(csvDate(get('INADIMPLÊNCIA DESDE'))?{defaultingSinceDate:csvDate(get('INADIMPLÊNCIA DESDE'))}:{}),
-  ...(['SIM','NAO'].includes(csvHeaderKey(get('VISTORIA COM FOTO')))?{hasInspectionPhoto:csvHeaderKey(get('VISTORIA COM FOTO'))==='SIM'}:{}),
+  ...(category==='Distrato Unilateral'&&['SIM','NAO'].includes(csvHeaderKey(get('VISTORIA COM FOTO')))?{hasInspectionPhoto:csvHeaderKey(get('VISTORIA COM FOTO'))==='SIM'}:{}),
   costRevenueItems:[['VALOR NOTIF. CARTÓRIO','notificacao-cartorio','Notificação via cartório'],['PUBLICAÇÃO EDITAL','publicacao-edital','Publicação de edital'],['CARTA COBRANÇA','carta-cobranca-adm','Carta de cobrança ADM']].flatMap(([name,costTypeId,description])=>{
    const amount=money(name);return amount===undefined?[]:[{id:`${id}-${costTypeId}`,costTypeId,description,period:'',amount,discountFromRefund:true}];
   }),administrativeNotes:'Importado de CSV. Conferir documentos e campos originais antes de concluir o processo.',
