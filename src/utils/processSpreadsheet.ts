@@ -96,6 +96,14 @@ const moneyCell=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)
 const fullDateTime=(value:unknown)=>dateTime(value).filter(Boolean).join(' ');
 const importedDateTime=(value:string)=>fullDateTime(value)||value;
 const civilDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value?value.split('-').reverse().join('/'):fullDateTime(value);
+/** A dispensa é exclusiva de bilateral e acordo jurídico. */
+export const inspectionExempt=(task:Pick<ProcessTask,'category'>)=>task.category==='Distrato Bilateral'||task.category==='Acordo Jurídico';
+function validInspectionDate(value:string,now:Date):string{
+ const input=value.trim(),m=input.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+ const day=m?m[3]+'-'+m[2]+'-'+m[1]:input;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day||day>now.toISOString().slice(0,10))return '';
+ return civilDate(day);
+}
 function originalColumn(task:ProcessTask,label:string):string{
  const key=csvHeaderKey(label);
  const aliases=key==='OBRA'?['OBRA','CODOBRA']:key==='TAXADECARTORIO'?['TAXADECARTORIO','TAXACARTORIO']:[key];
@@ -142,6 +150,10 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
   const actual=(value:unknown,label:string)=>value===undefined||value===null?original(label):moneyCell(value);
   const stage=stages.find(s=>s.id===task.currentStageId)?.name||'';
   const reviewHistory=(task.history||[]).filter(h=>/conferencia|revisao/.test(normalizeProcessFieldLabel(h.newStageName).toLowerCase())&&instant(h.timestamp)!==null&&instant(h.timestamp)!<=now.getTime()&&!/importa/i.test(h.reason||'')).sort((a,b)=>instant(b.timestamp)!-instant(a.timestamp)!);
+  const exemptInspection=inspectionExempt(task);
+  const inspectionDate=validInspectionDate(a?.inspectionPhotoDate||'',now)||validInspectionDate(original('DATA DA VISTORIA'),now);
+  const importedPhoto=normalizeProcessFieldLabel(original('VISTORIA COM FOTO'));
+  const inspectionPhoto=typeof a?.hasInspectionPhoto==='boolean'?(a.hasInspectionPhoto?'SIM':'NÃO'):importedPhoto==='SIM'?'SIM':importedPhoto==='NAO'?'NÃO':inspectionDate?'SIM':'';
   const construction=exportConstructionStatus(task,original('STATUS DA VISTORIA'),original('POSSUI BENFEITORIA'));
   const paymentReferences=exportedPaymentReferences(task)||(!(task.paymentEntries||[]).length?legacyAssistantReference(task):'');
   const knownRefund=snapshot?snapshot.provisioned:(typeof d?.totalToReceive==='number'||typeof a?.refundBaseAmount==='number'||typeof a?.provisionedRefundAmount==='number'||typeof a?.provisionedAmount==='number'||typeof task.agreementData?.netAmountToReceive==='number'||task.installmentMaintenance?.totalAmount!==undefined)?financial.finalAmount:undefined;
@@ -167,10 +179,10 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'TAXA DE CARTÓRIO': actual(a?.cartorioCostsAmount,'TAXA DE CARTÓRIO'),
    'CARTA COBRANÇA': cost('carta-cobranca-adm','CARTA COBRANÇA'),
    'CUSTAS DE IPTU': actual(a?.iptuCostsAmount,'CUSTAS DE IPTU'),
-   'DATA DA VISTORIA': 'DISPENSA DE VISTORIA',
+   'DATA DA VISTORIA': exemptInspection?'DISPENSA DE VISTORIA':inspectionDate,
    'STATUS DA VISTORIA': construction,
    'VALOR DA VISTORIA': task.category==='Distrato Unilateral' ? actual(a?.inspectionCost,'VALOR DA VISTORIA') : '',
-   'VISTORIA COM FOTO': 'DISPENSA DE VISTORIA',
+   'VISTORIA COM FOTO': exemptInspection?'DISPENSA DE VISTORIA':inspectionPhoto,
    'TIPO DO DISTRATO': task.category || original('TIPO DO DISTRATO'),
    'VALOR DAS CUSTAS': snapshot ? moneyCell(snapshot.costs) : hasFinance ? moneyCell(allocation(2)) : original('VALOR DAS CUSTAS'),
    'VALOR A SER PROVISIONADO': snapshot ? (snapshot.provisioned===undefined ? snapshot.provisionedStatus || '' : moneyCell(snapshot.provisioned)) : hasFinance ? moneyCell(financial.finalAmount) : original('VALOR A SER PROVISIONADO'),
