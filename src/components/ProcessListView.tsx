@@ -1,3 +1,4 @@
+import {getCompanyWorks as exportCompanyWorks} from '../services/companyWorks';
 import {useArchiveSignerDefaults} from '../hooks/useArchiveSignerDefaults';
 import {financeDispatchExpectation,type FinanceDispatchExpectation} from '../utils/financeDispatchActions';
 import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
@@ -234,7 +235,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         'STATUS DO PROCESSO':stageNames,'STATUS DO PROCESSO DE DISTRATO':stageNames,
         'TIPO DO DISTRATO':EXPORT_CATEGORIES,'STATUS DA VISTORIA':['COM CONSTRUÇÃO','SEM CONSTRUÇÃO'],
         'DATA DA VISTORIA':['DISPENSA DE VISTORIA'],'VISTORIA COM FOTO':['DISPENSA DE VISTORIA'],
-        'Obra':values('Obra'),'LOTEAMENTO':[...exportLoteamentos(),...values('LOTEAMENTO')],
+        'Obra':[...exportCompanyWorks().map(work=>work.officialWorkCode||work.workCode),...values('Obra')],'LOTEAMENTO':[...exportLoteamentos(),...values('LOTEAMENTO')],
         'USR. CADASTRO':[...users.map(user=>user.name),...values('USR. CADASTRO')]
       });
       downloadProcessWorkbook(new Blob([workbook.slice().buffer as ArrayBuffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.xlsx');
