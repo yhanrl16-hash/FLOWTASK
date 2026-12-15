@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import type {ProcessTask,Stage} from '../src/types';
+import {administrativeExportFields,normalizeAdminExportHeaders} from '../src/utils/processSpreadsheet';
+import {exportCompletenessPendings} from '../src/utils/exportCompletenessPendings';
+const now=new Date('2026-12-14T12:00:00Z');
+const stages=[{id:'review',name:'Conferência',order:1},{id:'approval',name:'Aguardando Aprovação',order:2,isApprovalStage:true,sidebarGroup:'approvals'},{id:'approved',name:'Processo aprovado',order:3},{id:'payment',name:'Programação Financeira',order:4}] as Stage[];
+const task={id:'test',processNumber:'PROC-TEST',category:'Distrato Unilateral',currentStageId:'review',history:[],approvals:[],pendings:[],paymentEntries:[],customFields:{},auditLogs:[]} as unknown as ProcessTask;
+const fields=(t:ProcessTask)=>administrativeExportFields(t,stages,now);
+const pending=(t:ProcessTask,h:string)=>exportCompletenessPendings(t,stages,now).some(p=>p.description==='Exportação — preencher '+h);
+const fwd='DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).',approved='DATA E HORA DA APROVAÇÃO';
+for(const category of ['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'] as const){
+ const t={...task,category};
+ assert.equal(fields(t)['DATA DA VISTORIA'],'DISPENSA DE VISTORIA');
+ assert.equal(fields(t)['VISTORIA COM FOTO'],'DISPENSA DE VISTORIA');
+ assert.ok(!pending(t,'DATA DA VISTORIA')&&!pending(t,'VISTORIA COM FOTO'));
+}
+const admin={hasImprovements:false,hasConstruction:true} as NonNullable<ProcessTask['adminCancellationData']>;
+assert.equal(fields({...task,adminCancellationData:admin})['STATUS DA VISTORIA'],'SEM CONSTRUÇÃO');
+assert.equal(fields({...task,adminCancellationData:{...admin,hasImprovements:true}})['STATUS DA VISTORIA'],'COM CONSTRUÇÃO');
+assert.ok(!pending(task,fwd)&&!pending(task,approved));
+assert.ok(!pending({...task,currentStageId:'approval'},fwd)&&!pending({...task,currentStageId:'approval'},approved));
+const sent={...task,currentStageId:'approval',approvalForwardedAt:'2026-12-14T10:00:00Z'};
+assert.ok(!pending(sent,fwd)&&!pending(sent,approved));
+const done={...task,currentStageId:'approved'};
+assert.ok(pending(done,fwd)&&pending(done,approved));
+const registered={...done,approvalEffectiveRegistration:{approvedAt:'2026-12-14T11:00:00Z',registeredAt:'2026-12-14T11:00:00Z',registeredBy:'Teste',registeredById:'test'},approvalForwardedAt:'2026-12-14T10:00:00Z'};
+assert.ok(!pending(registered,fwd)&&!pending(registered,approved));
+assert.ok(!normalizeAdminExportHeaders(['INSUMO DISTRATO']).some(h=>String(h)==='INSUMO DISTRATO'));
+const zero={...task,adminCancellationData:{...admin,refundBaseAmount:0}};
+assert.equal(fields(zero)['PROCESSOS DE PGTO'],'0');
+assert.ok(!pending(zero,'PROCESSOS DE PGTO'));
+assert.equal(fields(task)['PROCESSOS DE PGTO'],'');
+assert.ok(pending(task,'PROCESSOS DE PGTO'));
+const positive={...zero,adminCancellationData:{...admin,refundBaseAmount:100}};
+assert.equal(fields(positive)['PROCESSOS DE PGTO'],'');
+const referenced={...zero,paymentEntries:[{id:'p',processNumber:'00045',status:'programado',amountCents:100}] as ProcessTask['paymentEntries']};
+assert.equal(fields(referenced)['PROCESSOS DE PGTO'],'00045');
+console.log('Aplicabilidade da exportação: dispensa, benfeitoria, envio, aprovação e distrato zerado.');

@@ -49,8 +49,8 @@ console.log('Planilha integral: fontes reais, horários explícitos, etapas, dad
 
 const template=buildAllProcessesSpreadsheet([task,closed],stages,now);
 assert.deepEqual(template.headers,[...ADMIN_EXPORT_HEADERS]);
-assert.equal(template.headers.length,36);
-assert.ok(template.rows.every(row=>row.length===36));
+assert.equal(template.headers.length,35);
+assert.ok(template.rows.every(row=>row.length===35));
 const cell=(i:number,label:typeof ADMIN_EXPORT_HEADERS[number])=>template.rows[i][template.headers.indexOf(label)];
 assert.equal(cell(0,'CÓD. CLIENTE'),'0000123');
 assert.equal(cell(0,'VENDA'),'0004');
@@ -62,7 +62,7 @@ assert.equal(cell(0,'DATA E HORA DA APROVAÇÃO'),'');
 assert.equal(cell(1,'DATA E HORA DA APROVAÇÃO'),'26/11/2026 12:11:00');
 assert.equal(cell(0,'VALOR A SER PROVISIONADO'),'');
 assert.equal(cell(0,'STATUS DO PROCESSO'),'Arquivo');
-assert.ok(!template.headers.some(h=>['N° ASSISTENTE','INSUMO IPTU','DATA E HORA DA ASSISTENTE'].includes(h)));
+assert.ok(!template.headers.some(h=>['N° ASSISTENTE','INSUMO IPTU','DATA E HORA DA ASSISTENTE','INSUMO DISTRATO'].includes(h)));
 assert.equal(cell(0,'VALOR NOTIF. CARTÓRIO'),'0');
 assert.equal(cell(0,'ANO REF. IPTU'),'0');
 
@@ -73,7 +73,7 @@ const importedTask: ProcessTask = {
  csvImport:{source:'administrative-csv',key:'OB0004',importedAt:now.toISOString(),importedBy:'Operador',amountMeaning:'sourceValues',headers:columns,row:originalValues},
 };
 const mapped = buildAllProcessesSpreadsheet([importedTask],stages,now);
-for(const index of [0,1,2]){
+for(const index of [0,1]){
  assert.equal(mapped.rows[0][mapped.headers.indexOf(columns[index] as typeof ADMIN_EXPORT_HEADERS[number])],originalValues[index]);
 }
 assert.equal(mapped.rows[0][mapped.headers.indexOf('PROCESSOS DE PGTO')],'000034');
@@ -82,7 +82,7 @@ assert.equal(mapped.rows[0][mapped.headers.indexOf('CHAVE')],'OB0004');
 const reordered=buildAllProcessesSpreadsheet([task],stages,now,['VENDA','CÓD. CLIENTE','VENDA','desconhecido']);
 assert.deepEqual(reordered.headers.slice(0,2),['VENDA','CÓD. CLIENTE']);
 assert.deepEqual(reordered.rows[0].slice(0,2),['0004','0000123']);
-assert.equal(new Set(reordered.headers).size,36);
+assert.equal(new Set(reordered.headers).size,35);
 
 const legacyOrder=ADMIN_EXPORT_HEADERS.filter(header=>header!=='CCI');
 const migrated=buildAllProcessesSpreadsheet([task],stages,now,legacyOrder);
