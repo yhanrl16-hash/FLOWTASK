@@ -237,7 +237,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         'Obra':values('Obra'),'LOTEAMENTO':[...exportLoteamentos(),...values('LOTEAMENTO')],
         'USR. CADASTRO':[...users.map(user=>user.name),...values('USR. CADASTRO')]
       });
-      downloadProcessWorkbook(new Blob([workbook],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.xlsx');
+      downloadProcessWorkbook(new Blob([workbook.slice().buffer as ArrayBuffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.xlsx');
       setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. O Excel contém menus suspensos e mantém os identificadores como texto.');
     }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));return;}
     if(withGuardian&&onExportGuardianBackup){
