@@ -39,7 +39,8 @@ function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,c
   if(financialHeaders.includes(h))continue;
   try{
    switch(h){
-    case 'Nº DO PROCESSO':case 'CHAVE':case 'Obra':case 'VENDA':case 'TIPO DO DISTRATO':
+    case 'TIPO DO DISTRATO':{const category=(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'] as const).find(c=>normalized(c)===normalized(v));if(!category||next.adminCancellationData||next.distratoData||next.agreementData||next.paymentEntries?.length||next.installmentMaintenance)throw Error('Mudança de categoria com dados financeiros exige revisão na origem.');next={...next,category,processType:category};break;}
+    case 'Nº DO PROCESSO':case 'CHAVE':case 'Obra':case 'VENDA':
      throw Error('Identidade/modalidade divergente; confira no cadastro antes de importar.');
     case 'STATUS DO PROCESSO':case 'STATUS DO PROCESSO DE DISTRATO':continue;
     case 'DATA DA VISTORIA':case 'VISTORIA COM FOTO':throw Error('Campo derivado pela regra de dispensa.');
