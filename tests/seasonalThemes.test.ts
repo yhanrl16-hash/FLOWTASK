@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {activeSeason, normalizeSeasonSettings} from '../src/utils/seasonalThemes.ts';
 
 const at = (value: string, settings = {}) => activeSeason(new Date(value), settings);
@@ -35,4 +36,19 @@ test('aplica configurações compartilhadas, com prioridade para períodos perso
   assert.equal(at('2027-01-03T12:00:00Z', settings), 'newYear');
   assert.equal(at('2026-06-12T12:00:00Z', settings), 'internal');
   assert.equal(at('2026-06-13T12:00:00Z', settings), 'june');
+});
+
+test('temas sazonais exclusivos do workspace autenticado, inclusive durante validacao e logout', () => {
+  const gate = readFileSync('src/components/AccessGate.tsx', 'utf8');
+  const css = readFileSync('src/index.css', 'utf8');
+  const app = readFileSync('src/App.tsx', 'utf8');
+  assert.doesNotMatch(gate, /useSeasonalAppearance|activeSeason|seasonalWallpaperUrl|data-season/);
+  assert.match(gate, /useWallpaperSource\(visualTheme\.wallpaper\)/);
+  assert.match(gate, /<FlowtaskLoading\s*\/>/);
+  assert.doesNotMatch(css, /\.ft-auth-scene[^\n{]*\[data-season\]/);
+  assert.match(css, /\.flowtask-app\[data-season\]/);
+  assert.match(app, /<AccessGate><App key="authenticated-workspace"\/><\/AccessGate>/);
+  assert.match(app, /useSeasonalAppearance\(currentUser\.id\)/);
+  assert.match(app, /seasonalWallpaperUrl\(displayedSeason, import\.meta\.env\.BASE_URL\)/);
+  assert.match(app, /data-season=\{displayedSeason\}/);
 });

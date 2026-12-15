@@ -1,7 +1,5 @@
 import {useWallpaperSource} from '../hooks/useWallpaperSource';
 import {FlowtaskLoading} from './FlowtaskLoading';
-import {useSeasonalAppearance} from './SeasonalAppearance';
-import {activeSeason, seasonalWallpaperUrl} from '../utils/seasonalThemes';
 import {loadLayoutColors} from './LayoutThemeSettings';
 import { HoloGlobe } from './holograms/HoloGlobe';
 import { APP_VERSION } from '../services/releaseNotes';
@@ -27,15 +25,8 @@ export function AccessGate({children}:{children:React.ReactNode}){
  const [profile,setProfile]=useState<AccountProfile|null>(null);const [departments,setDepartments]=useState<Department[]>([]);const [users,setUsers]=useState<AccountProfile[]>([]);const [waiting,setWaiting]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [version,setVersion]=useState(0);const [busy,setBusy]=useState(false);
  const [policyCheck,setPolicyCheck]=useState<{uid:string;status:'loading'|'accepted'|'pending'|'error';error?:string}>({uid:'',status:'loading'});
  const uid = auth.currentUser?.uid;
- const seasonalAppearance = useSeasonalAppearance(uid, policyCheck.status !== 'accepted');
- const [wallpaperClock, setWallpaperClock] = useState(() => new Date());
- useEffect(() => {
-  if (policyCheck.status === 'accepted') return;
-  const interval = window.setInterval(() => setWallpaperClock(new Date()), 15000);
-  return () => window.clearInterval(interval);
- }, [policyCheck.status]);
- const season = seasonalAppearance.hidden ? undefined : activeSeason(wallpaperClock, seasonalAppearance.settings);
- const wallpaper = useWallpaperSource(seasonalWallpaperUrl(season, import.meta.env.BASE_URL) ?? visualTheme.wallpaper);
+ // Entry screens always use the regular wallpaper; seasonal appearance belongs to the protected workspace.
+ const wallpaper = useWallpaperSource(visualTheme.wallpaper);
  const themeStyle = {
   '--ft-wallpaper': wallpaper ? `url("${wallpaper}")` : undefined,
   '--ft-card-opacity': (visualTheme.cardOpacity ?? 55) / 100,
@@ -112,7 +103,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }finally{setPolicyBusy(false);}
  };
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
- if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
+ if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
   <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-5 text-center shadow-2xl backdrop-blur-sm">
     <FlowtaskLoading />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
@@ -128,7 +119,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  // A bootstrap record confirms identity only: never mount the protected App or AccessContext.
  if(quotaError&&auth.currentUser?.emailVerified&&bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='verified')
   return <QuotaContingencyWorkspace key={auth.currentUser.uid} busy={busy} onRetry={()=>setVersion(v=>v+1)} onLogout={()=>void action(exitAccount)}/>;
- if(quotaError&&auth.currentUser?.emailVerified)return <main role="status" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center p-6 text-white">
+ if(quotaError&&auth.currentUser?.emailVerified)return <main role="status" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center p-6 text-white">
   <section className="w-full max-w-lg space-y-4 rounded-2xl border border-amber-300/40 bg-slate-950/90 p-6 shadow-xl">
    <p className="text-xs font-semibold text-amber-200">FLOWTASK · CONTINGÊNCIA</p>
    <h1 className="text-xl font-bold">Limite de utilização do Firestore atingido</h1>
@@ -140,7 +131,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  </main>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
-  if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
+  if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
    <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-5 text-center shadow-2xl backdrop-blur-sm">
     <FlowtaskLoading />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
@@ -148,7 +139,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
     <p className="mt-1 text-xs text-slate-300">Verificando autenticação, permissões e aceite das políticas.</p>
    </section>
   </main>;
-  if(policyStatus==='error')return <main role="alert" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
+  if(policyStatus==='error')return <main role="alert" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
    <h2 className="text-lg font-bold">Não foi possível concluir a validação do acesso</h2>
    <p className="max-w-md rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">{policyCheck.error || 'Não foi possível verificar as políticas. Tente novamente.'}</p>
    <p className="max-w-md text-xs text-slate-300">O acesso permanece bloqueado até a verificação segura das políticas.</p>
@@ -164,11 +155,10 @@ export function AccessGate({children}:{children:React.ReactNode}){
        onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
        error={policyActionError} />;
  }
- return <main data-season={season} style={themeStyle} className="ft-auth-scene ft-compact-access relative flex min-h-screen flex-col items-center justify-center gap-3 overflow-x-hidden px-4 py-8">
+ return <main style={themeStyle} className="ft-auth-scene ft-compact-access relative flex min-h-screen flex-col items-center justify-center gap-3 overflow-x-hidden px-4 py-8">
  <style>{`
   @keyframes ftCompactEntrance { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:translateY(0) } }
   .ft-auth-scene.ft-compact-access { background-image:radial-gradient(ellipse at center,rgba(18,62,43,.84),rgba(7,15,19,.95) 78%),var(--ft-wallpaper,none) !important; background-size:cover,cover !important; background-position:center !important; }
-  .ft-auth-scene.ft-compact-access[data-season] { background-image:linear-gradient(135deg,rgba(6,22,17,.56),rgba(7,15,19,.78)),var(--ft-wallpaper,none) !important; }
   .ft-compact-access .ft-login-panel.ft-auth-glass { background:rgba(17,30,27,.88) !important; background-image:linear-gradient(145deg,rgba(28,48,39,.68),rgba(12,22,23,.78)) !important; border-color:rgba(119,172,145,.38) !important; }
   .ft-compact-access .ft-login-panel > :is(p,h2,label,div) { overflow-wrap:anywhere; }
   .ft-compact-access .ft-login-panel .ft-compact-primary { background:#168454 !important; color:#fff !important; border:1px solid #39b77d; }
@@ -180,9 +170,10 @@ export function AccessGate({children}:{children:React.ReactNode}){
   .ft-compact-access .ft-login-panel .ft-compact-guardian:hover { background:rgba(52,211,153,.1); }
   @media(prefers-reduced-motion:reduce) { .ft-compact-access .ft-login-panel { animation:none!important; } }
  `}</style>
+ <div className="ft-login-layout flex w-full max-w-[1000px] flex-col items-center justify-center gap-4 md:flex-row md:gap-8 lg:gap-12">
+  <div aria-hidden="true" className="ft-login-globe pointer-events-none flex aspect-square w-36 shrink-0 items-center justify-center sm:w-44 md:w-[min(440px,30vw)]"><HoloGlobe size={440}/></div>
  <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-[360px] space-y-3 rounded-2xl px-5 py-5 shadow-xl sm:px-6" style={{animation:'ftCompactEntrance .35s ease-out both'}}>
   <header className="flex flex-col items-center gap-1 text-center">
-   <div aria-hidden="true" className="pointer-events-none flex h-20 w-20 items-center justify-center"><HoloGlobe size={80}/></div>
    <div className="flex items-center justify-center gap-2"><FlowtaskBrandMark size="sm"/><h1 className="text-xl font-bold tracking-widest text-white">FLOWTASK</h1></div>
    <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-emerald-200">Workspace <span className="tracking-normal">v{APP_VERSION}</span></p>
    <h2 className="mt-2 text-sm font-semibold text-slate-800">{auth.currentUser?'Validação de acesso':'Entrar no sistema'}</h2>
@@ -224,6 +215,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   <p className="text-[11px] leading-snug text-slate-500">O acesso alternativo não substitui as permissões normais.</p>
  </div>
  </section>
+ </div>
  <footer className="relative z-10 w-full max-w-[360px] shrink-0 text-center text-[10px] leading-relaxed text-slate-300" aria-label="Autoria do FLOWTASK">
   <p>© 2026 Yhan Lopes. Todos os direitos reservados sobre os elementos de sua titularidade.</p>
  </footer>
