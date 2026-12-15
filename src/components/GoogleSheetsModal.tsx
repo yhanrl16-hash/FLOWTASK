@@ -1,3 +1,7 @@
+import {AllProcessesImportPreview} from './AllProcessesImportPreview';
+import {isAllProcessesExport,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
+import {readProcessXlsx} from '../utils/processXlsx';
+import type {SpreadsheetImportResult} from '../services/allProcessesImport';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {SearchableSelect} from './SearchableSelect';
 import {BackupImportPreview} from './BackupImportPreview';
@@ -50,6 +54,7 @@ interface GoogleSheetsModalProps {
   onSetLinkedSpreadsheet: (id: string | null, title?: string | null) => void;
   onSetAutoSync: (enabled: boolean) => void;
   onImportTasks: (importedTasks: ProcessTask[]) => void;
+  onImportAllProcesses:(source:string,rows:SpreadsheetRowPlan[],reason:string)=>Promise<SpreadsheetImportResult>;
   onImportAssociatedTasks: (tasks:ProcessTask[]) => Promise<number>;
   onStandardizeProcesses?: () => Promise<number>;
   onImportBackupTasks: (tasks:ProcessTask[]) => Promise<number>;
@@ -75,6 +80,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onSetLinkedSpreadsheet,
   onSetAutoSync,
   onImportTasks,
+  onImportAllProcesses,
   onImportAssociatedTasks,
   onImportBackupTasks,
   onStandardizeProcesses,
@@ -90,6 +96,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   const [backupFormat,setBackupFormat]=useState<'json'|'comma'|'semicolon'>('json');
   const [csvSeparator,setCsvSeparator]=useState<'auto'|','|';'>('auto');
   const [csvEncoding,setCsvEncoding]=useState<'auto'|'utf-8'|'windows-1252'>('auto');
+  const [roundtripSource,setRoundtripSource]=useState<string|null>(null);
   const [csvSource,setCsvSource]=useState<{text:string;separator:'auto'|','|';'}|null>(null);
   const [csvPastedText,setCsvPastedText]=useState('');
   const [existingInput, setExistingInput] = useState('');
@@ -284,6 +291,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     if(!text.trim())throw Error('Cole um cabeçalho e pelo menos uma linha de dados.');
     if(new Blob([text]).size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');
     const parsedRows=readAdministrativeCsv(text,csvSeparator),headers=parsedRows[0]||[];
+    if(isAllProcessesExport(headers)){setRoundtripSource(text);setFeedback(null);return;}
     if(administrativeHeaderIndex(parsedRows)>=0){
       setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
     }
@@ -303,7 +311,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   };
   const handlePastedCsv=()=>{
     if(!requireAdmin())return;
-    setCsvSource(null);setBackupPreview(null);
+    setCsvSource(null);setBackupPreview(null);setRoundtripSource(null);
     try{previewCsvText(csvPastedText);}
     catch(error){setFeedback({type:'error',message:error instanceof Error?error.message:'Falha ao interpretar o CSV.',details:'Confira o cabeçalho, a separação de colunas e os registros antes de importar.'});}
   };
@@ -313,11 +321,17 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     if (!requireAdmin()) { e.target.value = ''; return; }
     const file = e.target.files?.[0];
     if (!file) return;
-    setCsvSource(null);setBackupPreview(null);
+    setCsvSource(null);setBackupPreview(null);setRoundtripSource(null);
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
+        if(file.name.toLowerCase().endsWith('.xlsx')){
+          const rows=await readProcessXlsx(event.target?.result as ArrayBuffer);
+          if(!isAllProcessesExport(rows[0]||[]))throw Error('O XLSX deve conter os cabeçalhos de Todos os Processos.');
+          const csv=rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\r\n');
+          setRoundtripSource(csv);setFeedback(null);return;
+        }
         const text = decodeCsvBytes(event.target?.result as ArrayBuffer,file.name.toLowerCase().endsWith('.json')?'utf-8':csvEncoding);
         if (!text) throw new Error('Arquivo vazio');
         if(file.name.toLowerCase().endsWith('.json')){
@@ -420,7 +434,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
           <section className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
             <h3 className="font-bold text-blue-950">Importação de arquivos locais</h3>
-            <p className="text-xs text-slate-600">Não precisa autorizar o Google Sheets para enviar CSV ou JSON do computador.</p>
+            <p className="text-xs text-slate-600">Importe a planilha Todos os Processos (.xlsx ou .csv) para atualizar os registros correspondentes ou incluir novos. Não é necessário autorizar o Google Sheets.</p>
             {/* Alternativas de Exportação / Importação Rápida */}
             <div className="pt-2 border-t border-slate-200">
               <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-2">
@@ -452,11 +466,11 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
                 <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer">
                   <FileUp className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Importar CSV ou backup JSON {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
+                  <span>Importar planilha Excel, CSV ou backup JSON {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,.json"
+                    accept=".xlsx,.csv,.json"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
@@ -479,6 +493,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             <button type="button" disabled={standardizing} onClick={async()=>{setStandardizing(true);setIdentityResult('');try{const count=await onStandardizeProcesses();setIdentityResult(`${count} processo(s) padronizado(s).`);}catch(error){setIdentityResult('Falha na padronização: '+(error instanceof Error?error.message:String(error))+' Lotes anteriores podem ter sido concluídos. Você pode repetir sem renumerar os já padronizados.');}finally{setStandardizing(false);}}} className="rounded border px-3 py-2 text-sm disabled:opacity-50">{standardizing?'Padronizando…':'Aplicar padrão aos processos existentes'}</button>
             {!!identityResult&&<p role="status" className="text-sm">{identityResult}</p>}
           </section>}
+          {roundtripSource&&<AllProcessesImportPreview key={roundtripSource} source={roundtripSource} tasks={tasks} stages={stages} actor={currentUser} onImport={onImportAllProcesses} onCancel={()=>setRoundtripSource(null)}/>}
           {backupPreview&&<BackupImportPreview incoming={backupPreview.tasks} format={backupPreview.format} existing={tasks} stages={stages} actor={currentUser} onImport={onImportBackupTasks} onCancel={()=>setBackupPreview(null)}/>}
           {csvSource&&<CsvColumnMappingPreview key={csvSource.text} text={csvSource.text} separator={csvSource.separator} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvSource(null)}/>}
 
