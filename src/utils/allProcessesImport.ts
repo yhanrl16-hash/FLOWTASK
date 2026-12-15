@@ -1,5 +1,5 @@
 import type {ProcessTask,Stage,User} from '../types';
-import {ADMIN_EXPORT_HEADERS,administrativeExportFields} from './processSpreadsheet';
+import {ADMIN_EXPORT_HEADERS,administrativeExportFields,inspectionExempt} from './processSpreadsheet';
 import {associatedCsvTask,csvHeaderKey,csvMoney,parseCsvProperty,inspectAdministrativeCsv,type AdministrativeCsvRow} from './administrativeCsv';
 import {processExportKey} from './processExportKey';
 import {taskSaleNumber,officialProcessNumber} from './processIdentity';
@@ -43,7 +43,15 @@ function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,c
     case 'Nº DO PROCESSO':case 'CHAVE':case 'Obra':case 'VENDA':
      throw Error('Identidade/modalidade divergente; confira no cadastro antes de importar.');
     case 'STATUS DO PROCESSO':case 'STATUS DO PROCESSO DE DISTRATO':continue;
-    case 'DATA DA VISTORIA':case 'VISTORIA COM FOTO':throw Error('Campo derivado pela regra de dispensa.');
+    case 'DATA DA VISTORIA':{
+     if(inspectionExempt(next))throw Error('Dispensa de vistoria aplicável a esta modalidade.');
+     const day=dateIso(v,false,now);next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,inspectionPhotoDate:day}}:setCustom(next,h,day);break;
+    }
+    case 'VISTORIA COM FOTO':{
+     if(inspectionExempt(next))throw Error('Dispensa de vistoria aplicável a esta modalidade.');
+     const photo=normalized(v);if(!['SIM','NAO'].includes(photo))throw Error('Informe SIM ou NÃO; unilateral não possui dispensa.');
+     next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,hasInspectionPhoto:photo==='SIM'}}:setCustom(next,h,photo==='SIM'?'SIM':'NÃO');break;
+    }
     case 'LOTEAMENTO':next={...next,loteamento:v};break;
     case 'CÓD. CLIENTE':next={...next,clientId:v};break;
     case 'NOME DO CLIENTE':next={...next,clientName:v};break;
@@ -121,6 +129,7 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
   if(preview.rows.some(r=>r!==row&&(text(r.raw[indices.CHAVE])===cells.CHAVE||text(r.raw[indices.Obra])===cells.Obra&&text(r.raw[indices.VENDA])===cells.VENDA))){plan.issues.push('CHAVE ou Obra + Venda repetidas no arquivo.');continue;}
   const category=(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'] as const).find(c=>normalized(c)===normalized(cells['TIPO DO DISTRATO']));
   const stage=stages.filter(s=>normalized(s.name)===normalized(cells['STATUS DO PROCESSO']||cells['STATUS DO PROCESSO DE DISTRATO']));
+  if(category==='Distrato Unilateral'&&[cells['DATA DA VISTORIA'],cells['VISTORIA COM FOTO']].some(v=>normalized(v)==='DISPENSA DE VISTORIA')){plan.issues.push('Distrato unilateral não possui dispensa de vistoria.');continue;}
   if(!category||stage.length!==1){plan.issues.push('Categoria ou etapa não reconhecida de forma única.');continue;}
   if(cells['STATUS DO PROCESSO']&&cells['STATUS DO PROCESSO DE DISTRATO']&&normalized(cells['STATUS DO PROCESSO'])!==normalized(cells['STATUS DO PROCESSO DE DISTRATO'])){plan.issues.push('As colunas de etapa divergem.');continue;}
   try{
