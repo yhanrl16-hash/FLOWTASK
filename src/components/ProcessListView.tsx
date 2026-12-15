@@ -1,3 +1,8 @@
+import {AllProcessesImportPreview} from './AllProcessesImportPreview';
+import {isAllProcessesExport,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
+import {decodeCsvBytes,readAdministrativeCsv} from '../utils/administrativeCsv';
+import {readProcessXlsx} from '../utils/processXlsx';
+import type {SpreadsheetImportResult} from '../services/allProcessesImport';
 import {useArchiveSignerDefaults} from '../hooks/useArchiveSignerDefaults';
 import {financeDispatchExpectation,type FinanceDispatchExpectation} from '../utils/financeDispatchActions';
 import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
@@ -42,6 +47,7 @@ import {
   CheckCircle2,
   Building,
   FileDown,
+  FileUp,
   Settings2,
 } from 'lucide-react';
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
@@ -142,6 +148,8 @@ interface ProcessListViewProps {
   /** Exportação do snapshot autorizado integral; exclusiva de Todos os Processos. */
   enableProcessSpreadsheet?: boolean;
   processSpreadsheetReady?: boolean;
+  spreadsheetImportActor?: User;
+  onImportAllProcesses?:(source:string,rows:SpreadsheetRowPlan[],reason:string)=>Promise<SpreadsheetImportResult>;
   onExportGuardianBackup?:(ids:readonly string[])=>Promise<{count:number;fileId:string}|undefined>;
   guardianExportReady?:boolean;
   guardianExportBusy?:boolean;
@@ -202,10 +210,31 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableDuplicateReview=false,
   enableProcessSpreadsheet=false,
   processSpreadsheetReady=false,
+  spreadsheetImportActor,onImportAllProcesses,
   onExportGuardianBackup,guardianExportReady=false,guardianExportBusy=false,
   processHub=false,hubUserName="",
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
+  const [importSource,setImportSource]=useState<string|null>(null);
+  const [importReading,setImportReading]=useState(false);
+  const [importError,setImportError]=useState('');
+  const canImportSpreadsheet=enableProcessSpreadsheet&&spreadsheetImportActor?.role==='Administrador'&&Boolean(onImportAllProcesses);
+  const readSpreadsheetUpload=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+    const file=event.currentTarget.files?.[0];event.currentTarget.value='';
+    if(!file||!canImportSpreadsheet||!processSpreadsheetReady||importReading||importSource)return;
+    setImportReading(true);setImportError('');
+    try{
+      const xlsx=/\.xlsx$/i.test(file.name);
+      if(!xlsx&&!/\.csv$/i.test(file.name))throw Error('Selecione uma planilha XLSX ou CSV exportada em Todos os Processos.');
+      if(file.size>(xlsx?20:5)*1024*1024)throw Error('Arquivo acima do limite de importação ('+(xlsx?'20':'5')+' MB).');
+      const bytes=await file.arrayBuffer();
+      const rows=xlsx?await readProcessXlsx(bytes):readAdministrativeCsv(decodeCsvBytes(bytes),'auto');
+      if(rows.length<2||!isAllProcessesExport(rows[0]||[]))throw Error('Use a estrutura de cabeçalhos da exportação de Todos os Processos, com pelo menos um registro.');
+      const source=xlsx?rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\r\n'):decodeCsvBytes(bytes);
+      setImportSource(source);
+    }catch(error){setImportError(error instanceof Error?error.message:String(error));}
+    finally{setImportReading(false);}
+  };
   const [exportHeaderOrder,setExportHeaderOrder]=useState(loadExportHeaderOrder);
   const [keyFillBusy,setKeyFillBusy]=useState(false);
   const [keyFillStatus,setKeyFillStatus]=useState('');
@@ -976,11 +1005,18 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className={archiveCompact?"hidden":"flex flex-wrap items-center gap-2 self-end sm:self-auto"}>
-          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={()=>void exportSpreadsheet()}
-            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
+          {enableProcessSpreadsheet&&<div className="flex flex-wrap items-center gap-2" aria-label="Exportação e importação de todos os processos">
+          <button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={()=>void exportSpreadsheet()}
+            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em Excel (.xlsx)":"Aguarde a confirmação dos processos e etapas pelo servidor"}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
-          </button>}
+          </button>
+          {canImportSpreadsheet&&<label className={'inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-white px-3.5 py-2 text-xs font-bold text-indigo-950 '+(!processSpreadsheetReady||importReading||importSource?'opacity-50 cursor-not-allowed':'cursor-pointer hover:bg-indigo-50')}>
+            <FileUp className="h-4 w-4"/> {importReading?'Lendo planilha…':'Importar planilha'}
+            <input type="file" aria-label="Importar planilha de todos os processos" accept=".xlsx,.csv" disabled={!processSpreadsheetReady||importReading||Boolean(importSource)} onChange={event=>void readSpreadsheetUpload(event)} className="sr-only"/>
+          </label>}
+          </div>}
+          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">
           {enableProcessSpreadsheet&&onExportGuardianBackup&&<button type="button" disabled={!processSpreadsheetReady||!tasks.length||!guardianExportReady||guardianExportBusy} onClick={()=>void exportSpreadsheet(true)} title={guardianExportReady?'Gerar planilha de todos e JSON integral de contingência no Drive':'Vincule a pasta Guardian em Configurações → Importação de dados'} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileSpreadsheet className="h-4 w-4"/> Exportar todos + backup no Drive</button>}
           {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
@@ -1004,11 +1040,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
             </button>
           </section>}
-</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={()=>void exportSpreadsheet()}
-            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
-            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
-          </button>}
+</div>}</div>:<>
           {enableProcessSpreadsheet&&onExportGuardianBackup&&<button type="button" disabled={!processSpreadsheetReady||!tasks.length||!guardianExportReady||guardianExportBusy} onClick={()=>void exportSpreadsheet(true)} title={guardianExportReady?'Gerar planilha de todos e JSON integral de contingência no Drive':'Vincule a pasta Guardian em Configurações → Importação de dados'} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileSpreadsheet className="h-4 w-4"/> Exportar todos + backup no Drive</button>}
           {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
@@ -1037,7 +1069,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </div>
 
-      {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
+      {canImportSpreadsheet&&importError&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-xs font-semibold text-rose-800">{importError}</p>}
+      {canImportSpreadsheet&&importSource&&spreadsheetImportActor&&onImportAllProcesses&&<AllProcessesImportPreview key={importSource} source={importSource} tasks={tasks} stages={stages} actor={spreadsheetImportActor} onImport={onImportAllProcesses} onCancel={()=>setImportSource(null)}/>}
+      {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">Excel (.xlsx) · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
       {(processHub||enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label={processHub?`Configurações da lista: ${title}`:"Configurações da aba Todos os Processos"}>
         {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
           <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}

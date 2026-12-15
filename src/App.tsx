@@ -1,3 +1,4 @@
+import type {SpreadsheetRowPlan} from './utils/allProcessesImport';
 import {importAllProcessesSpreadsheet} from './services/allProcessesImport';
 import './workspaceTabs.css';
 import {makeFlowTaxComposition,stableComposition,sameFlowTaxValues,type FlowTaxDraft,type FlowTaxComposition} from './utils/flowTaxComposition';
@@ -1878,6 +1879,11 @@ export function App() {
   useTechnicalFailure(currentUser.id,'all_tasks','firestore-processes',sharedError);
   useTechnicalFailure(currentUser.id,'settings/stages','firestore-stages',sharedStagesError);
   useTechnicalFailure(currentUser.id,'settings/accounts','person-directory',participantDirectoryError);
+  const handleAllProcessesSpreadsheetImport=async(source:string,rows:SpreadsheetRowPlan[],reason:string)=>{
+    if(!currentUser.active||currentUser.role!=='Administrador'||!sharedReady||sharedError||!sharedStagesReady||sharedStagesError||processSyncPending!==0)throw Error('Aguarde a conexão e sincronização da base compartilhada antes de importar.');
+    if(rows.some(row=>row.destinationId)&&assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
+    return importAllProcessesSpreadsheet(source,rows,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},assigneeDirectory);
+  };
   useTechnicalFailure(currentUser.id,'settings/preferences','assignee-rules',assigneeRulesError);
   useTechnicalFailure(currentUser.id,'settings/preferences','sla-schedule',slaScheduleError);
   useTechnicalFailure(currentUser.id,'settings/preferences','saturday-access',saturdayAccessError);
@@ -2149,6 +2155,8 @@ export function App() {
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               enableDuplicateReview
               enableProcessSpreadsheet
+              spreadsheetImportActor={currentUser.active&&currentUser.role==='Administrador'?currentUser:undefined}
+              onImportAllProcesses={currentUser.active&&currentUser.role==='Administrador'?handleAllProcessesSpreadsheetImport:undefined}
               onExportGuardianBackup={currentUser.active&&currentUser.role==='Administrador'?ids=>guardianBackup.run(true,ids):undefined}
               guardianExportReady={Boolean(guardianBackup.settings.folderId&&guardianBackup.ready&&confirmedBackupTasks?.length)}
               guardianExportBusy={guardianBackup.busy}
@@ -2626,11 +2634,7 @@ export function App() {
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
             return importNewBackupProcesses(incoming,currentUser);
           }}
-          onImportAllProcesses={async(source,rows,reason)=>{
-            if(currentUser.role!=='Administrador'||!sharedReady||sharedError||!sharedStagesReady||sharedStagesError||processSyncPending!==0)throw Error('Aguarde a conexão e sincronização da base compartilhada antes de importar.');
-            if(rows.some(row=>row.destinationId)&&assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
-            return importAllProcessesSpreadsheet(source,rows,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},assigneeDirectory);
-          }}
+          onImportAllProcesses={handleAllProcessesSpreadsheetImport}
           onImportAssociatedTasks={async incoming=>{
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
             return importAssociatedCsvProcesses(incoming,currentUser);

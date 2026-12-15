@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {buildAllProcessesSpreadsheet,ADMIN_EXPORT_HEADERS} from '../src/utils/processSpreadsheet';
 import {planAllProcessesImport,isAllProcessesExport} from '../src/utils/allProcessesImport';
@@ -35,3 +36,10 @@ assert.ok(xml.includes('0007'));
 assert.ok(xml.includes('numFmtId="49"'));
 assert.equal(ADMIN_EXPORT_HEADERS.length,exported.headers.length);
 console.log('Reimportação, identidade, etapa proposta, Excel sem listas e zeros à esquerda.');
+
+const listSource=readFileSync('src/components/ProcessListView.tsx','utf8');
+const appSource=readFileSync('src/App.tsx','utf8');
+assert.ok(listSource.includes('aria-label="Exportação e importação de todos os processos"'));
+assert.ok(listSource.includes('aria-label="Importar planilha de todos os processos" accept=".xlsx,.csv"'));
+assert.ok(listSource.includes('<AllProcessesImportPreview'));
+assert.ok(appSource.includes("onImportAllProcesses={currentUser.active&&currentUser.role==='Administrador'?handleAllProcessesSpreadsheetImport:undefined}"));
