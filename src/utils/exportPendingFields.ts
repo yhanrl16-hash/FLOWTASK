@@ -1,5 +1,5 @@
 import type {AdministrativeCancellationData,ProcessTask,Stage} from '../types';
-import {ADMIN_EXPORT_HEADERS,administrativeExportFields} from './processSpreadsheet';
+import {ADMIN_EXPORT_HEADERS,administrativeExportFields,inspectionExempt} from './processSpreadsheet';
 import {EXPORT_COMPLETENESS_PENDING_PREFIX,exportCompletenessPendings} from './exportCompletenessPendings';
 import {normalizeProcessFieldLabel} from './processCustomFieldDeduplication';
 import {approvalLocalDateTimeToIso} from './approvalForwardingPending';
@@ -16,7 +16,8 @@ export function exportPendingEditorSpec(id:string,task:ProcessTask):ExportPendin
  switch(h){
   case 'CHAVE':return {label:'Obra e venda',kind:'key',hint:'A chave é gerada automaticamente quando obra e venda são informadas.'};
   case 'IDENTIFICADOR':return {label:'Quadra e lote',kind:'property',hint:'Informe no formato QD 01 LT 02, mantendo os zeros.'};
-  case 'DATA DA VISTORIA':case 'VISTORIA COM FOTO':return undefined; // Dispensa conforme a regra canônica da exportação.
+  case 'DATA DA VISTORIA':return inspectionExempt(task)?undefined:{label:'Data da vistoria',kind:'date'};
+  case 'VISTORIA COM FOTO':return inspectionExempt(task)?undefined:{label:'Possui vistoria com foto?',kind:'boolean'};
   case 'STATUS DA VISTORIA':return {label:'Possui benfeitoria?',kind:'boolean',hint:'Sim = COM CONSTRUÇÃO; Não = SEM CONSTRUÇÃO.'};
   case 'INADIMPLÊNCIA DESDE':return {label:h,kind:'date'};
   case 'DATA E HORA QUE O ACORDO FOI FEITO':case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)':return {label:h,kind:'datetime-local',hint:'Informe o registro efetivo; não será criada movimentação de etapa.'};
@@ -63,6 +64,12 @@ export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,st
    if((task.quadra&&task.quadra!==m[1])||(task.lote&&task.lote!==m[2]))throw Error('Quadra ou lote já informado diverge do valor. Confira o cadastro.');
    next={...task,quadra:m[1],lote:m[2]};break;
   }
+  case 'DATA DA VISTORIA':
+   if(!validDay(value,now))throw Error('Informe a data real da vistoria, sem data futura.');
+   next=task.adminCancellationData?{...task,adminCancellationData:{...task.adminCancellationData,inspectionPhotoDate:value}}:custom(task,h,value);break;
+  case 'VISTORIA COM FOTO':
+   if(value!=='SIM'&&value!=='NÃO')throw Error('Selecione SIM ou NÃO.');
+   next=task.adminCancellationData?{...task,adminCancellationData:{...task.adminCancellationData,hasInspectionPhoto:value==='SIM'}}:custom(task,h,value);break;
   case 'STATUS DA VISTORIA':
    if(value!=='SIM'&&value!=='NÃO')throw Error('Selecione SIM ou NÃO.');
    next=task.adminCancellationData?{...task,adminCancellationData:{...task.adminCancellationData,hasImprovements:value==='SIM'}}:custom(task,'POSSUI BENFEITORIA',value);break;
