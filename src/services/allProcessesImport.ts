@@ -1,4 +1,4 @@
-import {collection,doc,getDocsFromServer,runTransaction} from 'firebase/firestore';
+import {collection,doc,getDocsFromServer,runTransaction,FieldPath} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import {saveSharedProcess} from './sharedProcesses';
 import {planAllProcessesImport,updateExisting,assertSpreadsheetFillOnly,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
@@ -7,6 +7,14 @@ import type {ProcessTask,Stage} from '../types';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessAssigneeRules} from '../utils/processAssigneeRouting';
 
+// FieldPaths preserve literal keys with dots and avoid rewriting unrelated maps.
+function changedSpreadsheetFields(before:unknown,after:unknown,path:string[]=['task']):unknown[]{
+ if(Object.is(before,after))return [];
+ const map=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
+ if(map(before)&&map(after))return Object.keys(after).flatMap(key=>changedSpreadsheetFields(before[key],after[key],[...path,key]));
+ if(JSON.stringify(before)===JSON.stringify(after))return [];
+ return [new FieldPath(...path),after];
+}
 export type SpreadsheetImportResult={updated:number;created:number;errors:string[]};
 export async function importAllProcessesSpreadsheet(source:string,selected:SpreadsheetRowPlan[],stages:Stage[],actor:AccountProfile,_reason:string,_rules:ProcessAssigneeRules={},_users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[]):Promise<SpreadsheetImportResult>{
  if(actor.role!=='Administrador'||!actor.active)throw Error('Somente administradores podem reimportar processos.');
@@ -41,7 +49,9 @@ export async function importAllProcessesSpreadsheet(source:string,selected:Sprea
      const audit={id:'spreadsheet-'+crypto.randomUUID(),taskId:current.id,processNumber:current.processNumber,timestamp:stamp,user:actor.name,action:'Complemento pela planilha Todos os Processos',details:changes.join(' | ')};
      // Latest document, unchanged values and nested maps retained, only missing
      // source fields and the mandatory audit event are added.
-     tx.update(ref,{task:JSON.parse(JSON.stringify({...next,auditLogs:[...(current.auditLogs||[]),audit]})),updatedAt:stamp});
+     const patch=changedSpreadsheetFields(current,next);
+     if(!patch.length)throw Error('Nenhum complemento novo encontrado.');
+     tx.update(ref,new FieldPath('task','auditLogs'),[...(current.auditLogs||[]),audit],new FieldPath('updatedAt'),stamp,...patch);
     });
     result.updated++;
    }else{
