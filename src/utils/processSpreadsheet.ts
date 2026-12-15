@@ -1,6 +1,6 @@
 import {csvHeaderKey} from './administrativeCsv';
 import {getAdministrativeRefund} from './refundDeductions';
-import {validateInspectionPhotoDate} from './processCalculations';
+import {processPaymentSources} from './processPaymentSources';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
 import type {ProcessTask,Stage} from '../types';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from './processCustomFieldDeduplication';
@@ -76,7 +76,7 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
 }
-export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','STATUS DO PROCESSO','Nº DO PROCESSO','PROCESSOS DE PGTO'] as const;
+export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','CCI','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','STATUS DO PROCESSO','Nº DO PROCESSO','PROCESSOS DE PGTO'] as const;
 export function normalizeAdminExportHeaders(order: readonly unknown[] = []) {
  const headers = new Set<typeof ADMIN_EXPORT_HEADERS[number]>();
  for(const value of order){
@@ -114,6 +114,18 @@ function legacyAssistantReference(task:ProcessTask):string{
  if(/^Divergência/i.test(legacy))return legacy;
  return [...new Set(legacy.split(/\s+\/\s+/).map(v=>v.trim()).filter(v=>validPaymentReference(v)))].join(' / ');
 }
+/** O status da exportação descreve benfeitoria/construção, não a validade de foto. */
+export function exportConstructionStatus(task:ProcessTask,legacyStatus='',legacyImprovement=''):string{
+ const admin=task.adminCancellationData;
+ const label=(value:boolean)=>value?'COM CONSTRUÇÃO':'SEM CONSTRUÇÃO';
+ if(typeof admin?.hasImprovements==='boolean')return label(admin.hasImprovements);
+ const legacy=normalizeProcessFieldLabel(legacyImprovement||legacyStatus);
+ if(/^(NAO|SEM CONSTRUCAO|SEM BENFEITORIA|SEM BENFEITORIAS)$/.test(legacy))return label(false);
+ if(/^(SIM|COM CONSTRUCAO|COM BENFEITORIA|COM BENFEITORIAS)$/.test(legacy))return label(true);
+ if(typeof task.agreementData?.hasConstruction==='boolean'&&task.category==='Acordo Jurídico')return label(task.agreementData.hasConstruction);
+ if(typeof admin?.hasConstruction==='boolean')return label(admin.hasConstruction);
+ return '';
+}
 /** Fonte canônica dos valores administrativos; reutilizada na auditoria de completude. */
 export function administrativeExportFields(task:ProcessTask,stages:readonly Stage[],now:Date){
   const a=task.adminCancellationData,d=task.distratoData;
@@ -130,7 +142,10 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
   const actual=(value:unknown,label:string)=>value===undefined||value===null?original(label):moneyCell(value);
   const stage=stages.find(s=>s.id===task.currentStageId)?.name||'';
   const reviewHistory=(task.history||[]).filter(h=>/conferencia|revisao/.test(normalizeProcessFieldLabel(h.newStageName).toLowerCase())&&instant(h.timestamp)!==null&&instant(h.timestamp)!<=now.getTime()&&!/importa/i.test(h.reason||'')).sort((a,b)=>instant(b.timestamp)!-instant(a.timestamp)!);
-  const inspection=task.category==='Distrato Unilateral'&&a?.inspectionPhotoDate?validateInspectionPhotoDate(a.inspectionPhotoDate,now):null;
+  const construction=exportConstructionStatus(task,original('STATUS DA VISTORIA'),original('POSSUI BENFEITORIA'));
+  const paymentReferences=exportedPaymentReferences(task)||(!(task.paymentEntries||[]).length?legacyAssistantReference(task):'');
+  const knownRefund=snapshot?snapshot.provisioned:(typeof d?.totalToReceive==='number'||typeof a?.refundBaseAmount==='number'||typeof a?.provisionedRefundAmount==='number'||typeof a?.provisionedAmount==='number'||typeof task.agreementData?.netAmountToReceive==='number'||task.installmentMaintenance?.totalAmount!==undefined)?financial.finalAmount:undefined;
+  const zeroPayment=typeof knownRefund==='number'&&Number.isFinite(knownRefund)&&Math.round(knownRefund*100)<=0&&financial.allocationRows.every(row=>Number.isFinite(row.amount)&&Math.round(row.amount*100)<=0)&&!(task.paymentEntries||[]).some(e=>e.status!=='cancelado'&&e.amountCents>0)&&!processPaymentSources(task).length&&!(task.agreementData?.lawyerFeesAmount&&task.agreementData.lawyerFeesAmount>0)&&!(snapshot?.costs&&snapshot.costs>0);
   const approval=effectiveApprovalTime(task,stages,now);
   const fields = {
    'Obra': task.enterprise || original('Obra'),
@@ -152,10 +167,10 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'TAXA DE CARTÓRIO': actual(a?.cartorioCostsAmount,'TAXA DE CARTÓRIO'),
    'CARTA COBRANÇA': cost('carta-cobranca-adm','CARTA COBRANÇA'),
    'CUSTAS DE IPTU': actual(a?.iptuCostsAmount,'CUSTAS DE IPTU'),
-   'DATA DA VISTORIA': task.category==='Distrato Unilateral' ? civilDate(a?.inspectionPhotoDate) || original('DATA DA VISTORIA') : '',
-   'STATUS DA VISTORIA': inspection ? (inspection.isExpired?'VENCIDA':'VÁLIDA') : task.category==='Distrato Unilateral' ? original('STATUS DA VISTORIA') : '',
+   'DATA DA VISTORIA': 'DISPENSA DE VISTORIA',
+   'STATUS DA VISTORIA': construction,
    'VALOR DA VISTORIA': task.category==='Distrato Unilateral' ? actual(a?.inspectionCost,'VALOR DA VISTORIA') : '',
-   'VISTORIA COM FOTO': task.category==='Distrato Unilateral' ? (typeof a?.hasInspectionPhoto==='boolean' ? (a.hasInspectionPhoto?'SIM':'NÃO') : original('VISTORIA COM FOTO')) : '',
+   'VISTORIA COM FOTO': 'DISPENSA DE VISTORIA',
    'TIPO DO DISTRATO': task.category || original('TIPO DO DISTRATO'),
    'VALOR DAS CUSTAS': snapshot ? moneyCell(snapshot.costs) : hasFinance ? moneyCell(allocation(2)) : original('VALOR DAS CUSTAS'),
    'VALOR A SER PROVISIONADO': snapshot ? (snapshot.provisioned===undefined ? snapshot.provisionedStatus || '' : moneyCell(snapshot.provisioned)) : hasFinance ? moneyCell(financial.finalAmount) : original('VALOR A SER PROVISIONADO'),
@@ -165,10 +180,9 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'STATUS DO PROCESSO DE DISTRATO': original('STATUS DO PROCESSO DE DISTRATO') || a?.forwardingStatusText || '',
    'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).': fullDateTime(task.approvalForwardedAt) || original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'),
    'DATA E HORA DA APROVAÇÃO': fullDateTime(approval?.at) || original('DATA E HORA DA APROVAÇÃO'),
-   'INSUMO DISTRATO': original('INSUMO DISTRATO'),
    'STATUS DO PROCESSO': stage || original('STATUS DO PROCESSO'),
    'Nº DO PROCESSO': task.processNumber || '',
-   'PROCESSOS DE PGTO': exportedPaymentReferences(task)||(!(task.paymentEntries||[]).length?legacyAssistantReference(task):''),
+   'PROCESSOS DE PGTO': paymentReferences||(zeroPayment?'0':''),
   } satisfies Record<typeof ADMIN_EXPORT_HEADERS[number], string | undefined>;
   for(const header of ADMIN_EXPORT_ZERO_FIELDS){if(!String(fields[header]??'').trim())fields[header]='0';}
   return fields;

@@ -3192,15 +3192,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  .ft-stage-sla-priority-tooltip {max-width:100%;}
 }
 
-/* Keep the seasonal photograph visible behind both entry screens and the workspace. */
-.ft-auth-scene[data-season] {
- background-image:linear-gradient(115deg, rgb(10 15 26 / .45), rgb(10 15 26 / .72)),
-  var(--ft-wallpaper) !important;
- background-position:center, center !important;
- background-size:cover, cover !important;
- background-repeat:no-repeat !important;
-}
-
+/* Seasonal wallpaper is exclusive to the authenticated workspace. */
 .flowtask-app[data-season] main.ft-unified-main {
  background-image:linear-gradient(115deg,
   rgb(10 12 20 / max(.80,calc(var(--ft-photo-overlay, .85) * .90))),

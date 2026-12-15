@@ -2,7 +2,6 @@ import type {AdministrativeCancellationData,ProcessTask,Stage} from '../types';
 import {ADMIN_EXPORT_HEADERS,administrativeExportFields} from './processSpreadsheet';
 import {EXPORT_COMPLETENESS_PENDING_PREFIX,exportCompletenessPendings} from './exportCompletenessPendings';
 import {normalizeProcessFieldLabel} from './processCustomFieldDeduplication';
-import {validateInspectionPhotoDate} from './processCalculations';
 import {approvalLocalDateTimeToIso} from './approvalForwardingPending';
 import {validPaymentReference} from './paymentDataValidation';
 
@@ -17,8 +16,8 @@ export function exportPendingEditorSpec(id:string,task:ProcessTask):ExportPendin
  switch(h){
   case 'CHAVE':return {label:'Obra e venda',kind:'key',hint:'A chave é gerada automaticamente quando obra e venda são informadas.'};
   case 'IDENTIFICADOR':return {label:'Quadra e lote',kind:'property',hint:'Informe no formato QD 01 LT 02, mantendo os zeros.'};
-  case 'DATA DA VISTORIA':case 'STATUS DA VISTORIA':return {label:'Data da foto da vistoria',kind:'date',hint:'O status é calculado automaticamente a partir da data real.'};
-  case 'VISTORIA COM FOTO':return {label:'Possui vistoria com foto?',kind:'boolean'};
+  case 'DATA DA VISTORIA':case 'VISTORIA COM FOTO':return undefined; // Dispensa conforme a regra canônica da exportação.
+  case 'STATUS DA VISTORIA':return {label:'Possui benfeitoria?',kind:'boolean',hint:'Sim = COM CONSTRUÇÃO; Não = SEM CONSTRUÇÃO.'};
   case 'INADIMPLÊNCIA DESDE':return {label:h,kind:'date'};
   case 'DATA E HORA QUE O ACORDO FOI FEITO':case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)':return {label:h,kind:'datetime-local',hint:'Informe o registro efetivo; não será criada movimentação de etapa.'};
   case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).':return {label:h,kind:'forward'};
@@ -60,28 +59,22 @@ export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,st
    if((task.quadra&&task.quadra!==m[1])||(task.lote&&task.lote!==m[2]))throw Error('Quadra ou lote já informado diverge do valor. Confira o cadastro.');
    next={...task,quadra:m[1],lote:m[2]};break;
   }
-  case 'DATA DA VISTORIA':case 'STATUS DA VISTORIA':{
-   if(!validDay(value,now))throw Error('Informe uma data de vistoria válida, sem data futura.');
-   const result=validateInspectionPhotoDate(value,now);
-   next={...task,adminCancellationData:{...a,inspectionPhotoDate:value,inspectionStatus:result.status,daysSincePhoto:result.daysSincePhoto}};break;
-  }
-  case 'VISTORIA COM FOTO':
+  case 'STATUS DA VISTORIA':
    if(value!=='SIM'&&value!=='NÃO')throw Error('Selecione SIM ou NÃO.');
-   next={...task,adminCancellationData:{...a,hasInspectionPhoto:value==='SIM'}};break;
+   next=task.adminCancellationData?{...task,adminCancellationData:{...task.adminCancellationData,hasImprovements:value==='SIM'}}:custom(task,'POSSUI BENFEITORIA',value);break;
   case 'INADIMPLÊNCIA DESDE':
    if(!validDay(value,now))throw Error('Informe uma data válida, sem data futura.');
    next={...task,adminCancellationData:{...a,defaultingSinceDate:value}};break;
   case 'DATA E HORA QUE O ACORDO FOI FEITO':case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)':{
    const iso=approvalLocalDateTimeToIso(value);if(!iso||Date.parse(iso)>now.getTime())throw Error('Informe data e hora reais, sem horário futuro.');
    next=custom(task,h,iso);
-   if(h==='DATA E HORA QUE O ACORDO FOI FEITO'&&!a.formalizationDate)next={...next,adminCancellationData:{...a,formalizationDate:value.slice(0,10)}};
    break;
   }
   case 'STATUS DO PROCESSO DE DISTRATO':next={...task,adminCancellationData:{...a,forwardingStatusText:value}};break;
   case 'PROCESSOS DE PGTO':
    if(!value.split(/\s*\/\s*/).every(v=>validPaymentReference(v)))throw Error('Informe referências válidas, separadas por /.');
    next=custom(task,h,[...new Set(value.split(/\s*\/\s*/).map(v=>v.trim()))].join(' / '));break;
-  case 'CCI':case 'USR. CADASTRO':case 'INSUMO DISTRATO':next=custom(task,h,value);break;
+  case 'CCI':case 'USR. CADASTRO':next=custom(task,h,value);break;
   default:throw Error('Este campo precisa ser preenchido na fonte correspondente.');
  }
  if(!String(administrativeExportFields(next,stages,now)[h]??'').trim())throw Error('A origem ainda não fornece o valor necessário. Confira a informação.');

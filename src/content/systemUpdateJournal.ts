@@ -22,6 +22,9 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:753',pr:753,title:'Exportação: CHAVE automática, campos opcionais, zeros e referência única de pagamento',date:'2026-12-11',includedInBuild:false},
  {id:'pr:752',pr:752,title:'FLOWREPORT: seleção de informações na exportação individual',date:'2026-12-11',includedInBuild:false},
  {id:'pr:754',pr:754,title:'Pendências de exportação: preenchimento direto nas fontes do processo',date:'2026-12-11',includedInBuild:false},
+ {id:'pr:755',pr:755,title:'Temas sazonais exclusivos do ambiente autenticado',date:'2026-12-12',includedInBuild:false},
+ {id:'pr:756',pr:756,title:'Globo holográfico ao lado do formulário de login',date:'2026-12-12',includedInBuild:false},
+ {id:'pr:763',pr:763,title:'Exportação: dispensa de vistoria, benfeitoria, aprovação e distratos zerados',date:'2026-12-14',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};

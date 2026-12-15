@@ -402,7 +402,10 @@ export function App() {
   const [showBrandSettings,setShowBrandSettings]=useState(false);
   const [workspaceIntegrated,setWorkspaceIntegrated]=useSessionDraftState(currentUser.id,'app-navigation','workspaceIntegrated',false);
   const [workspaceSplit,setWorkspaceSplit]=useSessionDraftState(currentUser.id,'app-navigation','workspaceSplit',62);
-  const [calendarTab,setCalendarTab]=useSessionDraftState<WorkspaceItem>(currentUser.id,'app-navigation','calendarTab','calendar');
+  const [storedCalendarTab,setCalendarTab]=useSessionDraftState<WorkspaceItem>(currentUser.id,'app-navigation','calendarTab','calendar');
+  // A guia removida pode continuar em preferências de navegação de versões antigas.
+  const calendarTab:WorkspaceItem=String(storedCalendarTab)==='flowtributos'?'calendar':storedCalendarTab;
+  useEffect(()=>{if(String(storedCalendarTab)==='flowtributos')setCalendarTab('calendar');},[storedCalendarTab,setCalendarTab]);
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
   const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'navigation' | 'session' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
