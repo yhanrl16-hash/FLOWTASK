@@ -38,9 +38,11 @@ function setCustom(task:ProcessTask,label:string,value:string):ProcessTask{
  return {...task,customFields:fields};
 }
 const dateIso=(value:string,withTime:boolean,now:Date)=>{
+ const isoInput=value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+ if(isoInput)value=isoInput[3]+'/'+isoInput[2]+'/'+isoInput[1]+(isoInput[4]?' '+isoInput[4]+':'+isoInput[5]+(isoInput[6]?':'+isoInput[6]:''):'');
  const m=value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?$/);
  if(!m||withTime&&!m[4])throw Error('Data inválida: use dd/mm/aaaa'+(withTime?' hh:mm:ss':''));
- const day=m[3]+'-'+m[2]+'-'+m[1],test=new Date(day+'T00:00:00Z');
+ const day=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'),test=new Date(day+'T00:00:00Z');
  if(!Number.isFinite(+test)||test.toISOString().slice(0,10)!==day||Number(m[4]||0)>23||Number(m[5]||0)>59||Number(m[6]||0)>59)throw Error('Data inválida.');
  const iso=new Date(day+'T'+(m[4]||'00')+':'+(m[5]||'00')+':'+(m[6]||'00')+'-03:00').toISOString();
  if(Date.parse(iso)>+now)throw Error('Data futura não permitida.');
@@ -145,10 +147,11 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
    // A new record without any administrative inputs must not receive invented
    // inspection/financial values just because the legacy CSV builder has defaults.
    const adminInputs:Header[]=[...financialHeaders,'DATA DA VISTORIA','VISTORIA COM FOTO','STATUS DA VISTORIA','INADIMPLÊNCIA DESDE'];
-   if(!adminInputs.some(h=>cells[h]))delete task.adminCancellationData;
+   if(!adminInputs.every(h=>Boolean(cells[h])))delete task.adminCancellationData;
    plan.next={...task,id:'spreadsheet-'+number,processNumber:number,standardProcessNumber:number};
    plan.changes.push('Criar processo na etapa '+stage[0].name+' com os dados disponíveis na planilha.');
    plan.changes.push('O relatório não restaura histórico detalhado, aprovações efetivas, anexos ou pagamentos individuais.');
+   if(!task.adminCancellationData&&adminInputs.some(h=>cells[h]))plan.preserved=['Dados administrativos parciais mantidos nas colunas originais, sem montar composição ou vistoria presumida.'];
   }catch(e){plan.issues.push(e instanceof Error?e.message:String(e));}
  }
  return plans;
