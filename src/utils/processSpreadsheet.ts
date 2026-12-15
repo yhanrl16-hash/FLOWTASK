@@ -177,10 +177,10 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'USR. CADASTRO': original('USR. CADASTRO'),
    'DATA E HORA QUE O ACORDO FOI FEITO': fullDateTime(a?.formalizationDate) || importedDateTime(original('DATA E HORA QUE O ACORDO FOI FEITO')),
    'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)': fullDateTime(reviewHistory[0]?.timestamp) || importedDateTime(original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)')),
-   'STATUS DO PROCESSO DE DISTRATO': original('STATUS DO PROCESSO DE DISTRATO') || a?.forwardingStatusText || '',
+   'STATUS DO PROCESSO DE DISTRATO': stage,
    'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).': fullDateTime(task.approvalForwardedAt) || original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'),
    'DATA E HORA DA APROVAÇÃO': fullDateTime(approval?.at) || original('DATA E HORA DA APROVAÇÃO'),
-   'STATUS DO PROCESSO': stage || original('STATUS DO PROCESSO'),
+   'STATUS DO PROCESSO': stage,
    'Nº DO PROCESSO': task.processNumber || '',
    'PROCESSOS DE PGTO': paymentReferences||(zeroPayment?'0':''),
   } satisfies Record<typeof ADMIN_EXPORT_HEADERS[number], string | undefined>;

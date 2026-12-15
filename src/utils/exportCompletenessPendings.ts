@@ -36,7 +36,7 @@ export function exportCompletenessPendings(task:ProcessTask,stages:readonly Stag
  const fields=administrativeExportFields(task,stages,now);
  const approved=hasConfirmedApprovalForCompleteness(task,stages,now);
  const milestones=exportApprovalMilestones(task,stages,now);
- return normalizeAdminExportHeaders().filter(header=>!(ADMIN_EXPORT_OPTIONAL_FIELDS as readonly string[]).includes(header)&&
+ return normalizeAdminExportHeaders().filter(header=>header!=='STATUS DO PROCESSO DE DISTRATO'&&!(ADMIN_EXPORT_OPTIONAL_FIELDS as readonly string[]).includes(header)&&
   (header!=='DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'||milestones.forwarded)&&
   (header!=='DATA E HORA DA APROVAÇÃO'||milestones.approved)&&String(fields[header]??'').trim()==='').map(header=>({
   id:EXPORT_COMPLETENESS_PENDING_PREFIX+encodeURIComponent(header),

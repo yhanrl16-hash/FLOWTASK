@@ -347,8 +347,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           <label className="block text-xs font-semibold">Motivo do distrato<TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {/* Campos de origem, inclusive quando não vieram na importação. */}
-          {(()=>{const keys=Object.keys(task.customFields||{}).filter(key=>!key.startsWith('extra:')&&normalizeProcessFieldLabel(task.customFieldLabels?.[key]||key)!=='CCI');
-            for(const label of ['USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO']){
+          {(()=>{const keys=Object.keys(task.customFields||{}).filter(key=>!key.startsWith('extra:')&&!['CCI','STATUS DO PROCESSO DE DISTRATO','STATUS DO PROCESSO','ETAPA ATUAL'].includes(normalizeProcessFieldLabel(task.customFieldLabels?.[key]||key)));
+            for(const label of ['USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)']){
               if(!keys.some(key=>normalizeProcessFieldLabel(task.customFieldLabels?.[key]||key)===normalizeProcessFieldLabel(label)))keys.push(label);
             }
             return keys.map(key=><label key={key} className="block min-w-0 break-words text-xs font-semibold text-slate-700">
