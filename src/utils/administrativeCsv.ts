@@ -65,7 +65,7 @@ export const CSV_ASSOCIATIONS=[
  ['ANO REF. IPTU','Descrição dos exercícios de IPTU'],['INADIMPLÊNCIA DESDE','Cliente inadimplente desde'],
  ['Nº DE PARCELAS','Dado original; conferir se dívida ou restituição'],['VALOR NOTIF. CARTÓRIO','Demais custas: notificação via cartório'],
  ['PUBLICAÇÃO EDITAL','Demais custas: publicação de edital'],['TAXA CARTÓRIO','Custas de cartório'],['CARTA COBRANÇA','Demais custas: carta de cobrança ADM'],
- ['CUSTAS DE IPTU','Custas de IPTU'],['STATUS DA VISTORIA','Status original; validade depende da data da foto'],
+ ['CUSTAS DE IPTU','Custas de IPTU'],['STATUS DA VISTORIA','Status original de benfeitoria/construção'],
  ['VALOR DA VISTORIA','Custo de vistoria (somente unilateral)'],['VISTORIA COM FOTO','Possui vistoria com foto'],
  ['TIPO DO DISTRATO','Categoria do processo + descrição original'],['VALOR DAS CUSTAS','Total informado, sem somar novamente os detalhes'],
  ['VALOR A SER PROVISIONADO','Provisionado informado; situação em texto preservada'],['USR. CADASTRO','Usuário de cadastro original'],
