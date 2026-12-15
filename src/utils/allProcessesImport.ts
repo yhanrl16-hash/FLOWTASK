@@ -8,7 +8,7 @@ import {validPaymentReference} from './paymentDataValidation';
 
 type Header=typeof ADMIN_EXPORT_HEADERS[number];
 type Cells=Record<Header,string>;
-export type SpreadsheetRowPlan={line:number;number:string;client:string;before?:ProcessTask;next?:ProcessTask;destinationId?:string;changes:string[];issues:string[];preserved?:string[];};
+export type SpreadsheetRowPlan={line:number;number:string;client:string;before?:ProcessTask;next?:ProcessTask;destinationId?:string;changes:string[];issues:string[];preserved?:string[];sourceCells?:Cells;};
 const normalized=(s:string)=>normalizeProcessFieldLabel(s||'');
 const text=(s:unknown)=>String(s??'').trim();
 const numberKey=(s:string)=>s.trim().toUpperCase();
@@ -43,7 +43,7 @@ export function assertSpreadsheetFillOnly(before:unknown,after:unknown,path='pro
  if(JSON.stringify(before)===JSON.stringify(after))return;
  throw Error('Importação tentou redefinir informação salva: '+path);
 }
-function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,changes:string[],issues:string[],preserved:string[]):ProcessTask{
+export function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,changes:string[],preserved:string[]):ProcessTask{
  const current=administrativeExportFields(before,stages,now);
  let next=before;
  const note=(h:Header)=>preserved.push(h+': informação existente preservada.');
@@ -97,7 +97,7 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
  for(const row of preview.rows){
   const cells=Object.fromEntries(ADMIN_EXPORT_HEADERS.map(h=>[h,unprotect(text(row.raw[indices[h]]))])) as Cells;
   const number=numberKey(cells['Nº DO PROCESSO']);
-  const plan:SpreadsheetRowPlan={line:row.line,number,client:cells['NOME DO CLIENTE'],changes:[],issues:[]};
+  const plan:SpreadsheetRowPlan={line:row.line,number,client:cells['NOME DO CLIENTE'],changes:[],issues:[],sourceCells:cells};
   plans.push(plan);
   if(!number||row.raw.length!==preview.headers.length){plan.issues.push('Número do processo ausente ou quantidade de colunas inválida.');continue;}
   if(preview.rows.filter(r=>numberKey(text(r.raw[indices['Nº DO PROCESSO']]))===number).length!==1){plan.issues.push('Número do processo repetido no arquivo.');continue;}
@@ -106,7 +106,7 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
   if(matches.length>1||(!matches.length&&identity.length>0)){plan.issues.push('Número, CHAVE ou Obra + Venda conflitam com outro processo.');continue;}
   if(matches.length===1){
    plan.before=matches[0];plan.preserved=[];
-   plan.next=updateExisting(matches[0],cells,stages,now,plan.changes,plan.issues,plan.preserved);
+   plan.next=updateExisting(matches[0],cells,stages,now,plan.changes,plan.preserved);
    if(!plan.changes.length)delete plan.next;continue;
   }
   if(!officialProcessNumber(number)){plan.issues.push('Número novo fora do padrão PROC-AAAA-NNNN.');continue;}
