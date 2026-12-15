@@ -1,4 +1,6 @@
 import {isArchiveFinanceStage} from './archiveStageCatalog';
+import {effectiveApprovalTime} from './approvalEffectiveTime';
+import {approvalNavigationBucket} from './approvalNavigation';
 import {confirmedFinalizationComment} from './capysFinalizationComment';
 import {officialCommentDestination} from './judicialReviewChecklist';
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
@@ -111,6 +113,26 @@ export function paymentSchedulingRequirements(task:ProcessTask){
  }
  return result;
 }
+/** A consulta cadastral pertence à conferência anterior à aprovação.
+ * Não confundir dispensa operacional com liberação real no Sistema S. */
+export function isClientBlockPending(item:PendingItem):boolean{
+ if(item.id.startsWith('review-pending:block:')||item.id==='review-pending:consultation:client-blocks')return true;
+ // Reconhecer registros legados/manuais de bloqueios cadastrais, não controles financeiros.
+ if(/^(?:post-approval:|tax-control:|approval-forwarding:|export-completeness:)/.test(item.id))return false;
+ const label=norm(item.description||'').trim();
+ if(/\b(?:PAGAMENTO|FINANCEIR[OA]|CUSTAS?|IPTU|RESTITUICAO|ARQUIVO|SLA)\b/.test(label))return false;
+ return /^(?:REVISAO\s*[-—:]\s*)?BLOQUEIOS?(?:\s*[:—-]\s*CODIGO\b|\s*$)/.test(label)||
+  /\bBLOQUEIOS?\b/.test(label)&&/\b(?:CADASTRA(?:L|IS)|CLIENTE|SISTEMA S|SPE|SPC|CARTA (?:DE )?COBRANCA|CESSAO|NEGOCIACOES)\b/.test(label);
+}
+export function hasEffectiveApprovalForClientBlocks(task:ProcessTask,stages:readonly Stage[],now:Date):boolean{
+ const catalog=[...stages],approval=effectiveApprovalTime(task,catalog,now);
+ if(!approval)return false;
+ // Reprovação posterior invalida uma aprovação de rodada anterior.
+ const laterRejection=(task.approvals||[]).some(item=>item.decision!=='aprovado'&&Number.isFinite(Date.parse(item.decidedAt))&&Date.parse(item.decidedAt)>=Date.parse(approval.at)&&Date.parse(item.decidedAt)<=now.getTime());
+ if(laterRejection)return false;
+ return isStageAfterApproval(task.currentStageId,catalog)||approvalNavigationBucket(task,catalog,now)==='approved';
+}
+
 /** Requisitos da etapa atual. Uma exigência anterior não resolvida só aparece
  * na etapa seguinte quando ainda constitui um bloqueio real para concluí-la.
  * As confirmações anteriores não são repetidas como checklist. */
@@ -123,6 +145,7 @@ export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=
  const isFinalOnly=(p:PendingItem)=>isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID;
  const scoped=base.filter(p=>!p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)&&p.id!==APPROVAL_FORWARDING_PENDING_ID).map(p=>{
   if(!active(p))return p;
+  if(isClientBlockPending(p)&&hasEffectiveApprovalForClientBlocks(task,stages,new Date(at)))return {...p,status:'cancelada' as const};
   if(p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&(task.category!=='Acordo Jurídico'||!afterApproval(task,stages)||mode==='inactive'))return {...p,status:'cancelada' as const};
   const finalOnly=isFinalOnly(p);
   const financial=p.id.startsWith(FINANCIAL_PENDING_PREFIX);
