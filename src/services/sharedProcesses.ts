@@ -58,7 +58,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{flowTaxExpectedSignature?:string;requireUnchangedPaymentEntries?:boolean;commentOnlySelection?:{rows:readonly ImportedCommentAmount[];amountCents:number};recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;stageException?:{actor:AccountProfile;reason:string}}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{flowTaxExpectedSignature?:string;requireUnchangedPaymentEntries?:boolean;commentOnlySelection?:{rows:readonly ImportedCommentAmount[];amountCents:number};recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;preserveNewIdentity?:boolean;stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -200,7 +200,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
   const prepared=synchronizeTaxControlDebtPending(options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task),payload.updatedAt,options.stages);
   if(options.stages&&isFormalFinalStage(options.stages.find(s=>s.id===prepared.currentStageId))||prepared.completionRegistration)assertUnilateralFinancialRequirements(prepared);
   if(prepared.isArchived||options.stages&&explicitlyInArchive(prepared,options.stages))assertArchiveRequirements(prepared);
-  return (await createProcessesWithIdentity([prepared],actor,true,options.validateNewRegistration))[0];
+  return (await createProcessesWithIdentity([prepared],actor,!options.preserveNewIdentity,options.validateNewRegistration))[0];
  }
 }
 /** Grava somente o registro factual e auditoria; não realiza uma decisão. */
@@ -367,7 +367,7 @@ export async function changeSharedFinanceQueue(expected:FinanceDispatchExpectati
 /** Transição em lote, com leitura e gravação transacional individual por processo.
  * Não substitui registros financeiros nem elimina histórico de movimentações.
  */
-export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:AccountProfile,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[],archiveEffectiveDate?:string){
+export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:AccountProfile,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[],archiveEffectiveDate?:string,expectedStageId?:string){
  if(!authorizeProcessAction(actor,'approve'))throw Error('Sem permissão para alterar etapas.');
  if(!reason.trim())throw Error(isTaskCanceled(destination.id,stages)?'Informe a justificativa obrigatória do cancelamento.':'Informe o motivo da mudança de etapa.');
  if(!stages.some(stage=>stage.id===destination.id))throw Error('Etapa de destino inválida.');
@@ -380,6 +380,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const snapshot=await tx.get(ref);
     if(!snapshot.exists())throw Error('Processo não encontrado.');
     const task=snapshot.data().task as ProcessTask;
+    if(expectedStageId!==undefined&&task.currentStageId!==expectedStageId)throw Error('Etapa alterada desde a prévia.');
     if(task.currentStageId===destination.id)return {number:task.processNumber,unchanged:true,exception:false};
     if(task.completionRegistration?.registeredAt)throw Error('Processo concluído: não é permitido reabrir em lote.');
     const source=stages.find(s=>s.id===task.currentStageId);

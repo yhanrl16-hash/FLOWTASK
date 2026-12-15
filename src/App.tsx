@@ -1,3 +1,4 @@
+import {importAllProcessesSpreadsheet} from './services/allProcessesImport';
 import './workspaceTabs.css';
 import {makeFlowTaxComposition,stableComposition,sameFlowTaxValues,type FlowTaxDraft,type FlowTaxComposition} from './utils/flowTaxComposition';
 import {CorrespondenceProtocolView} from './components/CorrespondenceProtocolView';
@@ -2624,6 +2625,11 @@ export function App() {
           onImportBackupTasks={async incoming=>{
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
             return importNewBackupProcesses(incoming,currentUser);
+          }}
+          onImportAllProcesses={async(source,rows,reason)=>{
+            if(currentUser.role!=='Administrador'||!sharedReady||sharedError||!sharedStagesReady||sharedStagesError||processSyncPending!==0)throw Error('Aguarde a conexão e sincronização da base compartilhada antes de importar.');
+            if(rows.some(row=>row.destinationId)&&assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
+            return importAllProcessesSpreadsheet(source,rows,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},assigneeDirectory);
           }}
           onImportAssociatedTasks={async incoming=>{
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');

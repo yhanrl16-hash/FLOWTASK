@@ -13,6 +13,7 @@ const pendings=exportCompletenessPendings(task,stages,now);
 assert.deepEqual(new Set(pendings.map(p=>decodeURIComponent(p.id.split(':')[1]))),new Set(empty));
 assert.ok(pendings.some(p=>p.description.endsWith('USR. CADASTRO')));
 assert.ok(!pendings.some(p=>p.description.endsWith('CUSTAS DE IPTU')||p.description.endsWith('VISTORIA COM FOTO')));
+assert.ok(pendings.some(p=>p.description.endsWith('DATA DA VISTORIA')));
 const filled={...task,customFields:{...task.customFields,'USR. CADASTRO':'Operador confirmado'}};
 assert.ok(!exportCompletenessPendings(filled,stages,now).some(p=>p.description.endsWith('USR. CADASTRO')));
 assert.ok(!visibleProcessPendings(task,stages,now.toISOString()).some(p=>p.description.endsWith('USR. CADASTRO')),'Pendência de completude não entra nas exigências operacionais');
