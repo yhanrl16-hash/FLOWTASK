@@ -862,6 +862,32 @@
         755
       ],
       "safety": "Preservar autenticação, permissões, preferências, globo holográfico e calendário sazonal; confirmar CI e navegador."
+    },
+    {
+      "id": "LOGIC-055",
+      "domain": "exportacao",
+      "status": "correcao_proposta",
+      "symptom": "Pendências de vistoria e aprovação fora da aplicabilidade, insumo desnecessário e pagamentos exigidos em distratos zerados.",
+      "rootCause": "Completude exigia campos vazios independentemente de modalidade, evento e saldo; status de vistoria refletia idade da foto.",
+      "expected": "Dispensa de vistoria na planilha, status pela benfeitoria, datas apenas após eventos, sem insumo e zero de referências quando não houver pagamento.",
+      "sources": [
+        "src/utils/processSpreadsheet.ts",
+        "src/utils/exportCompletenessPendings.ts"
+      ],
+      "tests": [
+        "tests/exportApplicability.test.ts",
+        "tests/processSpreadsheet.test.ts",
+        "tests/exportCompletenessPendings.test.ts",
+        "tests/exportFieldRules.test.ts"
+      ],
+      "relatedPRs": [
+        750,
+        753,
+        754,
+        758,
+        763
+      ],
+      "safety": "Não alterar dados de origem, inventar datas, dispensar aprovação operacional ou suprimir pagamentos positivos."
     }
   ]
 }

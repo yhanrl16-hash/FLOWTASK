@@ -1,9 +1,31 @@
 {
   "name": "flowtask",
-  "compatibility_date": "2026-10-19",
+  "compatibility_date": "2026-12-12",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/flowtributos",
+      "/api/flowtributos/*"
+    ]
   },
-  "previews": {}
+  "previews": {},
+  "main": "worker/index.js",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FLOWTRIBUTOS_JOBS",
+        "class_name": "FlowTributosJob"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "flowtributos-v1",
+      "new_sqlite_classes": [
+        "FlowTributosJob"
+      ]
+    }
+  ]
 }
