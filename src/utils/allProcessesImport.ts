@@ -9,7 +9,7 @@ import {validPaymentReference} from './paymentDataValidation';
 
 type Header=typeof ADMIN_EXPORT_HEADERS[number];
 type Cells=Record<Header,string>;
-export type SpreadsheetRowPlan={line:number;number:string;client:string;before?:ProcessTask;next?:ProcessTask;changes:string[];issues:string[];};
+export type SpreadsheetRowPlan={line:number;number:string;client:string;before?:ProcessTask;next?:ProcessTask;destinationId?:string;changes:string[];issues:string[];};
 const normalized=(s:string)=>normalizeProcessFieldLabel(s||'');
 const text=(s:unknown)=>String(s??'').trim();
 const numberKey=(s:string)=>s.trim().toUpperCase();
@@ -41,8 +41,7 @@ function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,c
    switch(h){
     case 'Nº DO PROCESSO':case 'CHAVE':case 'Obra':case 'VENDA':case 'TIPO DO DISTRATO':
      throw Error('Identidade/modalidade divergente; confira no cadastro antes de importar.');
-    case 'STATUS DO PROCESSO':case 'STATUS DO PROCESSO DE DISTRATO':
-     throw Error('Etapa divergente; altere pelo fluxo de movimentação autorizado.');
+    case 'STATUS DO PROCESSO':case 'STATUS DO PROCESSO DE DISTRATO':continue;
     case 'DATA DA VISTORIA':case 'VISTORIA COM FOTO':throw Error('Campo derivado pela regra de dispensa.');
     case 'LOTEAMENTO':next={...next,loteamento:v};break;
     case 'CÓD. CLIENTE':next={...next,clientId:v};break;
@@ -104,8 +103,18 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
   if(preview.rows.filter(r=>numberKey(text(r.raw[indices['Nº DO PROCESSO']]))===number).length!==1){plan.issues.push('Número do processo repetido no arquivo.');continue;}
   const matches=existing.filter(t=>numberKey(t.processNumber)===number);
   const identity=existing.filter(t=>cells.CHAVE&&processExportKey(t)===cells.CHAVE||cells.Obra&&cells.VENDA&&normalized(t.enterprise)===normalized(cells.Obra)&&taskSaleNumber(t)===cells.VENDA);
-  if(matches.length>1||identity.some(t=>!matches.some(m=>m.id===t.id))){plan.issues.push('Número, CHAVE ou Obra + Venda conflitam com outro processo.');continue;}
-  if(matches.length===1){plan.before=matches[0];plan.next=updateExisting(matches[0],cells,stages,now,plan.changes,plan.issues);if(!plan.changes.length)delete plan.next;continue;}
+  if(matches.length>1||(!matches.length&&identity.length>0)){plan.issues.push('Número, CHAVE ou Obra + Venda conflitam com outro processo.');continue;}
+  if(matches.length===1){
+   plan.before=matches[0];plan.next=updateExisting(matches[0],cells,stages,now,plan.changes,plan.issues);
+   const currentStage=stages.find(s=>s.id===matches[0].currentStageId);
+   const requested=[...new Set([cells['STATUS DO PROCESSO'],cells['STATUS DO PROCESSO DE DISTRATO']].filter(v=>v&&normalized(v)!==normalized(currentStage?.name||'')).map(normalized))];
+   if(requested.length){
+    const targets=stages.filter(s=>requested.includes(normalized(s.name)));
+    if(requested.length!==1||targets.length!==1||!currentStage)plan.issues.push('Etapas divergentes ou não reconhecidas.');
+    else{plan.destinationId=targets[0].id;plan.changes.push('Etapa: '+currentStage.name+' → '+targets[0].name);}
+   }
+   if(!plan.changes.length)delete plan.next;continue;
+  }
   if(!officialProcessNumber(number)){plan.issues.push('Número novo fora do padrão PROC-AAAA-NNNN.');continue;}
   if(!cells.CHAVE||!cells.Obra||!cells.VENDA||!cells['NOME DO CLIENTE']){plan.issues.push('Novo processo exige CHAVE, Obra, Venda e titular.');continue;}
   if(preview.rows.some(r=>r!==row&&(text(r.raw[indices.CHAVE])===cells.CHAVE||text(r.raw[indices.Obra])===cells.Obra&&text(r.raw[indices.VENDA])===cells.VENDA))){plan.issues.push('CHAVE ou Obra + Venda repetidas no arquivo.');continue;}
@@ -114,11 +123,11 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
   if(!category||stage.length!==1){plan.issues.push('Categoria ou etapa não reconhecida de forma única.');continue;}
   if(cells['STATUS DO PROCESSO']&&cells['STATUS DO PROCESSO DE DISTRATO']&&normalized(cells['STATUS DO PROCESSO'])!==normalized(cells['STATUS DO PROCESSO DE DISTRATO'])){plan.issues.push('As colunas de etapa divergem.');continue;}
   try{
-   const normalizedRow:AdministrativeCsvRow={...row,category,errors:row.errors.filter(e=>e!=='Tipo do distrato não informado ou não reconhecido.')};
+   const normalizedRow:AdministrativeCsvRow={...row,category,values:{...row.values,...Object.fromEntries(ADMIN_EXPORT_HEADERS.map(h=>[csvHeaderKey(h),cells[h]]))},errors:row.errors.filter(e=>e!=='Tipo do distrato não informado ou não reconhecido.')};
    const task=associatedCsvTask(normalizedRow,preview.headers,stage[0],actor,'sourceValues',now.toISOString());
    plan.next={...task,id:'spreadsheet-'+number,processNumber:number,standardProcessNumber:number};
    plan.changes.push('Criar processo na etapa '+stage[0].name+' com os dados disponíveis na planilha.');
-   plan.issues.push('Histórico detalhado, aprovações efetivas, anexos e pagamentos individuais não são restaurados por este relatório.');
+   plan.changes.push('O relatório não restaura histórico detalhado, aprovações efetivas, anexos ou pagamentos individuais.');
   }catch(e){plan.issues.push(e instanceof Error?e.message:String(e));}
  }
  return plans;
