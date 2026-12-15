@@ -2150,7 +2150,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   [...visiblePendings].sort((a,b)=>Number(a.status==='concluida')-Number(b.status==='concluida')).map((p) => (
                     <div
                       key={p.id}
-                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col ${expandedPendingEditor===task.id+':'+p.id?'items-stretch':'sm:flex-row items-start sm:items-center'} justify-between gap-3 ${
+                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col ${(isExportCompletenessPending(p.id)||expandedPendingEditor===task.id+':'+p.id)?'items-stretch':'sm:flex-row items-start sm:items-center'} justify-between gap-3 ${
                         p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
                       }`}
                     >
@@ -2179,7 +2179,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         {p.id===TAX_CONTROL_DEBT_PENDING_ID&&<TaxControlDebtDetails task={task}/>}
                         {p.id===CAPYS_ID&&p.status!=='concluida'&&<FinalizationCommentSuggestion task={task}/>}
                          {p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&p.status!=='concluida'&&<JudicialPaymentCategoryComment task={task}/>}
-                        {canEditAdmin&&expandedPendingEditor===task.id+':'+p.id&&<div className="mt-2 space-y-3">
+                        {canEditAdmin&&p.status!=='concluida'&&(isExportCompletenessPending(p.id)||expandedPendingEditor===task.id+':'+p.id)&&<div className="mt-2 space-y-3">
                           {isExportCompletenessPending(p.id)?(()=>{const spec=exportPendingEditorSpec(p.id,task);if(!spec)return null;switch(spec.kind){
                             case 'financial':return <ProcessSimulationFinancialEditor task={task} canEdit={canEditAdmin} onSaveSourceValue={onSavePendingSourceValue} onAddSourceItem={onAddPendingSourceItem} onNavigateToSource={(_,tab)=>selectProcessTab(tab)}/>;
                             case 'payment':return <ProcessPaymentEntries key={task.id+':export-payment'} task={task} actor={currentUser.name} onSave={onSavePaymentEntriesConfirmed?entries=>onSavePaymentEntriesConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado pela pendência de exportação',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>;
@@ -2207,7 +2207,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
-                        {canEditAdmin&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
+                        {canEditAdmin&&!isExportCompletenessPending(p.id)&&p.status!=='concluida'&&<button type="button" aria-expanded={expandedPendingEditor===task.id+':'+p.id} onClick={()=>setExpandedPendingEditor(old=>old===task.id+':'+p.id?'':task.id+':'+p.id)} className="rounded-lg border px-2.5 py-1 text-xs font-bold">{expandedPendingEditor===task.id+':'+p.id?'Recolher edição':'Preencher / editar'}</button>}
                         {!isExportCompletenessPending(p.id)&&p.status !== 'concluida' && (
                           p.id===APPROVAL_FORWARDING_PENDING_ID ? (
                              <button type="button" onClick={()=>selectProcessTab('aprovacao')}
