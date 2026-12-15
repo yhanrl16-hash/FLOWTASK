@@ -1,15 +1,14 @@
 import type {ProcessTask,Stage,User} from '../types';
 import {ADMIN_EXPORT_HEADERS,administrativeExportFields,inspectionExempt} from './processSpreadsheet';
-import {associatedCsvTask,csvHeaderKey,csvMoney,parseCsvProperty,inspectAdministrativeCsv,type AdministrativeCsvRow} from './administrativeCsv';
+import {associatedCsvTask,csvHeaderKey,parseCsvProperty,inspectAdministrativeCsv,type AdministrativeCsvRow} from './administrativeCsv';
 import {processExportKey} from './processExportKey';
 import {taskSaleNumber,officialProcessNumber} from './processIdentity';
-import {importedFinancialBasis} from './importedFinancials';
 import {normalizeProcessFieldLabel} from './processCustomFieldDeduplication';
 import {validPaymentReference} from './paymentDataValidation';
 
 type Header=typeof ADMIN_EXPORT_HEADERS[number];
 type Cells=Record<Header,string>;
-export type SpreadsheetRowPlan={line:number;number:string;client:string;before?:ProcessTask;next?:ProcessTask;destinationId?:string;changes:string[];issues:string[];};
+export type SpreadsheetRowPlan={line:number;number:string;client:string;before?:ProcessTask;next?:ProcessTask;destinationId?:string;changes:string[];issues:string[];preserved?:string[];};
 const normalized=(s:string)=>normalizeProcessFieldLabel(s||'');
 const text=(s:unknown)=>String(s??'').trim();
 const numberKey=(s:string)=>s.trim().toUpperCase();
@@ -19,6 +18,7 @@ const unprotect=(v:string)=>/^'[=+\-@]/.test(v)?v.slice(1):v;
 function setCustom(task:ProcessTask,label:string,value:string):ProcessTask{
  const fields={...task.customFields};
  const keys=Object.keys(fields).filter(k=>csvHeaderKey(task.customFieldLabels?.[k]||k)===csvHeaderKey(label));
+ if(keys.some(k=>text(fields[k])))throw Error('Campo original já preenchido; preservado.');
  for(const k of keys.length?keys:[label])fields[k]=value;
  return {...task,customFields:fields};
 }
@@ -31,71 +31,62 @@ const dateIso=(value:string,withTime:boolean,now:Date)=>{
  if(Date.parse(iso)>+now)throw Error('Data futura não permitida.');
  return withTime?iso:day;
 };
-function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,changes:string[],issues:string[]):ProcessTask{
+/** Existing processes are complemented, never replaced. Zero and false are real saved values. */
+export function assertSpreadsheetFillOnly(before:unknown,after:unknown,path='processo'):void{
+ if(Object.is(before,after))return;
+ if(before===undefined||before===null||typeof before==='string'&&!before.trim())return;
+ if(before&&after&&typeof before==='object'&&typeof after==='object'&&!Array.isArray(before)&&!Array.isArray(after)){
+  const old=before as Record<string,unknown>,next=after as Record<string,unknown>;
+  for(const key of Object.keys(old))assertSpreadsheetFillOnly(old[key],next[key],path+'.'+key);
+  return;
+ }
+ if(JSON.stringify(before)===JSON.stringify(after))return;
+ throw Error('Importação tentou redefinir informação salva: '+path);
+}
+function updateExisting(before:ProcessTask,cells:Cells,stages:Stage[],now:Date,changes:string[],issues:string[],preserved:string[]):ProcessTask{
  const current=administrativeExportFields(before,stages,now);
  let next=before;
+ const note=(h:Header)=>preserved.push(h+': informação existente preservada.');
  for(const h of ADMIN_EXPORT_HEADERS){
   const v=cells[h];if(!v||v===text(current[h]))continue;
-  if(financialHeaders.includes(h))continue;
+  // The projection already contains saved values, derived totals and explicit zero/no.
+  // Never treat a differing spreadsheet cell as authorization to replace them.
+  if(text(current[h])){note(h);continue;}
+  if(financialHeaders.includes(h)){preserved.push(h+': preencher pela fonte financeira; nenhum cálculo ou lançamento será redefinido.');continue;}
+  if(['Nº DO PROCESSO','CHAVE','STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO','TIPO DO DISTRATO','DATA E HORA DA APROVAÇÃO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'].includes(h)){preserved.push(h+': utilizar o fluxo oficial do sistema.');continue;}
   try{
+   let candidate=next;
    switch(h){
-    case 'TIPO DO DISTRATO':{const category=(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'] as const).find(c=>normalized(c)===normalized(v));if(!category||next.adminCancellationData||next.distratoData||next.agreementData||next.paymentEntries?.length||next.installmentMaintenance)throw Error('Mudança de categoria com dados financeiros exige revisão na origem.');next={...next,category,processType:category};break;}
-    case 'Nº DO PROCESSO':case 'CHAVE':case 'Obra':case 'VENDA':
-     throw Error('Identidade/modalidade divergente; confira no cadastro antes de importar.');
-    case 'STATUS DO PROCESSO':case 'STATUS DO PROCESSO DE DISTRATO':continue;
+    case 'Obra':candidate={...next,enterprise:v};break;
+    case 'VENDA':candidate=setCustom(next,'Venda',v);break;
     case 'DATA DA VISTORIA':{
      if(inspectionExempt(next))throw Error('Dispensa de vistoria aplicável a esta modalidade.');
-     const day=dateIso(v,false,now);next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,inspectionPhotoDate:day}}:setCustom(next,h,day);break;
+     const day=dateIso(v,false,now);candidate=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,inspectionPhotoDate:day}}:setCustom(next,h,day);break;
     }
     case 'VISTORIA COM FOTO':{
      if(inspectionExempt(next))throw Error('Dispensa de vistoria aplicável a esta modalidade.');
      const photo=normalized(v);if(!['SIM','NAO'].includes(photo))throw Error('Informe SIM ou NÃO; unilateral não possui dispensa.');
-     next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,hasInspectionPhoto:photo==='SIM'}}:setCustom(next,h,photo==='SIM'?'SIM':'NÃO');break;
+     candidate=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,hasInspectionPhoto:photo==='SIM'}}:setCustom(next,h,photo==='SIM'?'SIM':'NÃO');break;
     }
-    case 'LOTEAMENTO':next={...next,loteamento:v};break;
-    case 'CÓD. CLIENTE':next={...next,clientId:v};break;
-    case 'NOME DO CLIENTE':next={...next,clientName:v};break;
-    case 'CPF/CNPJ DO CLIENTE':{const digits=v.replace(/\D/g,'');if(!/^(\d{11}|\d{14})$/.test(digits))throw Error('CPF/CNPJ inválido.');next={...next,clientDoc:digits};break;}
-    case 'IDENTIFICADOR':{const m=parseCsvProperty(v);if(!m)throw Error('Informe QD e LT.');next={...next,quadra:m[1],lote:m[2]};break;}
-    case 'CCI':case 'USR. CADASTRO':next=setCustom(next,h,v);break;
-    case 'STATUS DA VISTORIA':{const status=normalized(v);if(!['COM CONSTRUCAO','SEM CONSTRUCAO'].includes(status))throw Error('Status de benfeitoria inválido.');const yes=status==='COM CONSTRUCAO';next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,hasImprovements:yes}}:setCustom(next,'POSSUI BENFEITORIA',yes?'SIM':'NÃO');break;}
-    case 'INADIMPLÊNCIA DESDE':{const day=dateIso(v,false,now);next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,defaultingSinceDate:day}}:setCustom(next,h,v);break;}
-    case 'DATA E HORA QUE O ACORDO FOI FEITO':{const iso=dateIso(v,true,now);next=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,formalizationDate:iso}}:setCustom(next,h,iso);break;}
-    case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)':if(current[h])throw Error('Histórico registrado; não pode ser substituído pela planilha.');next=setCustom(next,h,dateIso(v,true,now));break;
-    case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).':case 'DATA E HORA DA APROVAÇÃO':throw Error('Registro de aprovação exige ação autorizada na origem.');
-    case 'PROCESSOS DE PGTO':if(next.paymentEntries?.length||v==='0'||!v.split(/\s*\/\s*/).every(validPaymentReference))throw Error('Referência de pagamento exige conferência no controle de pagamento.');next=setCustom(next,h,v);break;
-    default:throw Error('Campo exige revisão na origem.');
+    case 'LOTEAMENTO':candidate={...next,loteamento:v};break;
+    case 'CÓD. CLIENTE':candidate={...next,clientId:v};break;
+    case 'NOME DO CLIENTE':candidate={...next,clientName:v};break;
+    case 'CPF/CNPJ DO CLIENTE':{const digits=v.replace(/\D/g,'');if(!/^(\d{11}|\d{14})$/.test(digits))throw Error('CPF/CNPJ inválido.');candidate={...next,clientDoc:digits};break;}
+    case 'IDENTIFICADOR':{const m=parseCsvProperty(v);if(!m)throw Error('Informe QD e LT.');if(next.quadra&&next.quadra!==m[1]||next.lote&&next.lote!==m[2])throw Error('Quadra ou lote já preenchidos divergem; dados preservados.');candidate={...next,quadra:next.quadra||m[1],lote:next.lote||m[2]};break;}
+    case 'CCI':case 'USR. CADASTRO':candidate=setCustom(next,h,v);break;
+    case 'STATUS DA VISTORIA':{const status=normalized(v);if(!['COM CONSTRUCAO','SEM CONSTRUCAO'].includes(status))throw Error('Status de benfeitoria inválido.');const yes=status==='COM CONSTRUCAO';candidate=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,hasImprovements:yes}}:setCustom(next,'POSSUI BENFEITORIA',yes?'SIM':'NÃO');break;}
+    case 'INADIMPLÊNCIA DESDE':{const day=dateIso(v,false,now);candidate=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,defaultingSinceDate:day}}:setCustom(next,h,v);break;}
+    case 'DATA E HORA QUE O ACORDO FOI FEITO':{const iso=dateIso(v,true,now);candidate=next.adminCancellationData?{...next,adminCancellationData:{...next.adminCancellationData,formalizationDate:iso}}:setCustom(next,h,iso);break;}
+    case 'DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)':candidate=setCustom(next,h,dateIso(v,true,now));break;
+    case 'PROCESSOS DE PGTO':if(next.paymentEntries?.length||v==='0'||!v.split(/\s*\/\s*/).every(validPaymentReference))throw Error('Referência exige conferência no controle de pagamento.');candidate=setCustom(next,h,v);break;
+    default:preserved.push(h+': campo exige preenchimento na origem.');continue;
    }
-   changes.push(h+': '+(text(current[h])||'vazio')+' → '+v);
-  }catch(e){issues.push(h+': '+(e instanceof Error?e.message:String(e)));}
+   assertSpreadsheetFillOnly(next,candidate);
+   next=candidate;
+   changes.push(h+': vazio → '+v);
+  }catch(e){preserved.push(h+': '+(e instanceof Error?e.message:String(e)));}
  }
- const changedFinancial=financialHeaders.filter(h=>cells[h]&&cells[h]!==text(current[h]));
- if(changedFinancial.length){
-  const a=next.adminCancellationData;
-  // Um relatório de totais não contém lançamentos individuais, retenções ou parcelas.
-  // Não reconstruir nem substituir uma composição financeira já existente.
-  if(next.distratoData||next.agreementData||next.installmentMaintenance||next.paymentEntries?.length||a?.iptuRevenueItems?.length||a?.additionalRevenues?.length||a?.refundDeductions?.length||a?.costRevenueItems?.length||!a?.importedFinancials){
-   for(const h of changedFinancial)issues.push(h+': total agregado ou composição existente; editar na fonte financeira.');
-  }else{
-   // Somente snapshots agregados importados, sem registros detalhados, podem ser corrigidos.
-   let admin={...a},snapshot={...a.importedFinancials};
-   for(const h of changedFinancial)try{
-    const v=cells[h];
-    switch(h){
-     case 'ANO REF. IPTU':admin.iptuYearsDescription=v;break;
-     case 'Nº DE PARCELAS':if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('Quantidade inválida.');next=setCustom(next,h,v);break;
-     case 'VALOR DO DISTRATO':{const n=csvMoney(v,h);if(n===undefined)throw Error('Valor inválido.');admin.refundBaseAmount=n;snapshot.distrato=n;break;}
-     case 'VALOR DAS CUSTAS':{const n=csvMoney(v,h);if(n===undefined)throw Error('Valor inválido.');snapshot.costs=n;break;}
-     case 'VALOR A SER PROVISIONADO':{const n=csvMoney(v,h);if(n===undefined)throw Error('Valor inválido.');snapshot.provisioned=n;delete snapshot.provisionedStatus;admin.provisionedRefundAmount=n;break;}
-     case 'IPTU EM ABERTO (CLIENTE)':{const n=csvMoney(v,h);if(n===undefined)throw Error('Valor inválido.');admin.iptuPendingAmount=n;admin.legacyIptuConfirmed=true;break;}
-     case 'CUSTAS DE IPTU':case 'TAXA DE CARTÓRIO':case 'VALOR DA VISTORIA':{const n=csvMoney(v,h);if(n===undefined)throw Error('Valor inválido.');if(h==='CUSTAS DE IPTU')admin.iptuCostsAmount=n;else if(h==='TAXA DE CARTÓRIO')admin.cartorioCostsAmount=n;else if(next.category==='Distrato Unilateral')admin.inspectionCost=n;else throw Error('Vistoria não aplicável.');break;}
-     default:throw Error('Rubrica exige lançamento individual na origem.');
-    }
-    changes.push(h+': '+(text(current[h])||'vazio')+' → '+v);
-   }catch(e){issues.push(h+': '+(e instanceof Error?e.message:String(e)));}
-   admin.importedFinancials={...snapshot,basis:importedFinancialBasis(admin)};next={...next,adminCancellationData:admin};
-  }
- }
+ assertSpreadsheetFillOnly(before,next);
  return next;
 }
 export function planAllProcessesImport(source:string,existing:ProcessTask[],stages:Stage[],actor:Pick<User,'id'|'name'>,now=new Date()):SpreadsheetRowPlan[]{
@@ -114,14 +105,8 @@ export function planAllProcessesImport(source:string,existing:ProcessTask[],stag
   const identity=existing.filter(t=>cells.CHAVE&&processExportKey(t)===cells.CHAVE||cells.Obra&&cells.VENDA&&normalized(t.enterprise)===normalized(cells.Obra)&&taskSaleNumber(t)===cells.VENDA);
   if(matches.length>1||(!matches.length&&identity.length>0)){plan.issues.push('Número, CHAVE ou Obra + Venda conflitam com outro processo.');continue;}
   if(matches.length===1){
-   plan.before=matches[0];plan.next=updateExisting(matches[0],cells,stages,now,plan.changes,plan.issues);
-   const currentStage=stages.find(s=>s.id===matches[0].currentStageId);
-   const requested=[...new Set([cells['STATUS DO PROCESSO'],cells['STATUS DO PROCESSO DE DISTRATO']].filter(v=>v&&normalized(v)!==normalized(currentStage?.name||'')).map(normalized))];
-   if(requested.length){
-    const targets=stages.filter(s=>requested.includes(normalized(s.name)));
-    if(requested.length!==1||targets.length!==1||!currentStage)plan.issues.push('Etapas divergentes ou não reconhecidas.');
-    else{plan.destinationId=targets[0].id;plan.changes.push('Etapa: '+currentStage.name+' → '+targets[0].name);}
-   }
+   plan.before=matches[0];plan.preserved=[];
+   plan.next=updateExisting(matches[0],cells,stages,now,plan.changes,plan.issues,plan.preserved);
    if(!plan.changes.length)delete plan.next;continue;
   }
   if(!officialProcessNumber(number)){plan.issues.push('Número novo fora do padrão PROC-AAAA-NNNN.');continue;}
