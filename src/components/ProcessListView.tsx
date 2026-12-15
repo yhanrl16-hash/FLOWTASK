@@ -1,4 +1,3 @@
-import {getCompanyWorks as exportCompanyWorks} from '../services/companyWorks';
 import {useArchiveSignerDefaults} from '../hooks/useArchiveSignerDefaults';
 import {financeDispatchExpectation,type FinanceDispatchExpectation} from '../utils/financeDispatchActions';
 import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
@@ -56,7 +55,6 @@ import type {AssigneeDirectoryEntry} from '../utils/processAssigneeRouting';
 import {buildAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 import {buildProcessXlsx} from '../utils/processXlsx';
 import {downloadExport as downloadProcessWorkbook} from '../utils/exportDownload';
-import {CATEGORIES as EXPORT_CATEGORIES,getLoteamentoOptions as exportLoteamentos} from '../services/formCatalog';
 
 const APPROVAL_WHATSAPP_KEY = 'flowtask_approval_whatsapp_number_v1';
 function loadApprovalWhatsAppNumber() {
@@ -229,17 +227,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if(!window.confirm('Exportar todos os processos cadastrados, inclusive arquivados, independentemente dos filtros? O arquivo contém dados pessoais. Mantenha-o protegido e compartilhe somente com pessoas autorizadas.'+(withGuardian?' Também será gravado um JSON integral na pasta de contingência privada do Google Drive. Confirme que essa conta e pasta são autorizadas pela empresa.':'')))return;
     try{
       const result=buildAllProcessesSpreadsheet(tasks,stages,now,exportHeaderOrder);
-      const stageNames=[...stages].sort((a,b)=>a.order-b.order).map(stage=>stage.name);
-      const values=(header:string)=>result.rows.map(row=>row[result.headers.findIndex(h=>h===header)]||'');
-      const workbook=buildProcessXlsx(result.headers,result.rows,{
-        'STATUS DO PROCESSO':stageNames,'STATUS DO PROCESSO DE DISTRATO':stageNames,
-        'TIPO DO DISTRATO':EXPORT_CATEGORIES,'STATUS DA VISTORIA':['COM CONSTRUÇÃO','SEM CONSTRUÇÃO'],
-        'DATA DA VISTORIA':['DISPENSA DE VISTORIA'],'VISTORIA COM FOTO':['DISPENSA DE VISTORIA'],
-        'Obra':[...exportCompanyWorks().map(work=>work.officialWorkCode||work.workCode),...values('Obra')],'LOTEAMENTO':[...exportLoteamentos(),...values('LOTEAMENTO')],
-        'USR. CADASTRO':[...users.map(user=>user.name),...values('USR. CADASTRO')]
-      });
+      const workbook=buildProcessXlsx(result.headers,result.rows);
       downloadProcessWorkbook(new Blob([workbook.slice().buffer as ArrayBuffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.xlsx');
-      setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. O Excel contém menus suspensos e mantém os identificadores como texto.');
+      setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. O Excel mantém os identificadores como texto, sem listas de validação nas células.');
     }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));return;}
     if(withGuardian&&onExportGuardianBackup){
       setSpreadsheetStatus('Planilha gerada. Gravando backup integral de contingência no Drive…');
