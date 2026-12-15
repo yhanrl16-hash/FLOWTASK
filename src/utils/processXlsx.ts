@@ -20,7 +20,7 @@ const sheetNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const relNs='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const pkgNs='http://schemas.openxmlformats.org/package/2006/relationships';
 const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-const cell=(r:number,c:number,v:unknown)=>'<c r="'+col(c)+r+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>';
+const cell=(r:number,c:number,v:unknown)=>'<c r="'+col(c)+r+'" s="1" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>';
 const row=(r:number,values:readonly unknown[])=>'<row r="'+r+'">'+values.map((v,c)=>cell(r,c,v)).join('')+'</row>';
 export function buildProcessXlsx(headers:readonly string[],rows:readonly (readonly unknown[])[],options:Record<string,readonly string[]>):Uint8Array{
  const lists=Object.entries(options).flatMap(([label,raw])=>{const index=headers.indexOf(label),values=[...new Set(raw.filter(Boolean))];return index<0||!values.length?[]:[{index,values}];});
@@ -28,11 +28,12 @@ export function buildProcessXlsx(headers:readonly string[],rows:readonly (readon
  const rules=lists.map((l,i)=>'<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorStyle="stop" sqref="'+col(l.index)+'2:'+col(l.index)+Math.min(1048576,Math.max(rows.length+101,1001))+'"><formula1>FT_List_'+i+'</formula1></dataValidation>').join('');
  const content=(data:string)=>xml+'<worksheet xmlns="'+sheetNs+'">'+data+'</worksheet>';
  const files:Record<string,string>={
- '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
  '_rels/.rels':xml+'<Relationships xmlns="'+pkgNs+'"><Relationship Id="rId1" Type="'+relNs+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
  'xl/workbook.xml':xml+'<workbook xmlns="'+sheetNs+'" xmlns:r="'+relNs+'"><sheets><sheet name="Processos" sheetId="1" r:id="rId1"/><sheet name="Opcoes" sheetId="2" state="hidden" r:id="rId2"/></sheets><definedNames>'+names+'</definedNames></workbook>',
- 'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="'+pkgNs+'"><Relationship Id="rId1" Type="'+relNs+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+relNs+'/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
- 'xl/worksheets/sheet1.xml':content('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+headers.length+'" width="25" customWidth="1"/></cols><sheetData>'+row(1,headers)+rows.map((r,i)=>row(i+2,r)).join('')+'</sheetData><autoFilter ref="A1:'+col(headers.length-1)+Math.max(1,rows.length+1)+'"/>'+(rules?'<dataValidations count="'+lists.length+'">'+rules+'</dataValidations>':'')),
+ 'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="'+pkgNs+'"><Relationship Id="rId1" Type="'+relNs+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+relNs+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+relNs+'/styles" Target="styles.xml"/></Relationships>',
+ 'xl/styles.xml':xml+'<styleSheet xmlns="'+sheetNs+'"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+ 'xl/worksheets/sheet1.xml':content('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+headers.length+'" width="25" style="1" customWidth="1"/></cols><sheetData>'+row(1,headers)+rows.map((r,i)=>row(i+2,r)).join('')+'</sheetData><autoFilter ref="A1:'+col(headers.length-1)+Math.max(1,rows.length+1)+'"/>'+(rules?'<dataValidations count="'+lists.length+'">'+rules+'</dataValidations>':'')),
  'xl/worksheets/sheet2.xml':content('<sheetData>'+Array.from({length:Math.max(0,...lists.map(l=>l.values.length))},(_,i)=>row(i+1,lists.map(l=>l.values[i]||''))).join('')+'</sheetData>')
  };
  return zip(files);
@@ -40,7 +41,7 @@ export function buildProcessXlsx(headers:readonly string[],rows:readonly (readon
 async function unzipSelected(buffer:ArrayBuffer):Promise<Map<string,string>>{
  const bytes=new Uint8Array(buffer),v=new DataView(buffer);if(bytes.length>20*1024*1024)throw Error('Excel excede 20 MB.');
  let end=bytes.length-22;while(end>=Math.max(0,bytes.length-65557)&&v.getUint32(end,true)!==0x06054b50)end--;
- if(end<0||v.getUint32(end,true)!==0x06054b50)throw Error('Arquivo XLSX inválido.');
+ if(end<0||end+22>bytes.length||v.getUint32(end,true)!==0x06054b50)throw Error('Arquivo XLSX inválido.');
  const count=v.getUint16(end+10,true);let pos=v.getUint32(end+16,true),total=0;const result=new Map<string,string>();
  for(let i=0;i<count;i++){
   if(pos+46>bytes.length||v.getUint32(pos,true)!==0x02014b50)throw Error('Estrutura ZIP inválida.');
@@ -50,7 +51,7 @@ async function unzipSelected(buffer:ArrayBuffer):Promise<Map<string,string>>{
   total+=size;if(total>60*1024*1024||offset+30>bytes.length||v.getUint32(offset,true)!==0x04034b50)throw Error('Arquivo XLSX excede o limite ou está corrompido.');
   const start=offset+30+v.getUint16(offset+26,true)+v.getUint16(offset+28,true);if(start+packed>bytes.length)throw Error('Entrada ZIP truncada.');
   let raw=bytes.slice(start,start+packed);
-  if(method===8){const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));const reader=stream.getReader();const chunks:Uint8Array[]=[];let length=0;for(;;){const part=await reader.read();if(part.done)break;length+=part.value.length;if(length>size){await reader.cancel();throw Error('Limite de descompressão excedido.');}chunks.push(part.value);}raw=new Uint8Array(length);let p=0;for(const chunk of chunks){raw.set(chunk,p);p+=chunk.length;}}
+  if(method===8){const stream=new Blob([raw.slice().buffer as ArrayBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw'));const reader=stream.getReader();const chunks:Uint8Array[]=[];let length=0;for(;;){const part=await reader.read();if(part.done)break;length+=part.value.length;if(length>size){await reader.cancel();throw Error('Limite de descompressão excedido.');}chunks.push(part.value);}raw=new Uint8Array(length);let p=0;for(const chunk of chunks){raw.set(chunk,p);p+=chunk.length;}}
   else if(method!==0)throw Error('Compressão XLSX não suportada.');
   if(raw.length!==size)throw Error('Tamanho XML inválido.');result.set(name,dec.decode(raw));
  }
