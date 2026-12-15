@@ -25,6 +25,7 @@ export function exportPendingEditorSpec(id:string,task:ProcessTask):ExportPendin
   case 'VALOR DO DISTRATO':case 'VALOR A SER PROVISIONADO':return {label:h,kind:'financial',hint:'Preencha a fonte financeira abaixo; o total é calculado, não sobrescrito.'};
   case 'PROCESSOS DE PGTO':return {label:h,kind:(task.paymentEntries||[]).length?'payment':'text',hint:'Informe a referência real do processo de pagamento, sem declarar liquidação.'};
   case 'Nº DO PROCESSO':return {label:h,kind:'identity'};
+  case 'STATUS DO PROCESSO DE DISTRATO':return undefined; // Derivado da etapa; não possui edição independente.
   case 'STATUS DO PROCESSO':return {label:h,kind:'stage'};
   case 'TIPO DO DISTRATO':return {label:h,kind:'category'};
   default:return {label:h,kind:'text'};
@@ -73,7 +74,6 @@ export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,st
    next=custom(task,h,iso);
    break;
   }
-  case 'STATUS DO PROCESSO DE DISTRATO':next=custom(task,h,value);break;
   case 'PROCESSOS DE PGTO':
    if(!value.split(/\s*\/\s*/).every(v=>validPaymentReference(v)))throw Error('Informe referências válidas, separadas por /.');
    next=custom(task,h,[...new Set(value.split(/\s*\/\s*/).map(v=>v.trim()))].join(' / '));break;
