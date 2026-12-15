@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {buildAllProcessesSpreadsheet,ADMIN_EXPORT_HEADERS} from '../src/utils/processSpreadsheet';
-import {planAllProcessesImport,isAllProcessesExport,assertSpreadsheetFillOnly} from '../src/utils/allProcessesImport';
+import {planAllProcessesImport,isAllProcessesExport,assertSpreadsheetFillOnly,isAllProcessesImportHeaders,spreadsheetCellValue} from '../src/utils/allProcessesImport';
 import {buildProcessXlsx} from '../src/utils/processXlsx';
 import type {ProcessTask,Stage} from '../src/types';
 const now=new Date('2026-12-15T15:00:00Z');
@@ -61,3 +61,24 @@ assert.ok(listSource.includes('aria-label="Exportação e importação de todos 
 assert.ok(listSource.includes('aria-label="Importar planilha de todos os processos" accept=".xlsx,.csv"'));
 assert.ok(listSource.includes('<AllProcessesImportPreview'));
 assert.ok(appSource.includes("onImportAllProcesses={currentUser.active&&currentUser.role==='Administrador'?handleAllProcessesSpreadsheetImport:undefined}"));
+
+// Blank/absent spreadsheet cells must not create warnings or synthetic facts.
+const partialHeaders=['Nº DO PROCESSO','CPF/CNPJ DO CLIENTE','DATA DA VISTORIA','VISTORIA COM FOTO','VENDA','DATA E HORA DA APROVAÇÃO','VALOR DO DISTRATO','CCI'];
+assert.ok(isAllProcessesImportHeaders(partialHeaders));
+const partial=partialHeaders.join(';')+'\n'+[task.processNumber,'00000000000','-','DISPENSA DE VISTORIA','NÃO INFORMADO','00/00/0000','','0000123'].join(';');
+const sparse=planAllProcessesImport(partial,[task],stages,actor,now)[0];
+assert.deepEqual(sparse.issues,[]);
+assert.deepEqual(sparse.preserved,[]);
+assert.equal(sparse.next?.customFields?.CCI,'0000123');
+assert.equal(sparse.next?.customFields?.['DATA DA VISTORIA'],undefined);
+assert.equal(sparse.next?.customFields?.['VISTORIA COM FOTO'],undefined);
+assert.equal(sparse.next?.clientDoc,task.clientDoc);
+assert.equal(sparse.next?.currentStageId,task.currentStageId);
+assert.equal(sparse.changes.length,1);
+const noInspection=planAllProcessesImport('Nº DO PROCESSO;CCI\n'+task.processNumber+';0000099',[task],stages,actor,now)[0];
+assert.equal(noInspection.next?.customFields?.CCI,'0000099');
+assert.equal(noInspection.next?.adminCancellationData,task.adminCancellationData);
+assert.equal(spreadsheetCellValue('VISTORIA COM FOTO','NÃO'),'NÃO');
+assert.equal(spreadsheetCellValue('VALOR DO DISTRATO','0'),'0');
+assert.equal(spreadsheetCellValue('DATA DA VISTORIA','00/00/0000'),'');
+assert.equal(spreadsheetCellValue('CPF/CNPJ DO CLIENTE','000.000.000-00'),'');
