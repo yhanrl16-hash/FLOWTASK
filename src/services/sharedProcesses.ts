@@ -367,7 +367,7 @@ export async function changeSharedFinanceQueue(expected:FinanceDispatchExpectati
 /** Transição em lote, com leitura e gravação transacional individual por processo.
  * Não substitui registros financeiros nem elimina histórico de movimentações.
  */
-export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:AccountProfile,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[],archiveEffectiveDate?:string){
+export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:AccountProfile,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[],archiveEffectiveDate?:string,expectedStageId?:string){
  if(!authorizeProcessAction(actor,'approve'))throw Error('Sem permissão para alterar etapas.');
  if(!reason.trim())throw Error(isTaskCanceled(destination.id,stages)?'Informe a justificativa obrigatória do cancelamento.':'Informe o motivo da mudança de etapa.');
  if(!stages.some(stage=>stage.id===destination.id))throw Error('Etapa de destino inválida.');
@@ -380,6 +380,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const snapshot=await tx.get(ref);
     if(!snapshot.exists())throw Error('Processo não encontrado.');
     const task=snapshot.data().task as ProcessTask;
+    if(expectedStageId!==undefined&&task.currentStageId!==expectedStageId)throw Error('Etapa alterada desde a prévia.');
     if(task.currentStageId===destination.id)return {number:task.processNumber,unchanged:true,exception:false};
     if(task.completionRegistration?.registeredAt)throw Error('Processo concluído: não é permitido reabrir em lote.');
     const source=stages.find(s=>s.id===task.currentStageId);
