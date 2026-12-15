@@ -24,6 +24,7 @@ export async function importAllProcessesSpreadsheet(source:string,selected:Sprea
    const next={...row.next,auditLogs:[{id:'spreadsheet-'+crypto.randomUUID(),taskId:row.next.id,processNumber:row.number,timestamp:new Date().toISOString(),user:actor.name,action:'Reimportação da planilha Todos os Processos',details:row.changes.join(' | ')},...(row.next.auditLogs||[])]};
    const saved=await saveSharedProcess(next,Boolean(row.before),actor.name,row.before,{stages,preserveNewIdentity:true,validateNewRegistration:current=>{if(csvDuplicateKeys([next],current).length)throw Error('Processo ou chave já existente; atualize a prévia.');}});
    if(!saved)throw Error('Salvamento não confirmado.');
+   if(!row.before&&saved.processNumber!==row.number)result.errors.push(row.number+': criado com número '+saved.processNumber+' devido à sequência/identidade do servidor.');
    if(row.before)result.updated++;else result.created++;
    if(row.destinationId&&row.before){
     const destination=stages.find(s=>s.id===row.destinationId);
