@@ -37,7 +37,7 @@ function custom(task:ProcessTask,header:string,value:string):ProcessTask{
  const fields={...task.customFields};
  const normalized=normalizeProcessFieldLabel(header);
  const matches=Object.keys(fields).filter(k=>normalizeProcessFieldLabel(task.customFieldLabels?.[k]||k)===normalized);
- if(matches.some(k=>String(fields[k]||'').trim()&&fields[k]!==value))throw Error('Já existe uma informação diferente na origem. Confira antes de alterar.');
+ if(matches.some(k=>String(fields[k]||'').trim()&&fields[k]!==value&&!(['DATA DA VISTORIA','VISTORIA COM FOTO'].includes(header)&&normalizeProcessFieldLabel(fields[k])==='DISPENSA DE VISTORIA')))throw Error('Já existe uma informação diferente na origem. Confira antes de alterar.');
  for(const k of matches.length?matches:[header])fields[k]=value;
  return {...task,customFields:fields};
 }
