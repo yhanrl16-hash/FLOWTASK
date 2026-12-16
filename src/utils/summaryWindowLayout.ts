@@ -1,13 +1,14 @@
 // Only presentation preferences, never process data or authorization.
-export const SUMMARY_WINDOW_IDS=['cadastro','financeiro','andamento','datas','pendencias','conferencias','observacoes','equipe'] as const;
+export const SUMMARY_WINDOW_IDS=['financeiro','pendencias','andamento','datas','conferencias','cadastro','observacoes','equipe'] as const;
 export type SummaryWindowId=typeof SUMMARY_WINDOW_IDS[number];
 export type SummaryLane='left'|'right'|'wide';
 export type SummaryWindow={id:SummaryWindowId;lane:SummaryLane;returnLane:'left'|'right';locked:boolean};
 export type SummaryLayout={locked:boolean;windows:SummaryWindow[]};
 export function defaultSummaryLayout():SummaryLayout{
  return {locked:true,windows:SUMMARY_WINDOW_IDS.map(id=>{
-  const lane=id==='cadastro'||id==='observacoes'?'left':'right';
-  return {id,lane,returnLane:lane,locked:false};
+  const returnLane=id==='cadastro'||id==='observacoes'||id==='andamento'?'left':'right';
+  const lane=id==='financeiro'||id==='pendencias'?'wide':returnLane;
+  return {id,lane,returnLane,locked:false};
  })};
 }
 export function normalizeSummaryLayout(value:unknown):SummaryLayout{
