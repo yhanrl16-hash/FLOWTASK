@@ -9,6 +9,7 @@ import {buildFinancialSummary} from '../utils/financialSummary';
 import {canonicalDistratoAllocation} from '../utils/canonicalDistratoAllocation';
 import {resolveMaintenanceFinancialAllocation} from '../utils/maintenanceAdminSynchronization';
 import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
+import {exportCompletenessPendings,EXPORT_COMPLETENESS_PENDING_PREFIX} from '../utils/exportCompletenessPendings';
 import {SummaryWindowOrganizer} from './SummaryWindowOrganizer';
 
 type Destination='distrato'|'acordo'|'admin'|'etapas'|'pendencias'|'revisao';
@@ -77,7 +78,10 @@ export function ProcessOverviewTab({task,userId,stages,now,onNavigate,onExportFu
  const stepIndex=stageList.findIndex(stage=>stage.id===task.currentStageId);
  const startIndex=Math.max(0,Math.min(Math.max(0,stageList.length-5),stepIndex-2));
  const steps=stageList.slice(startIndex,startIndex+5);
- const pendings=activePendings.filter(item=>item.status==='pendente'||item.status==='em_andamento');
+ const pendings=[...activePendings,...exportCompletenessPendings(task,stages,now)].filter((item,index,all)=>(item.status==='pendente'||item.status==='em_andamento')&&all.findIndex(p=>p.id===item.id)===index);
+ const pendingField=(header:string)=>pendings.some(p=>p.id===EXPORT_COMPLETENESS_PENDING_PREFIX+encodeURIComponent(header));
+ const pendingClass=(missing:boolean)=>missing?'ft-summary-pending':'';
+ const pendingValue=(value:string|undefined,header:string)=>pendingField(header)?'Pendente':show(value);
  const property=[task.quadra||imported.quadra,task.lote||imported.lote].some(Boolean)
   ?[task.quadra||imported.quadra?'QD '+(task.quadra||imported.quadra):'',task.lote||imported.lote?'LT '+(task.lote||imported.lote):''].filter(Boolean).join(' · ')
   :show(imported.property);
@@ -95,16 +99,17 @@ export function ProcessOverviewTab({task,userId,stages,now,onNavigate,onExportFu
  return <section aria-label="Resumo operacional do processo" className="ft-process-compact-overview ft-summary-grid text-slate-100">
   <div className={panel+' ft-summary-identity grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.8fr_auto] xl:items-center'}>
    <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-500/30 pb-1 text-xs"><span><span className={field}>Nome da tarefa</span><strong className="break-words">{show(task.taskName)}</strong></span><span><span className={field}>Identificador do processo</span><strong>{show(task.processNumber)}</strong></span></div>
-   <div className="min-w-0"><span className={field}>Titular do contrato · {task.category}</span><strong className="block break-words text-sm">{show(task.clientName||imported.clientName)}</strong><p className="text-xs text-slate-300">ID: {show(task.clientId||imported.clientId)}{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
-   <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Imóvel</span><strong className="block break-words text-sm">{show(task.loteamento||imported.loteamento)}</strong><p className="break-words text-xs text-slate-300">{property}{task.enterprise||imported.enterprise?' · '+(task.enterprise||imported.enterprise):''}</p></div>
-   <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Etapa atual</span><strong className="block break-words text-sm text-sky-200">{statusPresentation.label}</strong><p className="break-words text-xs text-slate-300">Responsável atual: {show(task.currentAssignee)}{task.department?' · '+task.department:''}</p></div>
+   <div className="min-w-0"><span className={field}>Titular do contrato · {task.category}</span><strong className="block break-words text-sm"><span className={pendingClass(pendingField('NOME DO CLIENTE'))}>{pendingValue(task.clientName||imported.clientName,'NOME DO CLIENTE')}</span></strong><p className="text-xs text-slate-300">ID: <span className={pendingClass(pendingField('CÓD. CLIENTE'))}>{pendingValue(task.clientId||imported.clientId,'CÓD. CLIENTE')}</span>{task.clientDoc?' · CPF/CNPJ: '+task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):''}</p></div>
+   <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Imóvel</span><strong className="block break-words text-sm"><span className={pendingClass(pendingField('LOTEAMENTO'))}>{pendingValue(task.loteamento||imported.loteamento,'LOTEAMENTO')}</span></strong><p className="break-words text-xs text-slate-300"><span className={pendingClass(pendingField('IDENTIFICADOR'))}>{pendingField('IDENTIFICADOR')?property+' · Pendente':property}</span>{' · '}<span className={pendingClass(pendingField('Obra'))}>{pendingValue(task.enterprise||imported.enterprise,'Obra')}</span></p></div>
+   <div className="min-w-0 xl:border-l xl:border-slate-500/40 xl:pl-3"><span className={field}>Etapa atual</span><strong className="block break-words text-sm text-sky-200"><span className={pendingClass(pendingField('STATUS DO PROCESSO'))}>{statusPresentation.label}</span></strong><p className="break-words text-xs text-slate-300">Responsável atual: {show(task.currentAssignee)}{task.department?' · '+task.department:''}</p></div>
    {editAction}
   </div>
   {statusPresentation.conflict&&<p role="alert" className="rounded-md border border-amber-500/50 bg-amber-950/80 px-3 py-2 text-xs text-amber-100"><strong>Divergência no status importado:</strong> {statusPresentation.importedStatus}. A etapa atual permanece como referência.</p>}
+  {pendings.length>0&&<div role="status" className="ft-summary-pending-banner flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/60 px-3 py-2"><strong className="ft-summary-pending text-xs"><AlertTriangle className="mr-1 inline h-4 w-4"/>{pendings.length} pendência(s) ativa(s) — confira os dados necessários</strong><button type="button" className="ft-summary-pending rounded border border-rose-500 px-2 py-1 text-xs font-bold" onClick={()=>onNavigate('pendencias')}>Abrir pendências</button></div>}
   <SummaryWindowOrganizer key={userId||"anonymous"} userId={userId} panels={{
    cadastro:children,
    financeiro:(<section aria-label="Resumo financeiro" className={panel+' ft-summary-financial grid grid-cols-2 gap-y-3 p-2 sm:grid-cols-3 xl:grid-cols-5'}>
-   {financeValues.map(item=><div key={item.label} className="min-w-0 border-l border-slate-500/35 px-3 first:border-l-0"><span className={field}>{item.label}</span><strong className={'mt-1 block break-words text-base font-bold tabular-nums '+item.tone}>{money(item.value)}</strong></div>)}
+   {financeValues.map(item=><div key={item.label} className="min-w-0 border-l border-slate-500/35 px-3 first:border-l-0"><span className={field}>{item.label}</span><strong className={'mt-1 block break-words text-base font-bold tabular-nums '+(item.value===undefined?'ft-summary-pending':item.tone)}>{item.value===undefined?'Não informado':money(item.value)}</strong></div>)}
    {legacy&&<p className="col-span-full px-3 text-[10px] text-slate-300">Valores importados preservados; traço indica ausência de informação. <button type="button" onClick={()=>onNavigate('admin')} className={link}>Conferir origem</button></p>}
   </section>),
    andamento:(<section className={panel} aria-label="Andamento e prazos">
@@ -123,15 +128,15 @@ export function ProcessOverviewTab({task,userId,stages,now,onNavigate,onExportFu
    datas:(<section className={panel} aria-label="Datas importantes"><h3 className={heading}>Datas importantes</h3><dl className="space-y-1.5">{dateRows.map(([label,value])=><div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><dt className="text-slate-300">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}</dl></section>),
    pendencias:(<section className={panel} aria-label="Pendências e alertas">
     <div className="flex items-center justify-between gap-2"><h3 className={heading}>Pendências e alertas</h3><button type="button" onClick={()=>onNavigate('pendencias')} className={link}>Ver todas ({pendings.length}) <ArrowUpRight className="h-3 w-3"/></button></div>
-    {pendings.length?<ul className="space-y-1">{pendings.slice(0,3).map(item=><li key={item.id} className="flex items-start gap-2 rounded bg-amber-950/65 px-2 py-1.5 text-xs text-amber-100"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0"/><span className="break-words">{item.description}</span></li>)}</ul>:<p className="text-xs text-slate-300">Nenhuma pendência ativa registrada.</p>}
-    {pendings.length>3&&<p className="mt-1 text-[11px] text-slate-300">+ {pendings.length-3} na aba Pendências</p>}
+    {pendings.length?<ul className="space-y-1">{pendings.slice(0,6).map(item=><li key={item.id} className="flex items-start gap-2 rounded border border-rose-500/40 bg-rose-950/35 px-2 py-1.5 text-xs ft-summary-pending"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0"/><span className="break-words">{item.description}</span></li>)}</ul>:<p className="text-xs text-slate-300">Nenhuma pendência ativa registrada.</p>}
+    {pendings.length>6&&<p className="mt-1 text-[11px] text-slate-300">+ {pendings.length-6} na aba Pendências</p>}
     {inspection?.isExpired&&<button type="button" onClick={()=>onNavigate('admin')} className="mt-2 text-left text-xs font-semibold text-rose-200 underline">Vistoria vencida ({inspection.daysSincePhoto} dias desde a foto). Conferir vistoria.</button>}
    </section>),
    conferencias:(<section className={panel} aria-label="Conferências essenciais">
     <h3 className={heading}>Conferências essenciais</h3>
     <div className="space-y-1">
-     {adminPending!==undefined&&<button type="button" onClick={()=>onNavigate('admin')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Dados administrativos</span><span className={adminPending?'text-amber-200':'text-emerald-300'}>{adminPending?'A verificar':'Registrados'}</span></button>}
-     {reviewPending!==undefined&&<button type="button" onClick={()=>onNavigate('revisao')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Revisão e documentos</span><span className={reviewPending?'text-amber-200':'text-emerald-300'}>{reviewPending?'A verificar':'Sem alerta ativo'}</span></button>}
+     {adminPending!==undefined&&<button type="button" onClick={()=>onNavigate('admin')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Dados administrativos</span><span className={adminPending?'ft-summary-pending':'text-emerald-300'}>{adminPending?'A verificar':'Registrados'}</span></button>}
+     {reviewPending!==undefined&&<button type="button" onClick={()=>onNavigate('revisao')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Revisão e documentos</span><span className={reviewPending?'ft-summary-pending':'text-emerald-300'}>{reviewPending?'A verificar':'Sem alerta ativo'}</span></button>}
      {inspection&&!inspection.isExpired&&<button type="button" onClick={()=>onNavigate('admin')} className="flex w-full items-center justify-between gap-2 border-b border-slate-500/30 py-1 text-left text-xs"><span>Vistoria</span><span className="text-emerald-300">{inspection.daysRemaining} dias restantes</span></button>}
      <button type="button" onClick={()=>onNavigate(task.category==='Acordo Jurídico'?'acordo':'distrato')} className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs"><span>Dados financeiros</span><span className="text-slate-300">Conferir origem <ArrowUpRight className="inline h-3 w-3"/></span></button>
     </div>

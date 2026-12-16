@@ -22,7 +22,7 @@ type Props={userId:string;isAdmin:boolean;view:AdminWorkspaceView;onView:(view:A
 export function AdminCancellationWorkspace({userId,isAdmin,view,onView,panels,indicators,sidebar,comment,target}:Props){
  const [prefs,setPrefs]=useState(()=>readPrefs(userId));
  const [locked,setLocked]=useState(true);
- const [list,setList]=useState(false);
+ const [list,setList]=useState(true);
  const [collapsed,setCollapsed]=useState<AdminPanelId[]>([]);
  const menuId=useId();
  const [focus,setFocus]=useState<AdminPanelId|null>(null);
@@ -72,7 +72,7 @@ export function AdminCancellationWorkspace({userId,isAdmin,view,onView,panels,in
    </div>
   </div>
   {editable&&<p className="text-xs">Use as setas para mover janelas e a opção de largura para alternar entre meia tela e tela inteira. Preferências neste navegador.</p>}
-  <div className="ft-acc-body">
+  <div className="ft-acc-body" data-list={list||!!focus}>
    <div ref={grid} className="ft-acc-grid" data-list={list||!!focus}>
     {prefs.order.map(id=>{
      const p=panels.find(item=>item.id===id);if(!p)return null;

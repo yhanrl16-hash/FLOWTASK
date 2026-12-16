@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {defaultSummaryLayout} from '../src/utils/summaryWindowLayout';
+const defaults=defaultSummaryLayout();
+assert.deepEqual(defaults.windows.slice(0,2).map(item=>[item.id,item.lane]),[['financeiro','wide'],['pendencias','wide']]);
+const app=readFileSync('src/App.tsx','utf8');
+const create=readFileSync('src/components/NewProcessModal.tsx','utf8');
+const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const summary=readFileSync('src/components/ProcessOverviewTab.tsx','utf8');
+const admin=readFileSync('src/components/AdminCancellationWorkspace.tsx','utf8');
+assert.ok(app.includes('selectedTask && !showNewTaskModal'));
+assert.ok(app.includes('<NewProcessModal\n          inProcessView'));
+assert.ok(create.includes('inProcessView||openAfterSave.current'));
+assert.ok(detail.includes("'activeTab','resumo'"));
+assert.ok(summary.includes('ft-summary-pending-banner'));
+assert.ok(summary.includes('exportCompletenessPendings(task,stages,now)'));
+assert.ok(admin.includes('const [list,setList]=useState(true)'));

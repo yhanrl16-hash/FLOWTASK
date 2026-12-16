@@ -101,3 +101,7 @@
 @container (min-width:750px){
  .ft-acc-grid[data-list="false"] > [data-wide="true"][data-collapsed="true"]{grid-column:span 1;}
 }
+
+/* Lista: janelas sequenciais com resumo separado, sem mosaico forçado. */
+.ft-acc-body[data-list="true"] .ft-acc-grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;row-gap:8px;}
+.ft-acc-body[data-list="true"] .ft-acc-grid>article{grid-column:1/-1;grid-row:auto;margin-bottom:0;}
