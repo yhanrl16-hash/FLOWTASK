@@ -40,3 +40,11 @@ export function revenueShareDisplay(share?:{clientAmount:number;companyAmount:nu
  const client=share.clientAmount>0,company=share.companyAmount>0;
  return client&&company?'split':client?'client':company?'company':'none';
 }
+
+/** Valida um exercício histórico digitado, sem aceitar texto, decimais ou anos futuros. */
+export function parseAdditionalMunicipalYear(value:string,currentYear:number):number|null{
+ const input=value.trim();
+ if(!/^[0-9]{4}$/.test(input))return null;
+ const year=Number(input);
+ return Number.isInteger(currentYear)&&year>=1900&&year<currentYear?year:null;
+}

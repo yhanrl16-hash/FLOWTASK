@@ -1,7 +1,7 @@
 import {isOutsideClientResponsibility,normalizeSaleDate} from '../utils/revenueResponsibility';
 import React from 'react';
 import type {AnnualRevenue} from '../types';
-import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue,revenueShareDisplay} from '../utils/iptuRevenueMatrix';
+import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue,revenueShareDisplay,parseAdditionalMunicipalYear} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
 import {isIptuCost,type optionalIptuPeriod} from '../utils/administrativeCharges';
 import {formatBRL} from '../utils/processCalculations';
@@ -23,16 +23,23 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
  const [yearDraft,setYearDraft]=React.useState('');
  const historic=items.filter(i=>!isIptuCost(i)).map(i=>i.year).filter((y):y is number=>Number.isInteger(y)&&y!==undefined&&y<currentYear);
  const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900&&y<=currentYear).sort((a,b)=>b-a);
+ const requestedYear=parseAdditionalMunicipalYear(yearDraft,currentYear);
  const oldest=years[years.length-1];
  if(autoExpandYears&&oldest>1900&&items.some(item=>(item.year??currentYear)===oldest&&classifyMunicipalRevenue(item)!==null&&item.amount>0))years.push(oldest-1);
+ const addYear=()=>{
+  if(disabled||requestedYear===null||years.includes(requestedYear))return;
+  setExtraYears(old=>[...new Set([...old,requestedYear])]);
+  setYearDraft('');
+ };
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
   <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo, CIP e honorários</h5>
   <p className="text-xs text-slate-600">O exercício da data de cálculo aplica automaticamente o proporcional por dias para IPTU, lixo e CIP anuais; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Informe o valor total de cada receita uma única vez. A divisão Cliente/Empresa aparece somente quando ambos possuem valor. Receitas integrais usam a cor do responsável. Exercícios vermelhos são informativos para a empresa e não reduzem a restituição. {showAdvancedDetails?'Valores adicionais e legados continuam disponíveis no detalhamento abaixo.':'O último exercício preenchido libera automaticamente o ano anterior.'}</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="text-xs text-slate-700">Outro exercício (se necessário)
-    <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" value={yearDraft} onChange={e=>setYearDraft(e.target.value)} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
+    <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" disabled={disabled} value={yearDraft} onChange={e=>setYearDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addYear();}}} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
    </label>
-   <button type="button" disabled={disabled||!/^\\d{4}$/.test(yearDraft)||Number(yearDraft)<1900||Number(yearDraft)>=currentYear} onClick={()=>{setExtraYears(old=>[...new Set([...old,Number(yearDraft)])]);setYearDraft('');}} className="rounded border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-700 disabled:opacity-50">Adicionar exercício</button>
+   <button type="button" disabled={disabled||requestedYear===null||years.includes(requestedYear)} onClick={addYear} className="rounded border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-700 disabled:opacity-50">Adicionar exercício</button>
+   {requestedYear!==null&&years.includes(requestedYear)&&<span role="status" className="text-xs text-slate-500">Exercício já disponível na tabela.</span>}
   </div>
   {calculation&&!calculation.responsibilityConfirmed&&<p role="status" className="text-xs font-semibold text-amber-600">Informe datas válidas de venda e cálculo para confirmar a divisão Cliente/Empresa.</p>}
   <div className="max-h-96 overflow-auto rounded border border-slate-300">
