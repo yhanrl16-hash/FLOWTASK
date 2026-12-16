@@ -1,5 +1,5 @@
 import {AllProcessesImportPreview} from './AllProcessesImportPreview';
-import {isAllProcessesExport,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
+import {isAllProcessesImportHeaders,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
 import {decodeCsvBytes,readAdministrativeCsv} from '../utils/administrativeCsv';
 import {readProcessXlsx} from '../utils/processXlsx';
 import type {SpreadsheetImportResult} from '../services/allProcessesImport';
@@ -229,7 +229,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       if(file.size>(xlsx?20:5)*1024*1024)throw Error('Arquivo acima do limite de importação ('+(xlsx?'20':'5')+' MB).');
       const bytes=await file.arrayBuffer();
       const rows=xlsx?await readProcessXlsx(bytes):readAdministrativeCsv(decodeCsvBytes(bytes),'auto');
-      if(rows.length<2||!isAllProcessesExport(rows[0]||[]))throw Error('Use a estrutura de cabeçalhos da exportação de Todos os Processos, com pelo menos um registro.');
+      if(rows.length<2||!isAllProcessesImportHeaders(rows[0]||[]))throw Error('Use os cabeçalhos da exportação de Todos os Processos, incluindo Nº DO PROCESSO, e pelo menos um registro.');
       const source=xlsx?rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\r\n'):decodeCsvBytes(bytes);
       setImportSource(source);
     }catch(error){setImportError(error instanceof Error?error.message:String(error));}

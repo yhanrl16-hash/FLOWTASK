@@ -1,5 +1,5 @@
 import {AllProcessesImportPreview} from './AllProcessesImportPreview';
-import {isAllProcessesExport,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
+import {isAllProcessesExport,isAllProcessesImportHeaders,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
 import {readProcessXlsx} from '../utils/processXlsx';
 import type {SpreadsheetImportResult} from '../services/allProcessesImport';
 import {WindowGlobe} from './holograms/WindowGlobe';
@@ -328,7 +328,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
       try {
         if(file.name.toLowerCase().endsWith('.xlsx')){
           const rows=await readProcessXlsx(event.target?.result as ArrayBuffer);
-          if(!isAllProcessesExport(rows[0]||[]))throw Error('O XLSX deve conter os cabeçalhos de Todos os Processos.');
+          if(!isAllProcessesImportHeaders(rows[0]||[]))throw Error('O XLSX deve conter os cabeçalhos de Todos os Processos.');
           const csv=rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\r\n');
           setRoundtripSource(csv);setFeedback(null);return;
         }
