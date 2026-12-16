@@ -32,13 +32,22 @@ export function exportApprovalMilestones(task:ProcessTask,stages:readonly Stage[
  (task.auditLogs||[]).some(a=>/^(REGISTRO DE ENCAMINHAMENTO PARA APROVACAO|ENCAMINHAMENTO INFORMADO NA PENDENCIA|DATA E HORA DE ENCAMINHAMENTO REMOVIDAS)$/.test(normalized(a.action)));
  return {forwarded,approved};
 }
+/** A referência de pagamento só é exigível a partir da Programação Financeira.
+ * A ordem vem do catálogo atual, não do histórico nem de IDs fixos.
+ * Se o limite ou a etapa atual não estiver disponível, não gerar cobrança prematura. */
+export function isPaymentReferenceRequiredForExport(task:Pick<ProcessTask,'currentStageId'>,stages:readonly Stage[]):boolean{
+ const current=stages.find(stage=>stage.id===task.currentStageId);
+ const programming=stages.filter(stage=>normalizeProcessFieldLabel(stage.name)==='PROGRAMACAO FINANCEIRA'&&Number.isFinite(stage.order));
+ return Boolean(current&&Number.isFinite(current.order)&&programming.length&&current.order>=Math.min(...programming.map(stage=>stage.order)));
+}
 export function exportCompletenessPendings(task:ProcessTask,stages:readonly Stage[],now=new Date()):PendingItem[]{
  const fields=administrativeExportFields(task,stages,now);
  const approved=hasConfirmedApprovalForCompleteness(task,stages,now);
  const milestones=exportApprovalMilestones(task,stages,now);
  return normalizeAdminExportHeaders().filter(header=>header!=='STATUS DO PROCESSO DE DISTRATO'&&!(ADMIN_EXPORT_OPTIONAL_FIELDS as readonly string[]).includes(header)&&
   (header!=='DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'||milestones.forwarded)&&
-  (header!=='DATA E HORA DA APROVAÇÃO'||milestones.approved)&&String(fields[header]??'').trim()==='').map(header=>({
+  (header!=='DATA E HORA DA APROVAÇÃO'||milestones.approved)&&
+  (header!=='PROCESSOS DE PGTO'||isPaymentReferenceRequiredForExport(task,stages))&&String(fields[header]??'').trim()==='').map(header=>({
   id:EXPORT_COMPLETENESS_PENDING_PREFIX+encodeURIComponent(header),
   description:'Exportação — preencher '+header,
   assignee:task.currentAssignee||'A definir',
