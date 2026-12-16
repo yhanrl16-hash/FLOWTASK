@@ -14,16 +14,20 @@ interface Props{
  calculation?:ReturnType<typeof optionalIptuPeriod>;
  onChange?:(items:AnnualRevenue[])=>void;
  disabled?:boolean;
+ autoExpandYears?:boolean;
+ showAdvancedDetails?:boolean;
 }
 /** One row per fiscal year. Saved/custom revenues remain editable in the detail section. */
-export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calculation,onChange,disabled=false}:Props){
+export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calculation,onChange,disabled=false,autoExpandYears=false,showAdvancedDetails=true}:Props){
  const [extraYears,setExtraYears]=React.useState<number[]>([]);
  const [yearDraft,setYearDraft]=React.useState('');
  const historic=items.filter(i=>!isIptuCost(i)).map(i=>i.year).filter((y):y is number=>Number.isInteger(y)&&y!==undefined&&y<currentYear);
- const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900).sort((a,b)=>b-a);
+ const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900&&y<=currentYear).sort((a,b)=>b-a);
+ const oldest=years[years.length-1];
+ if(autoExpandYears&&oldest>1900&&items.some(item=>(item.year??currentYear)===oldest&&classifyMunicipalRevenue(item)!==null&&item.amount>0))years.push(oldest-1);
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
   <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo, CIP e honorários</h5>
-  <p className="text-xs text-slate-600">O exercício da data de cálculo aplica automaticamente o proporcional por dias para IPTU, lixo e CIP anuais; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Informe o valor total de cada receita uma única vez. A divisão Cliente/Empresa aparece somente quando ambos possuem valor. Receitas integrais usam a cor do responsável. Exercícios vermelhos são informativos para a empresa e não reduzem a restituição. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
+  <p className="text-xs text-slate-600">O exercício da data de cálculo aplica automaticamente o proporcional por dias para IPTU, lixo e CIP anuais; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Informe o valor total de cada receita uma única vez. A divisão Cliente/Empresa aparece somente quando ambos possuem valor. Receitas integrais usam a cor do responsável. Exercícios vermelhos são informativos para a empresa e não reduzem a restituição. {showAdvancedDetails?'Valores adicionais e legados continuam disponíveis no detalhamento abaixo.':'O último exercício preenchido libera automaticamente o ano anterior.'}</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="text-xs text-slate-700">Outro exercício (se necessário)
     <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" value={yearDraft} onChange={e=>setYearDraft(e.target.value)} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
@@ -51,7 +55,11 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
         {rows.length>1&&<span className="text-[10px] text-slate-500">{item?.description||label} {i+1}</span>}
         <div className="rounded" data-revenue-share={display==='client'||display==='company'?display:undefined}><QuickSumInput><input aria-label={`${label} ${year}${rows.length>1?' lançamento '+(i+1):''}`} type="number" inputMode="decimal" step="0.01" min="0" disabled={disabled||!onChange} placeholder="—" value={item?.amount??(showLegacy?annualBase:'')} onChange={e=>{
          const value=e.target.value===''?0:Number(e.target.value);
-         if(Number.isFinite(value)&&value>=0)onChange?.(updateMunicipalRevenue(items,year,kind,value,currentYear,annualBase,item?.id));
+         if(Number.isFinite(value)&&value>=0){
+          if(autoExpandYears&&!item&&!showLegacy&&value===0)return;
+          onChange?.(updateMunicipalRevenue(items,year,kind,value,currentYear,annualBase,item?.id));
+          if(autoExpandYears&&year===years[years.length-1]&&year>1900&&value>0)setExtraYears(old=>[...new Set([...old,year-1])]);
+         }
         }} className="w-full min-w-0 rounded border border-transparent bg-transparent p-1.5 text-right text-xs text-slate-900 hover:border-slate-400 focus:border-blue-500 focus:bg-white"/></QuickSumInput></div>
         {display==='split'&&split&&<div className="mt-1 grid grid-cols-2 gap-1 text-[10px] tabular-nums" data-revenue-split="true">
          <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="client"><span className="block font-semibold">Cliente</span><output aria-label={amountLabel+' — Cliente'} className="block font-bold">{formatBRL(split.clientAmount)}</output></div>

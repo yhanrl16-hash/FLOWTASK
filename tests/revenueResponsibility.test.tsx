@@ -90,3 +90,19 @@ assert.equal(revenueShareDisplay({clientAmount:0,companyAmount:300,responsibilit
 assert.match(responsibilityCss,/--ft-revenue-share-border:#4df7a7/);
 assert.match(responsibilityCss,/--ft-revenue-share-border:#69b9ff/);
 assert.match(responsibilityCss,/box-shadow:inset 0 0 0 1px var\(--ft-revenue-share-border\)!important/);
+
+// Cancelamento ADM: sem painel avançado e com expansão derivada dos lançamentos salvos.
+const historic2016:AnnualRevenue={...splitItem,id:'historic-2016',year:2016,period:'2016',amount:100};
+const expandingMatrix=renderToStaticMarkup(<IptuRevenueMatrix items={[historic2016]} currentYear={2026} annualBase={0} autoExpandYears showAdvancedDetails={false}/>);
+assert.match(expandingMatrix,/aria-label="IPTU 2015"/);
+assert.doesNotMatch(expandingMatrix,/aria-label="IPTU 2014"/);
+const nextHistoric={...historic2016,id:'historic-2015',year:2015,period:'2015'};
+const nextMatrix=renderToStaticMarkup(<IptuRevenueMatrix items={[historic2016,nextHistoric]} currentYear={2026} annualBase={0} autoExpandYears/>);
+assert.match(nextMatrix,/aria-label="IPTU 2014"/);
+assert.equal((nextMatrix.match(/aria-label="IPTU 2015"/g)||[]).length,1);
+const blankMatrix=renderToStaticMarkup(<IptuRevenueMatrix items={[{...historic2016,amount:0}]} currentYear={2026} annualBase={0} autoExpandYears/>);
+assert.doesNotMatch(blankMatrix,/aria-label="IPTU 2015"/);
+const simpleSheet=renderToStaticMarkup(<IptuPeriodFields simplifyLaunches date="2026-06-30" annualBase={0} rate={10} items={[historic2016]} onDate={()=>{}} onBase={()=>{}} onRate={()=>{}}/>);
+assert.doesNotMatch(simpleSheet,/Detalhes avançados dos lançamentos/);
+assert.match(simpleSheet,/aria-label="IPTU 2015"/);
+assert.match(html,/Detalhes avançados dos lançamentos/,'Outras telas mantêm o detalhamento existente');
