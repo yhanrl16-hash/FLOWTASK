@@ -106,3 +106,13 @@ const simpleSheet=renderToStaticMarkup(<IptuPeriodFields simplifyLaunches date="
 assert.doesNotMatch(simpleSheet,/Detalhes avançados dos lançamentos/);
 assert.match(simpleSheet,/aria-label="IPTU 2015"/);
 assert.match(html,/Detalhes avançados dos lançamentos/,'Outras telas mantêm o detalhamento existente');
+
+import {parseAdditionalMunicipalYear} from '../src/utils/iptuRevenueMatrix';
+assert.equal(parseAdditionalMunicipalYear('2017',2026),2017);
+assert.equal(parseAdditionalMunicipalYear('2016',2026),2016);
+assert.equal(parseAdditionalMunicipalYear('1900',2026),1900);
+assert.equal(parseAdditionalMunicipalYear(' 2017 ',2026),2017);
+for(const invalid of ['', '201', '2017.5','2e3','1899','2026','2027','dddd'])assert.equal(parseAdditionalMunicipalYear(invalid,2026),null,invalid);
+const yearSource=readFileSync(new URL('../src/components/IptuRevenueMatrix.tsx',import.meta.url),'utf8');
+assert.ok(yearSource.includes('disabled={disabled||requestedYear===null||years.includes(requestedYear)} onClick={addYear}'));
+assert.ok(yearSource.includes('setExtraYears(old=>[...new Set([...old,requestedYear])])'));
