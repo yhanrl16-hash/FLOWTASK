@@ -72,7 +72,7 @@ const coloredSheet=renderToStaticMarkup(<IptuPeriodFields date="2025-08-05" annu
 assert.match(coloredSheet,/data-revenue-share="client">Cliente — antes da taxa/);
 assert.match(coloredSheet,/data-revenue-share="company">Empresa — sem desconto na restituição/);
 
-import {revenueShareDisplay} from '../src/utils/iptuRevenueMatrix';
+import {revenueShareDisplay,updateMunicipalRevenue,municipalRevenueTotal} from '../src/utils/iptuRevenueMatrix';
 const threeYears=[splitItem,{...splitItem,id:'client-only',year:2024,amount:200},{...splitItem,id:'company-only',year:2023,amount:300}];
 const threeCalculation=optionalIptuPeriod('2025-08-05',0,10,'',threeYears,360,'2023-01-11');
 assert.deepEqual(threeCalculation.itemResults.map(revenueShareDisplay),['split','client','company']);
@@ -106,6 +106,27 @@ const simpleSheet=renderToStaticMarkup(<IptuPeriodFields simplifyLaunches date="
 assert.doesNotMatch(simpleSheet,/Detalhes avançados dos lançamentos/);
 assert.match(simpleSheet,/aria-label="IPTU 2015"/);
 assert.match(html,/Detalhes avançados dos lançamentos/,'Outras telas mantêm o detalhamento existente');
+
+// Uma célula por exercício e receita, sem perda dos valores legados.
+const duplicateRows:AnnualRevenue[]=[{...splitItem,id:'iptu-1',year:2021,period:'2021',amount:579},{...splitItem,id:'iptu-2',year:2021,period:'2021',amount:0},{...splitItem,id:'lixo-1',year:2021,period:'2021',costTypeId:'lixo',description:'Taxa de lixo',amount:100.88},{...splitItem,id:'lixo-2',year:2021,period:'2021',costTypeId:'lixo',description:'Taxa de lixo',amount:0}];
+const uniqueHtml=renderToStaticMarkup(<IptuRevenueMatrix items={duplicateRows} currentYear={2026} annualBase={0}/>);
+assert.equal((uniqueHtml.match(/aria-label="IPTU 2021"/g)||[]).length,1);
+assert.equal((uniqueHtml.match(/aria-label="LIXO 2021"/g)||[]).length,1);
+assert.doesNotMatch(uniqueHtml,/lançamento [12]/);
+const editedUnique=updateMunicipalRevenue(duplicateRows,2021,'iptu',600,2026);
+assert.equal(editedUnique.filter(row=>row.costTypeId==='iptu').length,1);
+assert.equal(editedUnique.find(row=>row.costTypeId==='iptu')?.amount,600);
+assert.equal(municipalRevenueTotal(duplicateRows),679.88,'Não altera a fonte ao exibir ou editar');
+const repeatedUnique=updateMunicipalRevenue(editedUnique,2021,'iptu',601,2026);
+assert.equal(repeatedUnique.filter(row=>row.costTypeId==='iptu').length,1);
+assert.equal(updateMunicipalRevenue([],2021,'iptu',0,2026).length,0);
+const mixedRows:AnnualRevenue[]=[{...splitItem,id:'annual',amount:100},{...splitItem,id:'integral',amount:100,annualCalculationOverride:'integral'}];
+const mixedEdited=updateMunicipalRevenue(mixedRows,2025,'iptu',300,2025);
+assert.equal(municipalRevenueTotal(mixedEdited),300);
+assert.equal(mixedEdited.find(row=>row.id==='integral')?.annualCalculationOverride,'integral');
+assert.equal(mixedEdited.find(row=>row.id==='integral')?.amount,150);
+const mixedHtml=renderToStaticMarkup(<IptuRevenueMatrix items={mixedRows} currentYear={2025} annualBase={0}/>);
+assert.equal((mixedHtml.match(/aria-label="IPTU 2025"/g)||[]).length,1);
 
 import {parseAdditionalMunicipalYear} from '../src/utils/iptuRevenueMatrix';
 assert.equal(parseAdditionalMunicipalYear('2017',2026),2017);
