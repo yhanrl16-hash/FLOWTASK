@@ -4793,3 +4793,10 @@ dialog.ft-quick-sum-dialog::backdrop{background:rgb(0 0 0 / 55%);}
 @media(min-width:640px){.flowtask-app .ft-notes-mosaic[aria-label="Notas automáticas"]{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(min-width:1100px){.flowtask-app .ft-system-pending-groups{columns:2;}}
 .flowtask-app .ft-nexus-integrated .ft-system-pending-groups{columns:1;}
+
+/* Pendências do resumo e cadastro inicial: sempre distinguíveis do texto comum. */
+.flowtask-process .ft-summary-pending,.flowtask-process .ft-summary-pending *{color:#fb7185!important;font-weight:700;}
+.flowtask-process .ft-summary-pending-banner{background:rgba(127,29,29,.16);}
+.flowtask-process .ft-process-registration-view .ft-matrix-content{width:100%;max-width:none;min-width:0;margin:0 auto;}
+.flowtask-process .ft-process-registration-view .ft-new-process-body{min-height:0;flex:1;}
+.flowtask-process .ft-process-registration-view .ft-process-unified-surface{overflow-y:auto;}
