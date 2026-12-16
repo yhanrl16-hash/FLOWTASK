@@ -2571,7 +2571,7 @@ export function App() {
           accessToken={accessToken}
           onClose={() => {setShowNewTaskModal(false);setDuplicateSource(null);}}
           onCreateTask={handleCreateTask}
-          onOpenExistingTask={task=>{setShowNewTaskModal(false);setDuplicateSource(null);setCommentRequestedTab('resumo');setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
+          onOpenExistingTask={task=>{setShowNewTaskModal(false);setDuplicateSource(null);setCommentRequestedTab('cliente');setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
         />
       )}
 
