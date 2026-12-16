@@ -264,7 +264,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'aprovacao'
     | 'pagamento'
     | 'historico'
-  >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
+  >(currentUser.id,draftScope,'activeTab','resumo');
   // Keep older per-user session tabs usable after the layout consolidation.
   // No task data or user drafts are rewritten by this display-only mapping.
   const activeTab = storedTab === 'maintenance' && !hasMaintenanceTab ? 'admin' : storedTab;
@@ -1586,7 +1586,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {visibleTab === 'resumo' && (
             <div className="ft-command-client-sheet ft-summary-command-center" aria-label="Resumo e dados do cliente">
               <ProcessOverviewTab task={task} userId={currentUser.id} stages={stages} now={now} sla={sla} isSlaActive={isSlaActive}
-                activePendings={operationalPendings}
+                activePendings={visiblePendings}
                 reviewPending={reviewMode==='inactive'?undefined:reviewTabPending}
                 adminPending={task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral'||task.adminCancellationData?adminTabPending:undefined}
                 onNavigate={destination=>selectProcessTab(destination)}
