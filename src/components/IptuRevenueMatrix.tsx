@@ -1,7 +1,7 @@
 import {isOutsideClientResponsibility,normalizeSaleDate} from '../utils/revenueResponsibility';
 import React from 'react';
 import type {AnnualRevenue} from '../types';
-import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue,revenueShareDisplay,parseAdditionalMunicipalYear} from '../utils/iptuRevenueMatrix';
+import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue,revenueShareDisplay,municipalRevenueTotal,parseAdditionalMunicipalYear} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
 import {isIptuCost,type optionalIptuPeriod} from '../utils/administrativeCharges';
 import {formatBRL} from '../utils/processCalculations';
@@ -52,19 +52,22 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
      {MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>{
       const rows=items.filter(i=>(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind);
       const showLegacy=kind==='iptu'&&year===currentYear&&!items.some(item=>!isIptuCost(item))&&annualBase>0;
+      const results=calculation?.itemResults.filter(result=>rows.some(row=>row.id===result.id))??[];
+      const split=rows.length&&results.length?{
+       clientAmount:results.reduce((sum,result)=>sum+Math.round(result.clientAmount*100),0)/100,
+       companyAmount:results.reduce((sum,result)=>sum+Math.round(result.companyAmount*100),0)/100,
+       responsibilityConfirmed:results.every(result=>result.responsibilityConfirmed),
+       outsideClientResponsibility:results.every(result=>result.outsideClientResponsibility),
+      }:showLegacy?calculation:undefined;
+      const display=revenueShareDisplay(split&&responsibility==='outside'&&!rows.length?{...split,outsideClientResponsibility:true}:split);
+      const amountLabel=label+' '+year;
       return <td key={kind} className="border p-1 align-top">
-       {/* A primeira célula existe antes de receber ID. Sua chave deve permanecer estável após a primeira digitação. */}
-       {(rows.length?rows:[null]).map((item,i)=>{
-        const split=item?calculation?.itemResults.find(r=>r.id===item.id):showLegacy?calculation:undefined;
-        const display=revenueShareDisplay(split&&responsibility==='outside'&&!item?{...split,outsideClientResponsibility:true}:split);
-        const amountLabel=label+' '+year+(rows.length>1?' lançamento '+(i+1):'');
-        return <div key={i===0?'primary-'+kind+'-'+year:item?.id||kind+year+i} className="mb-1">
-        {rows.length>1&&<span className="text-[10px] text-slate-500">{item?.description||label} {i+1}</span>}
-        <div className="rounded" data-revenue-share={display==='client'||display==='company'?display:undefined}><QuickSumInput><input aria-label={`${label} ${year}${rows.length>1?' lançamento '+(i+1):''}`} type="number" inputMode="decimal" step="0.01" min="0" disabled={disabled||!onChange} placeholder="—" value={item?.amount??(showLegacy?annualBase:'')} onChange={e=>{
+       <div className="mb-1">
+        <div className="rounded" data-revenue-share={display==='client'||display==='company'?display:undefined}><QuickSumInput><input aria-label={amountLabel} type="number" inputMode="decimal" step="0.01" min="0" disabled={disabled||!onChange} placeholder="—" value={rows.length?municipalRevenueTotal(rows):(showLegacy?annualBase:'')} onChange={e=>{
          const value=e.target.value===''?0:Number(e.target.value);
          if(Number.isFinite(value)&&value>=0){
-          if(autoExpandYears&&!item&&!showLegacy&&value===0)return;
-          onChange?.(updateMunicipalRevenue(items,year,kind,value,currentYear,annualBase,item?.id));
+          if(!rows.length&&!showLegacy&&value===0)return;
+          onChange?.(updateMunicipalRevenue(items,year,kind,value,currentYear,annualBase));
           if(autoExpandYears&&year===years[years.length-1]&&year>1900&&value>0)setExtraYears(old=>[...new Set([...old,year-1])]);
          }
         }} className="w-full min-w-0 rounded border border-transparent bg-transparent p-1.5 text-right text-xs text-slate-900 hover:border-slate-400 focus:border-blue-500 focus:bg-white"/></QuickSumInput></div>
@@ -72,9 +75,9 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,calc
          <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="client"><span className="block font-semibold">Cliente</span><output aria-label={amountLabel+' — Cliente'} className="block font-bold">{formatBRL(split.clientAmount)}</output></div>
          <div className="min-w-0 rounded border p-1 text-center" data-revenue-share="company"><span className="block font-semibold">Empresa</span><output aria-label={amountLabel+' — Empresa'} className="block font-bold">{formatBRL(split.companyAmount)}</output></div>
         </div>}
-        {display==='client'&&<span className="block text-[10px] font-semibold" data-revenue-owner="client">{item?.costTypeId==='iptu-cost'?'Custa integral do cliente':'Cliente — integral'}</span>}
+        {display==='client'&&<span className="block text-[10px] font-semibold" data-revenue-owner="client">Cliente — integral</span>}
         {display==='company'&&split&&<p className="mt-1 rounded border p-1 text-[10px]" data-revenue-share="company" data-company-note="true">Empresa: <strong>{formatBRL(split.companyAmount)}</strong> — não descontado.</p>}
-       </div>})}
+       </div>
       </td>;
      })}
     </tr>;})}</tbody>
