@@ -1,3 +1,4 @@
+import {atFinancialProgramming,isFinancialProgrammingStage} from './exportStagePolicy';
 import {isArchiveFinanceStage} from './archiveStageCatalog';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
 import {approvalNavigationBucket} from './approvalNavigation';
@@ -86,7 +87,7 @@ export function stageReviewMode(task:ProcessTask,stages:readonly Stage[]):StageR
  if(isArchiveStage(stage))return 'final';
  // A função da etapa tem precedência sobre grupos de navegação compartilhados.
  if(isPaymentCompletionStage(stage)||/(?:pagamento em andamento|em pagamento|execu[cç][aã]o do pagamento)/i.test(stage.name))return 'settlement';
- if(isPaymentSchedulingStage(stage))return 'payment';
+ if(isFinancialProgrammingStage(stage)||isPaymentSchedulingStage(stage))return 'payment';
  if(isFormalFinalStage(stage))return 'final';
  if(afterApproval(task,stages))return 'operational';
  if(stage.isApprovalStage||/aprova[çc][aã]o/i.test(stage.name))return 'approval';
@@ -158,7 +159,7 @@ export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=
   const forwarding=visibleApprovalForwardingPending(task,stages,at);
   if(forwarding)scoped.push(forwarding);
  }
- if(mode==='payment'||mode==='settlement'||mode==='final')for(const r of paymentSchedulingRequirements(task)){
+ if(atFinancialProgramming(task,stages))for(const r of paymentSchedulingRequirements(task)){
   // In later stages, only unresolved payment metadata may still block movement.
   if(r.done&&mode!=='payment')continue;
   const prior=base.find(p=>p.id===r.id);

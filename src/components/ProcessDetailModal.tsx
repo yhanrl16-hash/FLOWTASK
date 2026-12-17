@@ -1,3 +1,4 @@
+import {atFinancialProgramming} from '../utils/exportStagePolicy';
 import {exportCompletenessPendings,isExportCompletenessPending} from '../utils/exportCompletenessPendings';
 import {exportPendingEditorSpec} from '../utils/exportPendingFields';
 import {ExportPendingInformationEditor} from './ExportPendingInformationEditor';
@@ -1673,7 +1674,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} activePendings={operationalPendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
+          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} paymentDataRequired={atFinancialProgramming(task,stages)} activePendings={operationalPendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
           {activeTab === 'revisao' && reviewMode==='pre' && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
               {reviewSaveFeedback?.taskId===task.id&&(
