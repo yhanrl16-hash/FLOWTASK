@@ -25,7 +25,7 @@ assert.equal(exportPendingEditorSpec(id('STATUS DO PROCESSO DE DISTRATO'),status
 const missingStage={...status,currentStageId:'unknown'};
 const pending=exportCompletenessPendings(missingStage,stages,now);
 assert.ok(!pending.some(p=>p.id===id('STATUS DO PROCESSO DE DISTRATO')));
-assert.ok(pending.some(p=>p.id===id('STATUS DO PROCESSO')));
+assert.equal(pending.length,0,'Etapa desconhecida não gera cobrança de exportação');
 next=fill(next,'STATUS DA VISTORIA','NÃO');
 assert.equal(administrativeExportFields(next,stages,now)['STATUS DA VISTORIA'],'SEM CONSTRUÇÃO');
 assert.equal(next.adminCancellationData,undefined);

@@ -1,4 +1,4 @@
-import {exportFieldStage} from './exportStagePolicy';
+import {atFinancialProgramming,exportFieldStage} from './exportStagePolicy';
 import type {PendingItem,ProcessTask,Stage} from '../types';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
 import {isStageAfterApproval} from './sla';
@@ -37,9 +37,7 @@ export function exportApprovalMilestones(task:ProcessTask,stages:readonly Stage[
  * A ordem vem do catálogo atual, não do histórico nem de IDs fixos.
  * Se o limite ou a etapa atual não estiver disponível, não gerar cobrança prematura. */
 export function isPaymentReferenceRequiredForExport(task:Pick<ProcessTask,'currentStageId'>,stages:readonly Stage[]):boolean{
- const current=stages.find(stage=>stage.id===task.currentStageId);
- const programming=stages.filter(stage=>normalizeProcessFieldLabel(stage.name)==='PROGRAMACAO FINANCEIRA'&&Number.isFinite(stage.order));
- return Boolean(current&&Number.isFinite(current.order)&&programming.length&&current.order>=Math.min(...programming.map(stage=>stage.order)));
+ return atFinancialProgramming(task,stages);
 }
 export function exportCompletenessPendings(task:ProcessTask,stages:readonly Stage[],now=new Date()):PendingItem[]{
  const fields=administrativeExportFields(task,stages,now);

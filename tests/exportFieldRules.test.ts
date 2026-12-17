@@ -19,7 +19,7 @@ for(const header of ADMIN_EXPORT_ZERO_FIELDS)assert.equal(fields[header],'0',hea
 assert.equal(fields['VALOR DO DISTRATO'],'');
 const p=exportCompletenessPendings(task,[],now);
 assert.ok(!p.some(x=>['CHAVE','CPF/CNPJ DO CLIENTE','INSUMO IPTU','INSUMO DISTRATO','INSUMO DISTRAT','DATA E HORA DA ASSISTENTE','N° ASSISTENTE',...ADMIN_EXPORT_ZERO_FIELDS].some(h=>x.description==='Exportação — preencher '+h)));
-assert.ok(p.some(x=>x.description.endsWith('USR. CADASTRO')));
+assert.equal(p.length,0,'Sem catálogo confirmado não há etapa exigível');
 const order=normalizeAdminExportHeaders(['N° ASSISTENTE','VENDA','PROCESSOS DE PGTO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','INSUMO DISTRATO','INSUMO DISTRAT']);
 assert.ok(!order.some(h=>['INSUMO DISTRATO','INSUMO DISTRAT'].includes(h)));
 assert.deepEqual(order.slice(0,2),['PROCESSOS DE PGTO','VENDA']);

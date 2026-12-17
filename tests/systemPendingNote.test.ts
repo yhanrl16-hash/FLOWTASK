@@ -10,7 +10,7 @@ const task=(id:string,items:PendingItem[],extras:Partial<ProcessTask>={}):Proces
 } as ProcessTask);
 const active=task('1',[pending('a','pendente','Anexar extrato','Falta extrato de 2026'),pending('b','em_andamento','Conferir cadastro'),pending('c','concluida','Item concluído'),pending('d','cancelada','Item dispensado')]);
 const note=buildSystemPendingNote([active,active,task('2',[pending('e','pendente','Arquivado')],{isArchived:true}),task('3',[pending('f','pendente','Cancelado')],{currentStageId:'stage-12'})],INITIAL_STAGES);
-assert.equal(note.count,3,'Auditoria de campos vazios inclui toda a base');
+assert.equal(note.count,2,'Auditoria não cobra campos de processo cancelado');
 assert.equal(note.pendingCount,2+[active,task('2',[],{isArchived:true}),task('3',[],{currentStageId:'stage-12'})].reduce((sum,t)=>sum+exportCompletenessPendings(t,INITIAL_STAGES).length,0));
 assert.equal(note.systemGenerated,true);
 assert.match(note.content,/PROC-1/);

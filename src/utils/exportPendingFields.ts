@@ -45,7 +45,7 @@ const validDay=(value:string,now:Date)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Numbe
 export function applyExportPendingValue(task:ProcessTask,id:string,raw:string,stages:Stage[],now:Date):ProcessTask{
  const h=exportPendingHeader(id),spec=exportPendingEditorSpec(id,task),value=raw.trim();
  if(!h||!spec||!exportCompletenessPendings(task,stages,now).some(p=>p.id===id))throw Error('A pendência não está mais ativa. Atualize o processo.');
- if(!value||value.length>500||/^(?:n\/?a|não informado|nao informado|pendente|a definir|[-–—]+)$/i.test(value))throw Error('Informe o dado real, sem marcadores de preenchimento.');
+ if(!value||value.length>500||/^(?:n\/?a|não informado|nao informado|pendente|a definir|preenchimento pendente|aguardando cadastro|aguardando conferência|aguardando aprovação|aguardando programação financeira|etapa não identificada|etapa não definida|processo cancelado|[-–—]+)$/i.test(value))throw Error('Informe o dado real, sem marcadores de preenchimento.');
  if(!['text','date','datetime-local','boolean','property'].includes(spec.kind))throw Error('Utilize a edição vinculada à fonte deste campo.');
  let next:ProcessTask;
  const a=task.adminCancellationData||emptyAdmin();
