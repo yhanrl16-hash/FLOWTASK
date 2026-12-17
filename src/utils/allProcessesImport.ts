@@ -21,7 +21,7 @@ export function spreadsheetCellValue(header:Header,raw:unknown):string{
  const v=unprotect(text(raw)).replace(/^[\u200B\uFEFF]+/,'').trim();
  const marker=normalized(v);
  if(header==='CPF/CNPJ DO CLIENTE'&&/^0+$/.test(v.replace(/[.\/-]/g,'')))return '';
- if(!v||/^(?:R\$\s*)?[-–—]+$/.test(v)||/^(?:N\/?A|N\.D\.|NULL|UNDEFINED|#N\/A|#N\/D|#VALOR!|#VALUE!|#REF!|#DIV\/0!|#NUM!|#NAME\?|#NOME\?)$/i.test(v)||/^(?:NAO INFORMAD[OA]|NAO PREENCHID[OA]|SEM INFORMACAO|SEM REGISTRO|NAO SE APLICA|NAO APLICAVEL|A DEFINIR|PENDENTE|VAZIO|DISPENSA DE VISTORIA)$/.test(marker))return '';
+ if(!v||/^(?:R\$\s*)?[-–—]+$/.test(v)||/^(?:N\/?A|N\.D\.|NULL|UNDEFINED|#N\/A|#N\/D|#VALOR!|#VALUE!|#REF!|#DIV\/0!|#NUM!|#NAME\?|#NOME\?)$/i.test(v)||/^(?:NAO INFORMAD[OA]|NAO PREENCHID[OA]|SEM INFORMACAO|SEM REGISTRO|NAO SE APLICA|NAO APLICAVEL|A DEFINIR|PENDENTE|VAZIO|DISPENSA DE VISTORIA|PREENCHIMENTO PENDENTE|AGUARDANDO APROVACAO|AGUARDANDO CONFERENCIA|AGUARDANDO PROGRAMACAO FINANCEIRA)$/.test(marker))return '';
  if((header==='CPF/CNPJ DO CLIENTE'||header==='CCI'||header==='VENDA'||header==='CÓD. CLIENTE'||header==='Nº DO PROCESSO'||header==='CHAVE'||header.startsWith('DATA')||header==='INADIMPLÊNCIA DESDE'||header==='VISTORIA COM FOTO')&&/^(?:0+[.,]?0*|00\/00\/0000(?: 00:00(?::00)?)?)$/.test(v))return '';
  return v;
 }

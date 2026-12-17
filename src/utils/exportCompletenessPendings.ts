@@ -1,3 +1,4 @@
+import {exportFieldStage} from './exportStagePolicy';
 import type {PendingItem,ProcessTask,Stage} from '../types';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
 import {isStageAfterApproval} from './sla';
@@ -43,11 +44,10 @@ export function isPaymentReferenceRequiredForExport(task:Pick<ProcessTask,'curre
 export function exportCompletenessPendings(task:ProcessTask,stages:readonly Stage[],now=new Date()):PendingItem[]{
  const fields=administrativeExportFields(task,stages,now);
  const approved=hasConfirmedApprovalForCompleteness(task,stages,now);
- const milestones=exportApprovalMilestones(task,stages,now);
+
  return normalizeAdminExportHeaders().filter(header=>header!=='STATUS DO PROCESSO DE DISTRATO'&&!(ADMIN_EXPORT_OPTIONAL_FIELDS as readonly string[]).includes(header)&&
-  (header!=='DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'||milestones.forwarded)&&
-  (header!=='DATA E HORA DA APROVAÇÃO'||milestones.approved)&&
-  (header!=='PROCESSOS DE PGTO'||isPaymentReferenceRequiredForExport(task,stages))&&String(fields[header]??'').trim()==='').map(header=>({
+
+  exportFieldStage(task,header,stages).required&&String(fields[header]??'').trim()==='').map(header=>({
   id:EXPORT_COMPLETENESS_PENDING_PREFIX+encodeURIComponent(header),
   description:'Exportação — preencher '+header,
   assignee:task.currentAssignee||'A definir',

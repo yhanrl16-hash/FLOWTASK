@@ -1,3 +1,4 @@
+import {atFinancialProgramming} from './exportStagePolicy';
 import type {AnnualRevenue,PendingItem,ProcessTask,Stage} from '../types';
 import {administrativeChargeSummary,normalizeIptuCalculationDay} from './administrativeCharges';
 import {revenueYear} from './revenueResponsibility';
@@ -52,13 +53,14 @@ export function taxDebtRegistrationSignature(task:ProcessTask):string{
  return rows.length?JSON.stringify(rows.map(row=>JSON.stringify(row)).sort()):'';
 }
 export function taxDebtPendingApplies(task:ProcessTask,stages:Stage[]=[]):boolean{
- return !task.isArchived&&!task.completionRegistration?.registeredAt&&!hasActualArchiveRecord(task)&&!isTaskCanceled(task.currentStageId,stages)&&
+ return atFinancialProgramming(task,stages)&&!task.isArchived&&!task.completionRegistration?.registeredAt&&!hasActualArchiveRecord(task)&&!isTaskCanceled(task.currentStageId,stages)&&
  !/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||'')&&Boolean(taxDebtRegistrationSignature(task));
 }
 /** Identificador único por processo. Alterações nos débitos exigem nova conferência,
  * mas não reabrem processos arquivados, concluídos ou cancelados. */
 export function synchronizeTaxControlDebtPending(task:ProcessTask,at=new Date().toISOString(),stages:Stage[]=[]):ProcessTask{
  const items=task.pendings||[],prior=items.find(p=>p.id===TAX_CONTROL_DEBT_PENDING_ID);
+ if(!stages.length)return task;
  if(!taxDebtPendingApplies(task,stages)){
   if(!prior||prior.status==='concluida'||prior.status==='cancelada')return task;
   return {...task,pendings:items.map(p=>p.id===TAX_CONTROL_DEBT_PENDING_ID?{...p,status:'cancelada' as const,completedAt:undefined}:p)};

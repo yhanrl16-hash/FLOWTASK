@@ -1,3 +1,4 @@
+import {exportMissingReason} from './exportStagePolicy';
 import {csvHeaderKey} from './administrativeCsv';
 import {getAdministrativeRefund} from './refundDeductions';
 import {processPaymentSources} from './processPaymentSources';
@@ -207,7 +208,7 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
   if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
   ids.add(task.id);
   const fields=administrativeExportFields(task,stages,now);
-  return headers.map(header=>fields[header] ?? '');
+  return headers.map(header=>String(fields[header]??'').trim()?fields[header]!:exportMissingReason(task,header,stages));
  });
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
