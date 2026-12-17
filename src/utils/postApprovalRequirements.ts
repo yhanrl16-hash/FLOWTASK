@@ -159,7 +159,7 @@ export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=
   const forwarding=visibleApprovalForwardingPending(task,stages,at);
   if(forwarding)scoped.push(forwarding);
  }
- if(atFinancialProgramming(task,stages))for(const r of paymentSchedulingRequirements(task)){
+ if(mode!=='inactive'&&atFinancialProgramming(task,stages))for(const r of paymentSchedulingRequirements(task)){
   // In later stages, only unresolved payment metadata may still block movement.
   if(r.done&&mode!=='payment')continue;
   const prior=base.find(p=>p.id===r.id);
