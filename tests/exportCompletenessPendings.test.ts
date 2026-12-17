@@ -3,12 +3,16 @@ import {readFileSync} from 'node:fs';
 import type {ProcessTask,Stage} from '../src/types';
 import {buildAllProcessesSpreadsheet} from '../src/utils/processSpreadsheet';
 import {exportCompletenessPendings,hasConfirmedApprovalForCompleteness} from '../src/utils/exportCompletenessPendings';
+import {spreadsheetCellValue} from '../src/utils/allProcessesImport';
 import {visibleProcessPendings} from '../src/utils/visibleProcessPendings';
 const now=new Date('2026-12-11T12:00:00Z');
 const stages=[{id:'review',name:'Em Conferência',order:1}] as Stage[];
 const task={id:'task-full-123456789',processNumber:'PROC-123',category:'Distrato Unilateral',currentStageId:'review',customFields:{'VALOR NOTIF. CARTÓRIO':'0','USR. CADASTRO':'  '},history:[],approvals:[],pendings:[],adminCancellationData:{hasInspectionPhoto:false,iptuCostsAmount:0}} as unknown as ProcessTask;
 const result=buildAllProcessesSpreadsheet([task],stages,now,['USR. CADASTRO','VENDA']);
-const empty=result.headers.filter((header,i)=>!['CPF/CNPJ DO CLIENTE','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','PROCESSOS DE PGTO'].includes(header)&&String(result.rows[0][i]??'').trim()==='');
+const empty=result.headers.filter((header,i)=>!['CPF/CNPJ DO CLIENTE','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','PROCESSOS DE PGTO'].includes(header)&&result.rows[0][i]==='Preenchimento pendente');
+assert.ok(result.rows[0].every(cell=>String(cell??'').trim()!==''));
+assert.equal(result.rows[0][result.headers.indexOf('DATA E HORA DA APROVAÇÃO')],'Aguardando aprovação');
+assert.equal(result.rows[0][result.headers.indexOf('PROCESSOS DE PGTO')],'Aguardando programação financeira');
 const pendings=exportCompletenessPendings(task,stages,now);
 assert.deepEqual(new Set(pendings.map(p=>decodeURIComponent(p.id.split(':')[1]))),new Set(empty));
 assert.ok(pendings.some(p=>p.description.endsWith('USR. CADASTRO')));
@@ -23,6 +27,14 @@ assert.equal(hasConfirmedApprovalForCompleteness(approved,approvalStages,now),tr
 assert.ok(exportCompletenessPendings(approved,approvalStages,now).every(p=>p.notes?.includes('sem bloqueio de etapa')));
 assert.equal(hasConfirmedApprovalForCompleteness({...approved,approvalEffectiveRegistration:undefined},approvalStages,now),false);
 assert.equal(task.pendings.length,0);
+for(const marker of ['Aguardando aprovação','Aguardando conferência','Aguardando programação financeira','Preenchimento pendente','Não informado']){
+ assert.equal(spreadsheetCellValue('NOME DO CLIENTE',marker),'');
+}
+const catalog=[{id:'registration',name:'Cadastro',order:0},...approvalStages,{id:'financial',name:'Programação Financeira',order:4}] as Stage[];
+const early={...task,currentStageId:'registration'};
+assert.ok(!exportCompletenessPendings(early,catalog,now).some(p=>p.description.endsWith('DATA DA VISTORIA')||p.description.endsWith('VALOR DO DISTRATO')));
+assert.ok(exportCompletenessPendings({...early,currentStageId:'financial'},catalog,now).some(p=>p.description.endsWith('DATA E HORA DA APROVAÇÃO')));
+assert.ok(!exportCompletenessPendings({...early,currentStageId:'approval'},catalog,now).some(p=>p.description.endsWith('DATA E HORA DA APROVAÇÃO')));
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.ok(detail.includes('if(!canEditAdmin||isExportCompletenessPending(pendingId))return;'));
 const css=readFileSync('src/index.css','utf8');
