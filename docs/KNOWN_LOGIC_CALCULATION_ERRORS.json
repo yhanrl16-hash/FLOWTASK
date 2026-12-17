@@ -791,7 +791,9 @@
       "tests": [
         "tests/dashboardScrollContinuity.test.mjs"
       ],
-      "relatedPRs": [749],
+      "relatedPRs": [
+        749
+      ],
       "safety": "Preservar filtros e dados operacionais, rolagem isolada de diálogos e configurações de aparência; validar em navegador e CI."
     },
     {
@@ -814,8 +816,9 @@
       ],
       "relatedPRs": [
         731,
-        660
-      , 750],
+        660,
+        750
+      ],
       "safety": "Não inventar valores, alterar cálculos, avançar etapas, reabrir arquivos ou concluir sem fonte preenchida."
     },
     {
@@ -934,6 +937,23 @@
         754
       ],
       "safety": "Não fabricar dados, pagamentos ou decisões; usar controles oficiais para etapas, cálculo e aprovação."
+    },
+    {
+      "id": "LOGIC-058",
+      "domain": "navegacao",
+      "status": "correcao_proposta",
+      "symptom": "Recarregar o aplicativo restaura a última página ou subaba em vez da visão geral da Dashboard.",
+      "rootCause": "currentView e dashboardTab eram inicializados pelo rascunho da sessão, sobrevivendo ao recarregamento.",
+      "expected": "Toda montagem do ambiente autenticado abre Dashboard na visão geral, sem restaurar a última rota; navegação durante o uso continua livre.",
+      "sources": [
+        "src/App.tsx"
+      ],
+      "tests": [
+        "tests/dashboardStartup.test.mjs",
+        "tests/dashboardReportsIntegration.test.tsx"
+      ],
+      "relatedPRs": [],
+      "safety": "Não limpar rascunhos, filtros, preferências, dados, permissões ou layout da Dashboard; não forçar retorno durante navegação normal."
     }
   ]
 }

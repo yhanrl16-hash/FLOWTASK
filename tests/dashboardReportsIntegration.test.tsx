@@ -9,7 +9,7 @@ const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
 const charts=readFileSync('src/components/OperationalCharts.tsx','utf8');
 
 const ops=readFileSync('src/components/OperationsCenter.tsx','utf8');
-assert.ok(app.includes("useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>"),'Atalhos legados preservam navegação sem novo estado de processos');
+assert.ok(app.includes("useState<'overview'|'reports'|'intelligence'|'automation'>('overview')"),'Visão geral inicial; atalhos de relatórios permanecem disponíveis sem duplicar processos');
 assert.ok(ops.includes('aria-label="Atalhos da visão geral"'));
 assert.ok(!dashboard.includes('Bem-vindo ao seu painel'));
 assert.ok(dashboard.includes('ft-glass-head-actions')&&dashboard.includes('aria-label="Período dos gráficos"'));
