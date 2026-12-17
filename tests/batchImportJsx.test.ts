@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const path='src/components/NewProcessModal.tsx';
+const source=readFileSync(path,'utf8');
+const syntax=ts.createSourceFile(path,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const diagnostics=(syntax as typeof syntax & {parseDiagnostics?:readonly ts.Diagnostic[]}).parseDiagnostics||[];
+assert.deepEqual(diagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,'\n')),[],'O cadastro deve possuir JSX sintaticamente válido');
+assert.match(source,/\{batchProgress\.total>0&&<p[^>]*>[\s\S]*?<\/p>\}/,'Expressão JSX de progresso deve estar fechada');
+assert.match(source,/Importar processos em lote/);
+console.log('Cadastro em lote: sintaxe JSX e indicador de progresso válidos.');
