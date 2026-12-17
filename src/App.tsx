@@ -361,7 +361,9 @@ export function App() {
   const applyNavigation=()=>{if(!navigationPreview)return;try{const history=saveNavigation(currentUser.id,savedNavigation,navigationPreview,navigationProtocol);setSavedNavigation(navigationPreview);setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice(history?'Navegação salva.':'Navegação salva; histórico local indisponível.');}catch{setNavigationNotice('Não foi possível salvar. A prévia continua ativa.');}};
   const toggleNavigation=()=>previewNavigation({...navigation,sidebar:navigation.sidebar==='dock'?'expanded':typeof window!=='undefined'&&window.matchMedia('(max-width:850px)').matches?(navigation.sidebar==='floating'?'compact':'floating'):(navigation.sidebar==='compact'?'expanded':'compact')});
   const [correctionTab,setCorrectionTab]=useSessionDraftState<CorrectionTab>(currentUser.id,'app-navigation','correctionTab','waiting');
-  const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
+  // A Dashboard é a página inicial em toda montagem autenticada, inclusive após F5.
+  // Não restaurar a última página; os rascunhos e preferências continuam independentes.
+  const [currentView, setCurrentView] = useState<NavView>('dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const [approvalBatchSelection,setApprovalBatchSelection]=useState<string[]>([]);
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
@@ -374,7 +376,7 @@ export function App() {
   // Não reler a coleção inteira a cada troca de subguia do Arquivo; a atualização
   // manual e a releitura dos responsáveis na emissão do PDF continuam disponíveis.
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
-  const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
+  const [dashboardTab,setDashboardTab]=useState<'overview'|'reports'|'intelligence'|'automation'>('overview');
   const [processTab,setProcessTab]=useSessionDraftState<'list'|'queue'>(currentUser.id,'app-navigation','processTab','list');
   const [overdueTab,setOverdueTab]=useSessionDraftState<'list'|'risk'>(currentUser.id,'app-navigation','overdueTab','list');
   const [dashboardMoveControls,setDashboardMoveControls]=useSessionDraftState<boolean>(currentUser.id,'dashboard-layout','showMoveControls',true);
