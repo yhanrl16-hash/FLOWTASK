@@ -952,7 +952,9 @@
         "tests/dashboardStartup.test.mjs",
         "tests/dashboardReportsIntegration.test.tsx"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [
+        778
+      ],
       "safety": "Não limpar rascunhos, filtros, preferências, dados, permissões ou layout da Dashboard; não forçar retorno durante navegação normal."
     }
   ]
