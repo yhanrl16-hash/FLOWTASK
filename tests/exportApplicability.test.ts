@@ -8,7 +8,7 @@ const task={id:'test',processNumber:'PROC-TEST',category:'Distrato Unilateral',c
 const fields=(t:ProcessTask)=>administrativeExportFields(t,stages,now);
 const pending=(t:ProcessTask,h:string)=>exportCompletenessPendings(t,stages,now).some(p=>p.description==='Exportação — preencher '+h);
 const fwd='DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).',approved='DATA E HORA DA APROVAÇÃO';
-for(const category of ['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'] as const){
+for(const category of ['Distrato Bilateral','Acordo Jurídico'] as const){
  const t={...task,category};
  assert.equal(fields(t)['DATA DA VISTORIA'],'DISPENSA DE VISTORIA');
  assert.equal(fields(t)['VISTORIA COM FOTO'],'DISPENSA DE VISTORIA');
@@ -18,7 +18,7 @@ const admin={hasImprovements:false,hasConstruction:true} as NonNullable<ProcessT
 assert.equal(fields({...task,adminCancellationData:admin})['STATUS DA VISTORIA'],'SEM CONSTRUÇÃO');
 assert.equal(fields({...task,adminCancellationData:{...admin,hasImprovements:true}})['STATUS DA VISTORIA'],'COM CONSTRUÇÃO');
 assert.ok(!pending(task,fwd)&&!pending(task,approved));
-assert.ok(!pending({...task,currentStageId:'approval'},fwd)&&!pending({...task,currentStageId:'approval'},approved));
+assert.ok(pending({...task,currentStageId:'approval'},fwd)&&!pending({...task,currentStageId:'approval'},approved));
 const sent={...task,currentStageId:'approval',approvalForwardedAt:'2026-12-14T10:00:00Z'};
 assert.ok(!pending(sent,fwd)&&!pending(sent,approved));
 const done={...task,currentStageId:'approved'};

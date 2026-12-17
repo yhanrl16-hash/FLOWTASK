@@ -1,3 +1,6 @@
+import {iptuCostTotal,isIptuCost} from './administrativeCharges';
+import {costIsInspection} from '../services/formCatalog';
+import {exportMissingReason} from './exportStagePolicy';
 import {csvHeaderKey} from './administrativeCsv';
 import {getAdministrativeRefund} from './refundDeductions';
 import {processPaymentSources} from './processPaymentSources';
@@ -178,10 +181,10 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'PUBLICAÇÃO EDITAL': cost('publicacao-edital','PUBLICAÇÃO EDITAL'),
    'TAXA DE CARTÓRIO': actual(a?.cartorioCostsAmount,'TAXA DE CARTÓRIO'),
    'CARTA COBRANÇA': cost('carta-cobranca-adm','CARTA COBRANÇA'),
-   'CUSTAS DE IPTU': actual(a?.iptuCostsAmount,'CUSTAS DE IPTU'),
+   'CUSTAS DE IPTU': actual(a&&(a.iptuCostsAmount!==undefined||a.iptuRevenueItems?.some(isIptuCost))?iptuCostTotal(a):undefined,'CUSTAS DE IPTU'),
    'DATA DA VISTORIA': exemptInspection?'DISPENSA DE VISTORIA':inspectionDate,
    'STATUS DA VISTORIA': construction,
-   'VALOR DA VISTORIA': task.category==='Distrato Unilateral' ? actual(a?.inspectionCost,'VALOR DA VISTORIA') : '',
+   'VALOR DA VISTORIA': task.category==='Distrato Unilateral' ? actual(a&&(a.inspectionCost!==undefined||a.costRevenueItems?.some(item=>costIsInspection(item)))?((Math.round((a.inspectionCost||0)*100)+(a.costRevenueItems||[]).filter(item=>costIsInspection(item)).reduce((sum,item)=>sum+Math.round(item.amount*100),0))/100):undefined,'VALOR DA VISTORIA') : '',
    'VISTORIA COM FOTO': exemptInspection?'DISPENSA DE VISTORIA':inspectionPhoto,
    'TIPO DO DISTRATO': task.category || original('TIPO DO DISTRATO'),
    'VALOR DAS CUSTAS': snapshot ? moneyCell(snapshot.costs) : hasFinance ? moneyCell(allocation(2)) : original('VALOR DAS CUSTAS'),
@@ -207,7 +210,7 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
   if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
   ids.add(task.id);
   const fields=administrativeExportFields(task,stages,now);
-  return headers.map(header=>fields[header] ?? '');
+  return headers.map(header=>String(fields[header]??'').trim()?fields[header]!:exportMissingReason(task,header,stages));
  });
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};

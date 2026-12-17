@@ -72,3 +72,29 @@
   .flowtask-app .ft-compact-registration .ft-compact-search-strip .ft-compact-lookup-fields {grid-template-columns:repeat(2,minmax(0,1fr));}
   .flowtask-app .ft-compact-registration .ft-compact-search-strip .ft-compact-lookup-fields > button {grid-column:1/-1;}
 }
+
+/* Aplica o layout compacto também ao cadastro em tela integral. */
+.flowtask-app .ft-process-registration-view .ft-matrix-content {width:100%;max-width:none;min-width:0;margin:0 auto;display:grid;gap:10px;}
+.flowtask-app .ft-process-registration-view .ft-matrix-content > * {min-width:0;margin:0;}
+.flowtask-app .ft-process-registration-view .ft-matrix-top.ft-compact-category {display:grid;grid-template-columns:minmax(0,1fr);width:100%;}
+.flowtask-app .ft-process-registration-view .ft-matrix-top > * {width:100%;min-width:0;padding:10px;}
+.flowtask-app .ft-process-registration-view .ft-matrix-grid.ft-compact-primary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;width:100%;}
+.flowtask-app .ft-process-registration-view .ft-compact-search-strip {grid-column:1/-1;display:grid;gap:6px;min-width:0;}
+.flowtask-app .ft-process-registration-view .ft-compact-search-title {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.flowtask-app .ft-process-registration-view .ft-compact-lookup-fields {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;}
+.flowtask-app .ft-process-registration-view .ft-compact-primary .ft-matrix-module {min-width:0;min-height:0;width:100%;padding:12px;align-self:start;}
+.flowtask-app .ft-process-registration-view .ft-matrix-field {display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;}
+.flowtask-app .ft-process-registration-view :is(.ft-compact-client-fields,.ft-compact-property-fields,.ft-compact-extra-grid) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;}
+.flowtask-app .ft-process-registration-view .ft-compact-client-fields > :first-child {grid-column:1/-1;}
+.flowtask-app .ft-process-registration-view .ft-compact-property-fields {grid-template-columns:repeat(3,minmax(0,1fr));}
+.flowtask-app .ft-process-registration-view :is(input,select) {min-width:0;max-width:100%;}
+.flowtask-app .ft-process-registration-view .ft-matrix-field :is(input,select) {width:100%;min-height:34px;}
+.flowtask-app .ft-process-registration-view .ft-process-unified-surface {padding-bottom:90px;scroll-padding-bottom:90px;}
+.flowtask-app .ft-process-registration-view .ft-express-footer {position:relative;z-index:2;padding-bottom:12px;}
+@media(max-width:700px){
+ .flowtask-app .ft-process-registration-view .ft-matrix-grid.ft-compact-primary,
+ .flowtask-app .ft-process-registration-view .ft-compact-extra-grid {grid-template-columns:minmax(0,1fr);}
+ .flowtask-app .ft-process-registration-view .ft-compact-lookup-fields {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .flowtask-app .ft-process-registration-view .ft-compact-lookup-fields > button {grid-column:1/-1;}
+}
+@media(max-width:420px){.flowtask-app .ft-process-registration-view :is(.ft-compact-client-fields,.ft-compact-property-fields,.ft-compact-lookup-fields){grid-template-columns:minmax(0,1fr);}}

@@ -115,12 +115,13 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
   </section>;
 }
 export function AdditionalRevenueFields({
- saleDate='',items,onChange,disabled=false,title='Outras receitas',costsOnly=false,base=0,category,onAddIptuType,iptuItems=[],onIptuItemsChange,onOpenIptu
+ saleDate='',items,onChange,disabled=false,title='Outras receitas',costsOnly=false,base=0,category,onAddIptuType,iptuItems=[],onIptuItemsChange,onOpenIptu,linkedCosts=[]
 }:{
  saleDate?:string;items:AdditionalRevenue[];onChange:(items:AdditionalRevenue[])=>void;
  disabled?:boolean;title?:string;costsOnly?:boolean;base?:number;category?:ProcessCategory;
  onAddIptuType?:(type:CostType)=>void;
  iptuItems?:AnnualRevenue[];onIptuItemsChange?:(items:AnnualRevenue[])=>void;onOpenIptu?:()=>void;
+ linkedCosts?:{id:string;label:string;amount:number;onChange:(value:number)=>void}[];
 }) {
  const catalog=useFormCatalog();
  const regularTypes=allowedCostTypes('custas',category,catalog);
@@ -156,6 +157,7 @@ export function AdditionalRevenueFields({
   <p className="text-xs text-slate-600">{costsOnly
    ?'Selecione qualquer tipo ativo do catálogo. Custas administrativas e custas de IPTU podem ser editadas aqui, sem ano ou período. As custas de IPTU permanecem vinculadas à ficha de IPTU; receitas anuais são editadas naquela ficha.'
    :'Campos opcionais. Marque apenas as receitas que devem ser descontadas da restituição.'}</p>
+  {costsOnly&&linkedCosts.map(item=><div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border p-3 sm:grid-cols-3"><div className="text-xs font-semibold">{item.label}<p className="font-normal">Vinculado ao campo de origem</p></div><label className="text-xs">Valor (R$)<QuickSumInput><input aria-label={item.label+' — valor vinculado'} type="number" min="0" step="0.01" value={item.amount} disabled={disabled} onChange={e=>item.onChange(Math.max(0,Number(e.target.value)||0))} className={input}/></QuickSumInput></label><button type="button" disabled={disabled} onClick={()=>item.onChange(0)} className="text-xs font-semibold text-rose-700">Remover valor vinculado</button></div>)}
   {visibleRows.map(({item,source},index)=><div key={source+':'+item.id} data-cost-source={source} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">
    {costsOnly&&<label className="text-xs text-slate-600">Tipo de custa
     <SearchableSelect data-collab-field={rowField(source==='iptu'?'iptu':'costs',item.id,'costTypeId')}
@@ -213,7 +215,7 @@ export function AdditionalRevenueFields({
    {costsOnly?'Adicionar custa':'Adicionar receita'}
   </button>
   <p className="text-xs">{costsOnly?'Total das custas (base + receitas):':'Total de receitas:'}
-   <strong>{formatBRL(costsOnly?base+items.reduce((sum,item)=>sum+Math.round(Math.max(0,item.amount)*100),0)/100:base+additionalRevenueTotal(visibleItems,false,saleDate))}</strong>
+   <strong>{formatBRL(costsOnly?base+[...visibleItems,...municipalCosts,...linkedCosts].reduce((sum,item)=>sum+Math.round(Math.max(0,item.amount)*100),0)/100:base+additionalRevenueTotal(visibleItems,false,saleDate))}</strong>
    {!costsOnly&&<> · A descontar: <strong>{formatBRL(additionalRevenueTotal(visibleItems,true,saleDate))}</strong></>}
   </p>
  </section>;

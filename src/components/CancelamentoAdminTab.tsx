@@ -28,9 +28,9 @@ import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialS
 import {legacyProvisionedPayment} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
-import {allowedCostItems} from '../services/formCatalog';
+import {allowedCostItems,costIsInspection} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { normalizeIptuCalculationDay,optionalIptuPeriod } from '../utils/administrativeCharges';
+import { normalizeIptuCalculationDay,optionalIptuPeriod,isIptuCost } from '../utils/administrativeCharges';
 import {buildFinancialSummary} from '../utils/financialSummary';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
@@ -381,6 +381,23 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Preferência de exibição do formulário, sem interferir nos valores financeiros salvos.
   const [iptuSheetChoice,setIptuSheetChoice]=useSessionDraftState<'pending'|'yes'|'no'>(userId,draftScope,'iptuSheetChoice','pending');
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial.costRevenueItems || []);
+  const inspectionRows=costRevenueItems.filter(item=>costIsInspection(item));
+  const iptuCostRows=iptuRevenueItems.filter(isIptuCost);
+  const sumCostRows=(rows: {amount:number}[])=>rows.reduce((sum,item)=>sum+Math.round(item.amount*100),0);
+  const inspectionDisplayed=(Math.round(inspectionCost*100)+sumCostRows(inspectionRows))/100;
+  const iptuCostsDisplayed=(Math.round(iptuCosts*100)+sumCostRows(iptuCostRows))/100;
+  const inspectionSplit=inspectionRows.length>1||(inspectionRows.length>0&&inspectionCost>0);
+  const iptuCostSplit=iptuCostRows.length>1||(iptuCostRows.length>0&&iptuCosts>0);
+  const changeInspectionTotal=(value:number)=>{
+   if(inspectionSplit)return;
+   if(inspectionRows.length===1)setCostRevenueItems(costRevenueItems.map(item=>item.id===inspectionRows[0].id?{...item,amount:value}:item));
+   else setInspectionCost(value);
+  };
+  const changeIptuCostTotal=(value:number)=>{
+   if(iptuCostSplit)return;
+   if(iptuCostRows.length===1)setIptuRevenueItems(iptuRevenueItems.map(item=>item.id===iptuCostRows[0].id?{...item,amount:value}:item));
+   else setIptuCosts(value);
+  };
   const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial.additionalRevenues || []);
   const [refundBaseAmount, setRefundBaseAmount] = useSessionDraftState(userId,draftScope,'refundBaseAmount',initial.refundBaseAmount ?? (isJudicial?task.agreementData?.netAmountToReceive:undefined) ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useSessionDraftState<RefundDeduction[]>(userId,draftScope,'refundDeductions',initial.refundDeductions || []);
@@ -1749,11 +1766,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   type="number"
                   step="0.01"
                   min="0"
-                  value={inspectionCost}
-                  onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
+                  value={inspectionDisplayed}
+                  disabled={!canEdit||inspectionSplit}
+                  onChange={(e) => changeInspectionTotal(Math.max(0,parseFloat(e.target.value) || 0))}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-hidden"
                 />
-                <span className="text-[10px] text-slate-400">Taxa de deslocamento e perícia</span>
+                <span className="text-[10px] text-slate-400">Taxa de deslocamento e perícia{inspectionSplit?' · Valores discriminados: edite cada lançamento em Custas.':''}</span>
               </div>
 
               <div className="ft-acc-construction flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50/70">
@@ -1957,12 +1975,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   type="number"
                   step="0.01"
                   min="0"
-                  value={iptuCosts}
-                  disabled={!canEdit}
-                  onChange={(e) => setIptuCosts(parseFloat(e.target.value) || 0)}
+                  value={iptuCostsDisplayed}
+                  disabled={!canEdit||iptuCostSplit}
+                  onChange={(e) => changeIptuCostTotal(Math.max(0,parseFloat(e.target.value) || 0))}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 /></QuickSumInput>
-                <span className="text-[10px] text-slate-400">Taxas de emissão/certidão — valor integral, sem taxa administrativa</span>
+                <span className="text-[10px] text-slate-400">Taxas de emissão/certidão — valor integral, sem taxa administrativa{iptuCostSplit?' · Valores discriminados: edite cada lançamento em Custas.':''}</span>
                 <p className="mt-2 text-xs font-bold">Total de custas de IPTU (base + lançamentos): {formatBRL((Math.round(iptuCosts*100)+Math.round(datePropCalc.iptuCostsAmount*100))/100)}</p>
               </div>
 
@@ -2111,7 +2129,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </label>
             <p className="text-xs text-slate-500">Valor já registrado na base financeira. Não lance a mesma custa novamente na lista abaixo.</p>
           </div>}
-          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas, cartorárias e de IPTU" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} iptuItems={iptuRevenueItems} onIptuItemsChange={setIptuRevenueItems} onOpenIptu={()=>openFinancialSource('admin','iptu_calculos')} onAddIptuType={type=>{
+          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas, cartorárias e de IPTU" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} linkedCosts={[
+ ...(task.category!=='Distrato Bilateral'&&inspectionCost>0?[{id:'inspection-base',label:'Taxa de vistoria',amount:inspectionCost,onChange:setInspectionCost}]:[]),
+ ...(iptuCosts>0?[{id:'iptu-base-cost',label:'Custas de IPTU',amount:iptuCosts,onChange:setIptuCosts}]:[])
+ ]} disabled={!canEdit} iptuItems={iptuRevenueItems} onIptuItemsChange={setIptuRevenueItems} onOpenIptu={()=>openFinancialSource('admin','iptu_calculos')} onAddIptuType={type=>{
  const id=crypto.randomUUID(),baseId=crypto.randomUUID();
  setIptuRevenueItems(current=>{
   // Uma lista de receitas passa a ser a fonte do cálculo. Preservar a base anual existente.
