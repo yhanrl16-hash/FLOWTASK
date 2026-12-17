@@ -206,7 +206,13 @@ export function isJudicialAgreementCsv(headers:readonly string[]):boolean{
  const keys=new Set(headers.map(csvHeaderKey));
  return ['Cód. obra','Venda','Nome do Cliente','Tipo de Acordo','Valor pago nominal','Valor Restituído','Valor Honorários Advocatícios','Valor desconto - IPTU'].every(label=>keys.has(csvHeaderKey(label)));
 }
-export const csvAssociationsForHeaders=(headers:readonly string[]):readonly (readonly [string,string])[]=>isJudicialAgreementCsv(headers)?JUDICIAL_CSV_ASSOCIATIONS:CSV_ASSOCIATIONS;
+const ADDITIONAL_ADMIN_CSV_ASSOCIATIONS=[
+ ['CCI','Cadastro imobiliário (preservar zeros)'],
+ ['DATA E HORA QUE O INICIOU O PROCESSO','Data/hora externa de início do processo, preservada sem alterar SLA'],
+] as const;
+export const csvAssociationsForHeaders=(headers:readonly string[]):readonly (readonly [string,string])[]=>isJudicialAgreementCsv(headers)?JUDICIAL_CSV_ASSOCIATIONS:[
+ ...CSV_ASSOCIATIONS,...ADDITIONAL_ADMIN_CSV_ASSOCIATIONS.filter(([label])=>headers.some(header=>csvHeaderKey(header)===csvHeaderKey(label)))
+];
 const headerAliases:Readonly<Record<string,readonly string[]>>={CODOBRA:['OBRA'],TAXACARTORIO:['TAXADECARTORIO']};
 const headerIndexFor=(headers:string[],label:string)=>{
  const key=csvHeaderKey(label),exact=headers.findIndex(h=>csvHeaderKey(h)===key);
@@ -369,7 +375,7 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
  return {id,processNumber:row.key,taskName:standardTaskName({clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),quadra:property?.[1]||'',lote:property?.[2]||'',loteamento:loteamento||work?.loteamento,customFields:{Venda:get('VENDA')}}),processType:judicial?'Acordo Jurídico':categoryOverride||get('TIPO DO DISTRATO'),category,
   clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),clientDoc:get('CPF/CNPJ DO CLIENTE').replace(/\D/g,''),enterprise:get('CÓD. OBRA'),companySpe:work?.company||'',
   loteamento,quadra:property?.[1]||'',lote:property?.[2]||'',
-  customFields:{...(work?companyWorkMetadata(work):{}),...customFields,...(get('VENDA')?{Venda:get('VENDA')}:{}),Chave:row.key},
+  customFields:{...(work?companyWorkMetadata(work):{}),...customFields,...(get('VENDA')?{Venda:get('VENDA')}:{}),...(get('CCI')?{CCI:get('CCI')}:{}),Chave:row.key},
   csvImport:{source:'administrative-csv',key:row.key,importedAt:now,importedBy:actor.name,amountMeaning:meaning,headers:[...headers],row:[...row.raw],line:row.line,missingFields,issues:[...row.warnings,...(categoryOverride&&row.category!==categoryOverride?[`Categoria original: ${row.category||'não identificada'}; destino: ${categoryOverride}.`]:[])],...(categoryOverride?{categoryOverride}:{})},
   ...(!judicial?{adminCancellationData:admin}:{}),currentAssignee:actor.name,assignedAt:now,department:'Administrativo',priority:'normal',openedAt:now,expectedEndAt:deadline,
   description:judicial?'Importado do modelo de Acordo Jurídico; dados originais disponíveis no resumo do cliente.':'Importado do CSV administrativo; dados externos disponíveis em Dados do cliente.',currentStageId:stage.id,currentStageStartedAt:now,currentStageDeadlineAt:deadline,isOverdueEver:false,

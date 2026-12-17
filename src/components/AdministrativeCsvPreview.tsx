@@ -78,7 +78,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const tasks=accepted.filter(task=>selected.some(row=>row.line===task.csvImport?.line));
  const ready=tasks;
  const negative=meaning==='sourceValues'?[]:ready.filter(task=>getAdministrativeRefund(task).finalAmount<0);
- const batch=ready.slice(0,100);
+ const batch=ready;
  const submit=async()=>{
   if(busy||stageColumn===null||unresolvedRows.length||!batch.length||negative.length)return;
   setBusy(true);setError('');
@@ -156,7 +156,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   {!!negative.length&&<p role="alert" className="text-xs text-red-700">Há saldo recalculado negativo. Use preservar valores do arquivo ou confira os lançamentos.</p>}
   {!!imported.length&&<p role="status" className="font-semibold text-emerald-800">{imported.length} processo(s) adicionados à base compartilhada.</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-  {ready.length>100&&<p className="text-xs">Até 100 por confirmação. Os demais continuam na prévia para o próximo lote.</p>}
+  {ready.length>0&&<p className="text-xs">Todos os {ready.length} registros prontos serão enviados em uma única confirmação, um processo por linha. Registros com erros ou duplicidades permanecem excluídos.</p>}
   <div className="flex flex-wrap gap-2"><button type="button" onClick={submit} disabled={busy||stageColumn===null||!!unresolvedRows.length||!batch.length||!!negative.length} className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy?'Importando…':`Confirmar associação e importar (${batch.length})`}</button><button type="button" onClick={downloadReview} disabled={busy} className="rounded border px-3 py-2 text-sm">Baixar pendências CSV</button><button type="button" onClick={onCancel} disabled={busy} className="rounded border px-3 py-2 text-sm">Fechar prévia</button></div>
  </section>;
 }
