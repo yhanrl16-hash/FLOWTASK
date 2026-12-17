@@ -3,7 +3,7 @@ import './newProcessCompact.css';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {addWorkingMs} from '../utils/slaWorkSchedule';
 import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
-import {prepareTaskPaste,TASK_PASTE_HEADERS} from '../utils/taskPaste';
+import {prepareTaskPaste,prepareCompleteTaskPaste,TASK_PASTE_HEADERS} from '../utils/taskPaste';
 import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates,suggestCsvHeaderLine,isJudicialAgreementCsv,JUDICIAL_TASK_PASTE_HEADERS} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -105,6 +105,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [csvRevision,setCsvRevision]=useState(0);
   const [csvError,setCsvError]=useState('');
   const [csvImporting,setCsvImporting]=useState(false);
+  const importingBatch=useRef(false);
+  const [batchProgress,setBatchProgress]=useState({done:0,total:0});
+  const [completeTable,setCompleteTable]=useState('');
+  const [completeTableMissing,setCompleteTableMissing]=useState<{line:number;missing:string[]}[]>([]);
+  const analyzeCompleteTable=(allowTrailingBlanks=false)=>{
+    setCsvSource(null);setCsvError('');setCompleteTableMissing([]);
+    try{
+      if(new Blob([completeTable]).size>5*1024*1024)throw Error('Os dados devem ter até 5 MB.');
+      const prepared=prepareCompleteTaskPaste(completeTable,allowTrailingBlanks);
+      if(!prepared.source){setCompleteTableMissing(prepared.missing);return;}
+      validateCsvSource(prepared.source);
+    }catch(e){setCsvError(e instanceof Error?e.message:'Não foi possível ler a tabela colada.');}
+  };
   const validateCsvSource=(content:string)=>{
     setCsvError('');setCsvSource(null);
     try{
@@ -133,7 +146,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     try{validateCsvSource(decodeCsvBytes(await file.arrayBuffer()));}
     catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');setCsvSource(null);}
   };
-  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');let committed:ProcessTask;try{committed=await onCreateTask(process);}catch(error){throw Error('Cadastro interrompido após '+done+' registro(s) confirmado(s). '+describeProcessCreationFailure(error));}created.push(committed);done++;}return done;}finally{setCsvImporting(false);}};
+  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(importingBatch.current)return 0;importingBatch.current=true;setCsvImporting(true);setBatchProgress({done:0,total:batch.length});let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');let committed:ProcessTask;try{committed=await onCreateTask(process);}catch(error){throw Error('Cadastro interrompido após '+done+' registro(s) confirmado(s). '+describeProcessCreationFailure(error));}created.push(committed);done++;setBatchProgress({done,total:batch.length});}return done;}finally{importingBatch.current=false;setCsvImporting(false);}};
   // Concluir é uma intenção explícita da abertura atual, nunca restaurada de rascunho antigo.
   const [completionRequested,setRegisterCompleted]=useState(false);
   const completionAllowed=!duplicateSource&&canRegisterCompletedManually(category);
@@ -550,16 +563,24 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>)}
           </section>}
 
-                      {!duplicateSource&&<details className="ft-compact-details rounded-lg border"><summary>Importar processos por colagem ou CSV</summary><section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
-            <h3 className="text-sm font-bold text-indigo-950">Adicionar tarefas por colagem ou CSV</h3>
+                      {!duplicateSource&&<details className="ft-compact-details rounded-lg border"><summary>Importar vários processos de uma vez</summary><section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
+            <h3 className="text-sm font-bold text-indigo-950">Cadastro em lote — adicionar vários processos</h3>
+            <section aria-label="Colar tabela completa de novos processos" className="space-y-2 rounded-lg border border-indigo-200 p-3">
+              <label htmlFor="ft-batch-table" className="block text-sm font-bold">Colar tabela completa (cabeçalhos + processos)</label>
+              <p className="text-xs">Copie todas as linhas do Excel, Sheets ou uma tabela Markdown. Cada linha representa um processo independente; mantenha as células vazias.</p>
+              <textarea id="ft-batch-table" rows={7} value={completeTable} disabled={csvImporting||saving} onChange={e=>{setCompleteTable(e.target.value);setCompleteTableMissing([]);setCsvSource(null);setCsvError('');}} placeholder="Cole os cabeçalhos e todas as linhas em uma única operação." className="w-full min-w-0 rounded border p-3 font-mono text-xs"/>
+              <button type="button" disabled={csvImporting||saving||!completeTable.trim()} onClick={()=>analyzeCompleteTable()} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Analisar todos os processos</button>
+              {!!completeTableMissing.length&&<div role="alert" className="rounded border border-amber-400 p-2 text-xs"><strong>{completeTableMissing.length} linha(s) com células finais ausentes.</strong><p>Confira se não faltam células no meio da linha.</p>{completeTableMissing.slice(0,10).map(row=><p key={row.line}>Linha {row.line}: {row.missing.join(' · ')}</p>)}<button type="button" disabled={csvImporting||saving} onClick={()=>analyzeCompleteTable(true)} className="rounded border p-2 font-bold">Confirmar somente células finais vazias</button></div>}
+            </section>
+            {batchProgress.total>0&&<p role="status" className="text-xs font-semibold">Processos confirmados: {batchProgress.done} de {batchProgress.total}{csvImporting?' — importando…':''}</p>
             <section aria-label="Cadastrar tarefa por cabeçalhos e dados" className="ft-matrix-paste rounded-lg border border-indigo-200 p-2">
               <h4 className="text-xs font-bold text-indigo-950">Cadastro direto da planilha — sem arquivo CSV</h4>
-              <p className="text-xs text-indigo-800">Cole primeiro os cabeçalhos e depois uma ou mais linhas de dados na mesma ordem. O padrão de {judicialPaste?30:35} colunas para {judicialPaste?'Acordo Jurídico':'Distrato administrativo'} já está disponível. Preserve as tabulações, inclusive as células vazias.</p>
+              <p className="text-xs text-indigo-800">Cole primeiro os cabeçalhos e depois uma ou mais linhas de dados na mesma ordem. O padrão de {judicialPaste?30:37} colunas para {judicialPaste?'Acordo Jurídico':'Distrato administrativo'} já está disponível. Preserve as tabulações, inclusive as células vazias.</p>
               <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="ft-task-paste-headers" className="text-xs font-bold text-indigo-950">1. Cabeçalhos</label><button type="button" disabled={csvImporting||saving} onClick={()=>{setPasteHeaders(judicialPaste?JUDICIAL_TASK_PASTE_HEADERS:TASK_PASTE_HEADERS);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="rounded border px-2 py-1 text-xs font-semibold">Restaurar cabeçalhos padrão</button></div>
               <textarea id="ft-task-paste-headers" rows={3} value={pasteHeaders} disabled={csvImporting||saving} onChange={e=>{setPasteHeaders(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>
-              <label htmlFor="ft-task-paste-data" className="block text-xs font-bold text-indigo-950">2. Dados da tarefa</label>
-              <textarea id="ft-task-paste-data" rows={3} value={pasteData} disabled={csvImporting||saving} onChange={e=>{setPasteData(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} placeholder="Cole aqui a linha de dados copiada da planilha (sem repetir os cabeçalhos)." className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>
-              <button type="button" disabled={csvImporting||saving||!pasteHeaders.trim()||!pasteData.trim()} onClick={()=>analyzeTaskPaste()} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Analisar dados da tarefa</button>
+              <label htmlFor="ft-task-paste-data" className="block text-xs font-bold text-indigo-950">2. Dados dos processos (uma linha por processo)</label>
+              <textarea id="ft-task-paste-data" rows={6} value={pasteData} disabled={csvImporting||saving} onChange={e=>{setPasteData(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} placeholder="Cole aqui todas as linhas de dados copiadas da planilha (sem repetir os cabeçalhos)." className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>
+              <button type="button" disabled={csvImporting||saving||!pasteHeaders.trim()||!pasteData.trim()} onClick={()=>analyzeTaskPaste()} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Analisar linhas dos processos</button>
               {pasteMissing.length>0&&<div role="alert" className="space-y-2 rounded border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950"><strong>{pasteMissing.length} linha(s) com menos valores que cabeçalhos.</strong><p>Confira se foram omitidas apenas as células do final. Se faltar uma célula intermediária, corrija a colagem antes de continuar.</p><ul className="max-h-36 overflow-auto list-disc pl-4">{pasteMissing.slice(0,10).map(row=><li key={row.line}>Linha {row.line}: {row.missing.join(' · ')}</li>)}</ul><button type="button" disabled={csvImporting||saving} onClick={()=>analyzeTaskPaste(true)} className="rounded border border-amber-600 px-3 py-2 font-bold">Confirmar células finais vazias e analisar</button></div>}
             </section>
             <p className="text-xs text-indigo-800">Selecione um arquivo CSV ou cole o conteúdo copiado da planilha (colunas separadas por ponto e vírgula, vírgula ou tabulação). Associe as colunas e revise os registros antes de cadastrar. Registros existentes não serão sobrescritos.</p>
