@@ -563,7 +563,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>)}
           </section>}
 
-                      {!duplicateSource&&<details className="ft-compact-details rounded-lg border"><summary>Importar vários processos de uma vez</summary><section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
+                      {!duplicateSource&&<details className="ft-compact-details rounded-lg border"><summary>Importar processos em lote — vários de uma vez</summary><section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-950">Cadastro em lote — adicionar vários processos</h3>
             <section aria-label="Colar tabela completa de novos processos" className="space-y-2 rounded-lg border border-indigo-200 p-3">
               <label htmlFor="ft-batch-table" className="block text-sm font-bold">Colar tabela completa (cabeçalhos + processos)</label>
@@ -572,7 +572,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <button type="button" disabled={csvImporting||saving||!completeTable.trim()} onClick={()=>analyzeCompleteTable()} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Analisar todos os processos</button>
               {!!completeTableMissing.length&&<div role="alert" className="rounded border border-amber-400 p-2 text-xs"><strong>{completeTableMissing.length} linha(s) com células finais ausentes.</strong><p>Confira se não faltam células no meio da linha.</p>{completeTableMissing.slice(0,10).map(row=><p key={row.line}>Linha {row.line}: {row.missing.join(' · ')}</p>)}<button type="button" disabled={csvImporting||saving} onClick={()=>analyzeCompleteTable(true)} className="rounded border p-2 font-bold">Confirmar somente células finais vazias</button></div>}
             </section>
-            {batchProgress.total>0&&<p role="status" className="text-xs font-semibold">Processos confirmados: {batchProgress.done} de {batchProgress.total}{csvImporting?' — importando…':''}</p>
+            {batchProgress.total>0&&<p role="status" className="text-xs font-semibold">Processos confirmados: {batchProgress.done} de {batchProgress.total}{csvImporting?' — importando…':''}</p>}
             <section aria-label="Cadastrar tarefa por cabeçalhos e dados" className="ft-matrix-paste rounded-lg border border-indigo-200 p-2">
               <h4 className="text-xs font-bold text-indigo-950">Cadastro direto da planilha — sem arquivo CSV</h4>
               <p className="text-xs text-indigo-800">Cole primeiro os cabeçalhos e depois uma ou mais linhas de dados na mesma ordem. O padrão de {judicialPaste?30:37} colunas para {judicialPaste?'Acordo Jurídico':'Distrato administrativo'} já está disponível. Preserve as tabulações, inclusive as células vazias.</p>
