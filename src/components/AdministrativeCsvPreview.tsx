@@ -80,7 +80,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const negative=meaning==='sourceValues'?[]:ready.filter(task=>getAdministrativeRefund(task).finalAmount<0);
  const batch=ready;
  const submit=async()=>{
-  if(busy||stageColumn===null||unresolvedRows.length||!batch.length||negative.length)return;
+  if(busy||stageColumn===null||!batch.length||negative.length)return;
   setBusy(true);setError('');
   try{const created=await onImport(batch);if(created!==batch.length)throw Error(`Importação parcial: ${created} de ${batch.length} registros informados como salvos. Confira antes de repetir.`);setImported(previous=>[...previous,...batch.map(t=>t.csvImport!.line!)]);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  };
@@ -126,7 +126,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
       </label>;
      })}
      {!!unresolvedRows.length&&<p role="alert" className="text-xs font-bold text-amber-950">
-      {unresolvedRows.length} linha(s) ainda sem etapa correspondente. Selecione a etapa adequada para cada valor do CSV antes de importar.
+      {unresolvedRows.length} linha(s) ainda sem etapa correspondente. Selecione a etapa adequada para importar essas linhas. As linhas já associadas podem ser incluídas agora.
      </p>}
     </>
    )}
@@ -156,7 +156,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   {!!negative.length&&<p role="alert" className="text-xs text-red-700">Há saldo recalculado negativo. Use preservar valores do arquivo ou confira os lançamentos.</p>}
   {!!imported.length&&<p role="status" className="font-semibold text-emerald-800">{imported.length} processo(s) adicionados à base compartilhada.</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-  {ready.length>0&&<p className="text-xs">Todos os {ready.length} registros prontos serão enviados em uma única confirmação, um processo por linha. Registros com erros ou duplicidades permanecem excluídos.</p>}
-  <div className="flex flex-wrap gap-2"><button type="button" onClick={submit} disabled={busy||stageColumn===null||!!unresolvedRows.length||!batch.length||!!negative.length} className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy?'Importando…':`Confirmar associação e importar (${batch.length})`}</button><button type="button" onClick={downloadReview} disabled={busy} className="rounded border px-3 py-2 text-sm">Baixar pendências CSV</button><button type="button" onClick={onCancel} disabled={busy} className="rounded border px-3 py-2 text-sm">Fechar prévia</button></div>
+  {ready.length>0&&<p className="text-xs">Todos os {ready.length} registros prontos serão enviados em uma única confirmação, um processo por linha. Registros com erros, duplicidades ou etapa não definida não serão cadastrados nesta confirmação.</p>}
+  <div className="flex flex-wrap gap-2"><button type="button" onClick={submit} disabled={busy||stageColumn===null||!batch.length||!!negative.length} className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy?'Importando…':`Confirmar associação e importar (${batch.length})`}</button><button type="button" onClick={downloadReview} disabled={busy} className="rounded border px-3 py-2 text-sm">Baixar pendências CSV</button><button type="button" onClick={onCancel} disabled={busy} className="rounded border px-3 py-2 text-sm">Fechar prévia</button></div>
  </section>;
 }

@@ -20,14 +20,14 @@ export function prepareTaskPaste(headersText:string,dataText:string,allowTrailin
  if(missing.length&&!allowTrailingBlanks)return {source:null,headers,missing,count:data.length};
  // Only trailing cells may be padded, after explicit operator confirmation.
  const rows=[headers,...data.map(row=>[...row,...Array(headers.length-row.length).fill('')])];
- const source=rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\n');
+ const source=pastedTableCsv(rows);
  return {source,headers,missing,count:data.length};
 }
 
 const markdownLine=(line:string)=>/^\s*\|.*\|\s*$/.test(line);
 const markdownCells=(line:string)=>line.trim().slice(1,-1).split(/(?<!\\)\|/).map(cell=>cell.trim().replace(/^\*\*(.*?)\*\*$/,'$1').replace(/\\\|/g,'|'));
-const alignmentRow=(cells:string[])=>cells.length>0&&cells.every(cell=>/^:?-{3,}:?$/.test(cell.replace(/\s/g,'')));
-export const pastedTableCsv=(rows:readonly (readonly string[])[])=>rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\n');
+const alignmentRow=(cells:string[])=>cells.length>0&&cells.every(cell=>/^:?-+:?$/.test(cell.replace(/\s/g,'')));
+const pastedTableCsv=(rows:readonly (readonly string[])[])=>rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\n');
 /** Colagem de tabelas Markdown como as do chat, ou blocos copiados do Excel.
  * Ignora somente linhas de alinhamento e linhas inteiramente vazias. */
 export function readPastedProcessTable(text:string):string[][]{

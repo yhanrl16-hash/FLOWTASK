@@ -14,7 +14,7 @@ const make=(sale:string,lot:string,cci:string,start:string)=>headers.map(h=>({
  } as Record<string,string>)[h]||'');
 const rows=[make('1997','01','007065','C'),make('157','32','007985','16/12/26 17:50'),make('156','33','007986','16/12/26 17:50')];
 const markdown=(r:string[])=>'| '+r.map(v=>v?'**'+v+'**':'').join(' | ')+' |';
-const align=markdown(headers.map(()=>':---:')).replace(/\*\*/g,'');
+const align=markdown(headers.map((_,i)=>i%2?':-:':':---:')).replace(/\*\*/g,'');
 const pasted=[markdown(headers),align,'',markdown(rows[0]),align,markdown(rows[1]),markdown(rows[2])].join('\n');
 const prepared=prepareCompleteTaskPaste(pasted);
 assert.equal(prepared.count,3);
