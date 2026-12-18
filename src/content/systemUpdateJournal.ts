@@ -28,6 +28,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:757',pr:757,title:'Relatórios PDF compactos com melhor aproveitamento de página',date:'2026-12-12',includedInBuild:false},
  {id:'pr:763',pr:763,title:'Exportação: dispensa de vistoria, benfeitoria, aprovação e distratos zerados',date:'2026-12-14',includedInBuild:false},
  {id:'pr:778',pr:778,title:'Dashboard como página inicial após abertura e recarga',date:'2026-12-17',includedInBuild:false},
+ {id:'pr:779',pr:779,title:'Exportação diária XLSX para pasta local com substituição do arquivo',date:'2026-12-18',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
