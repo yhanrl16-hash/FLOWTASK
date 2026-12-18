@@ -117,6 +117,8 @@ import {activeSeason, seasonalWallpaperUrl} from './utils/seasonalThemes';
 import { CalendarView } from './components/CalendarView';
 import { NotesView } from './components/NotesView';
 import { ProcessListView } from './components/ProcessListView';
+import {DailySpreadsheetExportPanel} from './components/DailySpreadsheetExportPanel';
+import {useDailySpreadsheetExport} from './hooks/useDailySpreadsheetExport';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
 import {resolveProcessPriority} from './utils/processPriority';
 import { NewProcessModal } from './components/NewProcessModal';
@@ -496,6 +498,12 @@ export function App() {
     for(const waiter of waiters)waiter.reject(error);
   };
   const [processSyncPending,setProcessSyncPending]=useState(0);
+  const dailySpreadsheetExport=useDailySpreadsheetExport({
+    uid:currentUser.id,authorized:currentUser.active&&currentUser.role==='Administrador',
+    ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0&&slaScheduleReady&&!slaScheduleError,
+    tasks:confirmedBackupTasks,stages,end:slaWorkSchedule.intervals.map(interval=>interval.end).sort().at(-1)||'18:00',
+    sessionValid:()=>auth.currentUser?.uid===currentUser.id,
+  });
   const recallRunning=useRef(false);
   const lastRecallSignature=useRef('');
   const [recallNotice,setRecallNotice]=useState('');
@@ -2163,6 +2171,7 @@ export function App() {
               guardianExportReady={Boolean(guardianBackup.settings.folderId&&guardianBackup.ready&&confirmedBackupTasks?.length)}
               guardianExportBusy={guardianBackup.busy}
               processSpreadsheetReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
+              dailySpreadsheetExportPanel={currentUser.active&&currentUser.role==='Administrador'?<DailySpreadsheetExportPanel control={dailySpreadsheetExport}/>:undefined}
               onCorrectCompanyWork={currentUser.role==='Administrador'?async rows=>{
                 if(!sharedReady||sharedError||processSyncPending>0)throw Error('Aguarde a confirmação da base compartilhada e das gravações pendentes.');
                 return correctCompanyWorkRecords(rows,currentUser);

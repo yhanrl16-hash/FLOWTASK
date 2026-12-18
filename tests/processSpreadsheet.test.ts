@@ -43,8 +43,9 @@ const app=readFileSync('src/App.tsx','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
 assert.equal((app.match(/\benableProcessSpreadsheet\b/g)||[]).length,1);
 assert.match(app,/processSpreadsheetReady=\{sharedReady&&sharedStagesReady/);
-assert.match(list,/exportAllProcessesSpreadsheet\(tasks,stages,now,exportHeaderOrder\)/);
-assert.doesNotMatch(list,/exportAllProcessesSpreadsheet\(filteredTasks/);
+assert.match(list,/buildAllProcessesSpreadsheet\(tasks,stages,now,exportHeaderOrder\)/);
+assert.match(list,/buildProcessXlsx\(result.headers,result.rows\)/);
+assert.doesNotMatch(list,/buildAllProcessesSpreadsheet\(filteredTasks/);
 console.log('Planilha integral: fontes reais, horários explícitos, etapas, dados ausentes, exportação e proteção de células.');
 
 const template=buildAllProcessesSpreadsheet([task,closed],stages,now);
