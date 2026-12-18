@@ -61,6 +61,8 @@ import type {AssigneeDirectoryEntry} from '../utils/processAssigneeRouting';
 import {buildAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 import {buildProcessXlsx} from '../utils/processXlsx';
 import {downloadExport as downloadProcessWorkbook} from '../utils/exportDownload';
+import {EXPORT_HEADER_ORDER_KEY} from '../utils/dailySpreadsheetExport';
+import {loadExportHeaderOrder} from '../hooks/useDailySpreadsheetExport';
 
 const APPROVAL_WHATSAPP_KEY = 'flowtask_approval_whatsapp_number_v1';
 function loadApprovalWhatsAppNumber() {
@@ -69,16 +71,6 @@ function loadApprovalWhatsAppNumber() {
     return /^[1-9]\d{9,14}$/.test(number)?number:'';
   }
   catch { return ''; }
-}
-
-const EXPORT_HEADER_ORDER_KEY = 'flowtask_process_export_header_order_v1';
-function loadExportHeaderOrder() {
- try {
-  const order: unknown = JSON.parse(localStorage.getItem(EXPORT_HEADER_ORDER_KEY) || 'null');
-  return normalizeAdminExportHeaders(Array.isArray(order) ? order : undefined);
- } catch {
-  return normalizeAdminExportHeaders();
- }
 }
 
 const TABLE_COLS=[{"id":"process","label":"Processo","width":200},{"id":"task","label":"Tarefa","width":370},{"id":"client","label":"Cliente","width":280},{"id":"enterprise","label":"Unidade / Empreendimento","width":320},{"id":"stage","label":"Etapa","width":220},{"id":"assignee","label":"Responsável","width":230},{"id":"start","label":"Início Etapa","width":170},{"id":"deadline","label":"Prazo SLA","width":170},{"id":"timer","label":"Timer 48h","width":160},{"id":"status","label":"Status","width":180},{"id":"priority","label":"Prioridade","width":150},{"id":"actions","label":"Ações","width":125}] as const;
@@ -148,6 +140,7 @@ interface ProcessListViewProps {
   /** Exportação do snapshot autorizado integral; exclusiva de Todos os Processos. */
   enableProcessSpreadsheet?: boolean;
   processSpreadsheetReady?: boolean;
+  dailySpreadsheetExportPanel?:React.ReactNode;
   spreadsheetImportActor?: User;
   onImportAllProcesses?:(source:string,rows:SpreadsheetRowPlan[],reason:string)=>Promise<SpreadsheetImportResult>;
   onExportGuardianBackup?:(ids:readonly string[])=>Promise<{count:number;fileId:string}|undefined>;
@@ -210,6 +203,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableDuplicateReview=false,
   enableProcessSpreadsheet=false,
   processSpreadsheetReady=false,
+  dailySpreadsheetExportPanel,
   spreadsheetImportActor,onImportAllProcesses,
   onExportGuardianBackup,guardianExportReady=false,guardianExportBusy=false,
   processHub=false,hubUserName="",
@@ -1179,6 +1173,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             {enableDuplicateReview&&<button type="button" onClick={()=>{setDuplicateReviewOpen(true);if(processHub){const panel=document.querySelector<HTMLDetailsElement>('[data-hub-audit]');if(panel)panel.open=true;}}}
               className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>}
           </div>
+          {enableProcessSpreadsheet&&dailySpreadsheetExportPanel}
           {enableProcessSpreadsheet&&<details className="rounded-lg border border-slate-300 p-3">
             <summary className="cursor-pointer text-sm font-bold">Ordem dos cabeçalhos da exportação</summary>
             <div className="mt-3 space-y-2">
