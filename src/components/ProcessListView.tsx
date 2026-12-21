@@ -837,9 +837,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </section>);
   const archivePendingReport=(<ArchiveActionMenu compact={true} title="Protocolos, responsáveis e visualização" count={visibleSelection.length}>{pendingReportControls}<div className="mt-2 flex flex-wrap items-center gap-2">{viewModeControls}</div></ArchiveActionMenu>);
   return (
+    <ProcessNotesSplit note={processHub?metricsNote:undefined}>
     <div className={archiveCompact?"ft-archive-workspace grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]":"contents"}>
     <div className={processHub?"ft-process-hub space-y-2 pb-12":archiveCompact?"min-w-0 space-y-2 pb-12":"space-y-4 pb-12"}>
-      {processHub&&<ProcessNotesSplit note={metricsNote} metrics><div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div></ProcessNotesSplit>}
+      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
       {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1781,5 +1782,6 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>
     </aside>}
     </div>
+    </ProcessNotesSplit>
   );
 };
