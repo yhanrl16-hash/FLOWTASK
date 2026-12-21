@@ -4,7 +4,7 @@ import {formatApprovalProcessSummary,generateApprovalProcessesSummary,registered
 import type {ProcessTask} from '../src/types';
 
 const base={
- id:'p1',category:'Distrato Bilateral',priority:'baixa',clientId:'218040',
+ id:'p1',currentStageId:'stage-5',category:'Distrato Bilateral',priority:'baixa',clientId:'218040',
  clientName:'Dayane Lima Alves',quadra:'06',lote:'02',
  loteamento:'Jardim dos Ipes (B1)',enterprise:'',customFields:{
   'Caminho da pasta':'Z:\\COBRANÇA\\5.7 CELULA DE DISTRATO\\CANCELAMENTO BILATERAL\\B1\\2026\\DAYANE LIMA ALVES',

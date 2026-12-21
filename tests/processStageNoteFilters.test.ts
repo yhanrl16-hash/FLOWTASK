@@ -30,5 +30,6 @@ assert.doesNotMatch(css,/max-height:min\(/);
 assert.match(css,/contain:size;overflow:auto/);
 assert.ok(list.indexOf('<ProcessNotesSplit note={processHub?metricsNote:undefined}>')<list.indexOf('<div className="ft-hub-metrics">'));
 assert.ok(list.lastIndexOf('</ProcessNotesSplit>')>list.indexOf('ref={hubWorkspaceRef}'));
-assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('conference'\)\}/);
+assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('(?:conference|pendings)'\)\}/);
+assert.match(readFileSync('src/components/NotesView.tsx','utf8'),/buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)/);
 console.log('Filtro independente, numeração e impressão coerentes, caminho ausente na aprovação e correção, conferência sem nota.');

@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ProcessStageNote} from '../src/components/ProcessNotesLayout';
+import {SystemPendingCentralNote} from '../src/components/NotesView';
+import {buildSystemPendingNote} from '../src/utils/systemPendingNote';
 import {INITIAL_STAGES} from '../src/data/mockData';
 import type {ProcessTask} from '../src/types';
 
@@ -24,7 +26,17 @@ const app=readFileSync('src/App.tsx','utf8'),list=readFileSync('src/components/P
 assert.ok(app.includes("<ProcessNotesSplit note={renderProcessNote('correction')}>"));
 assert.ok(app.includes("metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}"));
 assert.ok(!app.includes("metricsNote={renderProcessNote('conference')}"));
-assert.ok(app.includes("metricsNote={renderProcessNote('pendings')}"));
+assert.ok(!app.includes("metricsNote={renderProcessNote('pendings')}"));
+const notes=readFileSync('src/components/NotesView.tsx','utf8');
+assert.match(notes,/<SystemPendingCentralNote note=\{pendingSystem\} filter=\{pendingDistratoFilter\}/);
+const pendingCard=renderToStaticMarkup(<SystemPendingCentralNote note={buildSystemPendingNote([task],INITIAL_STAGES)} filter="all" onFilter={()=>{}}/>);
+assert.match(pendingCard,/data-system-note-kind="pendings"/);
+assert.match(pendingCard,/Pendências de processos/);
+assert.match(pendingCard,/Corrigir documento/);
+assert.match(pendingCard,/Tipo de distrato da nota/);
+assert.match(pendingCard,/Imprimir nota automática/);
+assert.doesNotMatch(pendingCard,/<details[^>]*\sopen(?:\s|=|>)/);
+assert.doesNotMatch(pendingCard,/<textarea\b|contenteditable/);
 assert.ok(list.includes('<ProcessNotesSplit note={processHub?metricsNote:undefined}>'));
 assert.match(correction,/Tipo de distrato da nota/);
 assert.match(correction,/Todos os tipos/);
