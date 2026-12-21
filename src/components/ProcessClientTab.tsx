@@ -1,3 +1,4 @@
+import {effectiveSaleModality} from '../utils/saleModality';
 import React, {useState} from 'react';
 import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
@@ -75,7 +76,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
 
 function SaleModalityField({task,onSave}:{task:ProcessTask;onSave?:Props['onSaveSaleModality']}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
- const saved=task.saleModality==='intermediacao'||task.saleModality==='spe'?task.saleModality:'';
+ const saved=effectiveSaleModality(task);
  const change=async(value:string)=>{
   if(!onSave||busy||(value!=='intermediacao'&&value!=='spe')||value===saved)return;
   setBusy(true);setError('');
@@ -85,11 +86,10 @@ function SaleModalityField({task,onSave}:{task:ProcessTask;onSave?:Props['onSave
  return <section className="rounded-lg border border-slate-200 p-3 space-y-2" aria-label="Modalidade da venda">
   <label htmlFor={'sale-modality-'+task.id} className="block text-xs font-bold">A venda é referente a qual modalidade?</label>
   <select id={'sale-modality-'+task.id} className="w-full max-w-md rounded-lg border p-2 text-sm" value={saved} disabled={!onSave||busy} onChange={e=>void change(e.target.value)}>
-   <option value="" disabled>Não informado — selecione a modalidade</option>
    <option value="intermediacao">Intermediação (Comissão)</option>
    <option value="spe">Venda SPE</option>
   </select>
-  <p className="text-xs text-slate-500">Classificação individual da venda, sem alterar a empresa, os valores ou os cálculos do processo.</p>
+  <p className="text-xs text-slate-500">Classificação individual da venda, sem alterar a empresa, os valores ou os cálculos do processo. Venda SPE é o padrão quando não há modalidade registrada.</p>
   {busy&&<p role="status" className="text-xs">Confirmando na base compartilhada…</p>}
   {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}
  </section>;

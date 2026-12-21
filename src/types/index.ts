@@ -608,7 +608,7 @@ export interface ProcessTask {
   sublote?: string; // Sublote / Etapa complementar (ex: 'A5', 'L6')
   
   companySpe: string; // SPE/Empresa responsável
-  /** Classificação comercial confirmada pelo operador, independente da empresa cadastrada. */
+  /** Classificação comercial registrada, independente da empresa cadastrada. Ausência em processos legados usa Venda SPE como padrão, sem gravação automática. */
   saleModality?: 'intermediacao' | 'spe';
   currentAssignee: string; // Responsável atual
   /** Identificador oficial (conta ou participant:ID), ausente em registros legados. */

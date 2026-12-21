@@ -1,3 +1,4 @@
+import {saleModalityLabel} from './utils/saleModality';
 import type {SpreadsheetRowPlan} from './utils/allProcessesImport';
 import {importAllProcessesSpreadsheet} from './services/allProcessesImport';
 import './workspaceTabs.css';
@@ -1628,8 +1629,7 @@ export function App() {
     const baseline=JSON.parse(raw) as ProcessTask;
     if(baseline.saleModality!==expected.saleModality)throw Error('A modalidade mudou em outra sessão. Confira o processo antes de salvar.');
     if(baseline.saleModality===value)return true;
-    const label=(v:ProcessTask['saleModality'])=>v==='intermediacao'?'Intermediação (Comissão)':v==='spe'?'Venda SPE':'Não informado';
-    const candidate={...baseline,saleModality:value,auditLogs:[{id:'audit-sale-modality-'+crypto.randomUUID(),taskId:baseline.id,processNumber:baseline.processNumber,timestamp:new Date().toISOString(),user:currentUser.name,action:'Modalidade da venda alterada',previousValue:label(baseline.saleModality),newValue:label(value)},...(baseline.auditLogs||[])]};
+    const candidate={...baseline,saleModality:value,auditLogs:[{id:'audit-sale-modality-'+crypto.randomUUID(),taskId:baseline.id,processNumber:baseline.processNumber,timestamp:new Date().toISOString(),user:currentUser.name,action:'Modalidade da venda alterada',previousValue:saleModalityLabel(baseline.saleModality),newValue:saleModalityLabel(value)},...(baseline.auditLogs||[])]};
     const committed=await saveSharedProcess(candidate,true,currentUser.name,baseline,{stages});
     if(!committed||committed.saleModality!==value)return false;
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
