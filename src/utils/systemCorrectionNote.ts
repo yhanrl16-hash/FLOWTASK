@@ -2,6 +2,7 @@ import type {PendingItem,ProcessTask,Stage} from '../types';
 import {generateGroupedProcessSummary} from './approvalProcessSummary';
 import {correctionProcesses} from './correctionNavigation';
 import {visibleProcessPendings} from './visibleProcessPendings';
+import {registrationUserNoteLine} from './processRegistrationUser';
 
 export type SystemCorrectionNote={
  readonly id:'system-process-correction';
@@ -37,7 +38,7 @@ export function buildSystemCorrectionNote(tasks:readonly ProcessTask[],stages:re
   detailsForProcess:task=>{
    const stage=catalog.find(item=>item.id===task.currentStageId);
    const items=itemsByTask.get(task.id)||[];
-   return 'ETAPA ATUAL: '+(stage?.name||'Etapa não identificada').toLocaleUpperCase('pt-BR')
+   return registrationUserNoteLine(task)+'\nETAPA ATUAL: '+(stage?.name||'Etapa não identificada').toLocaleUpperCase('pt-BR')
     +'\n\nPENDÊNCIAS IDENTIFICADAS:\n'+(items.length?items.map(pendingText).join('\n'):'Nenhuma pendência ativa registrada.');
   },
  });

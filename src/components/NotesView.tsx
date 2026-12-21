@@ -6,7 +6,7 @@ import type {ProcessTask,Stage} from '../types';
 import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import {buildSystemPendingNote,type SystemPendingNote} from '../utils/systemPendingNote';
 import {buildSystemCorrectionNote,type SystemCorrectionNote} from '../utils/systemCorrectionNote';
-type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote;
+export type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote;
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
@@ -328,32 +328,8 @@ export function SystemApprovalNoteCard({note}:{note:SystemNote}){
  </article>;
 }
 
-/** O mesmo mosaico deve medir as notas automáticas e as manuais.
- * Uma nota extensa nunca cria uma linha vazia inteira sob a nota curta.
- * ResizeObserver acompanha a abertura/fechamento nativa do <details>.
- */
-function SystemNoteTile({note}:{note:SystemNote}){
- const tileRef=useRef<HTMLDivElement>(null);
- useLayoutEffect(()=>{
-  const tile=tileRef.current;
-  const card=tile?.firstElementChild;
-  if(!tile||!card||typeof ResizeObserver==='undefined')return;
-  const fit=()=>{
-   const spacing=parseFloat(getComputedStyle(tile).paddingBottom)||0;
-   tile.style.gridRowEnd='span '+Math.ceil(card.getBoundingClientRect().height+spacing);
-  };
-  fit();
-  const observer=new ResizeObserver(fit);
-  observer.observe(card);
-  return()=>observer.disconnect();
- },[]);
- return <div ref={tileRef} className="ft-note-tile ft-system-note-tile" data-system-note-kind={note.kind}>
-  <SystemApprovalNoteCard note={note}/>
- </div>;
-}
-
 type Draft={note:UserNote;patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
-export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:string;tasks?:readonly ProcessTask[];stages?:readonly Stage[];processDataReady?:boolean}){
+export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenSystemNote}:{uid:string;tasks?:readonly ProcessTask[];stages?:readonly Stage[];processDataReady?:boolean;onOpenSystemNote?:(kind:SystemNote['kind'])=>void}){
  const {profile}=useAccess();
  const actorName=profile.name;
  const actorNameRef=useRef(actorName);
@@ -593,9 +569,10 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
   </aside>}
   <div className="ft-notes-board space-y-4 rounded-2xl border border-current/20 p-3 sm:p-4" aria-label="Quadro de notas">
    {(scope==='all'||scope==='system')&&(!processDataReady||shownSystem.length>0)&&<section className="space-y-2">
-    <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Notas automáticas de processos</h3>
+    <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Resumos nas abas de processos</h3>
+    <p className="text-xs opacity-75">Somente leitura · geradas pelos processos. Abra a aba correspondente para visualizar a nota; a impressão conjunta continua disponível.</p>
     {!processDataReady?<p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.</p>:
-     <div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas">{shownSystem.map(note=>layout==='grid'?<SystemNoteTile key={note.id} note={note}/>:<SystemApprovalNoteCard key={note.id} note={note}/>)}</div>}
+     <nav className="flex flex-wrap gap-2" aria-label="Ir às notas automáticas">{shownSystem.map(note=><button key={note.id} type="button" className="ft-navigation-tab rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold" disabled={!onOpenSystemNote} onClick={()=>onOpenSystemNote?.(note.kind)}>{note.title} · {note.count}</button>)}</nav>}
    </section>}
    {([{label:'Notas fixadas',items:pinnedNotes},{label:scope==='archived'?'Notas arquivadas':'Notas recentes',items:recentNotes}]).filter(group=>group.items.length>0).map(group=>
     <section key={group.label} className="space-y-2">

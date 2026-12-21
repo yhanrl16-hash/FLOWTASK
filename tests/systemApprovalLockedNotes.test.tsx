@@ -34,7 +34,7 @@ assert.equal(conference.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
 assert.ok(conference.content.startsWith('RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
+assert.equal(ready.content.replace(/\n\nUSUÁRIO DE CADASTRO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. ID:/);
@@ -127,11 +127,13 @@ const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildSystemPendingNote\(tasks,stages\)\]:\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
-assert.ok(view.includes('shownSystem.map(note=>layout===\'grid\'?<SystemNoteTile'),'Notas automáticas no mesmo mosaico');
+assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central tem atalhos para as abas das notas, sem duplicar cartões');
+assert.doesNotMatch(view,/shownSystem\.map\(note=>[^\n]*<SystemApprovalNoteCard/);
 assert.ok(view.includes('layout===\'grid\'?<NoteTile'),'Notas manuais continuam no mosaico');
 assert.ok(view.includes('observer.observe(card)'),'ResizeObserver reposiciona cartões após expandir');
-assert.ok(view.includes('className="ft-note-tile ft-system-note-tile"'),'Cartões automáticos usam grade de altura natural');
-assert.ok(view.includes('data-system-note-kind={note.kind}'),'Nota extensa pode ocupar toda a largura');
+const placement=readFileSync('src/components/ProcessNotesLayout.tsx','utf8');
+assert.match(placement,/<SystemApprovalNoteCard note=\{note\}\/>/,'Cartão automático reutilizado na aba correspondente');
+assert.match(placement,/if\(!ready\)return null/,'Não construir nota com dados não confirmados');
 assert.doesNotMatch(view,/grid grid-cols-1 items-start gap-3 lg:grid-cols-2/,
  'Não criar uma linha separada com altura fixa pela maior das notas automáticas');
 assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemNote\)\[\]/);

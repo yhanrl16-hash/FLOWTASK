@@ -54,16 +54,23 @@
       "label": "Notas compartilhadas entre usuários ativos, com notas privadas antigas isoladas",
       "sources": [
         "src/components/NotesView.tsx",
+        "src/components/ProcessNotesLayout.tsx",
+        "src/components/ProcessNotesSplit.tsx",
+        "src/components/ProcessNotesLayout.css",
+        "src/utils/processRegistrationUser.ts",
         "src/services/sharedNotes.ts",
         "firestore.rules",
         "src/index.css"
       ],
       "consumers": [
         "src/App.tsx",
+        "src/components/ProcessListView.tsx",
         "tests/notesUniformColor.test.tsx",
         "tests/notesCrossDeviceSync.test.tsx",
         "src/utils/systemCorrectionNote.ts",
-        "tests/systemCorrectionNote.test.ts"
+        "tests/systemCorrectionNote.test.ts",
+        "tests/processRegistrationUserNotes.test.ts",
+        "tests/processNotesPlacement.test.tsx"
       ],
       "markers": [
         {
@@ -97,9 +104,17 @@
         {
           "path": "src/utils/systemCorrectionNote.ts",
           "contains": "visibleProcessPendings(task,catalog"
+        },
+        {
+          "path": "src/components/ProcessNotesLayout.tsx",
+          "contains": "if(!ready)return null"
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Resumos automáticos de conferência/aprovação/correção vêm da lista confirmada de processos, são virtuais e não possuem mutações ou gravações na coleção de notas."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas de conferência, aprovação, correção e pendências aparecem nas respectivas abas, com atalhos e impressão conjunta na Central, a partir da lista confirmada de processos. Usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
     },
     {
       "id": "visual-contrast",
