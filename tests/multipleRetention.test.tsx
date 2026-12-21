@@ -39,6 +39,15 @@ assert.equal(totalRetentionPercent(33.333,[{id:'legacy-extra',label:'Extra',perc
 const html=renderToStaticMarkup(<AdditionalRetentionFields primary={20} entries={rows} onEntries={()=>{}} totalPaid={1000}/>);
 assert.match(html,/Adicionar percentual de retenção/);
 assert.match(html,/Retenção total: 35,00%/);
+assert.match(html,/<button[^>]*data-retention-tone="percentage"[^>]*>\+ Adicionar percentual de retenção/);
+assert.match(html,/<button[^>]*data-retention-tone="deduction"[^>]*>\+ Adicionar desconto em reais/);
+assert.match(html,/<span data-retention-tone="percentage"[^>]*>Retenção total: 35,00%<\/span>/);
+assert.match(html,/<span data-retention-tone="deduction"[^>]*>R\$\s*350,00<\/span>/);
+assert.match(html,/<span data-retention-tone="balance"[^>]*>Base após retenções \(antes de outros débitos\): R\$\s*650,00<\/span>/);
+const negativeHtml=renderToStaticMarkup(<AdditionalRetentionFields primary={50} entries={[]} onEntries={()=>{}} totalPaid={2000} contractBase paidAmount={500} calculatedTotal={1000}/>);
+assert.match(negativeHtml,/<span data-retention-tone="deduction"[^>]*>Saldo após retenção contratual \(antes da fruição e demais débitos\): -R\$\s*500,00<\/span>/);
+const zeroHtml=renderToStaticMarkup(<AdditionalRetentionFields primary={100} entries={[]} onEntries={()=>{}} totalPaid={1000}/>);
+assert.match(zeroHtml,/<span data-retention-tone="balance"[^>]*>Base após retenções \(antes de outros débitos\): R\$\s*0,00<\/span>/);
 assert.match(html,/Porcentagem da retenção 2/);
 const single=renderToStaticMarkup(<RetentionPercentageInput value={20} onChange={()=>{}}/>);
 assert.match(single,/data-collab-field="distrato.retentionPercentage"/);
