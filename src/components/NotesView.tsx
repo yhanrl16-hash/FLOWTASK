@@ -5,7 +5,8 @@ import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,Lo
 import type {ProcessTask,Stage} from '../types';
 import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import {buildSystemPendingNote,type SystemPendingNote} from '../utils/systemPendingNote';
-type SystemNote=SystemApprovalNote|SystemPendingNote;
+import {buildSystemCorrectionNote,type SystemCorrectionNote} from '../utils/systemCorrectionNote';
+type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote;
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
@@ -312,10 +313,10 @@ export function SystemApprovalNoteCard({note}:{note:SystemNote}){
     onClick={()=>printUserNote(note)} className="ft-note-print rounded-md p-1.5 text-slate-950 hover:bg-white/40"
     title="Imprimir nota automática"><Printer size={16}/></button>
   </header>
-  <p className="text-xs font-semibold text-slate-900">{note.count} processo(s) nesta situação{note.kind==='pendings'&&' · '+note.pendingCount+' pendência(s) ativa(s)'}</p>
+  <p className="text-xs font-semibold text-slate-900">{note.count} processo(s) nesta situação{(note.kind==='pendings'||note.kind==='correction')&&' · '+note.pendingCount+' pendência(s) ativa(s)'}</p>
   <details open={note.kind==='pendings'?true:undefined} className="ft-system-note-details rounded-lg border border-slate-600/35 bg-white/35 p-3">
    <summary className="cursor-pointer text-xs font-bold text-slate-950">
-    {note.kind==='pendings'?'Visualizar ID e detalhes das pendências':'Visualizar resumo numerado dos processos (1., 2., 3.…)'}
+    {note.kind==='pendings'?'Visualizar ID e detalhes das pendências':note.kind==='correction'?'Visualizar resumo numerado e pendências identificadas':'Visualizar resumo numerado dos processos (1., 2., 3.…)'}
    </summary>
    {note.kind==='pendings'&&note.groups.length>0?<div className="ft-system-pending-groups mt-3">{note.groups.map((group,index)=><pre key={index} className="ft-system-pending-group whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">{group}</pre>)}</div>:<pre className="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">
     {note.content}
@@ -358,8 +359,8 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  const actorNameRef=useRef(actorName);
  actorNameRef.current=actorName;
  // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
- // partir dos mesmos processos e etapas da aba Aprovações.
- const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemPendingNote(tasks,stages)]:[],[processDataReady,tasks,stages]);
+ // partir dos mesmos processos e etapas das guias operacionais.
+ const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemCorrectionNote(tasks,stages),buildSystemPendingNote(tasks,stages)]:[],[processDataReady,tasks,stages]);
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
  const [scope,setScope]=useState<NotesScope>('all');

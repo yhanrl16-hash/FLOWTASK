@@ -61,7 +61,9 @@
       "consumers": [
         "src/App.tsx",
         "tests/notesUniformColor.test.tsx",
-        "tests/notesCrossDeviceSync.test.tsx"
+        "tests/notesCrossDeviceSync.test.tsx",
+        "src/utils/systemCorrectionNote.ts",
+        "tests/systemCorrectionNote.test.ts"
       ],
       "markers": [
         {
@@ -91,9 +93,13 @@
         {
           "path": "src/utils/systemApprovalNotes.ts",
           "contains": "buildSystemApprovalNotes"
+        },
+        {
+          "path": "src/utils/systemCorrectionNote.ts",
+          "contains": "visibleProcessPendings(task,catalog"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Resumos automáticos de conferência/aprovação vêm da lista confirmada de processos, são virtuais e não possuem mutações ou gravações na coleção de notas."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Resumos automáticos de conferência/aprovação/correção vêm da lista confirmada de processos, são virtuais e não possuem mutações ou gravações na coleção de notas."
     },
     {
       "id": "visual-contrast",
