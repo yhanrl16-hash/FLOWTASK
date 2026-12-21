@@ -1,3 +1,4 @@
+import {clientBlockApplies} from '../services/clientBlocks';
 import {effectiveSaleModality} from '../utils/saleModality';
 import React, {useState} from 'react';
 import {Pencil} from 'lucide-react';
@@ -31,6 +32,8 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   return values.length>1?'Divergência no cadastro: '+values.join(' | '):values[0];
  };
  const propertyValue=mergeValue(canonicalProperty,importedPropertyValue);
+ const currentBlocks=(task.clientBlocks||[]).filter(block=>clientBlockApplies(task,block));
+ const historicalBlocks=(task.clientBlocks||[]).filter(block=>!clientBlockApplies(task,block));
  const cells:Cell[]=[
   {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
   {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
@@ -42,7 +45,8 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')},
   {title:'CPF / CNPJ',value:task.clientDoc?task.clientDoc.replace(/\d(?=(?:\D*\d){2})/g,'*'):'Não informado',readOnly:true},
   {title:'Motivo do distrato',value:processTerminationReason(task)||'Não informado',readOnly:true},
-  {title:'Bloqueios no Sistema S',value:task.clientBlocks?.length?task.clientBlocks.join(' · '):'Nenhum bloqueio registrado',readOnly:true},
+  {title:'Bloqueios no Sistema S',value:currentBlocks.length?currentBlocks.join(' · '):'Nenhum bloqueio registrado para esta obra',readOnly:true},
+  ...(historicalBlocks.length?[{title:'Histórico de outros códigos de bloqueio',value:historicalBlocks.join(' · '),readOnly:true}]:[]),
   {title:'Comissão em aberto',value:task.customFields?.['Comissão em aberto']||'Não informado',readOnly:true},
   ...(task.customFields?.['Comissão em aberto']==='Sim'?[{title:'Inscrição no SPC — comissão em aberto',value:task.customFields?.['Inscrição no SPC — comissão em aberto']||'Consulta pendente',readOnly:true}]:[]),
   {title:'Cliente incluído no SPC (Revisão)',value:spcReviewStatusLabel(task),readOnly:true}

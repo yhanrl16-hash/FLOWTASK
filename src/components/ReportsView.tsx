@@ -1,3 +1,4 @@
+import {clientBlockApplies} from '../services/clientBlocks';
 import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
 import {dashboardSlaBucket,openingBuckets} from '../utils/dashboardMetrics';
 import {dashboardSnapshot,dashboardIndicatorRows,dashboardMoneyRows,dashboardProcessSla} from '../utils/dashboardSnapshot';
@@ -78,7 +79,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   });
 
   const blockCounts: Record<string, number> = {};
-  tasks.forEach(t => (t.clientBlocks || []).forEach(block => {
+  tasks.forEach(t => (t.clientBlocks || []).filter(block=>clientBlockApplies(t,block)).forEach(block => {
     blockCounts[block] = (blockCounts[block] || 0) + 1;
   }));
   const subtotalRows = (counts: Record<string, number>) =>
@@ -158,7 +159,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const subtotalSections = [
         { title: 'Subtotais por tipo de processo', rows: subtotalRows(typeCounts) },
         { title: 'Subtotais por departamento', rows: subtotalRows(departmentCounts) },
-        { title: 'Subtotais por bloqueio do titular', rows: subtotalRows(blockCounts) },
+        { title: 'Subtotais por bloqueio aplicável do titular', rows: subtotalRows(blockCounts) },
       ];
       for (const section of subtotalSections) {
         if (currentY > 245) { doc.addPage(); currentY = 20; }
@@ -624,7 +625,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {[
           { title: 'Subtotal por tipo de processo', rows: subtotalRows(typeCounts) },
           { title: 'Subtotal por departamento', rows: subtotalRows(departmentCounts) },
-          { title: 'Subtotal por bloqueio do titular', rows: subtotalRows(blockCounts) }
+          { title: 'Subtotal por bloqueio aplicável do titular', rows: subtotalRows(blockCounts) }
         ].map(section => (
           <div key={section.title} className="ft-report-subtotal-card bg-white border border-slate-200 rounded-xl p-4">
             <h3 className="text-sm font-bold text-slate-900 mb-3">{section.title}</h3>

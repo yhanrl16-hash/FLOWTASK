@@ -23,7 +23,7 @@ export function isAdministrativeCancellationComplete(task:AdministrativeStatusTa
  * Os critérios são os mesmos das pendências do checklist, inclusive CAPYS e
  * bloqueios ainda ativos. Uma edição não salva não altera o indicador. */
 export function isAdministrativeReviewComplete(
-  task: Pick<ProcessTask,'category'|'adminCancellationData'>,
+  task: Pick<ProcessTask,'category'|'adminCancellationData'>&Partial<Pick<ProcessTask,'enterprise'|'loteamento'>>,
 ):boolean {
   const conference=task.adminCancellationData?.conferenceData;
   if(!conference||!['conforme','com_ressalvas'].includes(conference.statusGeral||''))return false;

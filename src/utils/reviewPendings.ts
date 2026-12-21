@@ -1,3 +1,4 @@
+import { conferenceBlocksForProcess,isOutOfScopeClientBlockPending } from '../services/clientBlocks';
 import {synchronizeTaxControlDebtPending} from './taxControlDebtPending';
 import {judicialReviewRuleApplies,isObsoleteJudicialReviewPending,reviewClientBlocksApply} from './judicialReviewChecklist';
 import {stageReviewPendings} from './postApprovalRequirements';
@@ -56,7 +57,7 @@ export function getReviewRequirements(
       description:'Revisão — Realizar a consulta cadastral de bloqueios do cliente',
       done:isDone(pendingId('consultation','client-blocks'),Boolean(conference.hasClientBlockChecked)),
       waived:false},
-    ...(conference.clientBlocks||[]).map(block=>({
+    ...conferenceBlocksForProcess(task,conference.clientBlocks||[]).map(block=>({
       id:pendingId('block',block.code),
       description:'Revisão — Bloqueio: '+block.label,
       // Não exigir baixa fictícia para encerrar o item marcado.
@@ -134,7 +135,7 @@ export function synchronizeReviewPendings(
     ...existing.filter(item=>!item.id.startsWith('review-pending:')),
     ...mapped,
     ...existing.filter(item=>item.id.startsWith('review-pending:')&&!idSet.has(item.id))
-      .map(item=>(isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('doc',ADMIN_AR_DOCUMENT_ID)||item.id===pendingId('doc',ADMIN_COST_FORM_DOCUMENT_ID))&&item.status==='concluida'
+      .map(item=>(isOutOfScopeClientBlockPending(task,item.id)||isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('doc',ADMIN_AR_DOCUMENT_ID)||item.id===pendingId('doc',ADMIN_COST_FORM_DOCUMENT_ID))&&item.status==='concluida'
         ?item:{...item,status:'cancelada' as const,completedAt:undefined}),
   ];
 }
@@ -175,7 +176,7 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
-  if(isObsoleteJudicialReviewPending(p.id,task.category)||p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||([ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>p.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id)))){
+  if(isOutOfScopeClientBlockPending(task,p.id)||isObsoleteJudicialReviewPending(p.id,task.category)||p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||([ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>p.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id)))){
    if(p.status==='concluida'||p.status==='cancelada')return p;
    changed=true;
    return {...p,status:'cancelada' as const,completedAt:undefined};
@@ -218,7 +219,7 @@ export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):Pendin
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
  const items=(synchronizeTaxControlDebtPending(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)),undefined,stages).pendings||[]).map(item=>
-  (isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
+  (isOutOfScopeClientBlockPending(task,item.id)||isObsoleteJudicialReviewPending(item.id,task.category)||item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
    [ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>item.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id))||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
    (item.id===pendingId('doc',IMPROVEMENT_APPRAISAL_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_APPRAISAL_DOCUMENT_ID))||

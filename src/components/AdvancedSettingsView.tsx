@@ -1,7 +1,7 @@
 import {AdvancedFilterSettings} from './AdvancedFilterSettings';
 import {DEFAULT_FILTER_PATTERNS,validateFilterPattern} from '../utils/advancedFilter';
 import {SearchableSelect} from './SearchableSelect';
-import { loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
+import { B1_CLIENT_BLOCKS, isB1ClientBlock, loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
 import {FormCatalogSettings} from './FormCatalogSettings';
 import {CompanyWorksSettings} from './CompanyWorksSettings';
 import {CommentPatternSettings} from './CommentPatternSettings';
@@ -112,6 +112,9 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     <section className="bg-white border rounded-xl p-4 space-y-3">
       <h2 className="font-bold text-lg">Bloqueios do titular</h2>
       <p className="text-sm text-slate-600">Configure as opções disponíveis para marcação na edição dos processos. A remoção de uma opção não apaga bloqueios já registrados.</p>
+      <div className="text-xs font-semibold text-slate-600">Somente B1 (B1E02)</div>
+      <div className="flex flex-wrap gap-2">{B1_CLIENT_BLOCKS.map(block=><span key={block} className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800">{block}</span>)}</div>
+      <div className="text-xs font-semibold text-slate-600">Demais obras</div>
       <div className="flex flex-wrap gap-2">
         {blockOptions.map(block => <span key={block} className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs">
           {block}
@@ -120,7 +123,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       </div>
       <div className="flex gap-2">
         <input aria-label="Novo tipo de bloqueio" disabled={!isAdmin} value={newBlockOption} onChange={e => setNewBlockOption(e.target.value)} className="flex-1 rounded border p-2 text-sm" placeholder="Novo tipo de bloqueio" maxLength={120}/>
-        <button type="button" disabled={!isAdmin || !newBlockOption.trim()} className="rounded bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" onClick={() => {setBlockOptions(prev => [...new Set([...prev,newBlockOption.trim()])]);setNewBlockOption('');}}>Adicionar</button>
+        <button type="button" disabled={!isAdmin || !newBlockOption.trim() || isB1ClientBlock(newBlockOption)} className="rounded bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" onClick={() => {setBlockOptions(prev => [...new Set([...prev,newBlockOption.trim()])]);setNewBlockOption('');}}>Adicionar</button>
       </div>
       <button type="button" disabled={!isAdmin} className="rounded border border-indigo-700 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50" onClick={() => {try {saveClientBlockCatalog(blockOptions);setBlockNotice('Bloqueios salvos neste navegador.');} catch {setBlockNotice('Não foi possível salvar os bloqueios.');}}}>Salvar opções de bloqueio</button>
       {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}

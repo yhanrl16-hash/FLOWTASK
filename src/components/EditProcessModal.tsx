@@ -13,7 +13,7 @@ import {companyWorkMetadata,lookupWorkCode,findCompanyWork,isCommissionCompany,i
 import {companyCorrectionConflictsWithSale} from '../utils/companyWorkCorrection';
 import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import { CpfCnpjInput } from './CpfCnpjInput';
-import { loadClientBlockCatalog } from '../services/clientBlocks';
+import { clientBlockApplies, clientBlockOptionsForProcess, clientBlockSelectionMatches } from '../services/clientBlocks';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {FinancialSummary} from './FinancialSummary';
 import {resolvePaymentAllocations} from '../utils/paymentAllocations';
@@ -96,12 +96,14 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   );
   const [customValues,setCustomValues]=useSessionDraftState<Record<string,string>>(currentUser.id,draftScope,'customValues',task.customFields || {});
   const [selectedClientBlocks, setSelectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',task.clientBlocks || []);
-  const availableClientBlocks = [...new Set([...loadClientBlockCatalog(), ...selectedClientBlocks])];
   const [clientId, setClientId] = useSessionDraftState(currentUser.id,draftScope,'clientId',task.clientId || '');
   const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName',task.clientName);
   const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc',task.clientDoc);
   const [enterprise, setEnterprise] = useSessionDraftState(currentUser.id,draftScope,'enterprise',task.enterprise);
   const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento',task.loteamento || task.enterprise);
+  const blockScope={enterprise,loteamento};
+  const availableClientBlocks=clientBlockOptionsForProcess(blockScope,selectedClientBlocks);
+  const historicalClientBlocks=selectedClientBlocks.filter(block=>!clientBlockApplies(blockScope,block));
   const [cci,setCci]=useSessionDraftState(currentUser.id,draftScope,'cci',String(Object.entries(task.customFields||{}).find(([key])=>key.trim().toUpperCase()==='CCI')?.[1]??''));
   const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra',task.quadra);
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote',task.lote);
@@ -374,7 +376,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <h3 className="text-xs font-bold text-violet-800">Conferência de bloqueios no Sistema S</h3>
                 <p className="text-xs text-slate-600">Marque todos os bloqueios existentes para o titular.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {availableClientBlocks.map(block => <label key={block} className="flex items-start gap-2 text-xs text-slate-800"><input type="checkbox" checked={selectedClientBlocks.includes(block)} onChange={e => setSelectedClientBlocks(prev => e.target.checked ? [...prev,block] : prev.filter(x => x !== block))}/><span>{block}</span></label>)}
+                  {historicalClientBlocks.length>0&&<p className="col-span-full text-xs text-slate-500">Histórico de outros códigos (preservado): {historicalClientBlocks.join('; ')}</p>}
+                  {availableClientBlocks.map(block => <label key={block} className="flex items-start gap-2 text-xs text-slate-800"><input type="checkbox" checked={selectedClientBlocks.some(item=>clientBlockSelectionMatches(blockScope,item,block))} onChange={e => setSelectedClientBlocks(prev => e.target.checked ? [...prev.filter(item=>!clientBlockSelectionMatches(blockScope,item,block)),block] : prev.filter(item=>!clientBlockSelectionMatches(blockScope,item,block)))}/><span>{block}</span></label>)}
                 </div>
               </div>
               <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-3">

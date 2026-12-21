@@ -4,6 +4,41 @@
   "description": "Fontes únicas e consumidores que devem ser inspecionados quando um campo ou regra mudar. A verificação é estática, complementar à revisão humana.",
   "domains": [
     {
+      "id": "client-block-catalog",
+      "label": "Bloqueios cadastrais do titular por obra",
+      "sources": [
+        "src/services/clientBlocks.ts",
+        "src/services/companyWorks.ts"
+      ],
+      "consumers": [
+        "src/components/EditProcessModal.tsx",
+        "src/components/CancelamentoAdminTab.tsx",
+        "src/components/AdvancedSettingsView.tsx",
+        "src/components/ProcessClientTab.tsx",
+        "src/components/ReportsView.tsx",
+        "src/utils/reviewPendings.ts",
+        "src/utils/postApprovalRequirements.ts",
+        "src/utils/administrativeTabCompletion.ts",
+        "tests/b1ClientBlocks.test.ts",
+        "tests/approvedClientBlockPendings.test.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/services/clientBlocks.ts",
+          "contains": "export function isB1BlockProcess("
+        },
+        {
+          "path": "src/utils/reviewPendings.ts",
+          "contains": "conferenceBlocksForProcess(task,"
+        },
+        {
+          "path": "src/components/CancelamentoAdminTab.tsx",
+          "contains": "scopedClientBlockRows(task,"
+        }
+      ],
+      "instructions": "B1/B1E02: códigos 16, 17 e 24 exclusivos. Demais obras mantêm catálogo geral. Preservar registros e confirmações anteriores, sem transferir status entre códigos nem inventar baixas."
+    },
+    {
       "id": "process",
       "label": "Informações de processos e campos adicionais",
       "sources": [
