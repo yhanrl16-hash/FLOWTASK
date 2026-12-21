@@ -125,7 +125,7 @@ assert.ok(allPrint.includes('Notas do FLOWTASK (3)'));
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemPendingNote\(tasks,stages\)\]:\[\]/,
+assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildSystemPendingNote\(tasks,stages\)\]:\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
 assert.ok(view.includes('shownSystem.map(note=>layout===\'grid\'?<SystemNoteTile'),'Notas automáticas no mesmo mosaico');
 assert.ok(view.includes('layout===\'grid\'?<NoteTile'),'Notas manuais continuam no mosaico');

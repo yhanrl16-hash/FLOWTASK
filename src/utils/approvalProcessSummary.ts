@@ -37,9 +37,10 @@ const priorityHeading:Record<Priority,string>={
  urgente:'URGENTE',alta:'ALTA',normal:'NORMAL',baixa:'BAIXA',
 };
 const priorityEmoji:Record<Priority,string>={urgente:'🔴',alta:'🟠',normal:'🔵',baixa:'🟢'};
-export function generateApprovalProcessesSummary(
- tasks:readonly ProcessTask[],stages:Stage[]=[],now:Date=new Date(),
- options:{includeForwardingPending?:boolean;excludeRecorded?:boolean;includePriorityEmoji?:boolean}={},
+/** O formato comum permite acrescentar detalhes de outro fluxo sem misturá-los à aprovação. */
+export function generateGroupedProcessSummary(
+ tasks:readonly ProcessTask[],stages:Stage[],now:Date,
+ options:{heading:string;excludeRecorded?:boolean;includePriorityEmoji?:boolean;detailsForProcess?:(task:ProcessTask)=>string},
 ):string{
  const seen=new Set<string>();
  const groups=new Map<Priority,ProcessTask[]>(
@@ -68,8 +69,23 @@ export function generateApprovalProcessesSummary(
   const priority=(options.includePriorityEmoji===false?'':priorityEmoji[level]+' ')+'PRIORIDADE '+priorityHeading[level];
   return [...types].map(([type,items])=>{
    const heading=type==='TIPO NÃO INFORMADO'?type:'PROCESSO DE '+type;
-   return priority+' - '+heading+'\n\n'+items.map(task=>`${++processNumber}. ${formatApprovalProcessSummary(task,false,false)}`).join('\n\n'+separator+'\n\n');
+   return priority+' - '+heading+'\n\n'+items.map(task=>{
+    const details=options.detailsForProcess?.(task);
+    return `${++processNumber}. ${formatApprovalProcessSummary(task,false,false)}`+(details?'\n\n'+details:'');
+   }).join('\n\n'+separator+'\n\n');
   });
  });
- return output.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+output.join('\n\n'+separator+'\n\n'):'';
+ return output.length?options.heading+'\n\n'+output.join('\n\n'+separator+'\n\n'):'';
+}
+
+/** Aprovação conserva exatamente seu formato, sem incluir pendências de correção. */
+export function generateApprovalProcessesSummary(
+ tasks:readonly ProcessTask[],stages:Stage[]=[],now:Date=new Date(),
+ options:{includeForwardingPending?:boolean;excludeRecorded?:boolean;includePriorityEmoji?:boolean}={},
+):string{
+ return generateGroupedProcessSummary(tasks,stages,now,{
+  heading:'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO',
+  excludeRecorded:options.excludeRecorded,
+  includePriorityEmoji:options.includePriorityEmoji,
+ });
 }
