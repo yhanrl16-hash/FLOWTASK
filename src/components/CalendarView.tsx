@@ -6,7 +6,7 @@ import type {GoogleCalendarEntry,ProcessSyncEvent} from './GoogleCalendarConnect
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { ProcessTask,Stage } from '../types';
-import {processCalendarDescription,publicProcessCalendarDescription,combineCalendarDescription} from '../utils/processCalendarDescription';
+import {processCalendarTitle,processCalendarDescription,publicProcessCalendarDescription,combineCalendarDescription} from '../utils/processCalendarDescription';
 import {getSlaSaturdayAccess,type SlaWorkSchedule} from '../utils/slaWorkSchedule';
 
 type CalendarEvent = { id: string; task: ProcessTask; date: string; label: string; amount?: number; paid?: boolean; kind: 'parcela' | 'prazo' | 'pagamento' };
@@ -139,7 +139,7 @@ export function CalendarView({ tasks, stages=[], onOpenTask, slaWorkSchedule, ca
   const [kind, setKind] = useState('todos');
   // Paleta única por categoria: preferências antigas individuais não alteram os dados.
   const all = useMemo(() => buildProcessCalendarEvents(tasks), [tasks]);
-  const processEvents=useMemo<ProcessSyncEvent[]>(()=>all.map(event=>({id:event.id,date:event.date,time:'',title:'FLOWTASK · '+event.label.split(' · Proc. ')[0]+' · Processo '+event.task.processNumber,description:publicProcessCalendarDescription(event.task,event),detailedDescription:processCalendarDescription(event.task,stages,event)})),[all,stages]);
+  const processEvents=useMemo<ProcessSyncEvent[]>(()=>all.map(event=>({id:event.id,date:event.date,time:'',title:processCalendarTitle(event.task,event),description:publicProcessCalendarDescription(event.task,event,stages),detailedDescription:processCalendarDescription(event.task,stages,event)})),[all,stages]);
   const manualProcessDetails=useMemo(()=>Object.fromEntries(manualEvents.flatMap(event=>{const task=tasks.find(t=>t.id===event.processId);return task?[[event.id,processCalendarDescription(task,stages)]]:[];})),[manualEvents,tasks,stages]);
   const selectedProcess=tasks.find(task=>task.id===processId);
   const filtered = useMemo(() => all.filter(event => (kind === 'todos' || event.kind === kind) && [event.task.processNumber, event.task.clientName, event.task.taskName, event.label].some(value => value.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))), [all, kind, search]);
