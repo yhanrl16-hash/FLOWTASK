@@ -973,7 +973,9 @@
         "tests/newProcessDuplicatePerformance.test.ts",
         "tests/processDuplicateGuard.test.ts"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [
+        792
+      ],
       "safety": "Preservar bloqueio de identidade forte, alertas entre obras, validação da persistência, rascunhos e dados existentes."
     }
   ]
