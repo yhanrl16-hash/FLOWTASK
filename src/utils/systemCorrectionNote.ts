@@ -34,7 +34,7 @@ export function buildSystemCorrectionNote(tasks:readonly ProcessTask[],stages:re
  const itemsByTask=new Map(active.map(task=>[task.id,visibleProcessPendings(task,catalog,now.toISOString())] as const));
  const pendingCount=[...itemsByTask.values()].reduce((total,items)=>total+items.length,0);
  const content=generateGroupedProcessSummary(active,catalog,now,{
-  heading,excludeRecorded:false,includePriorityEmoji:true,
+  heading,excludeRecorded:false,includePriorityEmoji:true,includeFolderPath:false,
   detailsForProcess:task=>{
    const stage=catalog.find(item=>item.id===task.currentStageId);
    const items=itemsByTask.get(task.id)||[];
