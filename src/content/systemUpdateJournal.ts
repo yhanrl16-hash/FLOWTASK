@@ -34,6 +34,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:782',pr:782,title:'Cores distintas para percentual, desconto e saldo de retenções',date:'2026-12-21',includedInBuild:false},
  {id:'pr:783',pr:783,title:'Nota automática dos processos em correção com pendências identificadas',date:'2026-12-21',includedInBuild:false},
  {id:'pr:784',pr:784,title:'Notas automáticas por aba e usuário de cadastro',date:'2026-12-21',includedInBuild:false},
+ {id:'pr:785',pr:785,title:'Bloqueios cadastrais exclusivos da obra B1',date:'2026-12-21',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
