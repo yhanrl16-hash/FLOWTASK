@@ -1,4 +1,4 @@
-import {withCompanyDebtDescription} from '../utils/officialCompanyDebtDescription';
+import {withOfficialDebtDescription} from '../utils/officialCompanyDebtDescription';
 import {DEFAULT_FILTER_PATTERNS,type AdvancedFilterPattern} from '../utils/advancedFilter';
 import { ProcessTask } from '../types';
 
@@ -134,7 +134,7 @@ export function configuredComment(task: ProcessTask, kind: CommentKind, fallback
   const settings = loadAdvancedSettings();
   const template = settings.templates[task.category]?.[kind];
   const text=template?.trim()?renderConfiguredTemplate(template,task,settings):fallback;
-  return kind==='process'?withCompanyDebtDescription(task,text):text;
+  return kind==='process'?withOfficialDebtDescription(task,text):text;
 }
 
 /** Percentual central; configurações antigas recebem o padrão de 10%. */
