@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {FLOWCOMMAND_PANELS,flowCommandOwnership,duplicateMetricOwners,flowCommandRisks,inspectFlowCommandLayout,flowCommandMovements} from '../src/utils/flowCommandModel';
-assert.equal(Object.keys(FLOWCOMMAND_PANELS).length,12);
+assert.equal(Object.keys(FLOWCOMMAND_PANELS).length,13);
 assert.deepEqual(duplicateMetricOwners(flowCommandOwnership()),[]);
+assert.deepEqual(FLOWCOMMAND_PANELS['ops-approval-forwardings'],['history.approvalForwarded.daily']);
 assert.deepEqual(duplicateMetricOwners([{panel:'a',key:'stage.active'},{panel:'b',key:'stage.active'}]),[{key:'stage.active',panels:['a','b']}]);
 const risks=flowCommandRisks([
  {taskId:'a',kind:'sla',level:'critical',detail:'Prazo'},

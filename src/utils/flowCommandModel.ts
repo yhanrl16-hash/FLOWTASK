@@ -6,6 +6,7 @@ import {buildReportOperationalMetrics} from './reportOperationalMetrics';
 export const FLOWCOMMAND_PANELS={
  'ops-base':['base.total','base.active','base.final','base.canceled','base.archive','navigation.missingStage','navigation.review','navigation.approval','navigation.paymentControl','navigation.paying','navigation.completed'],
  'ops-entries':['history.opened','history.completed'],
+ 'ops-approval-forwardings':['history.approvalForwarded.daily'],
  'ops-workflow':['stage.active','stage.passages','stage.mean','quality.correction'],
  'ops-gauge':['sla.health','sla.onTime12h','sla.attention','sla.due','sla.overdue','sla.overdue24h','sla.overdue48h','sla.paused'],
  'ops-attention':['risk.audit.records','risk.critical.processes','risk.automated.matches'],
