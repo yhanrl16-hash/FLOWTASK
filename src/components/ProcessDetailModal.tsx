@@ -1,3 +1,4 @@
+import {ProcessCategoryEmblem} from './ProcessCategoryEmblem';
 import {atFinancialProgramming} from '../utils/exportStagePolicy';
 import {exportCompletenessPendings,isExportCompletenessPending} from '../utils/exportCompletenessPendings';
 import {exportPendingEditorSpec} from '../utils/exportPendingFields';
@@ -1334,7 +1335,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>
         <div className="ft-acc-toolbar-row" data-has-save={activeTab==='admin'&&canEditAdmin}>
         <div ref={fusionRef} className="ft-fusion-bar">
-          <div className="ft-fusion-tools" aria-label="Controles à esquerda">{leftTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
+          <div className="ft-fusion-tools" aria-label="Controles à esquerda"><ProcessCategoryEmblem category={task.category} size="detail"/>{leftTools.map(id=><React.Fragment key={id}>{toolbarButtons[id]}</React.Fragment>)}</div>
         <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-center shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
           {[
             ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
