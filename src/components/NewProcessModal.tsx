@@ -10,10 +10,10 @@ import {SearchableSelect} from './SearchableSelect';
 import {usePersonDirectory} from './PersonDirectoryContext';
 import {directoryPersonLabel,resolveDirectoryPerson} from '../utils/processAssigneeRouting';
 import {standardTaskName} from '../utils/processIdentity';
-import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
+import {findDuplicateProcesses,prepareSimilarProcessSearch,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {CompanyWorkFields} from './CompanyWorkFields';
-import {companyWorkMetadata,getCompanyWorks,findCompanyWork,isCommissionWork,isCommissionCompany} from '../services/companyWorks';
+import {companyWorkMetadata,getCompanyWorks,findCompanyWork,isCommissionWork,isCommissionCompany,COMPANY_WORKS_UPDATED_EVENT,COMPANY_WORKS_SETTINGS_KEY} from '../services/companyWorks';
 import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
@@ -54,6 +54,9 @@ import {resolveProcessPriority} from '../utils/processPriority';
 import { type CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
 
 import {oppositeSaleModality,saleModalityLabel} from '../utils/processDuplication';
+
+// Evita reconstruir listas de opções quando apenas o formulário/relógio renderiza.
+const RegistrationDataLists=React.memo(ConfiguredDataLists);
 
 interface NewProcessModalProps {
   inProcessView?:boolean;
@@ -159,6 +162,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [clientId, setClientId] = useSessionDraftState(currentUser.id,draftScope,'clientId',duplicateSource?.clientId||'');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving,setSaving] = useState(false);
+  const [workRows,setWorkRows]=useState(getCompanyWorks);
+  useEffect(()=>{
+    const refresh=()=>setWorkRows(getCompanyWorks());
+    const onStorage=(event:StorageEvent)=>{
+      if(event.key===null||event.key===COMPANY_WORKS_SETTINGS_KEY)refresh();
+    };
+    window.addEventListener(COMPANY_WORKS_UPDATED_EVENT,refresh);
+    window.addEventListener('storage',onStorage);
+    return()=>{
+      window.removeEventListener(COMPANY_WORKS_UPDATED_EVENT,refresh);
+      window.removeEventListener('storage',onStorage);
+    };
+  },[]);
   const [saleNumber, setSaleNumber] = useSessionDraftState(currentUser.id,draftScope,'saleNumber','');
   const [lookupWork, setLookupWork] = useSessionDraftState(currentUser.id,draftScope,'lookupWork','');
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
@@ -208,7 +224,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // MODO CORRENTE: a fonte canônica de cadastro é a planilha vinculada.
   // Consulta somente a planilha Google autorizada.
   // Cada pesquisa exige Venda + Obra na MESMA linha e não mistura resultados de fontes diferentes.
-  const lookupSignature=[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|');
+  const normalizedLookupWork=React.useMemo(()=>lookupWorkCode(lookupWork,workRows),[lookupWork,workRows]);
+  const lookupSignature=[category,normalizedLookupWork,saleWorkKey(saleNumber)].join('|');
   const sourceConfigured=Boolean(getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
   const clearPreviousSheetMatch=()=>{
     // Se a Obra ou Venda mudou, remover apenas campos importados da busca
@@ -299,24 +316,31 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
   // Mesmo sem resposta da planilha, impedir duplicação no Firestore pela identidade
   // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
-  const duplicateAssessmentInput={
+  const duplicateAssessmentInput=React.useMemo(()=>({
     clientId,clientName,clientDoc,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
     loteamento,quadra,lote,companySpe,category,
     customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Venda:saleNumber,Obra:lookupWork||enterprise},
     processNumber
-  };
+  }),[clientId,clientName,clientDoc,enterprise,lookupConfirmed,lookupWork,loteamento,quadra,lote,companySpe,category,registry,customValues,saleNumber,processNumber]);
   // Somente identidades fortes impedem novo cadastro; evidência parcial
   // recebe alerta não bloqueante para conferência antes de prosseguir.
-  const duplicateAssessments=findSimilarProcesses(duplicateAssessmentInput,existingTasks,stages);
-  const duplicateCandidates=duplicateAssessments.filter(match=>match.requiresBlock);
-  const possibleDuplicates=duplicateAssessments.filter(match=>!match.requiresBlock);
+  const searchSimilar=React.useMemo(()=>prepareSimilarProcessSearch(existingTasks,stages,workRows),[existingTasks,stages,workRows]);
+  const deferredDuplicateInput=React.useDeferredValue(duplicateAssessmentInput);
+  const duplicatePreviewPending=deferredDuplicateInput!==duplicateAssessmentInput;
+  const duplicateAssessments=React.useMemo(()=>searchSimilar(deferredDuplicateInput),[searchSimilar,deferredDuplicateInput]);
+  // Não exibir um bloqueio/resultado referente a dados que já foram editados.
+  const duplicateCandidates=React.useMemo(()=>duplicatePreviewPending?[]:duplicateAssessments.filter(match=>match.requiresBlock),[duplicateAssessments,duplicatePreviewPending]);
+  const possibleDuplicates=React.useMemo(()=>duplicatePreviewPending?[]:duplicateAssessments.filter(match=>!match.requiresBlock),[duplicateAssessments,duplicatePreviewPending]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving||csvImporting)return;
     if(personState?.ready===false){setFormError('Aguarde a confirmação do diretório de responsáveis.');return;}
     if(!categoryAssignee&&!chosenPerson){setFormError('Selecione um responsável ativo no diretório.');return;}
-    if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
+    // A prévia pode estar atrasada enquanto o usuário digita. Revalidar com
+    // os dados atuais antes de criar, sem depender de resultado em cache.
+    const currentDuplicates=findDuplicateProcesses(duplicateAssessmentInput,existingTasks,stages);
+    if(currentDuplicates.length){setFormError(formatDuplicateProcessMessage(currentDuplicates[0]));return;}
     const selectedWork=findCompanyWork(enterprise||lookupWork,'workCode');
     if(isCommissionCompany(companySpe)&&(!selectedWork||!isCommissionWork(selectedWork))){setFormError('Selecione a unidade IPARATYH pelo código de obra antes de salvar a venda de comissão.');return;}
     if(duplicateSource&&(!targetModality||!selectedWork||!saleNumber.trim()||lookupWorkCode(lookupWork)!==lookupWorkCode(selectedWork.workCode)||isCommissionWork(selectedWork)!==(targetModality==='intermediacao'))){setFormError('Informe a venda e selecione uma obra da modalidade '+saleModalityLabel(targetModality)+' antes de confirmar a cópia.');return;}
@@ -462,8 +486,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         {inProcessView&&<div className="ft-process-fixed-header px-4 py-2"><div className="ft-process-tabs flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"><strong className="ft-navigation-tab ft-settings-tab-active rounded-lg px-3 py-2 text-sm">Resumo e dados do cliente</strong><span className="text-xs font-semibold text-rose-500">Cadastro não salvo</span><span className="text-xs">Preencha os dados disponíveis; após salvar, as demais abas do processo estarão habilitadas.</span></div></div>}
         <form noValidate onSubmit={handleSubmit} className="ft-new-process-body flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className={inProcessView?"ft-process-unified-surface flex-1 min-h-0 overflow-y-auto px-4 py-3":"ft-matrix-scroll"}><div className="ft-matrix-content space-y-2">
-            <ConfiguredDataLists/>
-            {duplicateSource&&<section className="rounded-lg border border-indigo-400 p-3 text-xs space-y-2" aria-label="Prévia de duplicação"><p><strong>Processo de origem: {duplicateSource.processNumber} · Nova modalidade: {saleModalityLabel(targetModality)}</strong></p><p>Dados do cliente e imóvel copiados para conferência. Informe o número da venda de destino e selecione sua obra; pagamentos, valores, documentos e aprovações anteriores não são copiados.</p><label className="ft-matrix-field"><span>Obra de destino ({saleModalityLabel(targetModality)})</span><select className="rounded border p-2 text-xs" value={getCompanyWorks().some(row=>row.workCode===enterprise&&isCommissionWork(row)===(targetModality==='intermediacao'))?enterprise:''} onChange={e=>{const row=findCompanyWork(e.target.value,'workCode');++saleLookupSequence.current;clearPreviousSheetMatch();setLookupWork(row?.workCode||'');setEnterprise(row?.workCode||'');setCompanySpe(row?.company||'');setCustomValues(row?companyWorkMetadata(row):{});}}><option value="">Selecione a obra correspondente</option>{getCompanyWorks().filter(row=>isCommissionWork(row)===(targetModality==='intermediacao')).map(row=><option key={row.workCode} value={row.workCode}>{row.workCode} — {row.workName||row.company}</option>)}</select></label></section>}
+            <RegistrationDataLists/>
+            {duplicateSource&&<section className="rounded-lg border border-indigo-400 p-3 text-xs space-y-2" aria-label="Prévia de duplicação"><p><strong>Processo de origem: {duplicateSource.processNumber} · Nova modalidade: {saleModalityLabel(targetModality)}</strong></p><p>Dados do cliente e imóvel copiados para conferência. Informe o número da venda de destino e selecione sua obra; pagamentos, valores, documentos e aprovações anteriores não são copiados.</p><label className="ft-matrix-field"><span>Obra de destino ({saleModalityLabel(targetModality)})</span><select className="rounded border p-2 text-xs" value={getCompanyWorks().some(row=>row.workCode===enterprise&&isCommissionWork(row)===(targetModality==='intermediacao'))?enterprise:''} onChange={e=>{const row=findCompanyWork(e.target.value,'workCode');++saleLookupSequence.current;clearPreviousSheetMatch();setLookupWork(row?.workCode||'');setEnterprise(row?.workCode||'');setCompanySpe(row?.company||'');setCustomValues(row?companyWorkMetadata(row):{});}}><option value="">Selecione a obra correspondente</option>{workRows.filter(row=>isCommissionWork(row)===(targetModality==='intermediacao')).map(row=><option key={row.workCode} value={row.workCode}>{row.workCode} — {row.workName||row.company}</option>)}</select></label></section>}
             <div className="ft-matrix-identity border rounded-lg p-2 flex flex-wrap items-center gap-2"><strong className="text-xs">Nome da tarefa:</strong><span className="text-sm font-bold break-words" aria-live="polite">{taskName||'Identificação incompleta'}</span><button type="button" className="ml-auto rounded border px-2 py-1 text-xs" onClick={()=>void navigator.clipboard.writeText(taskName||processNumber)}>Copiar</button></div>
             <div className="ft-matrix-top ft-compact-category">          <div data-neon-stage="category" className="ft-new-process-neon bg-slate-50 border border-slate-200 rounded-xl p-4">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
@@ -527,7 +551,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));
                   }
                 }} className="w-full p-2 rounded border border-indigo-200 text-sm" />
-                <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={(row.workName||row.loteamento||row.company)+(isCommissionWork(row)?' — COMISSÃO':'')}/>)}</datalist>
+                <datalist id="ft-synced-work-options">{workRows.map(row=><option key={row.workCode} value={row.workCode} label={(row.workName||row.loteamento||row.company)+(isCommissionWork(row)?' — COMISSÃO':'')}/>)}</datalist>
                 
               </div>
               <button type="button" disabled={lookupLoading||!saleNumber.trim()||!lookupWork.trim()} onClick={()=>void handleLookup()} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar'}</button>
@@ -539,7 +563,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onSelect={row=>{++saleLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} /></div><div className="ft-compact-property-fields"><label className="ft-matrix-field"><span className={!quadra.trim()?"ft-summary-pending":undefined}>Quadra{!quadra.trim()?" · Pendente":""}</span><input type="text" value={quadra} onChange={e=>setQuadra(e.target.value)} list={catalogListId("quadra")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span className={!lote.trim()?"ft-summary-pending":undefined}>Lote{!lote.trim()?" · Pendente":""}</span><input type="text" value={lote} onChange={e=>setLote(e.target.value)} list={catalogListId("lote")} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>CCI (opcional)</span><input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="rounded border p-1 text-xs"/></label></div><label className="ft-matrix-field"><span>Data da venda</span><input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)}  className="rounded border p-1 text-xs"/></label></section></div>
             <label className="ft-matrix-field rounded-lg border p-2"><span className={!terminationReason.trim()?"ft-summary-pending":undefined}>Motivo do distrato{!terminationReason.trim()?" · Pendente":""}</span><TerminationReasonSelect value={terminationReason} onChange={setTerminationReason}/></label>
             <details className="ft-compact-details rounded-lg border"><summary>Opções complementares · operação e prazos</summary><div className="ft-compact-extra-grid"><section className="ft-matrix-module rounded-lg border p-2"><h3>03 · Operação</h3><label className="ft-matrix-field"><span>Etapa inicial</span><SearchableSelect value={resolvedRegistrationStage?.id||''} onChange={e=>setCurrentStageId(e.target.value)} className="rounded border p-1 text-xs">{eligibleRegistrationStages.map(st=><option key={st.id} value={st.id}>{st.name}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Responsável</span><SearchableSelect value={categoryAssignee?.id||chosenPerson?.id||''} disabled={Boolean(categoryAssignee)||personState?.ready===false} onChange={e=>handleAssigneeChange(e.target.value)} className="rounded border p-1 text-xs"><option value="" disabled>Selecione um responsável</option>{personDirectory.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{directoryPersonLabel(p)}</option>)}</SearchableSelect></label><label className="ft-matrix-field"><span>Departamento</span><input readOnly value={categoryAssignee?.department||department} className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Nº do processo</span><input readOnly value={processNumber} className="rounded border p-1 text-xs font-mono"/></label></section><section className="ft-matrix-module rounded-lg border p-2"><h3>04 · Datas e prazos</h3><label className="ft-matrix-field"><span>Abertura (data e hora)</span><input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Data de cálculo</span><input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)}  className="rounded border p-1 text-xs"/></label><label className="ft-matrix-field"><span>Prazo final</span><input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)}  className="rounded border p-1 text-xs"/></label><p className="text-xs">Data de cálculo: referência para IPTU proporcional.</p></section></div></details>
-            <div className="ft-matrix-status border rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Pendente'}</span><span>Duplicidades: {duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span>{completionAllowed?<label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label>:<span className="ml-auto font-semibold">Cadastro em aberto — a conferência financeira será exigida somente na finalização.</span>}</div>
+            <div className="ft-matrix-status border rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"><span>Planilha: {lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Pendente'}</span><span>Duplicidades: {duplicatePreviewPending?'Verificando…':duplicateCandidates.length?'Cadastro bloqueado':possibleDuplicates.length?'Conferir semelhanças':'Nenhuma forte identificada'}</span><span>SLA inicial: {registerCompleted?'Registro concluído':'48 horas úteis'}</span>{completionAllowed?<label className="flex items-center gap-2 ml-auto"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/>Registrar como concluído</label>:<span className="ml-auto font-semibold">Cadastro em aberto — a conferência financeira será exigida somente na finalização.</span>}</div>
             {duplicateCandidates.length>0&&<section role="alert" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 space-y-2">
             <div className="flex items-center gap-2 font-black text-sm"><AlertTriangle className="h-5 w-5" aria-hidden="true"/> Processo já cadastrado — novo cadastro bloqueado</div>
             <p className="text-xs">Identidade forte encontrada (ex.: Obra + Venda ou imóvel + titular). As coincidências adicionais aumentam o índice de semelhança, mas não são motivo de bloqueio isoladamente.</p>

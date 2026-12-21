@@ -112,9 +112,12 @@ assert.ok(allPrint.includes('Notas do FLOWTASK (2)'));
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildSystemPendingNote\(tasks,stages\)\]:\[\]/,
+assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
-assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central tem atalhos para as abas das notas, sem duplicar cartões');
+assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central mantém atalhos de correção/aprovação');
+assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note.kind!=='pendings'/);
+assert.match(view,/pendingSystem&&<div[^\n]*<SystemPendingCentralNote note=\{pendingSystem\}/,'Pendências gerais são um cartão real apenas na Central');
+assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('pendings'\)\}/);
 assert.doesNotMatch(view,/shownSystem\.map\(note=>[^\n]*<SystemApprovalNoteCard/);
 assert.ok(view.includes('layout===\'grid\'?<NoteTile'),'Notas manuais continuam no mosaico');
 assert.ok(view.includes('observer.observe(card)'),'ResizeObserver reposiciona cartões após expandir');

@@ -1,5 +1,5 @@
 import type {ProcessTask,Stage} from '../types';
-import {lookupWorkCode} from '../services/companyWorks';
+import {getCompanyWorks,lookupWorkCode,type CompanyWork} from '../services/companyWorks';
 import {parseQuadraLote} from '../services/sheetProcessMapping';
 
 /**
@@ -47,15 +47,15 @@ const validDocument=(value:unknown)=>{
  return (digits.length===11||digits.length===14)&&!/^(\d)\1+$/.test(digits)?digits:'';
 };
 
-export function processRegistrationIdentity(candidate:ProcessIdentityFields){
+function normalizeProcessRegistrationIdentity(candidate:ProcessIdentityFields,resolveWork:(value:unknown)=>string){
  const rawWork=candidate.enterprise||candidate.loteamento||
   field(candidate.customFields,'Obra','Código obra','Codigo da obra','Empreendimento');
  // SPE sozinha não identifica obra: uma incorporadora pode possuir vários lotes.
  // Empresas podem vir como "A5 EMPREENDIMENTOS IMOBILIARIOS", enquanto
  // outros registros trazem apenas "A5". Normalizar o prefixo cadastrado.
  const companyPrefix=/^([A-Z0-9]{1,12})\s+EMPREENDIMENTOS?\b/.exec(normalized(rawWork))?.[1]||'';
- const work=lookupWorkCode(rawWork)||
-  (companyPrefix?lookupWorkCode(companyPrefix):'')||key(rawWork);
+ const work=resolveWork(rawWork)||
+  (companyPrefix?resolveWork(companyPrefix):'')||key(rawWork);
  const rawAddress=field(candidate.customFields,'Identificador','Identificação do imóvel',
   'Identificacao do imovel','Quadra e Lote');
  const address=parseQuadraLote(rawAddress);
@@ -80,6 +80,9 @@ export function processRegistrationIdentity(candidate:ProcessIdentityFields){
   phone:key(field(candidate.customFields,'Telefone do cliente','Celular','Telefone')),
   email:key(field(candidate.customFields,'E-mail','Email','Email do cliente')),
  };
+}
+export function processRegistrationIdentity(candidate:ProcessIdentityFields){
+ return normalizeProcessRegistrationIdentity(candidate,lookupWorkCode);
 }
 const equal=(left:string,right:string)=>Boolean(left&&right&&left===right);
 const different=(left:string,right:string)=>Boolean(left&&right&&left!==right);
@@ -191,29 +194,58 @@ export function duplicateReviewKeys(candidate:ProcessIdentityFields):string[]{
  return [...new Set(keys)];
 }
 
+// Um único catálogo por consulta. Obras repetidas reutilizam a resolução de
+// apelidos, sem reler/validar o localStorage para cada par de processos.
+function createWorkResolver(rows:readonly CompanyWork[]){
+ const codes=new Map<string,string>();
+ return (value:unknown):string=>{
+  const key=String(value??'');
+  const cached=codes.get(key);
+  if(cached!==undefined)return cached;
+  const code=lookupWorkCode(value,rows);
+  codes.set(key,code);
+  return code;
+ };
+}
+
 export function assessProcessDuplicate(
  candidate:ProcessIdentityFields,existing:ProcessIdentityFields
 ):Omit<ProcessDuplicateMatch,'task'|'stageName'>|null{
- const result=compare(processRegistrationIdentity(candidate),processRegistrationIdentity(existing));
- return result;
+ const resolveWork=createWorkResolver(getCompanyWorks());
+ return compare(normalizeProcessRegistrationIdentity(candidate,resolveWork),normalizeProcessRegistrationIdentity(existing,resolveWork));
 }
+
+/** Cache de leitura: reconstruir quando a lista, etapas ou catálogo mudarem.
+ * A validação de escrita continua consultando o conjunto atual de processos. */
+export function prepareSimilarProcessSearch(
+ existing:readonly ProcessTask[],stages:readonly Pick<Stage,'id'|'name'>[]=[],
+ workRows:readonly CompanyWork[]=getCompanyWorks()
+):(candidate:ProcessIdentityFields)=>ProcessDuplicateMatch[]{
+ const resolveWork=createWorkResolver(workRows);
+ const rows=existing.map(task=>({task,identity:normalizeProcessRegistrationIdentity(task,resolveWork)}));
+ return candidate=>{
+  const identity=normalizeProcessRegistrationIdentity(candidate,resolveWork);
+  const result:ProcessDuplicateMatch[]=[];
+  for(const {task,identity:registered} of rows){
+   if(candidate.id&&candidate.id===task.id)continue;
+   const assessment=compare(identity,registered);
+   if(!assessment)continue;
+   const stageName=stages.find(stage=>stage.id===task.currentStageId)?.name||
+    [...(task.history||[])].reverse().find(item=>item.newStageName)?.newStageName||
+    task.currentStageId||'Etapa não identificada';
+   result.push({task,stageName,...assessment});
+  }
+  return result.sort((a,b)=>b.score-a.score||
+    b.matchedFields-a.matchedFields||
+    (a.task.processNumber||'').localeCompare(b.task.processNumber||''));
+ };
+}
+
 export function findSimilarProcesses(
  candidate:ProcessIdentityFields,existing:readonly ProcessTask[],
  stages:readonly Pick<Stage,'id'|'name'>[]=[]
 ):ProcessDuplicateMatch[]{
- const result:ProcessDuplicateMatch[]=[];
- for(const task of existing){
-  if(candidate.id&&candidate.id===task.id)continue;
-  const assessment=assessProcessDuplicate(candidate,task);
-  if(!assessment)continue;
-  const stageName=stages.find(stage=>stage.id===task.currentStageId)?.name||
-   [...(task.history||[])].reverse().find(item=>item.newStageName)?.newStageName||
-   task.currentStageId||'Etapa não identificada';
-  result.push({task,stageName,...assessment});
- }
- return result.sort((a,b)=>b.score-a.score||
-   b.matchedFields-a.matchedFields||
-   (a.task.processNumber||'').localeCompare(b.task.processNumber||''));
+ return prepareSimilarProcessSearch(existing,stages)(candidate);
 }
 /** Apenas coincidências de identidade inequívoca impedem o cadastro/importação. */
 export function findDuplicateProcesses(

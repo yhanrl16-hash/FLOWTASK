@@ -956,6 +956,27 @@
         778
       ],
       "safety": "Não limpar rascunhos, filtros, preferências, dados, permissões ou layout da Dashboard; não forçar retorno durante navegação normal."
+    },
+    {
+      "id": "LOGIC-059",
+      "domain": "cadastro",
+      "status": "correcao_proposta",
+      "symptom": "Cadastro de um novo processo fica lento ou trava ao abrir e editar campos.",
+      "rootCause": "A prévia de duplicidade normalizava toda a base e relia o catálogo de obras para cada par, inclusive nas renderizações periódicas do relógio.",
+      "expected": "Reutilizar identidades e catálogo por versão da lista, atualizar prévia sem bloquear digitação e revalidar duplicidades com dados atuais antes da criação.",
+      "sources": [
+        "src/components/NewProcessModal.tsx",
+        "src/utils/processDuplicateGuard.ts",
+        "src/services/companyWorks.ts"
+      ],
+      "tests": [
+        "tests/newProcessDuplicatePerformance.test.ts",
+        "tests/processDuplicateGuard.test.ts"
+      ],
+      "relatedPRs": [
+        792
+      ],
+      "safety": "Preservar bloqueio de identidade forte, alertas entre obras, validação da persistência, rascunhos e dados existentes."
     }
   ]
 }

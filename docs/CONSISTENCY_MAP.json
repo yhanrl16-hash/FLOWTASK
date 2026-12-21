@@ -138,7 +138,8 @@
         "tests/systemCorrectionNote.test.ts",
         "tests/processRegistrationUserNotes.test.ts",
         "tests/processNotesPlacement.test.tsx",
-        "tests/processStageNoteFilters.test.ts"
+        "tests/processStageNoteFilters.test.ts",
+        "tests/pendingNoteCentralPlacement.test.mjs"
       ],
       "markers": [
         {
@@ -182,7 +183,7 @@
           "contains": "metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas de conferência, aprovação, correção e pendências aparecem nas respectivas abas, com atalhos e impressão conjunta na Central, a partir da lista confirmada de processos. Usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas de aprovação e correção aparecem nas respectivas abas com atalhos na Central; a nota geral de pendências aparece somente na Central de Notas. Não há nota exclusiva de conferência. Impressão conjunta e dados confirmados são preservados. Usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
     },
     {
       "id": "visual-contrast",
@@ -315,6 +316,32 @@
         }
       ],
       "instructions": "A consulta Google Sheets usa Venda e Código da Obra na mesma linha; bloquear identidade ambígua e não expor documentos pessoais. Firestore permanece fonte canônica."
+    },
+    {
+      "id": "process-duplicate-identity",
+      "label": "Identidade cadastral e desempenho da verificação de duplicidades",
+      "sources": [
+        "src/utils/processDuplicateGuard.ts",
+        "src/services/companyWorks.ts"
+      ],
+      "consumers": [
+        "src/components/NewProcessModal.tsx",
+        "src/App.tsx",
+        "src/utils/processDuplicateReview.ts",
+        "src/services/administrativeCsvImport.ts",
+        "tests/newProcessDuplicatePerformance.test.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/utils/processDuplicateGuard.ts",
+          "contains": "export function prepareSimilarProcessSearch("
+        },
+        {
+          "path": "src/components/NewProcessModal.tsx",
+          "contains": "findDuplicateProcesses(duplicateAssessmentInput,existingTasks,stages)"
+        }
+      ],
+      "instructions": "Reutilizar a análise de leitura somente enquanto lista, etapas e catálogo forem atuais. A criação e a importação devem revalidar identidade forte independentemente da prévia; manter alertas entre obras e não alterar registros."
     }
   ],
   "requiredInstructions": [
