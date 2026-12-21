@@ -53,6 +53,8 @@
         "src/components/ProcessDetailModal.tsx",
         "src/components/ProcessListView.tsx",
         "src/components/DashboardView.tsx",
+        "src/components/OperationsCenter.tsx",
+        "src/utils/dashboardApprovalForwardings.ts",
         "src/components/FlowchartsView.tsx",
         "src/services/advancedSettings.ts",
         "src/utils/processPdfExport.ts",
