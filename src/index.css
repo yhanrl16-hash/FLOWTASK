@@ -4800,3 +4800,42 @@ dialog.ft-quick-sum-dialog::backdrop{background:rgb(0 0 0 / 55%);}
 .flowtask-process .ft-process-registration-view .ft-matrix-content{width:100%;max-width:none;min-width:0;margin:0 auto;}
 .flowtask-process .ft-process-registration-view .ft-new-process-body{min-height:0;flex:1;}
 .flowtask-process .ft-process-registration-view .ft-process-unified-surface{overflow-y:auto;}
+
+
+/* RETENTION-SEMANTIC-COLORS — escopo local: percentuais, deduções e saldo.
+   Fundo sólido e tinta contrastantes preservam a cor mesmo sobre a paleta Glassy. */
+.ft-retention-additional [data-retention-tone="percentage"] {
+  --ft-retention-tone-bg:#4b3410;
+  --ft-retention-tone-ink:#ffdf80;
+}
+.ft-retention-additional [data-retention-tone="deduction"] {
+  --ft-retention-tone-bg:#4a1b2b;
+  --ft-retention-tone-ink:#ffb6c1;
+}
+.ft-retention-additional [data-retention-tone="balance"] {
+  --ft-retention-tone-bg:#0b3e30;
+  --ft-retention-tone-ink:#a7f3d0;
+}
+.flowtask-app .flowtask-process .ft-process-unified-surface .ft-retention-additional [data-retention-tone],
+.flowtask-app .ft-retention-additional [data-retention-tone],
+.ft-retention-additional [data-retention-tone] {
+  background:var(--ft-retention-tone-bg)!important;
+  background-image:none!important;
+  color:var(--ft-retention-tone-ink)!important;
+  -webkit-text-fill-color:var(--ft-retention-tone-ink)!important;
+}
+.ft-retention-additional .ft-retention-result-value {
+  padding:1px 5px;
+  border-radius:4px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  box-decoration-break:clone;
+  -webkit-box-decoration-break:clone;
+}
+.flowtask-app .ft-retention-additional button[data-retention-tone],
+.ft-retention-additional button[data-retention-tone] {
+  border-color:var(--ft-retention-tone-ink)!important;
+}
+.ft-retention-additional button[data-retention-tone]:not(:disabled):hover {
+  box-shadow:inset 0 0 0 1px var(--ft-retention-tone-ink);
+}

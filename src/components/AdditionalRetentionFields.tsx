@@ -11,6 +11,7 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,d
  const percentageBase=subtotalBasis?retentionSubtotal(totalPaid,entries):totalPaid;
  const amount=calculatedTotal??(Math.round(percentageBase*total+1e-8)/100+fixedEntryAmount(entries));
  const equivalent=entries.some(e=>e.mode==='fixed')?retentionEquivalentPercent(totalPaid,amount):total;
+ const remainingAmount=Math.round(((paidAmount??totalPaid)-amount)*100)/100;
  const update=(index:number,entry:RetentionEntry)=>{
   if(disabled)return;
   const updated=entries.map((row,i)=>i===index?entry:row);
@@ -18,7 +19,7 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,d
   if(issue){setError(issue);return;}
   setError('');onEntries(updated);
  };
- return <section className="space-y-2" aria-label="Retenções adicionais">
+ return <section className="ft-retention-additional space-y-2" aria-label="Retenções adicionais">
   <p className="text-xs text-slate-600">Cada desconto pode ser percentual ou valor fixo. Percentuais incidem sobre {subtotalBasis?'o subtotal após os descontos fixos':contractBase?'o valor do contrato':'o total pago original'}. Use o coeficiente para multiplicar a alíquota (por exemplo, períodos de fruição).</p>
   {entries.map((entry,index)=>{
    const fixed=entry.mode==='fixed';
@@ -38,10 +39,10 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,d
   })}
   {error&&<p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
   <div className="flex flex-wrap gap-2">
-   <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0,mode:'percentage',coefficient:1}])} className="rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">+ Adicionar percentual de retenção</button>
-   <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0,mode:'fixed',fixedAmount:0}])} className="rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">+ Adicionar desconto em reais</button>
+   <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0,mode:'percentage',coefficient:1}])} data-retention-tone="percentage" className="rounded border px-3 py-1.5 text-xs font-bold disabled:opacity-60">+ Adicionar percentual de retenção</button>
+   <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0,mode:'fixed',fixedAmount:0}])} data-retention-tone="deduction" className="rounded border px-3 py-1.5 text-xs font-bold disabled:opacity-60">+ Adicionar desconto em reais</button>
   </div>
-  <p className="text-xs font-bold text-slate-800">{contractBase?'Retenção contratual total':'Retenção total'}: {equivalent===null?'Sem base':formatRetentionPercentage(equivalent)+'%'} — {money(amount)}</p>
-  <p className="text-xs font-semibold text-emerald-800">{contractBase?'Saldo após retenção contratual (antes da fruição e demais débitos)':'Base após retenções (antes de outros débitos)'}: {money(Math.round(((paidAmount??totalPaid)-amount)*100)/100)}</p>
+  <p className="text-xs font-bold text-slate-800 leading-relaxed"><span data-retention-tone="percentage" className="ft-retention-result-value">{contractBase?'Retenção contratual total':'Retenção total'}: {equivalent===null?'Sem base':formatRetentionPercentage(equivalent)+'%'}</span> — <span data-retention-tone="deduction" className="ft-retention-result-value">{money(amount)}</span></p>
+  <p className="text-xs font-semibold leading-relaxed"><span data-retention-tone={remainingAmount<0?'deduction':'balance'} className="ft-retention-result-value">{contractBase?'Saldo após retenção contratual (antes da fruição e demais débitos)':'Base após retenções (antes de outros débitos)'}: {money(remainingAmount)}</span></p>
  </section>;
 }
