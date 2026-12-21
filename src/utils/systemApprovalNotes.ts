@@ -1,5 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
-import {generateApprovalProcessesSummary} from './approvalProcessSummary';
+import {generateGroupedProcessSummary} from './approvalProcessSummary';
+import {registrationUserNoteLine} from './processRegistrationUser';
 import {getApprovalNavigationBuckets} from './approvalNavigation';
 import {hasApprovalForwardingDateTime} from './approvalForwardingPending';
 
@@ -34,15 +35,15 @@ function asSystemNote(
   const title=ready?'Processos prontos para aprovação':'Processos em conferência';
   const heading=ready?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO':
     'RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO';
-  const generated=generateApprovalProcessesSummary(tasks,[],new Date(),{
-    includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:ready,
+  const generated=generateGroupedProcessSummary(tasks,[],new Date(),{
+    heading,excludeRecorded:true,includePriorityEmoji:ready,detailsForProcess:registrationUserNoteLine,
   });
   return {
     id:ready?'system-approvals-ready':'system-approvals-conference',
     kind,systemGenerated:true,title,count:new Set(tasks.map(task=>task.id)).size,
     color:ready?'#a7f3d0':'#bfdbfe',updatedAt:'',
     content:generated
-      ?generated.replace(/^RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO/,heading)
+      ?generated
       :heading+'\n\nNenhum processo nesta situação.',
   };
 }
