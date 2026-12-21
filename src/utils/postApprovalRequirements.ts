@@ -1,3 +1,4 @@
+import {isOutOfScopeClientBlockPending} from '../services/clientBlocks';
 import {atFinancialProgramming,isFinancialProgrammingStage} from './exportStagePolicy';
 import {isArchiveFinanceStage} from './archiveStageCatalog';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
@@ -146,6 +147,7 @@ export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=
  const isFinalOnly=(p:PendingItem)=>isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID;
  const scoped=base.filter(p=>!p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)&&p.id!==APPROVAL_FORWARDING_PENDING_ID).map(p=>{
   if(!active(p))return p;
+  if(isOutOfScopeClientBlockPending(task,p.id))return {...p,status:'cancelada' as const};
   if(isClientBlockPending(p)&&hasEffectiveApprovalForClientBlocks(task,stages,new Date(at)))return {...p,status:'cancelada' as const};
   if(p.id===JUDICIAL_PAYMENT_CATEGORY_ID&&(task.category!=='Acordo Jurídico'||!afterApproval(task,stages)||mode==='inactive'))return {...p,status:'cancelada' as const};
   const finalOnly=isFinalOnly(p);

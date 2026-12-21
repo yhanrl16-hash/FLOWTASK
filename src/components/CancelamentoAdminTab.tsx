@@ -1,3 +1,4 @@
+import { b1ConferenceBlocks, b1SistemaSBlocks, clientBlockApplies, isB1BlockProcess, preserveHistoricalClientBlocks, scopedClientBlockRows } from '../services/clientBlocks';
 import {createPortal} from 'react-dom';
 import {administrativePendingPanel,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {AdminCancellationWorkspace,type AdminWorkspaceView,type AdminPanelId} from './AdminCancellationWorkspace';
@@ -319,12 +320,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(userId,draftScope,'hasConstruction',Boolean(isJudicial?(task.agreementData?.hasConstruction??initial.hasConstruction):initial.hasConstruction));
 
   // Bloqueios Obrigatórios no Sistema S
-  const [blocks, setBlocks] = useSessionDraftState<SistemaSBlockCategory[]>(userId,draftScope,'blocks',() => {
+  const [storedBlocks, setStoredBlocks] = useSessionDraftState<SistemaSBlockCategory[]>(userId,draftScope,'blocks',() => {
     if (initial.sistemaSBlocks && initial.sistemaSBlocks.length > 0) {
       return initial.sistemaSBlocks;
     }
-    return DEFAULT_SISTEMA_S_BLOCKS;
+    return isB1BlockProcess(task)?b1SistemaSBlocks():DEFAULT_SISTEMA_S_BLOCKS;
   });
+  const blocks=scopedClientBlockRows(task,storedBlocks,DEFAULT_SISTEMA_S_BLOCKS,b1SistemaSBlocks());
+  const allBlocks=preserveHistoricalClientBlocks(task,storedBlocks,blocks);
+  const setBlocks=(update:(previous:SistemaSBlockCategory[])=>SistemaSBlockCategory[])=>setStoredBlocks(previous=>preserveHistoricalClientBlocks(task,previous,update(scopedClientBlockRows(task,previous,DEFAULT_SISTEMA_S_BLOCKS,b1SistemaSBlocks()))));
 
   // Manter a base financeira legada no módulo de custas, sem editar metadados da notificação.
   const [cartorioCosts, setCartorioCosts] = useSessionDraftState<number>(userId,draftScope,'cartorioCosts',initial.cartorioCostsAmount || 0);
@@ -502,12 +506,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const capysConferenceDoc = visibleConferenceDocs.find(doc=>doc.id==='doc-13');
 
 
-  const [clientBlocks, setClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
+  const [storedClientBlocks, setStoredClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
     if (initial.conferenceData?.clientBlocks && initial.conferenceData.clientBlocks.length > 0) {
       return initial.conferenceData.clientBlocks;
     }
-    return DEFAULT_CONFERENCE_BLOCKS;
+    return isB1BlockProcess(task)?b1ConferenceBlocks():DEFAULT_CONFERENCE_BLOCKS;
   });
+  const clientBlocks=scopedClientBlockRows(task,storedClientBlocks,DEFAULT_CONFERENCE_BLOCKS,b1ConferenceBlocks());
+  const allClientBlocks=preserveHistoricalClientBlocks(task,storedClientBlocks,clientBlocks);
+  const setClientBlocks=(update:(previous:AdminClientBlockItem[])=>AdminClientBlockItem[])=>setStoredClientBlocks(previous=>preserveHistoricalClientBlocks(task,previous,update(scopedClientBlockRows(task,previous,DEFAULT_CONFERENCE_BLOCKS,b1ConferenceBlocks()))));
 
   const [resolvedPendingIds,setResolvedPendingIds]=useSessionDraftState<string[]>(
     userId,draftScope,'resolvedPendingIds',()=>[
@@ -778,7 +785,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       documents: mergeAdminReviewDocuments(conferenceDocs,task).map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
       rules: [...conferenceRules,...allConferenceRules.filter(rule=>!conferenceRules.some(active=>active.id===rule.id)&&(task.category==='Acordo Jurídico'||task.category==='Distrato Bilateral'||(!isAraguaina&&rule.id===ARAGUAINA_NOTICE_RULE_ID)))],
       // Preserve apenas dados de bloqueios já registrados; não invente consulta para acordo judicial.
-      clientBlocks:requiresClientBlocks?clientBlocks:task.adminCancellationData?.conferenceData?.clientBlocks??[],
+      clientBlocks:requiresClientBlocks?allClientBlocks:task.adminCancellationData?.conferenceData?.clientBlocks??[],
       hasClientBlockChecked:requiresClientBlocks?hasClientBlockChecked:task.adminCancellationData?.conferenceData?.hasClientBlockChecked??false,
       consultationResult:requiresClientBlocks?consultationResult:task.adminCancellationData?.conferenceData?.consultationResult??'',
       blockForwardedToArea:requiresClientBlocks?blockForwardedToArea:task.adminCancellationData?.conferenceData?.blockForwardedToArea,
@@ -815,7 +822,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // O formulário ADM salva dados administrativos, nunca um checklist
       // da Revisão retido em sessão (possivelmente de outra etapa).
       conferenceData:task.adminCancellationData?.conferenceData,
-      sistemaSBlocks: blocks,
+      sistemaSBlocks: allBlocks,
       cartorioCostsAmount: cartorioCosts,
       iptuCostsAmount: iptuCosts,
       iptuBaseValue: iptuBase,
@@ -1428,6 +1435,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </span>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {storedClientBlocks.some(block=>!clientBlockApplies(task,block.code))&&<p className="text-xs text-slate-500">Códigos fora do catálogo da obra preservados no histórico: {storedClientBlocks.filter(block=>!clientBlockApplies(task,block.code)).map(block=>block.code).join(', ')}</p>}
                     {clientBlocks.map((block) => {
                       const isResolvedViaPendings=isResolvedInPendings('block',block.code);
                       const isBloqueado = block.status === 'bloqueado';
@@ -1603,7 +1611,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   reopenedPendingIds,
                   documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
                   rules: [...conferenceRules,...(!isAraguaina?allConferenceRules.filter(rule=>rule.id===ARAGUAINA_NOTICE_RULE_ID):[])],
-                  clientBlocks,
+                  clientBlocks:allClientBlocks,
                   hasClientBlockChecked,
                   consultationResult,
                   blockForwardedToArea,
@@ -1615,7 +1623,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
         :'em_conferencia',
                 },
-                sistemaSBlocks: blocks,
+                sistemaSBlocks: allBlocks,
                 cartorioCostsAmount: cartorioCosts,
                 iptuCostsAmount: iptuCosts,
                 iptuBaseValue: iptuBase,
@@ -1876,20 +1884,20 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Para processos de cancelamento administrativo, é compulsório verificar e registrar o bloqueio nas 4 categorias regulamentares do Sistema S.
+                  Verifique e registre os bloqueios aplicáveis à obra ({blocks.length} códigos).
                 </p>
               </div>
 
               <div className="ft-acc-blocks-actions flex flex-wrap items-center gap-2">
-                {blocks.filter((b) => b.isActive).length === 4 ? (
+                {blocks.filter((b) => b.isActive).length === blocks.length ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    4/4 Bloqueios Ativos (Conforme)
+                    {blocks.length}/{blocks.length} Bloqueios Ativos (Conforme)
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
                     <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                    {blocks.filter((b) => b.isActive).length}/4 Bloqueios Ativos (Pendente)
+                    {blocks.filter((b) => b.isActive).length}/{blocks.length} Bloqueios Ativos (Pendente)
                   </span>
                 )}
                 {canEdit && (
@@ -1907,6 +1915,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
 
             <div className="ft-acc-blocks-grid grid gap-2">
+              {storedBlocks.some(block=>!clientBlockApplies(task,block.code))&&<p className="text-xs text-slate-500">Códigos fora do catálogo da obra preservados no histórico: {storedBlocks.filter(block=>!clientBlockApplies(task,block.code)).map(block=>block.code).join(', ')}</p>}
               {blocks.map((block) => (
                 <div
                   key={block.code}
@@ -1940,7 +1949,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             : 'bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {block.isActive ? 'BLOQUEADO NO S' : 'NÃO BLOQUEADO'}
+                        {block.isActive ? 'BLOQUEADO NO S' : isB1BlockProcess(task)?'NÃO REGISTRADO':'NÃO BLOQUEADO'}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 line-clamp-2">{block.notes}</p>
