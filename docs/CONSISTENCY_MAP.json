@@ -260,10 +260,14 @@
       "label": "Comentários e configurações compartilháveis",
       "sources": [
         "src/services/advancedSettings.ts",
+        "src/utils/officialCompanyDebtDescription.ts",
+        "src/utils/officialProcessComment.ts",
         "src/components/RulesAndCalcConfigView.tsx"
       ],
       "consumers": [
         "src/components/CommentGeneratorView.tsx",
+        "src/utils/saveStageOfficialComment.ts",
+        "tests/officialCompanyDebtDescription.test.ts",
         "src/components/SimulationView.tsx",
         "src/utils/processPdfExport.ts"
       ],

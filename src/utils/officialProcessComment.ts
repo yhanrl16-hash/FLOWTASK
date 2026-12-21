@@ -1,5 +1,6 @@
+import {officialDebtDescriptionLines,withOfficialDebtDescription} from './officialCompanyDebtDescription';
+import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {processTerminationReason} from './terminationReason';
-import {classifyMunicipalRevenue, MUNICIPAL_REVENUE_COLUMNS} from './iptuRevenueMatrix';
 import {compactJudicialCommentLines} from './judicialCommentFormatting';
 import {taskNameWithSale} from './processIdentity';
 import {confirmedMaintenanceGroups} from './confirmedMaintenanceGroups';
@@ -89,56 +90,6 @@ const propertyShort=(task:ProcessTask)=>{
  const lote=cleanPart(task.lote,'LOTE|LT\\.?');
  return [upper(task.clientId)&&`ID CLIENTE: ${upper(task.clientId)}`,quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`].filter(Boolean).join(' ');
 };
-function formatTaxReferences(references: ReadonlySet<string>): string {
- const years = new Set<number>();
- const labels: string[] = [];
- for(const reference of references){
-  if(/^\d{4}(?:\s*[,;]\s*\d{4})*$/.test(reference)){
-   for(const year of reference.split(/[,;]/))years.add(Number(year));
-  }else{
-   labels.push(reference);
-  }
- }
- const intervals: Array<{start:number;end:number}> = [];
- for(const year of [...years].sort((a,b)=>a-b)){
-  const last=intervals.at(-1);
-  if(last&&year===last.end+1)last.end=year;
-  else intervals.push({start:year,end:year});
- }
- return [...intervals.map(({start,end})=>start===end?String(start):`${start} A ${end}`),...labels].sort().join(', ');
-}
-
-function taxPeriods(task:ProcessTask):string {
- const a=task.adminCancellationData;
- if(!a)return '';
- const rows=a.iptuRevenueItems||[];
- const charges=administrativeChargeSummary(a);
- const labels=new Map(MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>[kind,label]));
- const periods=new Map<string,Set<string>>();
- const add=(label:string,value:string|undefined)=>{
-  const period=upper(value).replace(/^(?:REF\.?\s+|DE\s+)+/,'');
-  if(!label||!period)return;
-  const references=periods.get(label)??new Set<string>();
-  references.add(period);
-  periods.set(label,references);
- };
- rows.forEach((row,index)=>{
-  if(charges.iptu.itemResults[index]?.isCost||!positive(charges.iptu.itemResults[index]?.calculatedAmount))return;
-  if(row.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(row.description||''))return;
-  const kind=classifyMunicipalRevenue(row);
-  const label=kind?labels.get(kind)||'':upper(row.description);
-  const legacyPeriod=kind==='iptu'?a.iptuYearsDescription:kind==='lixo'?a.wasteFeeYearsDescription:undefined;
-  add(label,row.period?.trim()||(Number.isInteger(row.year)?String(row.year):legacyPeriod));
- });
- if(!charges.iptu.itemResults.some(item=>!item.isCost)&&positive(charges.iptuAmount))add('IPTU',a.iptuYearsDescription);
- if(!periods.has('LIXO')&&positive(a.wasteFeeProportionalAmount))add('LIXO',a.wasteFeeYearsDescription);
- for(const row of a.additionalRevenues||[]){
-  if(!positive(row.amount))continue;
-  add(upper(row.description),row.period);
- }
- return [...periods].map(([label,references])=>
-  `DÉBITOS DE ${label} REF. ${formatTaxReferences(references)}`).join('\n');
-}
 const hasFinancialInput=(task:ProcessTask):boolean=>{
  const a=task.adminCancellationData,d=task.distratoData;
  return a?.refundBaseAmount!==undefined||a?.provisionedAmount!==undefined||
@@ -234,8 +185,8 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const refund=amount(rawRefund)?Math.max(0,Math.round(rawRefund*100)/100):rawRefund;
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
  if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
- const period=taxPeriods(task);
- if(period)parts.push(period);
+ const debtLines=officialDebtDescriptionLines(task,true);
+ parts.push(...debtLines);
  const short=propertyShort(task);
  if(short)parts.push(short);
  const subdivision=upper(task.sublote||a?.sublote),lot=upper(task.loteamento||task.enterprise).replace(/^LOTEAMENTO\s+/,'');
@@ -278,14 +229,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const sourceIptuNeedsReview=!canonical&&!imported&&!positive(openIptu)&&positive(distratoValues?.iptu);
 
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
-  sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
+  sum+(!item.discountFromRefund&&!isOutsideClientResponsibility(item,a?.saleDate)?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  // O comentário de restituição usa o valor a devolver, nunca um saldo contábil negativo.
  const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:
    sourceIptuNeedsReview?`IPTU INFORMADO NA TELA DE DISTRATO: ${money(distratoValues!.iptu)} (PENDENTE DE CONFERÊNCIA FINANCEIRA)`:
-   'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
+   debtLines.some(line=>/^DÉBITOS DE IPTU(?: REF\..*)? \(EMPRESA\)$/.test(line))?'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO DE RESPONSABILIDADE DO CLIENTE.':'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
   canonical&&financial?.uncoveredCharges&&financial.uncoveredCharges.total>0?'ABATIMENTOS LIMITADOS AO SALDO: IPTU '+money(canonical.iptu)+'; CUSTAS '+money(canonical.costs)+'; NÃO COBERTO '+money(financial.uncoveredCharges.total):'',
   amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
@@ -298,14 +249,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  */
 export function resolveOfficialProcessComment(task:ProcessTask,generated:string):string {
  if(task.generatedProcessComment !== undefined) return withoutPendingReviewBlock(task.generatedProcessComment);
- return withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,withoutPendingReviewBlock(generated)));
+ return withOfficialDebtDescription(task,withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,withoutPendingReviewBlock(generated))));
 }
 
 /** Refresh only monetary lines in an older saved official comment. Preserve manual prose. */
 export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text:string):string {
  if(task.category!=='Distrato Unilateral'||!text.trim())return text;
  const official=generateOfficialAdministrativeComment(task);
- const isMoneyLine=(line:string)=>/^(?:(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|ABATIMENTOS LIMITADOS AO SALDO|PROVISIONADO)\s*:|PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\.?$)/i.test(line.trim());
+ const isMoneyLine=(line:string)=>/^(?:(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|ABATIMENTOS LIMITADOS AO SALDO|PROVISIONADO)\s*:|PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO(?: DE RESPONSABILIDADE DO CLIENTE)?\.?$)/i.test(line.trim());
  const moneyLines=official.split('\n').filter(isMoneyLine);
  const oldLines=text.split('\n').filter(line=>!isMoneyLine(line));
  if(!moneyLines.length)return oldLines.join('\n').trimEnd();
@@ -337,7 +288,7 @@ function judicialRowsText(rows:InstallmentSimulation[],count:number,regular:numb
 export function generateOfficialJudicialComment(task:ProcessTask):string {
  const a=task.agreementData;
  const lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.'];
- if(!a)return compactJudicialCommentLines([...lines,judicialReasonLine(task),judicialTaskIdentity(task)].join('\n'));
+ if(!a)return compactJudicialCommentLines([...lines,...officialDebtDescriptionLines(task),judicialReasonLine(task),judicialTaskIdentity(task)].join('\n'));
  const gross=amount(a.agreementAmount)?a.agreementAmount:undefined;
  const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
  const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
@@ -367,6 +318,7 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
 
  lines.push(construction(task)||'SITUAÇÃO DA CONSTRUÇÃO NÃO INFORMADA.');
  lines.push(iptuPayment(task)||'PAGAMENTO DE IPTU NÃO INFORMADO.');
+ lines.push(...officialDebtDescriptionLines(task));
  lines.push(judicialReasonLine(task));
  lines.push(judicialTaskIdentity(task));
  return compactJudicialCommentLines(lines.join('\n'));
@@ -381,6 +333,7 @@ export function generateOfficialBilateralComment(task:ProcessTask):string {
  }
  const tax=iptuPayment(task);
  if(tax)lines.push(tax);
+ lines.push(...officialDebtDescriptionLines(task));
  lines.push(bilateralReasonLine(task));
  lines.push(taskNameWithSale(task));
  return lines.filter(Boolean).join('\n\n');
