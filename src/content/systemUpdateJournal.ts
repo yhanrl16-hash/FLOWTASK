@@ -30,6 +30,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:778',pr:778,title:'Dashboard como página inicial após abertura e recarga',date:'2026-12-17',includedInBuild:false},
  {id:'pr:779',pr:779,title:'Exportação diária XLSX para pasta local com substituição do arquivo',date:'2026-12-18',includedInBuild:false},
  {id:'pr:780',pr:780,title:'Agenda com número do processo no início do título, etapa e prioridade',date:'2026-12-19',includedInBuild:false},
+ {id:'pr:787',pr:787,title:'Venda SPE como modalidade padrão dos processos',date:'2026-12-21',includedInBuild:false},
  {id:'pr:781',pr:781,title:'Emblemas por tipo de processo na lista e no detalhe',date:'2026-12-21',includedInBuild:false},
  {id:'pr:782',pr:782,title:'Cores distintas para percentual, desconto e saldo de retenções',date:'2026-12-21',includedInBuild:false},
  {id:'pr:783',pr:783,title:'Nota automática dos processos em correção com pendências identificadas',date:'2026-12-21',includedInBuild:false},
