@@ -39,6 +39,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:785',pr:785,title:'Bloqueios cadastrais exclusivos da obra B1',date:'2026-12-21',includedInBuild:false},
  {id:'pr:788',pr:788,title:'Notas de correção sem caminho da pasta',date:'2026-12-21',includedInBuild:false},
  {id:'pr:789',pr:789,title:'Comentários oficiais: débitos da empresa sem soma',date:'2026-12-21',includedInBuild:false},
+ {id:'pr:790',pr:790,title:'Dashboard: encaminhamentos para aprovação por dia',date:'2026-12-21',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
