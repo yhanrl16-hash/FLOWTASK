@@ -814,9 +814,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     const data: AdministrativeCancellationData = {
       ...initial,
       inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
-      inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
-      inspectionStatus: inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
-      daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
+      inspectionPhotoDate: isJudicial?initial.inspectionPhotoDate:task.category !== 'Distrato Bilateral' ? photoDate : '',
+      inspectionStatus: isJudicial?initial.inspectionStatus:inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
+      daysSincePhoto: isJudicial?initial.daysSincePhoto:task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
       inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
       hasConstruction,
       // O formulário ADM salva dados administrativos, nunca um checklist
@@ -834,7 +834,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
        wasteFeeProportionalAmount: wasteFeeProportional,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
       hasImprovements,
-      defaultingSinceDate,
+      defaultingSinceDate:isJudicial?initial.defaultingSinceDate:defaultingSinceDate,
       iptuYearsDescription,
       wasteFeeYearsDescription,
       iptuAndWasteTotalAmount: iptuAndWasteTotal,
@@ -1577,7 +1577,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         <div className="rounded-xl border border-sky-500/40 p-3"><div className="text-xs">IPTU previsto</div><button type="button" className="text-lg font-bold text-sky-600" onClick={()=>openFinancialSource('admin','iptu_calculos')}>{formatBRL(confirmedIptu)}</button></div>
         <div className="rounded-xl border border-amber-500/40 p-3"><div className="text-xs">Custas previstas</div><button type="button" className="text-lg font-bold text-amber-600" onClick={()=>openFinancialSource('admin','custas')}>{formatBRL(officialFinance.allocationRows.find(r=>r.number===2)?.amount||0)}</button></div>
         <div className="rounded-xl border border-emerald-500/40 p-3"><div className="text-xs">{isJudicial?'Saldo administrativo estimado':'Provisionado'}</div><button type="button" className="text-lg font-bold text-emerald-600" onClick={()=>openFinancialSource('admin','restituicao')}>{formatBRL(officialFinance.provisioned)}</button></div>
-        {task.category!=='Distrato Bilateral'&&<div className="rounded-xl border border-violet-500/40 p-3"><div className="text-xs">Validade da vistoria</div><button type="button" className="text-sm font-bold" onClick={()=>openFinancialSource('admin','vistoria_cartorio')}>{!inspectionDeadlineApplies(task,stages)?'Não exigida nesta etapa':!validInspectionDate?'Data não informada':validation.isExpired?'Vencida':validation.daysRemaining+' dias restantes'}</button>{inspectionDeadlineApplies(task,stages)&&validInspectionDate&&<div className="mt-2 h-1.5 rounded bg-slate-500/30"><div className={'h-1.5 rounded '+(validation.isExpired?'bg-rose-500':'bg-emerald-500')} style={{width:Math.max(0,Math.min(100,validation.daysSincePhoto/30*100))+'%'}}/></div>}</div>}
+        {!isJudicial&&task.category!=='Distrato Bilateral'&&<div className="rounded-xl border border-violet-500/40 p-3"><div className="text-xs">Validade da vistoria</div><button type="button" className="text-sm font-bold" onClick={()=>openFinancialSource('admin','vistoria_cartorio')}>{!inspectionDeadlineApplies(task,stages)?'Não exigida nesta etapa':!validInspectionDate?'Data não informada':validation.isExpired?'Vencida':validation.daysRemaining+' dias restantes'}</button>{inspectionDeadlineApplies(task,stages)&&validInspectionDate&&<div className="mt-2 h-1.5 rounded bg-slate-500/30"><div className={'h-1.5 rounded '+(validation.isExpired?'bg-rose-500':'bg-emerald-500')} style={{width:Math.max(0,Math.min(100,validation.daysSincePhoto/30*100))+'%'}}/></div>}</div>}
        </>}
        sidebar={<><h3 className="text-sm font-bold">{isJudicial?'Demonstrativo administrativo (complementar)':'Resumo financeiro'}</h3>
          <dl className="mt-2 space-y-2 text-xs">
@@ -1600,9 +1600,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 ...initial,
                 ...task.adminCancellationData,
                 inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
-                inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
-                inspectionStatus: inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
-                daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
+                inspectionPhotoDate: isJudicial?initial.inspectionPhotoDate:task.category !== 'Distrato Bilateral' ? photoDate : '',
+                inspectionStatus: isJudicial?initial.inspectionStatus:inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
+                daysSincePhoto: isJudicial?initial.daysSincePhoto:task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
                 inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
                 hasConstruction,
                 conferenceData: {
@@ -1636,7 +1636,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
        wasteFeeProportionalAmount: wasteFeeProportional,
                 hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
                 hasImprovements,
-                defaultingSinceDate,
+                defaultingSinceDate:isJudicial?initial.defaultingSinceDate:defaultingSinceDate,
                 iptuYearsDescription,
                 wasteFeeYearsDescription,
                 iptuAndWasteTotalAmount: iptuAndWasteTotal,
@@ -1657,7 +1657,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             onInsertCommentIntoTask={onInsertCommentIntoTask}
             currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
           />}
-       panels={[{id:'dados',title:'Dados do cancelamento',pending:pendingAdminPanel==='dados',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'} · {defaultingSinceDate||'Inadimplência não informada'}</span>),content:(<><div className="ft-acc-form-grid grid grid-cols-1 gap-3">              <div>
+       panels={[{id:'dados',title:'Dados do cancelamento',pending:pendingAdminPanel==='dados',group:'operacional',summary:(<span>{terminationReason||'Motivo não informado'}{!isJudicial&&' · '+(defaultingSinceDate||'Inadimplência não informada')}</span>),content:(<><div className="ft-acc-form-grid grid grid-cols-1 gap-3">              {!isJudicial&&<div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Cliente Inadimplente Desde *
                 </label>
@@ -1668,7 +1668,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-indigo-500 font-mono"
                 />
                 <span className="text-[10px] text-slate-400">Data de início da inadimplência</span>
-              </div>              <div>
+              </div>}              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Sublote / Etapa do Empreendimento
                 </label>
@@ -1685,8 +1685,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </label>
                 <TerminationReasonSelect value={terminationReason} required={task.category==='Distrato Bilateral'} disabled={!canEdit} onChange={setTerminationReason} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"/>
               </div></div></>)},
-{id:'vistoria',title:'Vistoria e benfeitorias',pending:pendingAdminPanel==='vistoria',group:'operacional',summary:(<span>{task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
-          {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
+{id:'vistoria',title:'Vistoria e benfeitorias',pending:pendingAdminPanel==='vistoria',group:'operacional',summary:(<span>{isJudicial?'Custas e benfeitorias':task.category==='Distrato Bilateral'?'Benfeitorias':inspectionDeadlineApplies(task,stages)?(!validInspectionDate?'Data ausente ou inválida':validation.message):'Sem contagem de prazo'}</span>),content:(<>{task.category!=='Distrato Bilateral'&&<>          {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
+          {!isJudicial&&(inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
             <div className="ft-vistoria-alert ft-vistoria-alert--expired p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
@@ -1735,15 +1735,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </div>
               </div>
             </div>
-          )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
+          )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>))}
 <div className="ft-acc-inspection-card bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-3">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
               <Camera className="w-4 h-4 text-amber-600" />
-              Cálculo de Vistoria do Imóvel & Data da Foto
+              {isJudicial?'Custas de vistoria do imóvel':'Cálculo de Vistoria do Imóvel & Data da Foto'}
             </h4>
 
             <div className="ft-acc-inspection-grid grid gap-3">
-              <div>
+              {!isJudicial&&<div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Data em que a Foto foi Tirada *
                 </label>
@@ -1764,7 +1764,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 >
                   {inspectionDeadlineApplies(task,stages)?validation.message:'Sem contagem de prazo — processo concluído'}
                 </span>
-              </div>
+              </div>}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">

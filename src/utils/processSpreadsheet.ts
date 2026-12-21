@@ -14,6 +14,9 @@ import {downloadExport} from './exportDownload';
 import {exportedPaymentReferences} from './exportedPaymentReferences';
 import {processExportKey} from './processExportKey';
 import {validPaymentReference} from './paymentDataValidation';
+import {processTerminationReason} from './terminationReason';
+import {processRegistrationUser} from './processRegistrationUser';
+import type {ProcessXlsxSheet} from './processXlsx';
 
 /** CSV UTF-8 para Excel pt-BR, sem fórmulas executáveis. */
 export function processCsvCell(value:unknown):string{
@@ -175,7 +178,7 @@ export function administrativeExportFields(task:ProcessTask,stages:readonly Stag
    'VALOR DO DISTRATO': snapshot ? moneyCell(snapshot.distrato) : hasFinance ? moneyCell(financial.base) : original('VALOR DO DISTRATO'),
    'IPTU EM ABERTO (CLIENTE)': d?.outstandingIptuAmount!==undefined ? moneyCell(d.outstandingIptuAmount) : a?.legacyIptuConfirmed || a?.iptuRevenueItems?.length ? moneyCell(allocation(1)) : original('IPTU EM ABERTO (CLIENTE)'),
    'ANO REF. IPTU': a?.iptuYearsDescription || original('ANO REF. IPTU'),
-   'INADIMPLÊNCIA DESDE': civilDate(a?.defaultingSinceDate) || original('INADIMPLÊNCIA DESDE'),
+   'INADIMPLÊNCIA DESDE': task.category==='Acordo Jurídico'?'Não se aplica':civilDate(a?.defaultingSinceDate) || original('INADIMPLÊNCIA DESDE'),
    'Nº DE PARCELAS': original('Nº DE PARCELAS') || (a?.refundInstallmentsCount && Number.isInteger(a.refundInstallmentsCount) && a.refundInstallmentsCount > 0 ? String(a.refundInstallmentsCount) : ''),
    'VALOR NOTIF. CARTÓRIO': cost('notificacao-cartorio','VALOR NOTIF. CARTÓRIO'),
    'PUBLICAÇÃO EDITAL': cost('publicacao-edital','PUBLICAÇÃO EDITAL'),
@@ -220,4 +223,55 @@ export function exportAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stage
  const name='FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.csv';
  downloadExport(new Blob([result.csv],{type:'text/csv;charset=utf-8;'}),name);
  return result;
+}
+
+/** Colunas próprias do relatório judicial, na ordem solicitada; sem inventar dados ausentes. */
+export const JUDICIAL_EXPORT_HEADERS=['Cód. obra','Loteamento','Venda','Identificador','Cód. cliente','Nome do Cliente','CPF/CNPJ do cliente','Valor pago nominal','Valor Restituído','Valor Honorários Advocatícios','Valor desconto - IPTU','Referência IPTU','Percentual a ser restituído','Valor da 1º Parcela','Nº de parcelas','Data de vencimento da 1º Parcela','Tipo de Acordo','Status da vistoria','Motivo do Distrato','Usr. Cadastro','Data e hora em que foi feito o acordo','Data e hora da liberação do distrato (Para conferencia).','Status do processo de distrato','Data e hora da liberação do distrato (Para apovação).','Data e hora da aprovação','Insumo Distrato','Insumo IPTU','Data e hora da Assistente','N° Assistente','Status do processo'] as const;
+export const PROCESS_SHEET_COLORS={ 'Distrato Unilateral':'FFF59E0B','Distrato Bilateral':'FF059669','Acordo Jurídico':'FF2563EB' } as const;
+export function judicialExportFields(task:ProcessTask,stages:readonly Stage[],now:Date):Record<typeof JUDICIAL_EXPORT_HEADERS[number],string>{
+ const base=administrativeExportFields(task,stages,now),agreement=task.agreementData;
+ const original=(label:string)=>originalColumn(task,label);
+ const nominal=task.distratoData?.totalPaidAmount;
+ const refund=agreement?.netAmountToReceive;
+ const money=(value:number|undefined,label:string)=>moneyCell(value)||original(label);
+ const first=agreement?.applicantInstallments?.find(row=>row.number===1);
+ const count=agreement?.installmentsCount;
+ const pct=typeof nominal==='number'&&Number.isFinite(nominal)&&nominal>0&&typeof refund==='number'&&Number.isFinite(refund)?(refund/nominal*100).toFixed(2).replace('.',',')+'%':'';
+ return {
+  'Cód. obra':base.Obra||'','Loteamento':base.LOTEAMENTO||'','Venda':base.VENDA||'','Identificador':base.IDENTIFICADOR||'',
+  'Cód. cliente':base['CÓD. CLIENTE']||'','Nome do Cliente':base['NOME DO CLIENTE']||'','CPF/CNPJ do cliente':base['CPF/CNPJ DO CLIENTE']||'',
+  'Valor pago nominal':money(nominal,'Valor pago nominal'),
+  'Valor Restituído':money(refund,'Valor Restituído'),
+  'Valor Honorários Advocatícios':money(agreement?.lawyerFeesAmount,'Valor Honorários Advocatícios'),
+  'Valor desconto - IPTU':money(agreement?.iptuWithheldAmount,'Valor desconto - IPTU'),
+  'Referência IPTU':agreement?.iptuPeriod||original('Referência IPTU'),
+  'Percentual a ser restituído':pct||original('Percentual a ser restituído'),
+  'Valor da 1º Parcela':money(first?.amount??(count&&count>0?agreement?.installmentAmount:undefined),'Valor da 1º Parcela'),
+  'Nº de parcelas':typeof count==='number'&&Number.isInteger(count)&&count>=0?String(count):original('Nº de parcelas'),
+  'Data de vencimento da 1º Parcela':civilDate(first?.dueDate||agreement?.firstDueDate)||original('Data de vencimento da 1º Parcela'),
+  'Tipo de Acordo':agreement?.agreementReferenceType||original('Tipo de Acordo'),
+  'Status da vistoria':base['STATUS DA VISTORIA']||'',
+  'Motivo do Distrato':processTerminationReason(task)||original('Motivo do Distrato'),
+  'Usr. Cadastro':processRegistrationUser(task)||base['USR. CADASTRO']||'',
+  'Data e hora em que foi feito o acordo':base['DATA E HORA QUE O ACORDO FOI FEITO']||original('Data e hora em que foi feito o acordo'),
+  'Data e hora da liberação do distrato (Para conferencia).':base['DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)']||'',
+  'Status do processo de distrato':base['STATUS DO PROCESSO DE DISTRATO']||'',
+  'Data e hora da liberação do distrato (Para apovação).':base['DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).']||'',
+  'Data e hora da aprovação':base['DATA E HORA DA APROVAÇÃO']||'',
+  'Insumo Distrato':original('Insumo Distrato'),'Insumo IPTU':original('Insumo IPTU'),
+  'Data e hora da Assistente':original('Data e hora da Assistente'),
+  'N° Assistente':original('N° Assistente')||original('Nº Assistente')||(base['PROCESSOS DE PGTO']==='0'?'':base['PROCESSOS DE PGTO'])||'',
+  'Status do processo':base['STATUS DO PROCESSO']||'',
+ };
+}
+/** Uma aba por processo, além da aba consolidada Processos que continua importável. */
+export function buildIndividualProcessSheets(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]):ProcessXlsxSheet[]{
+ const normalized=normalizeAdminExportHeaders(headerOrder);
+ return tasks.map(task=>{
+   const judicial=task.category==='Acordo Jurídico';
+   const fields=judicial?judicialExportFields(task,stages,now):administrativeExportFields(task,stages,now);
+   const headers=judicial?JUDICIAL_EXPORT_HEADERS:normalized;
+   const row=headers.map(header=>(fields as Record<string,string|undefined>)[header]||(!judicial?exportMissingReason(task,header,stages):''));
+   return {name:task.processNumber||task.id,color:PROCESS_SHEET_COLORS[task.category],headers,rows:[row]};
+ });
 }

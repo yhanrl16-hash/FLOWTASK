@@ -22,16 +22,33 @@ const pkgNs='http://schemas.openxmlformats.org/package/2006/relationships';
 const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const cell=(r:number,c:number,v:unknown)=>'<c r="'+col(c)+r+'" s="1" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>';
 const row=(r:number,values:readonly unknown[])=>'<row r="'+r+'">'+values.map((v,c)=>cell(r,c,v)).join('')+'</row>';
-export function buildProcessXlsx(headers:readonly string[],rows:readonly (readonly unknown[])[]):Uint8Array{
- const content=(data:string)=>xml+'<worksheet xmlns="'+sheetNs+'">'+data+'</worksheet>';
+export type ProcessXlsxSheet={name:string;color?:string;headers:readonly string[];rows:readonly (readonly unknown[])[]};
+/** Mantém Processos como primeira aba importável; nomes Excel válidos, únicos e estáveis. */
+export function workbookSheetNames(names:readonly string[]):string[]{
+ const seen=new Set<string>();
+ return names.map((name,i)=>{
+  const base=String(name||'').replace(/[\\/?*:[\]\u0000-\u001f]/g,' ').trim().replace(/^'+|'+$/g,'').trim()||('Processo '+(i+1));
+  let label=base.slice(0,31).replace(/'+$/g,'').trimEnd()||('Processo '+(i+1)),suffix=1;
+  while(seen.has(label.toLocaleLowerCase('pt-BR'))){const tail=' ('+(++suffix)+')';label=base.slice(0,31-tail.length)+tail;}
+  seen.add(label.toLocaleLowerCase('pt-BR'));return label;
+ });
+}
+export function buildProcessXlsx(headers:readonly string[],rows:readonly (readonly unknown[])[],individual:readonly ProcessXlsxSheet[]=[]):Uint8Array{
+ const sheets:ProcessXlsxSheet[]=[{name:'Processos',headers,rows},...individual];
+ if(sheets.length>10001)throw Error('Limite de 10.000 processos.');
+ const names=workbookSheetNames(sheets.map(s=>s.name));
  const files:Record<string,string>={
- '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',
  '_rels/.rels':xml+'<Relationships xmlns="'+pkgNs+'"><Relationship Id="rId1" Type="'+relNs+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
- 'xl/workbook.xml':xml+'<workbook xmlns="'+sheetNs+'" xmlns:r="'+relNs+'"><sheets><sheet name="Processos" sheetId="1" r:id="rId1"/></sheets></workbook>',
- 'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="'+pkgNs+'"><Relationship Id="rId1" Type="'+relNs+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Type="'+relNs+'/styles" Target="styles.xml"/></Relationships>',
+ 'xl/workbook.xml':xml+'<workbook xmlns="'+sheetNs+'" xmlns:r="'+relNs+'"><sheets>'+names.map((name,i)=>'<sheet name="'+esc(name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="'+pkgNs+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+relNs+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+relNs+'/styles" Target="styles.xml"/></Relationships>',
  'xl/styles.xml':xml+'<styleSheet xmlns="'+sheetNs+'"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
- 'xl/worksheets/sheet1.xml':content('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+headers.length+'" width="25" style="1" customWidth="1"/></cols><sheetData>'+row(1,headers)+rows.map((r,i)=>row(i+2,r)).join('')+'</sheetData><autoFilter ref="A1:'+col(headers.length-1)+Math.max(1,rows.length+1)+'"/>'),
  };
+ for(const [i,sheet] of sheets.entries()){
+  if(!sheet.headers.length)throw Error('Aba sem cabeçalhos.');
+  const color=sheet.color&&/^[A-F0-9]{8}$/i.test(sheet.color)?'<sheetPr><tabColor rgb="'+sheet.color+'"/></sheetPr>':'';
+  files['xl/worksheets/sheet'+(i+1)+'.xml']=xml+'<worksheet xmlns="'+sheetNs+'">'+color+'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+sheet.headers.length+'" width="25" style="1" customWidth="1"/></cols><sheetData>'+row(1,sheet.headers)+sheet.rows.map((r,j)=>row(j+2,r)).join('')+'</sheetData><autoFilter ref="A1:'+col(sheet.headers.length-1)+Math.max(1,sheet.rows.length+1)+'"/></worksheet>';
+ }
  return zip(files);
 }
 async function unzipSelected(buffer:ArrayBuffer):Promise<Map<string,string>>{

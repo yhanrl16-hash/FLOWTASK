@@ -342,6 +342,47 @@
         }
       ],
       "instructions": "Reutilizar a análise de leitura somente enquanto lista, etapas e catálogo forem atuais. A criação e a importação devem revalidar identidade forte independentemente da prévia; manter alertas entre obras e não alterar registros."
+    },
+    {
+      "id": "judicial-addendum-workbook",
+      "label": "Aditivo jurídico independente e exportação individual",
+      "sources": [
+        "src/types/index.ts",
+        "src/utils/processFieldReconciliation.ts",
+        "src/utils/processSpreadsheet.ts",
+        "src/utils/processXlsx.ts"
+      ],
+      "consumers": [
+        "src/App.tsx",
+        "src/components/DistratoScreenTab.tsx",
+        "src/components/ProcessDetailModal.tsx",
+        "src/components/CancelamentoAdminTab.tsx",
+        "src/utils/administrativeTabCompletion.ts",
+        "src/utils/processCompletion.ts",
+        "src/utils/exportStagePolicy.ts",
+        "src/components/ProcessListView.tsx",
+        "src/hooks/useDailySpreadsheetExport.ts",
+        "tests/judicialAddendumWorkbook.test.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/types/index.ts",
+          "contains": "addendumData?: DistratoScreenData"
+        },
+        {
+          "path": "src/components/DistratoScreenTab.tsx",
+          "contains": "screenLabel=addendum?'Tela de Aditivo':'Tela de Distrato'"
+        },
+        {
+          "path": "src/utils/processSpreadsheet.ts",
+          "contains": "export const JUDICIAL_EXPORT_HEADERS="
+        },
+        {
+          "path": "src/utils/processXlsx.ts",
+          "contains": "export function workbookSheetNames("
+        }
+      ],
+      "instructions": "Acordo Jurídico: demonstrativos independentes, salvamento confirmado, sem somar aditivo ao original nem alterar parcelas; dispensa data de vistoria e inadimplência no ADM, preserva custas e histórico; XLSX preserva Processos consolidada e acrescenta uma aba colorida por processo, com as colunas judiciais específicas."
     }
   ],
   "requiredInstructions": [

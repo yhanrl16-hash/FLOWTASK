@@ -10,7 +10,7 @@ function inspectionPostApprovalStage(stageId:string,stages:Stage[]):boolean{
  return /^(?:processo aprovado|aprovad[oa]s?|aguardando assinatura|programacao financeira|encaminhado (?:p\/|para) pagamento|aguardando pagamento|em pagamento|pagamento realizado|pagamento em andamento|remessa bancaria|aguardando arquivo|encaminhado (?:p\/|para) arquivo)(?:$|\s)/.test(name);
 }
 export function inspectionDeadlineApplies(task:Pick<ProcessTask,'category'|'currentStageId'|'completionRegistration'> & Partial<Pick<ProcessTask,'approvals'|'approvalEffectiveRegistration'|'isArchived'>>,stages:Stage[]=[]):boolean{
- return !task.isArchived&&!task.approvalEffectiveRegistration?.approvedAt&&!isStageAfterApproval(task.currentStageId,stages)&&!inspectionPostApprovalStage(task.currentStageId,stages)&&task.category!=='Distrato Bilateral'&&!isTaskClosed(task.currentStageId,stages)&&!isTaskApproved(task as ProcessTask,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
+ return !task.isArchived&&!task.approvalEffectiveRegistration?.approvedAt&&!isStageAfterApproval(task.currentStageId,stages)&&!inspectionPostApprovalStage(task.currentStageId,stages)&&task.category==='Distrato Unilateral'&&!isTaskClosed(task.currentStageId,stages)&&!isTaskApproved(task as ProcessTask,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
 }
 export function completeProcessRecord(task:ProcessTask,stages:Stage[],actor:{id:string;name:string;role?:string},now=new Date().toISOString()):ProcessTask{
  if(isTaskCompletedOrFinal(task.currentStageId,stages)&&!task.timers.some(timer=>timer.status==='em_andamento'))return task;

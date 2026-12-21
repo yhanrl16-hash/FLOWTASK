@@ -484,7 +484,7 @@ export function App() {
   // Snapshot que o editor realmente viu antes da alteração (não o snapshot mais recente).
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
-  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;reviewCommentId?:string;officialComments?:ProcessTask['comments'];distratoBefore?:unknown;distratoExpected?:unknown;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
+  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;reviewCommentId?:string;officialComments?:ProcessTask['comments'];distratoBefore?:unknown;distratoExpected?:unknown;addendumBefore?:unknown;addendumExpected?:unknown;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const approvalForwardingSaveWaiters=useRef<Map<string,Array<{expected:string|undefined;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
@@ -492,7 +492,8 @@ export function App() {
     for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&(JSON.stringify(waiter.before)===JSON.stringify(waiter.expected)||adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null))&&
       (!waiter.reviewCommentId||confirmed.comments.some(comment=>comment.id===waiter.reviewCommentId))&&
       (!waiter.officialComments||waiter.officialComments.every(expected=>confirmed.comments.some(comment=>comment.id===expected.id&&comment.content===expected.content)))&&
-      (waiter.distratoExpected===undefined||adminChangesConfirmed(waiter.distratoBefore,waiter.distratoExpected,confirmed.distratoData))));
+      (waiter.distratoExpected===undefined||adminChangesConfirmed(waiter.distratoBefore,waiter.distratoExpected,confirmed.distratoData))&&
+      (waiter.addendumExpected===undefined||adminChangesConfirmed(waiter.addendumBefore,waiter.addendumExpected,confirmed.addendumData))));
   };
   const rejectAdminSave=(id:string,cause:unknown)=>{
     const error=cause instanceof Error?cause:new Error(String(cause));
@@ -600,7 +601,8 @@ export function App() {
           const confirmed=Boolean(committed&&adminSaveWaiters.current.get(candidate.id)?.some(waiter=>
             (JSON.stringify(waiter.before)===JSON.stringify(waiter.expected)||adminChangesConfirmed(waiter.before,waiter.expected,committed.adminCancellationData||null))&&
             (!waiter.officialComments||waiter.officialComments.every(expected=>committed.comments.some(comment=>comment.id===expected.id&&comment.content===expected.content)))&&
-            (waiter.distratoExpected===undefined||adminChangesConfirmed(waiter.distratoBefore,waiter.distratoExpected,committed.distratoData))));
+            (waiter.distratoExpected===undefined||adminChangesConfirmed(waiter.distratoBefore,waiter.distratoExpected,committed.distratoData))&&
+            (waiter.addendumExpected===undefined||adminChangesConfirmed(waiter.addendumBefore,waiter.addendumExpected,committed.addendumData))));
           setNotifications(prev=>[{
             id:'admin-save-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
             processNumber:candidate.processNumber,type:'stage_change',
@@ -1652,7 +1654,8 @@ export function App() {
       const previousTask=tasks.find(item=>item.id===updatedTask.id);
       const officialComments=updatedTask.comments.filter(comment=>(comment.id.startsWith('official-stage-save-')||isGeneratedOfficialComment(comment))&&!previousComments.some(previous=>previous.id===comment.id&&previous.content===comment.content));
       const distratoChanged=JSON.stringify(previousTask?.distratoData)!==JSON.stringify(updatedTask.distratoData);
-      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,reviewCommentId,officialComments,distratoBefore:previousTask?.distratoData,distratoExpected:distratoChanged?updatedTask.distratoData:undefined,resolve,reject}]);
+      const addendumChanged=JSON.stringify(previousTask?.addendumData)!==JSON.stringify(updatedTask.addendumData);
+      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,reviewCommentId,officialComments,distratoBefore:previousTask?.distratoData,distratoExpected:distratoChanged?updatedTask.distratoData:undefined,addendumBefore:previousTask?.addendumData,addendumExpected:addendumChanged?updatedTask.addendumData:undefined,resolve,reject}]);
       if(!handleUpdateTask(updatedTask)){
         const remaining=adminSaveWaiters.current.get(updatedTask.id)||[];
         adminSaveWaiters.current.set(updatedTask.id,remaining.filter(waiter=>waiter.resolve!==resolve));

@@ -39,6 +39,7 @@ export const isFinancialProgrammingStage=(stage:Stage)=>name(stage)==='PROGRAMAC
 export const atFinancialProgramming=(task:Pick<ProcessTask,'currentStageId'>,stages:readonly Stage[])=>reached(task,stages,isFinancialProgrammingStage);
 const reasons:Record<Milestone,string>={registration:'Aguardando cadastro',review:'Aguardando conferência',approval:'Aguardando aprovação',afterApproval:'Aguardando aprovação',programming:'Aguardando programação financeira',optional:'Não informado',derived:'Etapa não identificada'};
 export function exportFieldStage(task:ProcessTask,header:string,stages:readonly Stage[]):{required:boolean;reason:string}{
+ if(task.category==='Acordo Jurídico'&&header==='INADIMPLÊNCIA DESDE')return {required:false,reason:'Não se aplica'};
  const rule=Object.hasOwn(EXPORT_FIELD_MILESTONES,header)?EXPORT_FIELD_MILESTONES[header as Header]:undefined;
  const stage=stages.find(s=>s.id===task.currentStageId);
  if(stage&&canceled(stage,stages))return {required:false,reason:'Processo cancelado'};

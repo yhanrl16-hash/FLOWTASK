@@ -111,6 +111,8 @@ function reconcileConferenceItems(
 function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[]):unknown{
  if(equal(previous,edited))return server;
  if(equal(server,previous)||equal(server,edited))return edited;
+ // O aditivo possui campos derivados: duas edições concorrentes jamais mesclam valores parciais.
+ if(path.length===1&&path[0]==='addendumData')throw new ProcessFieldConflictError(path[0]);
  // Receitas/IPTU possuem IDs estáveis. Mesclar lançamentos distintos sem
  // substituir o que outro dispositivo acabou de salvar; divergências no mesmo
  // campo financeiro continuam bloqueadas para revisão.
