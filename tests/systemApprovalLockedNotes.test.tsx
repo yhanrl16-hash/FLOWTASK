@@ -25,30 +25,21 @@ const tasks=[
  process('7','stage-2','Arquivado',{isArchived:true}),
 ];
 const notes=buildSystemApprovalNotes(tasks,INITIAL_STAGES);
-assert.equal(notes.length,2,'Duas notas de sistema permanentes para os fluxos solicitados');
-const [ready,conference]=notes;
+assert.equal(notes.length,1,'Somente a nota de aprovação permanece');
+const [ready]=notes;
 assert.equal(ready.id,'system-approvals-ready');
-assert.equal(conference.id,'system-approvals-conference');
 assert.equal(ready.count,2);
-assert.equal(conference.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
-assert.ok(conference.content.startsWith('RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO\n\n'));
 assert.equal(ready.content.replace(/\n\nUSUÁRIO DE CADASTRO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. ID:/);
 assert.match(ready.content,/\n\n\.{72}\n\n2\. ID:/);
-assert.match(conference.content,/1\. ID:/);
-assert.match(conference.content,/\n\n\.{72}\n\n2\. ID:/);
-assert.ok(conference.content.includes('CARLA CONFERENCIA'));
-assert.ok(conference.content.includes('DANIEL CONFERENCIA'));
-assert.ok(!conference.content.includes('ESPERA CONFERENCIA'),'Aguardando conferência não é Em Conferência');
-assert.ok(!conference.content.includes('ARQUIVADO'),'Processos arquivados não aparecem como ativos');
 assert.ok(!ready.content.includes('PAGAMENTO'));
 assert.ok(!ready.content.includes('CARLA CONFERENCIA'));
 assert.ok(!ready.content.includes('R$'),'Não inventar valores financeiros');
-assert.ok(ready.content.includes('CAMINHO: NÃO CADASTRADO'),'Não inventar pasta ausente');
+assert.doesNotMatch(ready.content,/CAMINHO:/,'Encaminhamento para aprovação não inclui caminho');
 
 // Gravação confirmada de data e hora remove imediatamente os processos das
 // notas automáticas (inclusive da cópia/impressão), sem mudar a etapa.
@@ -60,7 +51,6 @@ assert.equal(afterForwarding[0].count,1,'Processo encaminhado não é contado na
 assert.ok(!afterForwarding[0].content.includes('ANA APROVACAO'),'Processo encaminhado desaparece da nota pronta');
 assert.ok(afterForwarding[0].content.includes('BRUNO APROVACAO'),'Outro processo permanece na nota');
 assert.match(afterForwarding[0].content,/1\. ID:/,'Numeração se ajusta após remoção');
-assert.equal(afterForwarding[1].count,2,'Notas de conferência sem encaminhamento permanecem');
 const allSent=buildSystemApprovalNotes(tasks.map(task=>
  ['1','2'].includes(task.id)?{...task,approvalForwardedAt:dated}:task
 ),INITIAL_STAGES);
@@ -69,8 +59,8 @@ assert.match(allSent[0].content,/Nenhum processo nesta situação/);
 const updatedConference=buildSystemApprovalNotes(tasks.map(task=>
  task.id==='3'?{...task,approvalForwardedAt:dated}:task
 ),INITIAL_STAGES);
-assert.equal(updatedConference[1].count,1,'Registros datados não aparecem na nota de conferência');
-assert.ok(!updatedConference[1].content.includes('CARLA CONFERENCIA'));
+assert.equal(updatedConference.length,1);
+assert.equal(updatedConference[0].count,2);
 assert.equal(buildSystemApprovalNotes(tasks,INITIAL_STAGES)[0].count,2,
  'Data removida/restaurada permite exibir novamente quando o registro estiver ausente');
 
@@ -78,9 +68,7 @@ assert.equal(buildSystemApprovalNotes(tasks,INITIAL_STAGES)[0].count,2,
 const transitioned=tasks.map(item=>item.id==='3'?{...item,currentStageId:'stage-5'}:item);
 const changed=buildSystemApprovalNotes(transitioned,INITIAL_STAGES);
 assert.equal(changed[0].count,3);
-assert.equal(changed[1].count,1);
 assert.match(changed[0].content,/3\. ID:/);
-assert.ok(!changed[1].content.includes('CARLA CONFERENCIA'));
 assert.equal(buildSystemApprovalNotes([],INITIAL_STAGES)[0].count,0);
 assert.match(buildSystemApprovalNotes([],INITIAL_STAGES)[0].content,/Nenhum processo nesta situação/);
 
@@ -99,8 +87,7 @@ const prioritized=levels.map((priorityOverride,i)=>process('emoji-'+i,'stage-5',
 const emojiNotes=buildSystemApprovalNotes([...prioritized,...prioritized.map(t=>({...t,id:'conf-'+t.id,currentStageId:'stage-2'}))],INITIAL_STAGES);
 assert.deepEqual(emojiNotes[0].content.split('\n').filter(s=>s.includes('PRIORIDADE ')),
  ['🔴 PRIORIDADE URGENTE','🟠 PRIORIDADE ALTA','🔵 PRIORIDADE NORMAL','🟢 PRIORIDADE BAIXA']);
-assert.deepEqual(emojiNotes[1].content.split('\n').filter(s=>s.includes('PRIORIDADE ')),
- ['PRIORIDADE URGENTE','PRIORIDADE ALTA','PRIORIDADE NORMAL','PRIORIDADE BAIXA']);
+assert.equal(emojiNotes.length,1);
 assert.equal((emojiNotes[0].content.match(/^\d+\. ID:/gm)||[]).length,4);
 const locked=renderToStaticMarkup(<SystemApprovalNoteCard note={ready}/>);
 assert.match(locked,/Nota automática bloqueada: Processos prontos para aprovação/);
@@ -118,10 +105,10 @@ const allPrint=buildUserNotesPrintHtml([...notes,{
  id:'manual',title:'Nota manual',content:'Texto livre',
  color:'#fde68a',updatedAt:'2026-11-17T18:00:00Z',
 }],true);
-assert.equal((allPrint.match(/<article\b/g)||[]).length,3,
- 'Imprimir todas inclui as duas notas do sistema e as notas manuais');
+assert.equal((allPrint.match(/<article\b/g)||[]).length,2,
+ 'Imprimir todas inclui a nota do sistema e as notas manuais');
 assert.ok(allPrint.includes('Gerada automaticamente pelo FLOWTASK'));
-assert.ok(allPrint.includes('Notas do FLOWTASK (3)'));
+assert.ok(allPrint.includes('Notas do FLOWTASK (2)'));
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');

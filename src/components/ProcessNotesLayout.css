@@ -1,10 +1,13 @@
 .ft-process-note-split{container:ft-process-note-split / inline-size;min-width:0;}
 .ft-process-note-columns{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;min-width:0;}
 .ft-process-note-main,.ft-process-note-panel{min-width:0;max-width:100%;}
-.ft-process-note-panel{overflow:auto;max-height:min(65vh,640px);overscroll-behavior:contain;overflow-wrap:anywhere;}
-.ft-process-note-metrics .ft-process-note-panel{max-height:min(46vh,400px);}
+.ft-process-note-panel{overflow-wrap:anywhere;}
 .ft-process-note-panel .ft-system-note pre{white-space:pre-wrap;overflow-wrap:anywhere;}
 .flowtask-app .ft-process-note-panel .ft-system-pending-groups{columns:1;}
 @container ft-process-note-split (min-width:800px){
- .ft-process-note-columns{grid-template-columns:minmax(0,1fr) minmax(290px,34%);}
+ .ft-process-note-columns{grid-template-columns:minmax(0,1fr) minmax(290px,34%);align-items:stretch;}
+ .ft-process-note-main{align-self:start;}
+ /* The process column sets the row height; the note scrolls only when its
+    own content exceeds it, with no fixed viewport-height cap. */
+ .ft-process-note-panel{align-self:stretch;min-height:0;contain:size;overflow:auto;overscroll-behavior:contain;}
 }

@@ -13,7 +13,7 @@ export function registeredProcessFolder(task:Pick<ProcessTask,'customFields'|'cu
  }
  return '';
 }
-export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'customFields'|'customFieldLabels'|'comments'>,includePriority=true,includeCategory=true):string{
+export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'customFields'|'customFieldLabels'|'comments'>,includePriority=true,includeCategory=true,includeFolderPath=true):string{
  const priority=task.priority==='normal'?'NORMAL':task.priority==='baixa'?'BAIXA':task.priority==='alta'?'ALTA':task.priority==='urgente'?'URGENTE':'NÃO INFORMADA';
  const fields=[
   task.clientId? 'ID: '+upper(task.clientId):'ID NÃO INFORMADO',
@@ -24,7 +24,7 @@ export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'categor
  ].filter(Boolean);
  const commentPath=('comments' in task ? (task.comments||[]).find(comment=>comment.content.startsWith('Caminho do processo: '))?.content.slice('Caminho do processo: '.length) : '')||'';
  const folder=commentPath||registeredProcessFolder(task);
- return [...(includeCategory?['PROCESSO DE '+upper(task.category)]:[]),...(includePriority?['PRIORIDADE '+priority]:[]),fields.join(' - '),'','CAMINHO: '+(folder?upper(folder):'NÃO CADASTRADO')].join('\n');
+ return [...(includeCategory?['PROCESSO DE '+upper(task.category)]:[]),...(includePriority?['PRIORIDADE '+priority]:[]),fields.join(' - '),...(includeFolderPath?['','CAMINHO: '+(folder?upper(folder):'NÃO CADASTRADO')]:[])].join('\n');
 }
 /**
  * Prioridades agrupadas uma única vez, da maior urgência para a menor.
@@ -40,7 +40,7 @@ const priorityEmoji:Record<Priority,string>={urgente:'🔴',alta:'🟠',normal:'
 /** O formato comum permite acrescentar detalhes de outro fluxo sem misturá-los à aprovação. */
 export function generateGroupedProcessSummary(
  tasks:readonly ProcessTask[],stages:Stage[],now:Date,
- options:{heading:string;excludeRecorded?:boolean;includePriorityEmoji?:boolean;detailsForProcess?:(task:ProcessTask)=>string},
+ options:{heading:string;excludeRecorded?:boolean;includePriorityEmoji?:boolean;includeFolderPath?:boolean;detailsForProcess?:(task:ProcessTask)=>string},
 ):string{
  const seen=new Set<string>();
  const groups=new Map<Priority,ProcessTask[]>(
@@ -71,7 +71,7 @@ export function generateGroupedProcessSummary(
    const heading=type==='TIPO NÃO INFORMADO'?type:'PROCESSO DE '+type;
    return priority+' - '+heading+'\n\n'+items.map(task=>{
     const details=options.detailsForProcess?.(task);
-    return `${++processNumber}. ${formatApprovalProcessSummary(task,false,false)}`+(details?'\n\n'+details:'');
+    return `${++processNumber}. ${formatApprovalProcessSummary(task,false,false,options.includeFolderPath!==false)}`+(details?'\n\n'+details:'');
    }).join('\n\n'+separator+'\n\n');
   });
  });
@@ -87,5 +87,6 @@ export function generateApprovalProcessesSummary(
   heading:'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO',
   excludeRecorded:options.excludeRecorded,
   includePriorityEmoji:options.includePriorityEmoji,
+  includeFolderPath:false,
  });
 }

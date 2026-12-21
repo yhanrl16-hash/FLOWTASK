@@ -9,8 +9,8 @@ import {hasApprovalForwardingDateTime} from './approvalForwardingPending';
  * Não pertencem às coleções editáveis flowtaskSharedNotes/flowtaskUserNotes.
  */
 export type SystemApprovalNote={
-  readonly id:'system-approvals-ready'|'system-approvals-conference';
-  readonly kind:'ready'|'conference';
+  readonly id:'system-approvals-ready';
+  readonly kind:'ready';
   readonly systemGenerated:true;
   readonly title:string;
   readonly content:string;
@@ -29,19 +29,17 @@ const isConferenceStage=(task:ProcessTask,stages:readonly Stage[]):boolean=>{
 };
 
 function asSystemNote(
-  kind:SystemApprovalNote['kind'],tasks:readonly ProcessTask[],
+  tasks:readonly ProcessTask[],
 ):SystemApprovalNote{
-  const ready=kind==='ready';
-  const title=ready?'Processos prontos para aprovação':'Processos em conferência';
-  const heading=ready?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO':
-    'RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO';
+  const title='Processos prontos para aprovação';
+  const heading='RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO';
   const generated=generateGroupedProcessSummary(tasks,[],new Date(),{
-    heading,excludeRecorded:true,includePriorityEmoji:ready,detailsForProcess:registrationUserNoteLine,
+    heading,excludeRecorded:true,includePriorityEmoji:true,includeFolderPath:false,detailsForProcess:registrationUserNoteLine,
   });
   return {
-    id:ready?'system-approvals-ready':'system-approvals-conference',
-    kind,systemGenerated:true,title,count:new Set(tasks.map(task=>task.id)).size,
-    color:ready?'#a7f3d0':'#bfdbfe',updatedAt:'',
+    id:'system-approvals-ready',
+    kind:'ready',systemGenerated:true,title,count:new Set(tasks.map(task=>task.id)).size,
+    color:'#a7f3d0',updatedAt:'',
     content:generated
       ?generated
       :heading+'\n\nNenhum processo nesta situação.',
@@ -50,13 +48,13 @@ function asSystemNote(
 
 /**
  * A lista "prontos" vem da mesma fonte oficial da aba Aprovações.
- * Os processos cuja etapa vigente é "Em Conferência" formam uma segunda
- * nota, sem alterar suas etapas nem presumir uma aprovação já concluída.
+ * Processos cuja etapa vigente é "Em Conferência" não formam notas
+ * nem integram a nota de aprovação.
  * Os itens são deduplicados e numerados pelo resumo canônico (1., 2., ...).
  */
 export function buildSystemApprovalNotes(
   tasks:readonly ProcessTask[],stages:readonly Stage[],
-):readonly SystemApprovalNote[]{
+):readonly [SystemApprovalNote]{
   // Usar a mesma regra de exclusão do resumo de Aprovação: após registrar
   // data e hora, a entrada deixa ambas as notas, sem alterar o processo.
   const unique=[...new Map(tasks.filter(task=>task.id&&!task.isArchived&&!hasApprovalForwardingDateTime(task))
@@ -65,5 +63,5 @@ export function buildSystemApprovalNotes(
   const conferenceIds=new Set(conference.map(task=>task.id));
   const ready=getApprovalNavigationBuckets(unique,[...stages],new Date()).pending
     .filter(task=>!conferenceIds.has(task.id));
-  return [asSystemNote('ready',ready),asSystemNote('conference',conference)];
+  return [asSystemNote(ready)];
 }

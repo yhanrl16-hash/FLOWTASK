@@ -58,6 +58,7 @@
         "src/components/ProcessNotesSplit.tsx",
         "src/components/ProcessNotesLayout.css",
         "src/utils/processRegistrationUser.ts",
+        "src/utils/processStageNotes.ts",
         "src/services/sharedNotes.ts",
         "firestore.rules",
         "src/index.css"
@@ -70,7 +71,8 @@
         "src/utils/systemCorrectionNote.ts",
         "tests/systemCorrectionNote.test.ts",
         "tests/processRegistrationUserNotes.test.ts",
-        "tests/processNotesPlacement.test.tsx"
+        "tests/processNotesPlacement.test.tsx",
+        "tests/processStageNoteFilters.test.ts"
       ],
       "markers": [
         {
