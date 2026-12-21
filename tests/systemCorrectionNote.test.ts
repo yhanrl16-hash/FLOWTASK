@@ -21,7 +21,7 @@ const task=(id:string,currentStageId:string,pendings:PendingItem[],extras:Partia
  ...extras,
 } as ProcessTask);
 const first=task('A','waiting',[pending('p1','pendente','Corrigir identificação','Conferir quadra e lote'),pending('p2','concluida','Não exibir concluída'),pending('p3','cancelada','Não exibir dispensada')],{priorityOverride:'alta',customFields:{'Caminho da pasta':'PASTA TESTE'}});
-const second=task('B','working',[pending('p4','em_andamento','Conferir extrato','Extrato incorreto')],{approvalForwardedAt:'2026-12-20T12:00:00Z'});
+const second=task('B','working',[pending('p4','em_andamento','Conferir extrato','Extrato incorreto')],{approvalForwardedAt:'2026-12-20T12:00:00Z',comments:[{id:'path',authorName:'Equipe',authorRole:'Teste',content:'Caminho do processo: PASTA COMENTARIO',createdAt:now.toISOString()}]});
 const third=task('C','recheck',[]);
 const tasks=[first,first,second,third,task('D','approval',[pending('x','pendente','Fora da correção')]),task('E','final',[]),task('F','canceled',[]),task('G','waiting',[],{isArchived:true})];
 const before=JSON.stringify(tasks);
@@ -36,8 +36,7 @@ assert.match(note.content,/1\. ID: C-A/);
 assert.match(note.content,/2\. ID: C-B/);
 assert.match(note.content,/3\. ID: C-C/);
 assert.equal((note.content.match(/^\d+\. ID:/gm)||[]).length,3);
-assert.match(note.content,/CAMINHO: PASTA TESTE/);
-assert.match(note.content,/CAMINHO: NÃO CADASTRADO/);
+assert.doesNotMatch(note.content,/CAMINHO:|PASTA TESTE|PASTA COMENTARIO/,'Omitir o caminho, inclusive quando ausente');
 assert.match(note.content,/ETAPA ATUAL: AGUARDANDO CORREÇÃO/);
 assert.match(note.content,/PENDÊNCIAS IDENTIFICADAS:\n• Corrigir identificação\n  Detalhe: Conferir quadra e lote/);
 assert.match(note.content,/Conferir extrato \(Em andamento\)\n  Detalhe: Extrato incorreto/);
