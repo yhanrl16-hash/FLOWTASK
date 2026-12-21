@@ -1,3 +1,4 @@
+import {ProcessCategoryEmblem} from './ProcessCategoryEmblem';
 import {AllProcessesImportPreview} from './AllProcessesImportPreview';
 import {isAllProcessesImportHeaders,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
 import {decodeCsvBytes,readAdministrativeCsv} from '../utils/administrativeCsv';
@@ -1406,7 +1407,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 max-w-[200px]">
-                          {processHub?<button type="button" className="font-bold text-left text-slate-900 whitespace-normal break-words" title="Selecionar para resumo financeiro" onClick={()=>setHubPeek(task.id)}>{taskNameWithSale(task)}</button>:<div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>{taskNameWithSale(task)}</div>}
+                          <div className="flex items-center gap-2">
+                            <ProcessCategoryEmblem category={task.category} size="list"/>
+                            {processHub?<button type="button" className="font-bold text-left text-slate-900 whitespace-normal break-words" title="Selecionar para resumo financeiro" onClick={()=>setHubPeek(task.id)}>{taskNameWithSale(task)}</button>:<div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>{taskNameWithSale(task)}</div>}
+                          </div>
                           {/* Verificação e Alerta de Vistoria */}
                           {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (() => {
                             const v = validateInspectionPhotoDate(
