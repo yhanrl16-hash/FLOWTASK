@@ -4,7 +4,7 @@ import {buildProcessStageNote,NOTE_DISTRATO_OPTIONS,type NoteDistratoFilter,type
 import {SystemApprovalNoteCard} from './NotesView';
 
 /** The note is a projection of confirmed data, never a new writable record. */
-export function ProcessStageNote({kind,tasks,stages,ready}:{kind:ProcessStageSystemNote['kind'];tasks:readonly ProcessTask[];stages:readonly Stage[];ready:boolean}){
+export function ProcessStageNote({kind,tasks,stages,ready}:{kind:Exclude<ProcessStageSystemNote['kind'],'pendings'>;tasks:readonly ProcessTask[];stages:readonly Stage[];ready:boolean}){
  const [filter,setFilter]=React.useState<NoteDistratoFilter>('all');
  const note=React.useMemo(()=>{if(!ready)return null;return buildProcessStageNote(kind,tasks,stages,filter);},[kind,tasks,stages,ready,filter]);
  if(!note)return <p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando a confirmação dos processos e etapas para gerar a nota.</p>;
@@ -15,7 +15,7 @@ export function ProcessStageNote({kind,tasks,stages,ready}:{kind:ProcessStageSys
     {NOTE_DISTRATO_OPTIONS.map(option=><option key={option} value={option}>{option==='all'?'Todos os tipos':option}</option>)}
    </select>
   </label>
-  <p className="text-xs opacity-80">{kind==='correction'?'Etapas ativas de correção':kind==='pendings'?'Pendências da base de processos':'Processos pendentes de envio'} · filtro exclusivo da nota</p>
+  <p className="text-xs opacity-80">{kind==='correction'?'Etapas ativas de correção':'Processos pendentes de envio'} · filtro exclusivo da nota</p>
   <SystemApprovalNoteCard note={note}/>
  </div>;
 }
