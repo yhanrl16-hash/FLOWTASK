@@ -1,3 +1,4 @@
+import {withDefaultSaleModality} from '../utils/saleModality';
 import {canEditProcess,type AccountProfile} from './accessPolicy';
 import {standardTaskName,officialProcessNumber,sequenceMaximum} from '../utils/processIdentity';
 import {collection,doc,getDocsFromServer,runTransaction} from 'firebase/firestore';
@@ -23,7 +24,7 @@ export async function createProcessesWithIdentity(incoming:ProcessTask[],actor:s
   if(current.some(row=>row.exists()))throw Error('Um registro já existe ou foi importado em outra sessão. Atualize a prévia.');
   const result=allocateProcessIdentities(incoming,existing,Number(counter.data()?.lastNumber)||0,year,actor,forceNew);
   const stamp=new Date().toISOString();
-  const keyed=result.tasks.map(task=>withMissingProcessExportKey(task,actor,stamp));
+  const keyed=result.tasks.map(task=>withMissingProcessExportKey(task,actor,stamp)).map(withDefaultSaleModality);
   for(let i=0;i<keyed.length;i++)tx.set(refs[i],{task:clean(keyed[i]),updatedAt:stamp});
   tx.set(counterRef,{year,lastNumber:result.lastNumber,updatedAt:stamp});
   return keyed;
