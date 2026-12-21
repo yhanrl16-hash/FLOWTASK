@@ -40,6 +40,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:788',pr:788,title:'Notas de correção sem caminho da pasta',date:'2026-12-21',includedInBuild:false},
  {id:'pr:789',pr:789,title:'Comentários oficiais: débitos da empresa sem soma',date:'2026-12-21',includedInBuild:false},
  {id:'pr:791',pr:791,title:'Nota de pendências gerais de volta à Central de Notas',date:'2026-12-21',includedInBuild:false},
+ {id:'pr:792',pr:792,title:'Otimização da janela de cadastro e verificação de duplicidades',date:'2026-12-21',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};

@@ -314,6 +314,32 @@
         }
       ],
       "instructions": "A consulta Google Sheets usa Venda e Código da Obra na mesma linha; bloquear identidade ambígua e não expor documentos pessoais. Firestore permanece fonte canônica."
+    },
+    {
+      "id": "process-duplicate-identity",
+      "label": "Identidade cadastral e desempenho da verificação de duplicidades",
+      "sources": [
+        "src/utils/processDuplicateGuard.ts",
+        "src/services/companyWorks.ts"
+      ],
+      "consumers": [
+        "src/components/NewProcessModal.tsx",
+        "src/App.tsx",
+        "src/utils/processDuplicateReview.ts",
+        "src/services/administrativeCsvImport.ts",
+        "tests/newProcessDuplicatePerformance.test.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/utils/processDuplicateGuard.ts",
+          "contains": "export function prepareSimilarProcessSearch("
+        },
+        {
+          "path": "src/components/NewProcessModal.tsx",
+          "contains": "findDuplicateProcesses(duplicateAssessmentInput,existingTasks,stages)"
+        }
+      ],
+      "instructions": "Reutilizar a análise de leitura somente enquanto lista, etapas e catálogo forem atuais. A criação e a importação devem revalidar identidade forte independentemente da prévia; manter alertas entre obras e não alterar registros."
     }
   ],
   "requiredInstructions": [
