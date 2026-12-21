@@ -31,6 +31,7 @@ assert.doesNotMatch(consolidated,/3\. ID/,'Deduplicação deve ocorrer antes da 
 assert.ok(consolidated.includes('PRIORIDADE ALTA'));
 assert.ok(consolidated.includes('ID NÃO INFORMADO'));
 assert.ok(!consolidated.includes('R$'),'Não mostrar valores');
+assert.doesNotMatch(consolidated,/CAMINHO:/,'Resumo de encaminhamento não inclui caminhos');
 assert.equal(generateApprovalProcessesSummary([]),'');
 const app=readFileSync('src/App.tsx','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
