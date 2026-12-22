@@ -25,12 +25,23 @@ const conference={...task,id:'conference',currentStageId:'stage-2'};
 const correction={...task,id:'correction',currentStageId:'stage-3',pendings:[{id:'p',description:'Corrigir cadastro',status:'pendente',assignee:'Equipe',createdAt:now.toISOString(),deadline:''}]} as ProcessTask;
 const records=[task,conference,correction],before=JSON.stringify(records);
 const notes=[...buildSystemApprovalNotes(records,INITIAL_STAGES),buildSystemCorrectionNote(records,INITIAL_STAGES,now),buildSystemPendingNote(records,INITIAL_STAGES,now)];
-for(const note of notes){
+for(const note of notes.filter(note=>note.kind!=='ready')){
  assert.match(note.content,/USUÁRIO DE CADASTRO: Usuária original/,note.kind);
  assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO: Responsável atual/);
  assert.equal((note.content.match(/USUÁRIO DE CADASTRO:/g)||[]).length,note.count);
 }
-assert.match(buildSystemApprovalNotes([{...task,customFields:{}}],INITIAL_STAGES)[0].content,/USUÁRIO DE CADASTRO: Não informado/);
+const ready=notes[0];
+assert.doesNotMatch(ready.content,/USUÁRIO DE CADASTRO:|Usuária original/);
+assert.match(ready.content,/CAMINHO: NÃO CADASTRADO/);
+const path='Z:\\Processos\\Teste\\Arquivo.pdf';
+const currentPath={...task,customFields:{...task.customFields,'CAMINHO DO PROCESSO':path},comments:[{id:'path',authorName:'Equipe',authorRole:'Teste',content:'Caminho do processo: CAMINHO ANTIGO',createdAt:now.toISOString(),isResolved:false}]};
+const withPath=buildSystemApprovalNotes([currentPath],INITIAL_STAGES)[0];
+assert.ok(withPath.content.includes('CAMINHO: '+path),'Caminho cadastrado em Documentos prevalece e conserva o texto');
+assert.doesNotMatch(withPath.content,/CAMINHO ANTIGO|USUÁRIO DE CADASTRO/);
+const legacy={...task,customFields:{'USR. CADASTRO':'Usuária original'},comments:currentPath.comments};
+assert.match(buildSystemApprovalNotes([legacy],INITIAL_STAGES)[0].content,/CAMINHO: CAMINHO ANTIGO/,'Preservar caminho legado do comentário');
+assert.match(buildSystemApprovalNotes([{...task,customFields:{'CAMINHO DO PROCESSO':'NÃO INFORMADO'}}],INITIAL_STAGES)[0].content,/CAMINHO: NÃO CADASTRADO/);
+assert.doesNotMatch(buildSystemCorrectionNote([{...currentPath,currentStageId:'stage-3'}],INITIAL_STAGES,now).content,/CAMINHO:|Arquivo\.pdf/,'A correção continua sem caminho');
 assert.doesNotMatch(generateApprovalProcessesSummary([task],INITIAL_STAGES,now),/USUÁRIO DE CADASTRO/,'Não alterar texto oficial do gerador de aprovação');
 assert.equal(JSON.stringify(records),before);
-console.log('Usuário de cadastro original em todas as notas: aliases, mapeamento CSV, divergência, ausência, criação nativa e leitura exclusiva.');
+console.log('Usuário de cadastro nas demais notas, caminho salvo apenas na aprovação; aliases, legado e leitura exclusiva.');
