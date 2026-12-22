@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dashboardCounterScope,isDashboardEventInRange} from '../src/utils/dashboardCounterScope.ts';
+import {dashboardApprovalForwardings} from '../src/utils/dashboardApprovalForwardings.ts';
 import type {ProcessTask} from '../src/types/index.ts';
 const now=new Date('2026-12-22T15:00:00Z');
 const range={kind:'range',startDay:'2026-12-22',endDay:'2026-12-22',startMs:Date.parse('2026-12-22T03:00:00Z'),endExclusiveMs:Date.parse('2026-12-23T03:00:00Z')} as const;
@@ -40,4 +41,20 @@ test('recorte não duplica IDs e não projeta estoque no futuro',()=>{
  assert.equal(dashboardCounterScope([row,row],range,now,active).registered.length,1);
  const future={...range,startMs:Date.parse('2026-12-23T03:00:00Z'),endExclusiveMs:Date.parse('2026-12-24T03:00:00Z')};
  assert.equal(dashboardCounterScope([row],future,now,active).stock.length,0);
+});
+
+test('encaminhamentos respeitam data efetiva, última ocorrência por ID e o intervalo',()=>{
+ const opened='2026-10-01T10:00:00Z';
+ const rows=[
+  task('ok',opened,{approvalForwardedAt:'2026-12-22T03:00:00Z'}),
+  task('ok',opened,{approvalForwardedAt:'2026-12-22T10:00:00Z'}),
+  task('old',opened,{approvalForwardedAt:'2026-12-21T18:00:00Z'}),
+  task('future',opened,{approvalForwardedAt:'2026-12-22T18:00:00Z'}),
+  task('invalid',opened,{approvalForwardedAt:'2026-12-22'}),
+ ];
+ const result=dashboardApprovalForwardings(rows,now,'2026-12',range);
+ assert.deepEqual(ids(result.periodTasks),['ok']);
+ assert.equal(result.today.count,1);
+ assert.equal(result.days.find(day=>day.day==='2026-12-21')?.count,0);
+ assert.equal(dashboardApprovalForwardings(rows,now,'2026-12').periodTasks.length,2);
 });
