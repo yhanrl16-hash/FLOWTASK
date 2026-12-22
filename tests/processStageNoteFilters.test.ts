@@ -17,7 +17,7 @@ assert.equal(correction.count,1);assert.match(correction.content,/1\. ID: BI/);a
 assert.equal(buildProcessStageNote('correction',tasks,INITIAL_STAGES,'all').count,2);
 assert.equal(buildProcessStageNote('correction',tasks,INITIAL_STAGES,'Acordo Jurídico').count,0);
 const ready=buildProcessStageNote('ready',tasks,INITIAL_STAGES,'Acordo Jurídico');
-assert.equal(ready.count,1);assert.match(ready.content,/1\. ID: JUR/);assert.doesNotMatch(ready.content,/CAMINHO:|PASTA-JUR|ID: APP|ID: CONF/);
+assert.equal(ready.count,1);assert.match(ready.content,/1\. ID: JUR/);assert.match(ready.content,/CAMINHO: PASTA-JUR/);assert.doesNotMatch(ready.content,/USUÁRIO DE CADASTRO:|ID: APP|ID: CONF/);
 assert.doesNotMatch(generateApprovalProcessesSummary(tasks,INITIAL_STAGES),/CAMINHO:/);
 assert.equal(buildSystemApprovalNotes(tasks,INITIAL_STAGES).length,1);
 const pending=buildProcessStageNote('pendings',tasks,INITIAL_STAGES,'Distrato Bilateral');
@@ -32,4 +32,4 @@ assert.ok(list.indexOf('<ProcessNotesSplit note={processHub?metricsNote:undefine
 assert.ok(list.lastIndexOf('</ProcessNotesSplit>')>list.indexOf('ref={hubWorkspaceRef}'));
 assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('(?:conference|pendings)'\)\}/);
 assert.match(readFileSync('src/components/NotesView.tsx','utf8'),/buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)/);
-console.log('Filtro independente, numeração e impressão coerentes, caminho ausente na aprovação e correção, conferência sem nota.');
+console.log('Filtro independente, numeração e impressão coerentes, caminho somente na nota de aprovação, conferência sem nota.');

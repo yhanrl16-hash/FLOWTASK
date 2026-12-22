@@ -1,6 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {generateGroupedProcessSummary} from './approvalProcessSummary';
-import {registrationUserNoteLine} from './processRegistrationUser';
+import {savedProcessFolderPath} from './processFolderPathPending';
 import {getApprovalNavigationBuckets} from './approvalNavigation';
 import {hasApprovalForwardingDateTime} from './approvalForwardingPending';
 
@@ -34,7 +34,8 @@ function asSystemNote(
   const title='Processos prontos para aprovação';
   const heading='RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO';
   const generated=generateGroupedProcessSummary(tasks,[],new Date(),{
-    heading,excludeRecorded:true,includePriorityEmoji:true,includeFolderPath:false,detailsForProcess:registrationUserNoteLine,
+    heading,excludeRecorded:true,includePriorityEmoji:true,includeFolderPath:false,
+    detailsForProcess:task=>'CAMINHO: '+(savedProcessFolderPath(task)||'NÃO CADASTRADO'),
   });
   return {
     id:'system-approvals-ready',

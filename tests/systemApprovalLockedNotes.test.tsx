@@ -16,7 +16,7 @@ const process=(id:string,currentStageId:string,name:string,extras:Partial<Proces
 }) as ProcessTask;
 
 const tasks=[
- process('1','stage-5','Ana Aprovacao'),
+ process('1','stage-5','Ana Aprovacao',{customFields:{'CAMINHO DO PROCESSO':'PASTA SINTÉTICA','USR. CADASTRO':'Cadastro sintético'}}),
  process('2','stage-6','Bruno Aprovacao'),
  process('3','stage-2','Carla Conferencia'),
  process('4','stage-2','Daniel Conferencia'),
@@ -31,7 +31,7 @@ assert.equal(ready.id,'system-approvals-ready');
 assert.equal(ready.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content.replace(/\n\nUSUÁRIO DE CADASTRO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
+assert.equal(ready.content.replace(/\n\nCAMINHO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. ID:/);
@@ -39,7 +39,10 @@ assert.match(ready.content,/\n\n\.{72}\n\n2\. ID:/);
 assert.ok(!ready.content.includes('PAGAMENTO'));
 assert.ok(!ready.content.includes('CARLA CONFERENCIA'));
 assert.ok(!ready.content.includes('R$'),'Não inventar valores financeiros');
-assert.doesNotMatch(ready.content,/CAMINHO:/,'Encaminhamento para aprovação não inclui caminho');
+assert.match(ready.content,/CAMINHO: PASTA SINTÉTICA/,'Nota exibe somente o caminho cadastrado');
+assert.match(ready.content,/CAMINHO: NÃO CADASTRADO/,'Ausência informada sem inventar caminho');
+assert.doesNotMatch(ready.content,/USUÁRIO DE CADASTRO:|Cadastro sintético/);
+assert.doesNotMatch(generateApprovalProcessesSummary(tasks.slice(0,2),INITIAL_STAGES),/CAMINHO:/,'Resumo oficial de encaminhamento permanece sem caminho');
 
 // Gravação confirmada de data e hora remove imediatamente os processos das
 // notas automáticas (inclusive da cópia/impressão), sem mudar a etapa.
@@ -86,7 +89,7 @@ const levels=['urgente','alta','normal','baixa'] as const;
 const prioritized=levels.map((priorityOverride,i)=>process('emoji-'+i,'stage-5','Cliente '+i,{priorityOverride}));
 const emojiNotes=buildSystemApprovalNotes([...prioritized,...prioritized.map(t=>({...t,id:'conf-'+t.id,currentStageId:'stage-2'}))],INITIAL_STAGES);
 assert.deepEqual(emojiNotes[0].content.split('\n').filter(s=>s.includes('PRIORIDADE ')),
- ['🔴 PRIORIDADE URGENTE','🟠 PRIORIDADE ALTA','🔵 PRIORIDADE NORMAL','🟢 PRIORIDADE BAIXA']);
+ ['🔴 PRIORIDADE URGENTE - PROCESSO DE DISTRATO UNILATERAL','🟠 PRIORIDADE ALTA - PROCESSO DE DISTRATO UNILATERAL','🔵 PRIORIDADE NORMAL - PROCESSO DE DISTRATO UNILATERAL','🟢 PRIORIDADE BAIXA - PROCESSO DE DISTRATO UNILATERAL']);
 assert.equal(emojiNotes.length,1);
 assert.equal((emojiNotes[0].content.match(/^\d+\. ID:/gm)||[]).length,4);
 const locked=renderToStaticMarkup(<SystemApprovalNoteCard note={ready}/>);
@@ -94,6 +97,8 @@ assert.match(locked,/Nota automática bloqueada: Processos prontos para aprovaç
 assert.match(locked,/bloqueada para edição/);
 assert.match(locked,/aria-label="Imprimir nota automática/);
 assert.match(locked,/1\. ID:/);
+assert.match(locked,/CAMINHO: PASTA SINTÉTICA/);
+assert.doesNotMatch(locked,/USUÁRIO DE CADASTRO:/);
 assert.ok(locked.includes('<details class="ft-system-note-details'),'Resumo acessível ao expandir');
 assert.ok(!locked.includes(' open=""')&&!locked.includes(' open>'),
  'Resumos automáticos começam recolhidos e não tomam altura excessiva');
@@ -109,6 +114,8 @@ assert.equal((allPrint.match(/<article\b/g)||[]).length,2,
  'Imprimir todas inclui a nota do sistema e as notas manuais');
 assert.ok(allPrint.includes('Gerada automaticamente pelo FLOWTASK'));
 assert.ok(allPrint.includes('Notas do FLOWTASK (2)'));
+assert.match(allPrint,/CAMINHO: PASTA SINTÉTICA/);
+assert.doesNotMatch(allPrint,/USUÁRIO DE CADASTRO:/);
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
