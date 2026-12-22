@@ -8,6 +8,7 @@ import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronizati
 import {assertProcessPaymentBudget} from '../utils/paymentBudget';
 import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements,requiresArchiveRecall,needsStageRecall,isArchiveStage} from '../utils/postApprovalRequirements';
+import {ensureCommissionSaleCancellationPending,preserveCommissionSaleCancellationPending} from '../utils/commissionSaleCancellationObservation';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
@@ -192,7 +193,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // If an already-remitted record loses an obligatory confirmation, persist the recall.
    const previouslyBlocked=Boolean(options.stages&&requiresArchiveRecall(current,options.stages));
    const validated=options.stages&&(previouslyBlocked||needsStageRecall(result,options.stages))?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt,previouslyBlocked)):result;
-   const keyed=clean(withMissingProcessExportKey(validated,actor,payload.updatedAt));
+   const keyed=clean(withMissingProcessExportKey(preserveCommissionSaleCancellationPending(current,validated),actor,payload.updatedAt));
    tx.update(ref,{...payload,task:keyed});
    return keyed;
   });
@@ -225,7 +226,8 @@ export async function recordSharedEffectiveApproval(expected:ProcessTask,approve
    auditLogs:[{id:auditId,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:approvedAt?'Data e hora da aprovação efetiva registradas':'Data e hora da aprovação efetiva removidas',previousValue:before?.approvedAt||'Não informado',newValue:approvedAt||'Não informado',details:needsDecision?'Aprovação e mudança de etapa registradas na mesma operação.':'Atualização do registro da aprovação efetiva.'},...(approved.auditLogs||[])]});
   if(needsDecision&&updated.currentStageId!==task.currentStageId&&isFormalFinalStage(stages.find(s=>s.id===updated.currentStageId)))assertUnilateralFinancialRequirements(updated);
   if(needsDecision&&explicitlyInArchive(updated,stages)&&!explicitlyInArchive(task,stages))assertArchiveRequirements(updated);
-  const validated=afterApproval(updated,stages)?clean(ensurePostApprovalPendings(updated,at)):updated;
+  const prepared=afterApproval(updated,stages)?ensurePostApprovalPendings(updated,at):updated;
+  const validated=clean(approvedAt!==undefined?ensureCommissionSaleCancellationPending(prepared,at):prepared);
   tx.update(ref,{task:validated,updatedAt:at});
   return validated;
  });
