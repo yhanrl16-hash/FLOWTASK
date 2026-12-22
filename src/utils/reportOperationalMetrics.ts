@@ -1,5 +1,7 @@
 import {hasCorrectionRework,completionDuration,isOperationallyActive,dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
+import type {DashboardPeriodRange} from './dashboardPeriodRange';
+import {isDashboardEventInRange} from './dashboardCounterScope';
 import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval} from './sla';
 import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
 
@@ -23,7 +25,7 @@ export function reportPeriodTasks(tasks:readonly ProcessTask[],now:Date,period:R
   return Number.isFinite(opened)&&opened>=start&&opened<=now.getTime();
  });
 }
-export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,includeLiveSla=true){
+export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,includeLiveSla=true,range?:DashboardPeriodRange){
  const stageMap=new Map(stages.map(s=>[s.id,s]));
  const configuredApprovalStages=stages.filter(stage=>stage.isApprovalStage||
   stage.sidebarGroup==='approvals'||stage.sidebarGroups?.includes('approvals'));
@@ -54,13 +56,13 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
    priorityProcessRows.push({task,priority:classification.level,reason:classification.reason,
     stageName:currentStage.name});
   }
-  if(task.completionRegistration?.registeredAt){
+  if(task.completionRegistration?.registeredAt&&(!range||range.kind==='all'||isDashboardEventInRange(task.completionRegistration.registeredAt,range,now))){
    const span=completionDuration(task);
    if(span!==null)completedProcessDurations.push(span);
   }
-  const reworked=hasCorrectionRework(task,stages,now);
+  const reworked=hasCorrectionRework(task,stages,now,range);
   for(const timer of task.timers||[]){
-   if(!timer.endedAt||timer.status==='em_andamento'||timer.status==='cancelado')continue;
+   if(!timer.endedAt||timer.status==='em_andamento'||timer.status==='cancelado'||(range&&range.kind!=='all'&&!isDashboardEventInRange(timer.endedAt,range,now)))continue;
    const ms=duration(timer.startedAt,timer.endedAt);
    if(ms===null)continue;
    durations.push(ms);

@@ -1,4 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
+import type {DashboardPeriodRange} from './dashboardPeriodRange';
+import {isDashboardEventInRange} from './dashboardCounterScope';
 import {isTaskClosed,isTaskSlaExempt,calculateProcessSLA,isTaskCanceled,isTaskCompletedOrFinal} from './sla';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {normalizeIptuCalculationDay} from './administrativeCharges';
@@ -59,10 +61,10 @@ export function hasRepeatedStage(task:ProcessTask):boolean{
 /** Retrabalho é um encaminhamento real para correção, não uma visita
  * repetida a qualquer etapa. O retorno à reconferência, isoladamente,
  * não comprova que houve correção. Cada processo conta uma única vez. */
-export function hasCorrectionRework(task:ProcessTask,stages:readonly Stage[],now:Date):boolean{
+export function hasCorrectionRework(task:ProcessTask,stages:readonly Stage[],now:Date,range?:DashboardPeriodRange):boolean{
  const normalize=(name:string|undefined)=>(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  const correction=(name:string|undefined)=>{const kind=correctionStage(name||'');return kind==='waiting'||kind==='working';};
- const valid=(at:string|undefined)=>{const time=Date.parse(at||'');return Number.isFinite(time)&&time<=now.getTime();};
+ const valid=(at:string|undefined)=>{const time=Date.parse(at||'');return range?isDashboardEventInRange(at,range,now):Number.isFinite(time)&&time<=now.getTime();};
  const directed=(previous:string|undefined,next:string|undefined)=>Boolean(normalize(previous)&&normalize(previous)!==normalize(next)&&correction(next));
  if((task.history||[]).some(h=>valid(h.timestamp)&&directed(h.previousStageName,h.newStageName)))return true;
  // Compatibilidade com registros antigos que preservaram a movimentação
