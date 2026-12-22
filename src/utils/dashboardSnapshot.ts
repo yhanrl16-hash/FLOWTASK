@@ -9,11 +9,13 @@ import {pendingsWithSavedReview} from './reviewPendings';
 import {resolveProcessPriority,isOpenPriorityProcess} from './processPriority';
 import {formatBRL} from './processCalculations';
 
-export function dashboardSnapshot(tasks:ProcessTask[],stages:Stage[],users:User[],now:Date){
+export function dashboardSnapshot(tasks:ProcessTask[],stages:Stage[],users:User[],now:Date,scopes?:{registered:ProcessTask[];financial:ProcessTask[]}){
+ const registered=scopes?.registered??tasks;
+ const financial=scopes?.financial??tasks;
   const activeCount=tasks.filter(t=>isOperationallyActive(t,stages)).length;
   const slaCount=tasks.filter(t=>!['sem_sla','pausado'].includes(dashboardSlaBucket(t,stages,now))).length;
   const pausedCount=tasks.filter(t=>dashboardSlaBucket(t,stages,now)==='pausado').length;
-  const totalTasks = tasks.length;
+  const totalTasks = registered.length;
   const emConferenciaCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)).length;
   // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
   // inclusive etapas personalizadas ou associadas a mais de uma aba.
@@ -89,15 +91,15 @@ export function dashboardSnapshot(tasks:ProcessTask[],stages:Stage[],users:User[
 
  const archiveCount=archiveNavigationCount(tasks,stages);
  const archiveBuckets=getArchiveNavigationBuckets(tasks,stages);
- const unilateralCount=tasks.filter(t=>t.category==='Distrato Unilateral').length;
- const bilateralCount=tasks.filter(t=>t.category==='Distrato Bilateral').length;
- const acordoCount=tasks.filter(t=>t.category==='Acordo Jurídico').length;
+ const unilateralCount=registered.filter(t=>t.category==='Distrato Unilateral').length;
+ const bilateralCount=registered.filter(t=>t.category==='Distrato Bilateral').length;
+ const acordoCount=registered.filter(t=>t.category==='Acordo Jurídico').length;
  const expiredInspections=tasks.filter(t=>inspectionState(t,stages,now)==='vencida');
  const pendingInspections=tasks.filter(t=>['ausente','invalida'].includes(inspectionState(t,stages,now)));
  const priorityCounts=Object.fromEntries(['urgente','alta','normal','baixa'].map(p=>[p,0])) as Record<string,number>;
  for(const t of tasks.filter(t=>isOpenPriorityProcess(t,stages)))priorityCounts[resolveProcessPriority(t,stages,now).level]++;
  const stageStats=stages.map(stage=>({stage,count:tasks.filter(t=>t.currentStageId===stage.id).length}));
- const finance=dashboardFinancialTotals(tasks);
+ const finance=dashboardFinancialTotals(financial);
  return {activeCount,slaCount,pausedCount,totalTasks,emConferenciaCount,emAprovacaoCount,aguardandoPagamentoCount,pagamentoEmAndamentoCount,finalizadosCount,emEtapaFinalCount,canceladosCount,dentroDoPrazo,proximoVencimento,vencendo,vencidos,vencidos24h,vencidos48h,responsibleStats,archiveCount,archivePending:archiveBuckets.pending.length,archiveSent:archiveBuckets.sent.length,unilateralCount,bilateralCount,acordoCount,expiredInspections,pendingInspections,priorityCounts,stageStats,finance,missingStage:tasks.filter(t=>matchesDashboardStage(t,stages,'__sem_etapa',now)).length,reworkCount:tasks.filter(hasRepeatedStage).length,historicalOverdue:tasks.filter(t=>t.isOverdueEver).length};
 }
 export function dashboardIndicatorRows(s:ReturnType<typeof dashboardSnapshot>):[string,string][]{
