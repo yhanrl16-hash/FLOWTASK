@@ -17,7 +17,7 @@ assert.equal(correction.count,1);assert.match(correction.content,/1\. ID: BI/);a
 assert.equal(buildProcessStageNote('correction',tasks,INITIAL_STAGES,'all').count,2);
 assert.equal(buildProcessStageNote('correction',tasks,INITIAL_STAGES,'Acordo Jurídico').count,0);
 const ready=buildProcessStageNote('ready',tasks,INITIAL_STAGES,'Acordo Jurídico');
-assert.equal(ready.count,1);assert.match(ready.content,/1\. ID: JUR/);assert.doesNotMatch(ready.content,/CAMINHO:|PASTA-JUR|ID: APP|ID: CONF/);
+assert.equal(ready.count,1);assert.match(ready.content,/1\. ID: JUR/);assert.match(ready.content,/CAMINHO: PASTA-JUR/);assert.doesNotMatch(ready.content,/USUÁRIO DE CADASTRO:|ID: APP|ID: CONF/);
 assert.doesNotMatch(generateApprovalProcessesSummary(tasks,INITIAL_STAGES),/CAMINHO:/);
 assert.equal(buildSystemApprovalNotes(tasks,INITIAL_STAGES).length,1);
 const pending=buildProcessStageNote('pendings',tasks,INITIAL_STAGES,'Distrato Bilateral');
@@ -27,7 +27,7 @@ const css=readFileSync('src/components/ProcessNotesLayout.css','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 assert.doesNotMatch(css,/max-height:min\(/);
-assert.match(css,/contain:size;overflow:auto/);
+assert.doesNotMatch(css,/contain:size;overflow:auto|grid-template-columns:minmax\(0,1fr\) minmax/);
 assert.ok(list.indexOf('<ProcessNotesSplit note={processHub?metricsNote:undefined}>')<list.indexOf('<div className="ft-hub-metrics">'));
 assert.ok(list.lastIndexOf('</ProcessNotesSplit>')>list.indexOf('ref={hubWorkspaceRef}'));
 assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('(?:conference|pendings)'\)\}/);
