@@ -977,6 +977,29 @@
         792
       ],
       "safety": "Preservar bloqueio de identidade forte, alertas entre obras, validação da persistência, rascunhos e dados existentes."
+    },
+    {
+      "id": "LOGIC-060",
+      "domain": "dashboard",
+      "status": "correcao_proposta",
+      "symptom": "Auditoria da Dashboard exibe contadores e finanças fora do período global escolhido.",
+      "rootCause": "O exportador ainda utilizava a série legada e o escopo integral de categoria, sem receber o período efetivo da interface.",
+      "expected": "Auditar cadastro, estoque, eventos, mapa e finanças com os mesmos recortes da interface, distinguindo dados históricos de situação atual.",
+      "sources": [
+        "src/utils/dashboardDataAudit.ts",
+        "src/utils/dashboardAuditPeriodScope.ts",
+        "src/components/OperationsCenter.tsx"
+      ],
+      "tests": [
+        "tests/dashboardAuditPeriodScope.test.ts",
+        "tests/dashboardDataAudit.test.ts"
+      ],
+      "relatedPRs": [
+        799,
+        800,
+        801
+      ],
+      "safety": "Somente leitura; manter identificadores de auditoria, detectar duplicidades sem excluir dados, não alterar fórmulas ou permissões."
     }
   ]
 }
