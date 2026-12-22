@@ -1,3 +1,4 @@
+import {isInDashboardRange,paymentEntryInRange,dashboardPeriodTrend,type DashboardRange} from './dashboardPeriod';
 import type {ProcessTask,Stage,User} from '../types';
 import {dashboardSnapshot} from './dashboardSnapshot';
 import {dashboardSlaBucket,isOperationallyActive,hasCorrectionRework,hasRepeatedStage,inspectionState,completionDuration,matchesDashboardSla} from './dashboardMetrics';
@@ -26,15 +27,17 @@ const dateInBucket=(stamp:string|undefined,start:number,end:number,now:Date)=>{
 };
 /** Read-only snapshot. Process references are restricted to internal IDs/numbers.
  * No client name, CPF/CNPJ, documents, comments, raw custom fields or credentials. */
-export function buildDashboardDataAudit(args:{tasks:ProcessTask[];stages:Stage[];users:User[];now:Date;category:string;period:OperationsPeriod;dataReady:boolean;clockReady:boolean;flowCommand?:Record<string,unknown>}){
- const {tasks,stages,users,now,category,period,dataReady,clockReady}=args;
+export function buildDashboardDataAudit(args:{tasks:ProcessTask[];stages:Stage[];users:User[];now:Date;category:string;period:OperationsPeriod;dateRange?:DashboardRange;periodLabel?:string;dataReady:boolean;clockReady:boolean;flowCommand?:Record<string,unknown>}){
+ const {tasks,stages,users,now,category,period,dataReady,clockReady,dateRange}=args;
  if(!dataReady)throw Error('Base compartilhada ainda não confirmada.');
- const scope=tasks.filter(t=>category==='all'||t.category===category);
- const indexed=tasks.map((task,i)=>({task,row:i+1})).filter(({task})=>category==='all'||task.category===category);
- const snap=dashboardSnapshot(scope,stages,users,now);
+ const categoryTasks=tasks.filter(t=>category==='all'||t.category===category);
+ const inPeriod=(t:ProcessTask)=>isInDashboardRange(t.openedAt,dateRange??null);
+ const scope=categoryTasks.filter(inPeriod);
+ const indexed=tasks.map((task,i)=>({task,row:i+1})).filter(({task})=>(category==='all'||task.category===category)&&inPeriod(task));
+ const snap=dashboardSnapshot(scope,stages,users,now,dateRange?{tasks:categoryTasks,include:entry=>paymentEntryInRange(entry,dateRange)}:undefined);
  const health=clockReady?operationsSlaHealth(scope,stages,now):null;
  const volume=operationsStageVolume(scope,stages);
- const trend=operationsTrend(scope,now,period);
+ const trend=dateRange===undefined?operationsTrend(scope,now,period):dashboardPeriodTrend(scope,dateRange,now);
  const finance=snap.finance;
  const rows=indexed.map(({task:t,row})=>{
   const active=isOperationallyActive(t,stages),bucket=clockReady?dashboardSlaBucket(t,stages,now):null;
@@ -70,7 +73,8 @@ export function buildDashboardDataAudit(args:{tasks:ProcessTask[];stages:Stage[]
   check('SLA: no prazo + vencido',health.measured,health.onTime+health.overdue);
  }
  for(const b of chart){check('Entradas '+b.label,b.entries,b.entryRows.length);check('Conclusões '+b.label,b.completed,b.completionRows.length);}
- for(const key of moneyKeys){check('Financeiro '+key+' (centavos)',finance[key].cents,sum(rows.map(r=>r.financialContributions[key].cents)));check('Financeiro '+key+' (amostras)',finance[key].samples,sum(rows.map(r=>r.financialContributions[key].samples)));}
+ // Com período aplicado, pagamentos são datados pelo lançamento e não pela abertura: sem soma por linha.
+ for(const key of moneyKeys.filter(k=>!dateRange||(k!=='planned'&&k!=='paid'))){check('Financeiro '+key+' (centavos)',finance[key].cents,sum(rows.map(r=>r.financialContributions[key].cents)));check('Financeiro '+key+' (amostras)',finance[key].samples,sum(rows.map(r=>r.financialContributions[key].samples)));}
  const duplicates={
   scope:'Base global, inclusive categorias diferentes; coincidência não comprova duplicidade.',
   internalIds:repeated(tasks.map((t,i)=>({key:t.id,row:i+1}))),
@@ -89,7 +93,7 @@ export function buildDashboardDataAudit(args:{tasks:ProcessTask[];stages:Stage[]
   const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()-34+i);
   return {date:day.toLocaleDateString('pt-BR'),count:sum(rows.map(r=>r.movements.filter(h=>{const v=new Date(h.timestamp);return v.toDateString()===day.toDateString()&&v<=now;}).length))};
  });
- return {format:'FLOWTASK_DASHBOARD_DATA_AUDIT_V1',flowCommand:args.flowCommand??null,version:APP_VERSION,capturedAt:now.toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,filters:{category,period,dataReady,clockReady,globalCount:tasks.length,selectedCount:scope.length},notes:['Snapshot atual, não histórico de alterações.','Valores financeiros agregados em centavos; memória individual em reais.','Indicadores podem compartilhar processos legitimamente e não devem ser somados indiscriminadamente.','Conciliação interna não comprova correção das fontes ou das regras de negócio.','SLA ao vivo indisponível quando expediente não confirmado.','Duplicidades potenciais exigem revisão humana.','Não inclui relatórios personalizados ou cada visualização de módulos incorporados.'],
+ return {format:'FLOWTASK_DASHBOARD_DATA_AUDIT_V1',flowCommand:args.flowCommand??null,version:APP_VERSION,capturedAt:now.toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,filters:{category,period:args.periodLabel??period,dataReady,clockReady,globalCount:tasks.length,selectedCount:scope.length},notes:['Snapshot atual, não histórico de alterações.','Valores financeiros agregados em centavos; memória individual em reais.','Indicadores podem compartilhar processos legitimamente e não devem ser somados indiscriminadamente.','Conciliação interna não comprova correção das fontes ou das regras de negócio.','SLA ao vivo indisponível quando expediente não confirmado.','Duplicidades potenciais exigem revisão humana.','Não inclui relatórios personalizados ou cada visualização de módulos incorporados.'],
   formulas:{stagePercent:'100 × processos ativos na etapa / total de processos ativos',slaHealth:'100 × (SLA aferido − vencidos) / SLA aferido; exclui sem SLA e pausados',trend:'Uma entrada por openedAt e uma conclusão por completionRegistration.registeredAt dentro do período',rework:'Analytics: processo encaminhado a etapa de correção; snapshot legado: repetição de etapa (critérios distintos)',financial:'Soma em centavos das contribuições válidas por processo, separadas por rubrica; não somar IPTU administrativo com retenção judicial',financialRules:FINANCIAL_SUMMARY_RULES},
   indicators:{...snapshotCounts,...(!clockReady?{slaCount:null,pausedCount:null,dentroDoPrazo:null,proximoVencimento:null,vencendo:null,vencidos:null,vencidos24h:null,vencidos48h:null}:{}),expiredInspections:expiredInspections.length,pendingInspections:pendingInspections.length,health:health?{...health,displayedPercent:displayPct(health.percent)}:null,allStageCounts:stageStats.map(s=>({stageId:s.stage.id,stageName:s.stage.name,count:s.count})),responsibleCounts:responsibleStats.map((r,i)=>({userIndex:i+1,total:r.total,pendentes:r.pendentes,emAndamento:r.emAndamento,vencidas:clockReady?r.vencidas:null,finalizadas:r.finalizadas,avgDuration:r.avgDuration})),stageVolume:stageRows,topFiveStages:[...stageRows].sort((a,b)=>b.count-a.count).slice(0,5),trend:chart,heatmap,finance,risks,attentionProcessIds:[...new Set(risks.filter(r=>r.level==='critical'||r.level==='high').map(r=>r.taskId))].slice(0,3),priorityHighOrUrgent:rows.filter(r=>r.priority==='alta'||r.priority==='urgente').map(r=>r.row),advanced:{...advanced,metrics:operationalMetrics}},checks,duplicates,processRows:rows,globalProcessIndex:tasks.map((t,i)=>({row:i+1,id:t.id,processNumber:t.processNumber,category:t.category,stageId:t.currentStageId}))};
 }

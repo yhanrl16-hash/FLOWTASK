@@ -4,8 +4,8 @@ import type {ProcessTask,Stage} from '../types';
 import {detailedTrend,initialTrendFilter,type TrendFilter} from '../utils/dashboardTrendDetail';
 import type {OperationsPeriod} from '../utils/operationsCenter';
 export type DashboardDetailSelection={title:string;kind:'trend'|'snapshot';rows?:ProcessTask[];note?:string};
-export function DashboardDetail({selection,tasks,stages,now,period,onClose,onOpenTask,dataReady}:{selection:DashboardDetailSelection;tasks:ProcessTask[];stages:Stage[];now:Date;period:OperationsPeriod;onClose:()=>void;onOpenTask:(t:ProcessTask)=>void;dataReady:boolean}){
- const [filter,setFilter]=useState(()=>initialTrendFilter(now,period));
+export function DashboardDetail({selection,tasks,stages,now,period,onClose,onOpenTask,dataReady,range}:{range?:{from:string;to:string}|null;selection:DashboardDetailSelection;tasks:ProcessTask[];stages:Stage[];now:Date;period:OperationsPeriod;onClose:()=>void;onOpenTask:(t:ProcessTask)=>void;dataReady:boolean}){
+ const [filter,setFilter]=useState(()=>({...initialTrendFilter(now,period),...(range?{mode:'range' as const,from:range.from,to:range.to}:{})}));
  const [query,setQuery]=useState(''),[stage,setStage]=useState('all'),[category,setCategory]=useState('all'),[kind,setKind]=useState('all');
  const [limit,setLimit]=useState(100);
  const dialog=useRef<HTMLDialogElement>(null);

@@ -3,7 +3,6 @@ import {isTaskCanceled,isTaskCompletedOrFinal} from './sla';
 import {isProcessInNavigationGroup} from './processNavigationCounts';
 import {exportCompletenessPendings} from './exportCompletenessPendings';
 import {visibleProcessPendings} from './visibleProcessPendings';
-import {registrationUserNoteLine} from './processRegistrationUser';
 
 export type SystemPendingNote={
  readonly id:'system-process-pendings';
@@ -34,7 +33,7 @@ export function buildSystemPendingNote(tasks:readonly ProcessTask[],stages:reado
   pendingCount+=items.length;
   const stage=catalog.find(s=>s.id===task.currentStageId)?.name;
   const identity='ID da tarefa: '+task.id+(task.processNumber?' | Processo: '+task.processNumber:'')+(task.clientId?' | ID do cliente: '+task.clientId:'');
-  groups.push((groups.length+1)+'. '+identity+(stage?' | Etapa: '+stage:'')+'\n   '+registrationUserNoteLine(task)+'\n'+items.map(item=>
+  groups.push((groups.length+1)+'. '+identity+(stage?' | Etapa: '+stage:'')+'\n'+items.map(item=>
    '   • '+(item.description?.trim()||'Pendência sem descrição')+(item.notes?.trim()?'\n      Detalhe: '+item.notes.trim():'')
    +(item.status==='em_andamento'?' (Em andamento)':'')).join('\n'));
  }

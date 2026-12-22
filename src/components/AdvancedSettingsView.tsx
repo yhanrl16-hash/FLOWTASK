@@ -8,7 +8,8 @@ import {CommentPatternSettings} from './CommentPatternSettings';
 import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
 import React, { useRef, useState } from 'react';
 import { CalculationRule, DEFAULT_ADVANCED_SETTINGS, EditableSettings, loadAdvancedSettings, PROCESS_KINDS, SETTINGS_KEY, VARIABLES } from '../services/advancedSettings';
-import { ProcessTask } from '../types';
+import { ProcessTask, Stage } from '../types';
+import {SystemNotesSettings} from './SystemNotesSettings';
 import { DEFAULT_OFFICIAL_FORMULAS, FormulaOperator, FormulaStep, loadOfficialFormulas, OFFICIAL_FIELDS, OFFICIAL_FORMULAS_KEY, validOfficialFormula } from '../services/officialFormulaSettings';
 
 
@@ -31,7 +32,7 @@ const OPERATIONS = ['+', '-', '*', '/'] as const;
 const NUMERIC = VARIABLES.filter(v => v.numeric);
 const empty = () => JSON.parse(JSON.stringify(DEFAULT_ADVANCED_SETTINGS)) as EditableSettings;
 
-export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boolean; accessToken?: string | null }> = ({ tasks, isAdmin, accessToken }) => {
+export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boolean; accessToken?: string | null; stages?: Stage[]; adminUid?: string; notesReady?: boolean }> = ({ tasks, isAdmin, accessToken, stages = [], adminUid = '', notesReady = false }) => {
   const [settings, setSettings] = useState<EditableSettings>(loadAdvancedSettings);
   const [rateDraft,setRateDraft]=useState(String(settings.iptuAdminRate??10));
   const [rateNotice,setRateNotice]=useState('');
@@ -128,6 +129,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       <button type="button" disabled={!isAdmin} className="rounded border border-indigo-700 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50" onClick={() => {try {saveClientBlockCatalog(blockOptions);setBlockNotice('Bloqueios salvos neste navegador.');} catch {setBlockNotice('Não foi possível salvar os bloqueios.');}}}>Salvar opções de bloqueio</button>
       {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}
     </section>
+    <SystemNotesSettings tasks={tasks} stages={stages} isAdmin={isAdmin} adminUid={adminUid} ready={notesReady}/>
     <CompanyWorksSettings isAdmin={isAdmin}/>
     <FormCatalogSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-3">

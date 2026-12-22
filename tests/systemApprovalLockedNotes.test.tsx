@@ -31,7 +31,9 @@ assert.equal(ready.id,'system-approvals-ready');
 assert.equal(ready.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content.replace(/\n\nUSUÁRIO DE CADASTRO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
+// Solicitação de 22/12/2026: caminho apresentado, usuário de cadastro não.
+assert.doesNotMatch(ready.content,/USUÁRIO DE CADASTRO/);
+assert.equal(ready.content.replace(/\n\nCAMINHO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. ID:/);
@@ -39,7 +41,7 @@ assert.match(ready.content,/\n\n\.{72}\n\n2\. ID:/);
 assert.ok(!ready.content.includes('PAGAMENTO'));
 assert.ok(!ready.content.includes('CARLA CONFERENCIA'));
 assert.ok(!ready.content.includes('R$'),'Não inventar valores financeiros');
-assert.doesNotMatch(ready.content,/CAMINHO:/,'Encaminhamento para aprovação não inclui caminho');
+assert.match(ready.content,/CAMINHO: NÃO CADASTRADO/,'Pendente de envio apresenta o caminho');
 
 // Gravação confirmada de data e hora remove imediatamente os processos das
 // notas automáticas (inclusive da cópia/impressão), sem mudar a etapa.
@@ -112,10 +114,10 @@ assert.ok(allPrint.includes('Notas do FLOWTASK (2)'));
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/,
+assert.match(view,/processDataReady\?notesForLocation\(noteTemplates,'central',profile\.role\)[^\n]*:\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
 assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central mantém atalhos de correção/aprovação');
-assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note.kind!=='pendings'/);
+assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note\.kind==='ready'/);
 assert.match(view,/pendingSystem&&<div[^\n]*<SystemPendingCentralNote note=\{pendingSystem\}/,'Pendências gerais são um cartão real apenas na Central');
 assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('pendings'\)\}/);
 assert.doesNotMatch(view,/shownSystem\.map\(note=>[^\n]*<SystemApprovalNoteCard/);

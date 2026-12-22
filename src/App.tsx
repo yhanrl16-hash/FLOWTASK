@@ -116,8 +116,8 @@ import {persistThemePreview,type ThemePreview} from './utils/designStudioPreview
 import {SeasonalAppearance, useSeasonalAppearance} from './components/SeasonalAppearance';
 import {activeSeason, seasonalWallpaperUrl} from './utils/seasonalThemes';
 import { CalendarView } from './components/CalendarView';
-import { NotesView,type SystemNote } from './components/NotesView';
-import {ProcessStageNote} from './components/ProcessNotesLayout';
+import { NotesView } from './components/NotesView';
+import {ProcessStageNote,SystemNotesAt,type StageNoteKind} from './components/ProcessNotesLayout';
 import {ProcessNotesSplit} from './components/ProcessNotesSplit';
 import { ProcessListView } from './components/ProcessListView';
 import {DailySpreadsheetExportPanel} from './components/DailySpreadsheetExportPanel';
@@ -1859,11 +1859,13 @@ export function App() {
     if(view==='overdue')setOverdueTab('list');
     setCurrentView(view);
   };
-  const navigateSystemNote=(kind:Exclude<SystemNote['kind'],'pendings'>)=>{
+  const navigateSystemNote=(kind:StageNoteKind)=>{
     if(kind==='ready'){setApprovalBatchSelection([]);setApprovalNavigationTab('pending');navigateView('approvals');}
+    else if(kind==='forwarded'){setApprovalBatchSelection([]);setApprovalNavigationTab('sent');navigateView('approvals');}
     else if(kind==='correction'){if(correctionTab==='history')setCorrectionTab('waiting');navigateView('correction');}
   };
-  const renderProcessNote=(kind:Exclude<SystemNote['kind'],'pendings'>)=><ProcessStageNote kind={kind} tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>;
+  const systemNotesReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
+  const renderProcessNote=(kind:StageNoteKind)=><ProcessStageNote kind={kind} tasks={tasks} stages={stages} ready={systemNotesReady} viewerRole={currentUser.role}/>;
   const navigateWorkspace=(item:WorkspaceItem)=>{navigateView('calendar');setWorkspaceIntegrated(false);setCalendarTab(item);};
   const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'conference',label:'Processos em conferência',run:()=>navigateView('conference')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'knowledge',label:'FlowKnowledge · Central de conhecimento',run:()=>navigateWorkspace('knowledge')},{id:'finance-responsibilities',label:'Informações · empresas e responsáveis financeiros',run:()=>navigateWorkspace('finance')},{id:'correspondence-protocol',label:'Protocolo de Correspondência — Malote',run:()=>navigateWorkspace('malote')},{id:'simulation',label:'Simulação',run:()=>navigateView('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},{id:'session',label:'Minha conta',run:()=>openNavigationSettings('session')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
   const primaryView=primaryNavigationId(currentView);
@@ -2038,7 +2040,7 @@ export function App() {
                 </button>
               </>}
               {effectiveSettingsTab === 'advanced' && <AdvancedSettingsView tasks={tasks}
-                isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>}
+                isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} stages={stages} adminUid={currentUser.id} notesReady={sharedReady&&sharedStagesReady}/>}
               {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView stages={stages} sharedParticipants={transferParticipants} sharedParticipantError={participantDirectoryError} />}
               {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
               {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
@@ -2204,6 +2206,7 @@ export function App() {
               title="Processos"
               processHub
               hubUserName={currentUser.name}
+              metricsNote={<SystemNotesAt location="all_tasks" tasks={tasks} stages={stages} ready={systemNotesReady} viewerRole={currentUser.role}/>}
               defaultFilter={customFilter}
             />
           )}
@@ -2282,6 +2285,7 @@ export function App() {
               onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
               metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}
+              {...(approvalTab==='sent'?{metricsNote:renderProcessNote('forwarded')}:{})}
               enableApprovalSummary={approvalTab==='pending'}
               onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
               onBulkApprovalDecision={approvalTab==='sent'&&canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')

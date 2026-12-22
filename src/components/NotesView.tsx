@@ -3,11 +3,14 @@ import {processNoteCategories} from '../services/formCatalog';
 import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole,Search,LayoutGrid,List,Archive,ArchiveRestore,Users,NotebookPen} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
-import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
+import type {SystemApprovalNote} from '../utils/systemApprovalNotes';
+import type {SystemForwardedNote} from '../utils/systemForwardedNote';
+import {buildNoteFromTemplate,notesForLocation,type TemplateNote} from '../utils/systemNoteTemplates';
+import {useSystemNoteTemplates} from '../services/systemNoteSettings';
 import type {SystemPendingNote} from '../utils/systemPendingNote';
 import {buildProcessStageNote,NOTE_DISTRATO_OPTIONS,type NoteDistratoFilter} from '../utils/processStageNotes';
-import {buildSystemCorrectionNote,type SystemCorrectionNote} from '../utils/systemCorrectionNote';
-export type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote;
+import type {SystemCorrectionNote} from '../utils/systemCorrectionNote';
+export type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote|SystemForwardedNote|TemplateNote;
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
@@ -344,7 +347,7 @@ export function SystemPendingCentralNote({note,filter,onFilter}:{note:SystemPend
 }
 
 type Draft={note:UserNote;patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
-export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenSystemNote}:{uid:string;tasks?:readonly ProcessTask[];stages?:readonly Stage[];processDataReady?:boolean;onOpenSystemNote?:(kind:Exclude<SystemNote['kind'],'pendings'>)=>void}){
+export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenSystemNote}:{uid:string;tasks?:readonly ProcessTask[];stages?:readonly Stage[];processDataReady?:boolean;onOpenSystemNote?:(kind:'ready'|'forwarded'|'correction')=>void}){
  const {profile}=useAccess();
  const actorName=profile.name;
  const actorNameRef=useRef(actorName);
@@ -352,7 +355,8 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
  // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
  // partir dos mesmos processos e etapas das guias operacionais.
  const [pendingDistratoFilter,setPendingDistratoFilter]=useState<NoteDistratoFilter>('all');
- const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemCorrectionNote(tasks,stages),buildProcessStageNote('pendings',tasks,stages,pendingDistratoFilter)]:[],[processDataReady,tasks,stages,pendingDistratoFilter]);
+ const {templates:noteTemplates}=useSystemNoteTemplates();
+ const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?notesForLocation(noteTemplates,'central',profile.role).map(template=>template.builtIn==='pendings'&&!template.customized?buildProcessStageNote('pendings',tasks,stages,pendingDistratoFilter):buildNoteFromTemplate(template,tasks,stages)):[],[processDataReady,tasks,stages,pendingDistratoFilter,noteTemplates,profile.role]);
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
  const [scope,setScope]=useState<NotesScope>('all');
@@ -364,7 +368,8 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
  const shownNotes=(scope==='archived'?archivedNotes:scope==='system'?[]:activeNotes).filter(note=>(scope!=='private'&&scope!=='public'||visibilityOf(note)===scope)&&(scope!=='pinned'||note.priority)&&(!categoryFilter||note.category===categoryFilter)&&matches(note));
  const shownSystem=(scope==='all'||scope==='system')?systemNotes.filter(note=>(!categoryFilter||('category' in note&&note.category===categoryFilter))&&matches(note)):[];
  const pendingSystem=shownSystem.find((note):note is SystemPendingNote=>note.kind==='pendings');
- const linkedSystem=shownSystem.filter((note):note is Exclude<SystemNote,SystemPendingNote>=>note.kind!=='pendings');
+ const linkedSystem=shownSystem.filter((note):note is Exclude<SystemNote,SystemPendingNote|TemplateNote>=>note.kind==='ready'||note.kind==='forwarded'||note.kind==='correction');
+ const customSystem=shownSystem.filter((note):note is TemplateNote=>note.kind==='custom');
  const pinnedNotes=shownNotes.filter(note=>note.priority&&!note.archived);
  const recentNotes=shownNotes.filter(note=>!note.priority||note.archived);
  const visiblePrintNotes:readonly (UserNote|SystemNote)[]=[...shownSystem,...shownNotes];
@@ -592,6 +597,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
     {!processDataReady?<p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.</p>:<>
      {linkedSystem.length>0&&<nav className="flex flex-wrap gap-2" aria-label="Ir às notas nas abas de processos">{linkedSystem.map(note=><button key={note.id} type="button" className="ft-navigation-tab rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold" disabled={!onOpenSystemNote} onClick={()=>onOpenSystemNote?.(note.kind)}>{note.title} · {note.count}</button>)}</nav>}
      {pendingSystem&&<div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas"><SystemPendingCentralNote note={pendingSystem} filter={pendingDistratoFilter} onFilter={setPendingDistratoFilter}/></div>}
+     {customSystem.length>0&&<div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas configuradas">{customSystem.map(note=><SystemApprovalNoteCard key={note.id} note={note}/>)}</div>}
     </>}
    </section>}
    {([{label:'Notas fixadas',items:pinnedNotes},{label:scope==='archived'?'Notas arquivadas':'Notas recentes',items:recentNotes}]).filter(group=>group.items.length>0).map(group=>

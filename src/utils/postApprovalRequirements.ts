@@ -1,3 +1,4 @@
+import {COMMISSION_SALE_CANCELLATION_OBSERVATION} from './commissionSaleCancellationObservation';
 import {isOutOfScopeClientBlockPending} from '../services/clientBlocks';
 import {atFinancialProgramming,isFinancialProgrammingStage} from './exportStagePolicy';
 import {isArchiveFinanceStage} from './archiveStageCatalog';
@@ -50,8 +51,24 @@ export function requiresArchiveRecall(task:ProcessTask,stages:readonly Stage[]){
  const stage=stages.find(s=>s.id===task.currentStageId);
  return !isTaskCanceled(task.currentStageId,[...stages])&&!/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||'')&&hasActualArchiveRecord(task)&&missingArchiveRequirements(task).length>0;
 }
+export const COMMISSION_SALE_PENDING_ID='post-approval:commission-sale-cancellation';
+/** Vale para aprovações registradas a partir desta data: o histórico já aprovado não recebe pendência retroativa. */
+export const COMMISSION_SALE_PENDING_SINCE='2026-12-22T00:00:00-03:00';
+/** Aprovação efetiva: registro manual de data/hora ou, na ausência dele, a última decisão "aprovado". */
+function approvalRegisteredAt(task:ProcessTask):string{
+ const manual=task.approvalEffectiveRegistration;
+ if(manual)return manual.registeredAt||manual.approvedAt;
+ const latest=(task.approvals||[]).reduce<ProcessTask['approvals'][number]|undefined>((best,item)=>!best||(Date.parse(item.decidedAt)||0)>(Date.parse(best.decidedAt)||0)?item:best,undefined);
+ return latest?.decision==='aprovado'?latest.decidedAt:'';
+}
+/** Uma única pendência por processo. Existindo em qualquer situação (inclusive concluída), não é recriada. */
+export function ensureCommissionSalePending(task:ProcessTask,at:string):ProcessTask{
+ if((task.pendings||[]).some(p=>p.id===COMMISSION_SALE_PENDING_ID))return task;
+ if(!(Date.parse(approvalRegisteredAt(task))>=Date.parse(COMMISSION_SALE_PENDING_SINCE)))return task;
+ return {...task,pendings:[...(task.pendings||[]),{id:COMMISSION_SALE_PENDING_ID,description:COMMISSION_SALE_CANCELLATION_OBSERVATION,assignee:task.currentAssignee||'A definir',createdAt:at,deadline:'',status:'pendente',stageId:task.currentStageId}]};
+}
 export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTask{
- let next=ensureJudicialPaymentCategoryPending(task,at);
+ let next=ensureCommissionSalePending(ensureJudicialPaymentCategoryPending(task,at),at);
  const add=(id:string,description:string,match:(p:PendingItem)=>boolean,complete:boolean)=>{
   if(complete)return;
   const old=(next.pendings||[]).find(match);

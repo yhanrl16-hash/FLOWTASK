@@ -51,6 +51,8 @@ interface DashboardViewProps {
   showMoveControls?:boolean;
   section?:'all'|'flow'|'deadlines'|'productivity'|'analytics'|'integrated'|'overviewSupplement';
   clockReady?:boolean;
+  /** Base própria do tempo de conclusão: conclusões registradas no período da Dashboard. */
+  completionTasks?:ProcessTask[];
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -68,6 +70,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   showMoveControls=true,
   section='all',
   clockReady=true,
+  completionTasks,
 }) => {
   const dashboardRootRef=React.useRef<HTMLDivElement>(null);
   const [reviewClockVersion,setReviewClockVersion]=useState(0);
@@ -84,7 +87,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   },[tasks,currentUserId,reviewClockVersion]);
   const [showReviewDetails,setShowReviewDetails]=useState(false);
   const [showCompletionDetails,setShowCompletionDetails]=useState(false);
-  const completionWork=React.useMemo(()=>summarizeCompletionWork(tasks,stages,now),[tasks,stages,now]);
+  const completionWork=React.useMemo(()=>summarizeCompletionWork(completionTasks??tasks,stages,now),[completionTasks,tasks,stages,now]);
   const formatCompletion=(ms:number|null)=>ms===null?'—':formatConferenceWorkTime(ms);
 
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');

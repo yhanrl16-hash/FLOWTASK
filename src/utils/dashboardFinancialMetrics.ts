@@ -6,7 +6,9 @@ const valid=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>
 type Money={cents:number;samples:number};
 const money=():Money=>({cents:0,samples:0});
 const add=(m:Money,v:unknown)=>{if(valid(v)){m.cents+=Math.round(v*100);m.samples++;}};
-export function dashboardFinancialTotals(tasks:ProcessTask[]){
+type PaymentScope={tasks:ProcessTask[];include:(entry:NonNullable<ProcessTask['paymentEntries']>[number])=>boolean};
+/** `payments` permite datar pagamentos pelo lançamento, independentemente da abertura do processo. */
+export function dashboardFinancialTotals(tasks:ProcessTask[],payments?:PaymentScope){
  const agreements=money(),refunds=money(),withheld=money(),iptu=money(),costs=money(),lawyer=money(),planned=money(),paid=money();
  let unverified=0,invalidPayments=0;
  for(const task of tasks){
@@ -28,6 +30,8 @@ export function dashboardFinancialTotals(tasks:ProcessTask[]){
    if(adm.costRevenueItems?.length||valid(adm.cartorioCostsAmount)||valid(adm.iptuCostsAmount)||valid(adm.wasteFeeProportionalAmount)||valid(adm.inspectionCost))add(costs,s.allocationRows.find(r=>r.number===2)?.amount);
   }
   // Retenção judicial e IPTU administrativo são exibidos separadamente: não somar rubricas potencialmente sobrepostas.
+ }
+ for(const task of payments?.tasks??tasks){
   const entries=task.paymentEntries||[];
   const seen=new Set<string>();
   for(const entry of entries){
@@ -37,6 +41,7 @@ export function dashboardFinancialTotals(tasks:ProcessTask[]){
    try{error=validatePaymentEntry(entry,entries);}catch{error='Registro incompleto';}
    if(error){invalidPayments++;continue;}
    seen.add(entry.id);
+   if(payments&&!payments.include(entry))continue;
    if(entry.status==='pago')add(paid,entry.amountCents/100);
    else add(planned,entry.amountCents/100);
   }

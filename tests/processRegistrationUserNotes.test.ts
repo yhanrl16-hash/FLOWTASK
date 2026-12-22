@@ -25,12 +25,15 @@ const conference={...task,id:'conference',currentStageId:'stage-2'};
 const correction={...task,id:'correction',currentStageId:'stage-3',pendings:[{id:'p',description:'Corrigir cadastro',status:'pendente',assignee:'Equipe',createdAt:now.toISOString(),deadline:''}]} as ProcessTask;
 const records=[task,conference,correction],before=JSON.stringify(records);
 const notes=[...buildSystemApprovalNotes(records,INITIAL_STAGES),buildSystemCorrectionNote(records,INITIAL_STAGES,now),buildSystemPendingNote(records,INITIAL_STAGES,now)];
+// Solicitação de 22/12/2026: o usuário de cadastro aparece exclusivamente na nota de correção.
 for(const note of notes){
- assert.match(note.content,/USUÁRIO DE CADASTRO: Usuária original/,note.kind);
- assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO: Responsável atual/);
- assert.equal((note.content.match(/USUÁRIO DE CADASTRO:/g)||[]).length,note.count);
+ if(note.kind==='correction'){
+  assert.match(note.content,/USUÁRIO DE CADASTRO: Usuária original/);
+  assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO: Responsável atual|CAMINHO:/);
+  assert.equal((note.content.match(/USUÁRIO DE CADASTRO:/g)||[]).length,note.count);
+ }else assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO/,note.kind);
 }
-assert.match(buildSystemApprovalNotes([{...task,customFields:{}}],INITIAL_STAGES)[0].content,/USUÁRIO DE CADASTRO: Não informado/);
+assert.match(buildSystemCorrectionNote([{...correction,customFields:{}}],INITIAL_STAGES,now).content,/USUÁRIO DE CADASTRO: Não informado/);
 assert.doesNotMatch(generateApprovalProcessesSummary([task],INITIAL_STAGES,now),/USUÁRIO DE CADASTRO/,'Não alterar texto oficial do gerador de aprovação');
 assert.equal(JSON.stringify(records),before);
-console.log('Usuário de cadastro original em todas as notas: aliases, mapeamento CSV, divergência, ausência, criação nativa e leitura exclusiva.');
+console.log('Usuário de cadastro original somente na correção: aliases, mapeamento CSV, divergência, ausência, criação nativa e leitura exclusiva.');

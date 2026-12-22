@@ -43,7 +43,8 @@ test('a data de hoje usa o calendário de Brasília mesmo quando o UTC já mudou
 });
 test('visão geral usa o recorte confirmado, permite selecionar mês/dia e registra auditoria',()=>{
  const source=readFileSync('src/components/OperationsCenter.tsx','utf8');
- assert.match(source,/dataReady\?dashboardApprovalForwardings\(scope,now,forwardingMonth\):null/);
+  // Filtro de período (22/12/2026): o recorte por categoria é o mesmo; com período, filtra pela data do encaminhamento.
+ assert.match(source,/dataReady\?dashboardApprovalForwardings\(range\?categoryTasks\.filter\(t=>isInDashboardRange\(t\.approvalForwardedAt,range\)\):categoryTasks,now,/);
  assert.equal(source.split('data-dashboard-window="ops-approval-forwardings"').length-1,1);
  assert.match(source,/aria-label="Mês dos encaminhamentos para aprovação"/);
  assert.match(source,/forwarded\.days\.map\(day=>/);

@@ -10,7 +10,7 @@ assert.ok(ops.includes('title="Prioridades operacionais"')&&ops.includes('title=
 assert.ok(bands.includes('<SlaSpeedometer percent={percent}'));
 for(const id of ['ops-base','ops-entries','ops-approval-forwardings','ops-workflow','ops-gauge','ops-attention','ops-analytics','ops-finance'])assert.equal((ops+bands).split('data-dashboard-window="'+id+'"').length-1,1,id);
 for(const id of ['ops-stage-volume','ops-priority'])assert.ok(!ops.includes('data-dashboard-window="'+id+'"'));
-assert.ok(ops.includes("renderIntelligence('risk',tasks)")&&ops.includes("renderIntelligence('analytics',scope)")&&ops.includes("renderIntelligence('rules',tasks)"));
+assert.ok(ops.includes("renderIntelligence('risk',periodTasks)")&&ops.includes("renderIntelligence('analytics',scope)")&&ops.includes("renderIntelligence('rules',tasks)"));
 assert.equal((app.match(/<ReportsView\b/g)||[]).length,1);
 assert.match(app,/reports=\{<ReportsView/);
 assert.match(app,/onBulkStageAdvance=\{authorizeProcessAction\(currentUser,'approve'\)/);

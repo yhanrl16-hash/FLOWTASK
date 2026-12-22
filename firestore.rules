@@ -568,6 +568,17 @@ service cloud.firestore {
     && request.resource.data.options.backupReminderDays is number && request.resource.data.options.backupReminderDays>=1 && request.resource.data.options.backupReminderDays<=365;
    allow delete: if false;
   }
+  // Modelos das notas automáticas do sistema: leitura da equipe, gestão somente por administradores.
+  match /flowtaskSettings/systemNotes {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['templates','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['templates','updatedAt','updatedBy'])
+    && request.resource.data.templates is list && request.resource.data.templates.size()<=60
+    && request.resource.data.updatedAt is string
+    && request.resource.data.updatedBy==request.auth.uid;
+   allow delete: if false;
+  }
   match /flowtaskSettings/audit {
    allow read: if active();
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['enabled','updatedAt']) && request.resource.data.enabled is bool && request.resource.data.updatedAt is string;
