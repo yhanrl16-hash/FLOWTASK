@@ -993,7 +993,9 @@
       "tests": [
         "tests/localSnapshotCache.test.ts"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [
+        809
+      ],
       "safety": "Não limpar armazenamento, descartar processos, alterar regras Firestore ou sobrescrever a única cópia legada."
     }
   ]
