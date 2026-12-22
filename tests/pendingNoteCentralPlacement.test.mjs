@@ -8,13 +8,14 @@ assert.match(app,/<ProcessNotesSplit note=\{renderProcessNote\('correction'\)\}>
 assert.match(app,/metricsNote=\{approvalTab==='pending'\?renderProcessNote\('ready'\):undefined\}/);
 assert.match(stage,/kind:Exclude<ProcessStageSystemNote\['kind'\],'pendings'>/);
 assert.match(app,/navigateSystemNote=\(kind:Exclude<SystemNote\['kind'\],'pendings'>\)/);
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/);
-assert.match(view,/pendingSystem=shownSystem\.find\([^\n]*note.kind==='pendings'/);
+assert.match(view,/processDataReady\?\[\s*buildProcessStageNote\('conference',tasks,stages,workflowFilters\.conference\),\s*buildProcessStageNote\('correction',tasks,stages,workflowFilters\.correction\),\s*buildProcessStageNote\('ready',tasks,stages,workflowFilters\.ready\),\s*buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\),\s*\]:\[\]/);
+assert.match(view,/shownSystem\.map\(note=>\{/);
+assert.match(view,/note.kind==='pendings'\?<SystemPendingCentralNote/);
 assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note.kind!=='pendings'/);
 assert.match(view,/\{linkedSystem\.map\(note=>/);
 assert.equal((view.match(/<SystemPendingCentralNote\b/g)||[]).length,1);
-assert.match(view,/<SystemPendingCentralNote note=\{pendingSystem\} filter=\{pendingDistratoFilter\} onFilter=\{setPendingDistratoFilter\}/);
-assert.match(view,/data-system-note-kind="pendings"/);
+assert.match(view,/<SystemPendingCentralNote note=\{note\} filter=\{pendingDistratoFilter\} onFilter=\{setPendingDistratoFilter\}/);
+assert.match(view,/data-system-note-kind=\{note.kind\}/);
 assert.match(view,/onChange=\{event=>onFilter\(event.target.value as NoteDistratoFilter\)\}/);
 assert.match(view,/<SystemApprovalNoteCard note=\{note\}\/>/);
 assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemNote\)\[\]=\[\.\.\.shownSystem,\.\.\.shownNotes\]/);

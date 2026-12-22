@@ -3,11 +3,10 @@ import {processNoteCategories} from '../services/formCatalog';
 import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole,Search,LayoutGrid,List,Archive,ArchiveRestore,Users,NotebookPen} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
-import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import type {SystemPendingNote} from '../utils/systemPendingNote';
-import {buildProcessStageNote,NOTE_DISTRATO_OPTIONS,type NoteDistratoFilter} from '../utils/processStageNotes';
-import {buildSystemCorrectionNote,type SystemCorrectionNote} from '../utils/systemCorrectionNote';
-export type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote;
+import {buildProcessStageNote,NOTE_DISTRATO_OPTIONS,type NoteDistratoFilter,type ProcessStageSystemNote} from '../utils/processStageNotes';
+export type SystemNote=ProcessStageSystemNote;
+type WorkflowNoteKind=Exclude<SystemNote['kind'],'pendings'>;
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
@@ -152,7 +151,7 @@ function NoteTitle({title,onChange}:{title:string;onChange?:(value:string)=>void
 
 const isLongNote=(note:UserNote)=>note.content.length>1000||note.content.split('\n').length>24;
 
-function NoteTile(props:React.ComponentProps<typeof NoteCard>){
+function NoteMosaicTile({children,wide=false,kind}:{children:React.ReactNode;wide?:boolean;kind?:SystemNote['kind']}){
  const tileRef=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>{
   const tile=tileRef.current;
@@ -167,9 +166,12 @@ function NoteTile(props:React.ComponentProps<typeof NoteCard>){
   observer.observe(card);
   return()=>observer.disconnect();
  },[]);
- return <div ref={tileRef} className={isLongNote(props.note)?'ft-note-tile ft-note-tile-wide':'ft-note-tile'}>
-  <NoteCard {...props}/>
+ return <div ref={tileRef} data-system-note-kind={kind} className={wide?'ft-note-tile ft-note-tile-wide':'ft-note-tile'}>
+  {children}
  </div>;
+}
+function NoteTile(props:React.ComponentProps<typeof NoteCard>){
+ return <NoteMosaicTile wide={isLongNote(props.note)}><NoteCard {...props}/></NoteMosaicTile>;
 }
 
 export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:{
@@ -329,10 +331,9 @@ export function SystemApprovalNoteCard({note}:{note:SystemNote}){
  </article>;
 }
 
-/** As pendências gerais pertencem exclusivamente à Central de Notas. O filtro
- * altera somente a nota virtual, inclusive seus totais e impressão. */
-export function SystemPendingCentralNote({note,filter,onFilter}:{note:SystemPendingNote;filter:NoteDistratoFilter;onFilter:(value:NoteDistratoFilter)=>void}){
- return <div data-system-note-kind="pendings" className="min-w-0 space-y-2">
+/** Filtro independente da nota virtual, inclusive para totais e impressão. */
+export function SystemCentralNote({note,filter,onFilter}:{note:SystemNote;filter:NoteDistratoFilter;onFilter:(value:NoteDistratoFilter)=>void}){
+ return <div data-system-note-kind={note.kind} className="min-w-0 space-y-2">
   <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">
    Tipo de distrato da nota
    <select aria-label="Tipo de distrato da nota" className="ft-light-input min-w-0 max-w-full flex-1 rounded-md border border-current/30 px-2 py-1.5" value={filter} onChange={event=>onFilter(event.target.value as NoteDistratoFilter)}>
@@ -341,6 +342,11 @@ export function SystemPendingCentralNote({note,filter,onFilter}:{note:SystemPend
   </label>
   <SystemApprovalNoteCard note={note}/>
  </div>;
+}
+
+/** API existente para a nota geral, que permanece somente na Central. */
+export function SystemPendingCentralNote(props:{note:SystemPendingNote;filter:NoteDistratoFilter;onFilter:(value:NoteDistratoFilter)=>void}){
+ return <SystemCentralNote {...props}/>;
 }
 
 type Draft={note:UserNote;patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
@@ -352,7 +358,13 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
  // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
  // partir dos mesmos processos e etapas das guias operacionais.
  const [pendingDistratoFilter,setPendingDistratoFilter]=useState<NoteDistratoFilter>('all');
- const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemCorrectionNote(tasks,stages),buildProcessStageNote('pendings',tasks,stages,pendingDistratoFilter)]:[],[processDataReady,tasks,stages,pendingDistratoFilter]);
+ const [workflowFilters,setWorkflowFilters]=useState<Record<WorkflowNoteKind,NoteDistratoFilter>>({conference:'all',correction:'all',ready:'all'});
+ const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[
+  buildProcessStageNote('conference',tasks,stages,workflowFilters.conference),
+  buildProcessStageNote('correction',tasks,stages,workflowFilters.correction),
+  buildProcessStageNote('ready',tasks,stages,workflowFilters.ready),
+  buildProcessStageNote('pendings',tasks,stages,pendingDistratoFilter),
+ ]:[],[processDataReady,tasks,stages,pendingDistratoFilter,workflowFilters]);
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
  const [scope,setScope]=useState<NotesScope>('all');
@@ -363,7 +375,6 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
  const matches=(note:UserNote|SystemNote)=>normalizeSearch([note.title,note.content,'category' in note?note.category||'':''].join(' ')).includes(normalizeSearch(query.trim()));
  const shownNotes=(scope==='archived'?archivedNotes:scope==='system'?[]:activeNotes).filter(note=>(scope!=='private'&&scope!=='public'||visibilityOf(note)===scope)&&(scope!=='pinned'||note.priority)&&(!categoryFilter||note.category===categoryFilter)&&matches(note));
  const shownSystem=(scope==='all'||scope==='system')?systemNotes.filter(note=>(!categoryFilter||('category' in note&&note.category===categoryFilter))&&matches(note)):[];
- const pendingSystem=shownSystem.find((note):note is SystemPendingNote=>note.kind==='pendings');
  const linkedSystem=shownSystem.filter((note):note is Exclude<SystemNote,SystemPendingNote>=>note.kind!=='pendings');
  const pinnedNotes=shownNotes.filter(note=>note.priority&&!note.archived);
  const recentNotes=shownNotes.filter(note=>!note.priority||note.archived);
@@ -588,10 +599,15 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
   <div className="ft-notes-board space-y-4 rounded-2xl border border-current/20 p-3 sm:p-4" aria-label="Quadro de notas">
    {(scope==='all'||scope==='system')&&(!processDataReady||shownSystem.length>0)&&<section className="space-y-2">
     <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Notas automáticas</h3>
-    <p className="text-xs opacity-75">Somente leitura · geradas pelos processos. As pendências gerais estão nesta Central; os resumos de correção e aprovação permanecem nas respectivas abas.</p>
+    <p className="text-xs opacity-75">Somente leitura · geradas pelos processos. Conferência, correção e aprovação também ficam disponíveis nas respectivas abas.</p>
     {!processDataReady?<p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.</p>:<>
      {linkedSystem.length>0&&<nav className="flex flex-wrap gap-2" aria-label="Ir às notas nas abas de processos">{linkedSystem.map(note=><button key={note.id} type="button" className="ft-navigation-tab rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold" disabled={!onOpenSystemNote} onClick={()=>onOpenSystemNote?.(note.kind)}>{note.title} · {note.count}</button>)}</nav>}
-     {pendingSystem&&<div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas"><SystemPendingCentralNote note={pendingSystem} filter={pendingDistratoFilter} onFilter={setPendingDistratoFilter}/></div>}
+     {shownSystem.length>0&&<div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas">
+       {shownSystem.map(note=>{
+        const card=note.kind==='pendings'?<SystemPendingCentralNote note={note} filter={pendingDistratoFilter} onFilter={setPendingDistratoFilter}/>:<SystemCentralNote note={note} filter={workflowFilters[note.kind]} onFilter={filter=>setWorkflowFilters(previous=>({...previous,[note.kind]:filter}))}/>;
+        return layout==='grid'?<NoteMosaicTile key={note.id} kind={note.kind}>{card}</NoteMosaicTile>:<React.Fragment key={note.id}>{card}</React.Fragment>;
+       })}
+      </div>}
     </>}
    </section>}
    {([{label:'Notas fixadas',items:pinnedNotes},{label:scope==='archived'?'Notas arquivadas':'Notas recentes',items:recentNotes}]).filter(group=>group.items.length>0).map(group=>

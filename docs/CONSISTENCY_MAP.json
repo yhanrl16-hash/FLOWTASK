@@ -126,6 +126,8 @@
         "src/utils/processRegistrationUser.ts",
         "src/utils/processStageNotes.ts",
         "src/utils/systemApprovalNotes.ts",
+        "src/utils/systemConferenceNote.ts",
+        "src/utils/stageDockRouting.ts",
         "src/utils/processFolderPathPending.ts",
         "src/services/sharedNotes.ts",
         "firestore.rules",
@@ -142,6 +144,7 @@
         "tests/processNotesPlacement.test.tsx",
         "tests/processStageNoteFilters.test.ts",
         "tests/systemApprovalLockedNotes.test.tsx",
+        "tests/systemConferenceNote.test.ts",
         "tests/pendingNoteCentralPlacement.test.mjs"
       ],
       "markers": [
@@ -186,7 +189,7 @@
           "contains": "metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas de aprovação e correção aparecem nas respectivas abas com atalhos na Central; a nota geral de pendências aparece somente na Central de Notas. Não há nota exclusiva de conferência. Impressão conjunta e dados confirmados são preservados. Somente a nota automática de pendentes de aprovação exibe o caminho cadastrado (sem usuário de cadastro); o resumo oficial continua sem caminho. Nas demais notas, usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas de conferência, correção e aprovação aparecem como cartões na Central e nas respectivas abas, com a mesma fonte, filtros independentes e sem persistência duplicada. A nota geral de pendências aparece somente na Central de Notas. Impressão conjunta e dados confirmados são preservados. Somente a nota automática de pendentes de aprovação exibe o caminho cadastrado (sem usuário de cadastro); o resumo oficial continua sem caminho. Nas demais notas, usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
     },
     {
       "id": "visual-contrast",

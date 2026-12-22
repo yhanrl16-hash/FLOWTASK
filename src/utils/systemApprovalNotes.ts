@@ -49,15 +49,15 @@ function asSystemNote(
 
 /**
  * A lista "prontos" vem da mesma fonte oficial da aba Aprovações.
- * Processos cuja etapa vigente é "Em Conferência" não formam notas
- * nem integram a nota de aprovação.
+ * Processos cuja etapa vigente é "Em Conferência" não integram a nota
+ * de aprovação; a nota de conferência tem gerador próprio.
  * Os itens são deduplicados e numerados pelo resumo canônico (1., 2., ...).
  */
 export function buildSystemApprovalNotes(
   tasks:readonly ProcessTask[],stages:readonly Stage[],
 ):readonly [SystemApprovalNote]{
   // Usar a mesma regra de exclusão do resumo de Aprovação: após registrar
-  // data e hora, a entrada deixa ambas as notas, sem alterar o processo.
+  // data e hora, a entrada deixa a nota de aprovação, sem alterar o processo.
   const unique=[...new Map(tasks.filter(task=>task.id&&!task.isArchived&&!hasApprovalForwardingDateTime(task))
     .map(task=>[task.id,task] as const)).values()];
   const conference=unique.filter(task=>isConferenceStage(task,stages));
