@@ -23,8 +23,8 @@ export function duplicateMetricOwners(owners:readonly {panel:string;key:string}[
  const grouped=new Map<string,string[]>();for(const {key,panel} of owners)grouped.set(key,[...(grouped.get(key)||[]),panel]);
  return [...grouped].filter(([,panels])=>panels.length>1).map(([key,panels])=>({key,panels}));
 }
-export function flowCommandStages(tasks:ProcessTask[],stages:Stage[],now:Date,clockReady:boolean){
- const volume=new Map(operationsStageVolume(tasks,stages).map(r=>[r.stage.id,r.count]));
+export function flowCommandStages(tasks:ProcessTask[],stages:Stage[],now:Date,clockReady:boolean,activeScope:ProcessTask[]=tasks){
+ const volume=new Map(operationsStageVolume(activeScope,stages).map(r=>[r.stage.id,r.count]));
  const metrics=buildReportOperationalMetrics(tasks,stages,now,clockReady);
  const history=new Map(metrics.stageRows.map(r=>[r.id,r]));
  return {rows:[...stages].sort((a,b)=>a.order-b.order).map(s=>({stageId:s.id,name:s.name,active:volume.get(s.id)||0,passages:history.get(s.id)?.passages||0,averageMs:history.get(s.id)?.averageMs??null})).filter(r=>r.active>0||r.passages>0),reworkCount:metrics.reworkCount,reworkBase:tasks.length};
