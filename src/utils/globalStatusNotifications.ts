@@ -12,6 +12,7 @@ export interface GlobalNoticeState {
   googleSheetsEnabled:boolean;
   googleSheetsMessage:string;
   auditError?:string;
+  localCacheWarning?:string;
 }
 const id=(key:string)=>'system-status:'+key;
 
@@ -59,6 +60,10 @@ export function buildGlobalStatusNotices(
     const warning=state.googleSheetsMessage.startsWith('Atenção');
     add('google-sheets','Google Sheets: estado da integração',
       state.googleSheetsMessage,warning?'warning':'info',warning);
+  }
+  if(state.localCacheWarning){
+    add('local-cache','Armazenamento local: cópia indisponível',
+      state.localCacheWarning+' O aplicativo continua conectado conforme o status do Firestore. Não limpe os dados do navegador; aguarde a confirmação das gravações pendentes antes de sair.','warning',true);
   }
   if(state.auditError){
     add('audit-error','Auditoria: registro indisponível',state.auditError,'error',true);
