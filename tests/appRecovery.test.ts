@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {isStorageQuotaError,recoveryReloadUrl} from '../src/utils/appRecovery';
+
+const exact=new Error("Failed to execute 'setItem' on 'Storage': Setting the value of 'gestaofluxo_tasks' exceeded the quota.");
+assert.equal(isStorageQuotaError(exact),true);
+assert.equal(isStorageQuotaError(new DOMException('Storage filled','QuotaExceededError')),true);
+assert.equal(isStorageQuotaError(new Error('Firestore permission denied')),false);
+const current='https://flowtask.example.test/?view=dashboard#resume';
+const first=new URL(recoveryReloadUrl(current,123));
+assert.equal(first.origin,'https://flowtask.example.test');
+assert.equal(first.searchParams.get('view'),'dashboard');
+assert.equal(first.searchParams.get('ft_reload'),'123');
+assert.equal(first.hash,'#resume');
+const second=new URL(recoveryReloadUrl(first.href,124));
+assert.deepEqual(second.searchParams.getAll('ft_reload'),['124'],'Não acumular parâmetros de recuperação');
+const source=readFileSync('src/components/AppErrorBoundary.tsx','utf8');
+assert.match(source,/window\.location\.replace\(recoveryReloadUrl\(window\.location\.href\)\)/);
+assert.doesNotMatch(source,/localStorage\.(?:clear|removeItem)|sessionStorage\.(?:clear|removeItem)|indexedDB\.deleteDatabase/);
+const headers=readFileSync('public/_headers','utf8');
+assert.match(headers,/^\/\n\s+Cache-Control: no-store/m);
+assert.match(headers,/^\/index\.html\n\s+Cache-Control: no-store/m);
+assert.match(readFileSync('vite.config.ts','utf8'),/__FLOWTASK_BUILD_REVISION__:JSON\.stringify\(buildRevision\)/);
+const form=readFileSync('src/components/NewProcessModal.tsx','utf8');
+assert.match(form,/Código consultado na planilha: <strong>\{normalizedLookupWork\}<\/strong>/);
+assert.match(form,/const normalizedLookupWork=React\.useMemo/,'Usar normalização já calculada sem nova consulta à planilha');
+console.log('Recuperação: navegação sem limpeza, diagnóstico de quota e revisão, HTML atualizado e contrato cadastral OK.');

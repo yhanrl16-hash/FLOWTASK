@@ -988,15 +988,38 @@
       "sources": [
         "src/App.tsx",
         "src/utils/localSnapshotCache.ts",
-        "src/utils/globalStatusNotifications.ts"
+        "src/utils/globalStatusNotifications.ts",
+        "src/components/AppErrorBoundary.tsx",
+        "src/utils/appRecovery.ts",
+        "public/_headers"
       ],
       "tests": [
-        "tests/localSnapshotCache.test.ts"
+        "tests/localSnapshotCache.test.ts",
+        "tests/appRecovery.test.ts",
+        "tests/appErrorBoundary.test.tsx"
       ],
       "relatedPRs": [
         809
       ],
-      "safety": "Não limpar armazenamento, descartar processos, alterar regras Firestore ou sobrescrever a única cópia legada."
+      "safety": "Não limpar armazenamento, descartar processos, alterar regras Firestore ou sobrescrever a única cópia legada. Recuperar versão sem limpar armazenamento ou alterar origem; revisão do build visível em caso de erro."
+    },
+    {
+      "id": "LOGIC-061",
+      "domain": "validacao",
+      "status": "correcao_proposta",
+      "symptom": "CI da branch main interrompido no Modo Corrente porque falta a indicação do código consultado na planilha no cadastro.",
+      "rootCause": "O formulário compacto removeu o texto do código normalizado, protegido pelo contrato sale-work-sheet e teste de regressão.",
+      "expected": "Exibir o código normalizado já existente no formulário, mantendo a consulta por Venda + Obra, a privacidade e as validações de duplicidade.",
+      "sources": [
+        "src/components/NewProcessModal.tsx",
+        "docs/CONSISTENCY_MAP.json"
+      ],
+      "tests": [
+        "tests/syncedSaleWorkCode.test.ts",
+        "tests/appRecovery.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Restaurar indicação de código sem mudar consulta, automação, dados, bloqueios ou permissões."
     }
   ]
 }
