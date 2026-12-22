@@ -1023,6 +1023,26 @@
         810
       ],
       "safety": "Restaurar indicação de código sem mudar consulta, automação, dados, bloqueios ou permissões."
+    },
+    {
+      "id": "LOGIC-062",
+      "domain": "validacao",
+      "status": "correcao_proposta",
+      "symptom": "TypeScript interrompe a validação por strings e parênteses incompletos em dois testes históricos.",
+      "rootCause": "Bloco duplicado interrompeu uma expressão de verificação de permissões e chamadas de pendências tributárias perderam parênteses.",
+      "expected": "Restaurar sintaxe e manter todas as verificações únicas, permissões, valores e regras originais dos testes.",
+      "sources": [
+        "tests/paymentResponsibilities.test.ts",
+        "tests/taxControlDebtPending.test.ts"
+      ],
+      "tests": [
+        "tests/paymentResponsibilities.test.ts",
+        "tests/taxControlDebtPending.test.ts"
+      ],
+      "relatedPRs": [
+        810
+      ],
+      "safety": "Não mudar lógica de pagamento ou tributos, regras Firestore, critérios esperados nem desativar testes; retirar somente trecho duplicado literal."
     }
   ]
 }

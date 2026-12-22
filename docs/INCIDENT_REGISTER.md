@@ -28,3 +28,4 @@ Não armazenar dados pessoais, tokens, links privados de clientes ou logs integr
 - Correção proposta (PR #810): recuperação de documento atual com diagnóstico de versão, cabeçalho HTML e restauração de indicação cadastral.
 - Proteções: nenhum acesso ou alteração a processos reais, sem limpeza de armazenamento, sem alteração de login, Firestore ou permissões.
 - Validação: testes sintéticos e CI; confirmar o navegador afetado após integração.
+- CI do PR #810: Modo Corrente aprovado. TypeScript encontrou erros sintáticos preexistentes em dois testes (LOGIC-062); correção restrita a fechar expressões e retirar cópia duplicada, sem remover verificações únicas. Sintaxe dos dois arquivos aprovada com node --check; nova execução completa pendente.

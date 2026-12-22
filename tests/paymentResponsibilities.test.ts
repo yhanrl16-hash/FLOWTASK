@@ -60,43 +60,7 @@ assert.equal((rules.match(/match \/flowtaskPaymentResponsibilities\/\{companyId\
 assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1);
 const financeRules=rules.slice(rules.indexOf('function validPaymentResponsibilityParticipant'),rules.indexOf('match /flowtaskPaymentResponsibilities/'));
 assert.ok(financeRules.includes('flowtaskParticipants'));
-assert.ok(financeRules.includes("id.matches('^participant:[^/:]+
-assert.ok(rules.includes("id.matches('^[^/:]+$')"));
-assert.ok(rules.includes('allow create,update: if admin()'));
-const service=readFileSync('src/services/paymentResponsibilities.ts','utf8');
-assert.ok(service.includes('runTransaction(accessDb'));
-assert.ok(service.includes('Os vínculos mudaram em outra sessão'));
-assert.ok(service.includes('for(const ref of docs)tx.set'));
-
-assert.equal(matchesFinanceSearch('CONDOMÍNIO ARAGUAÍNA II - GRUPO A´S','condo*araguaina'),true);
-assert.equal(matchesFinanceSearch('A3 EMPREENDIMENTOS IMOBILIARIOS LTDA','a? empreendimentos'),true);
-assert.equal(matchesFinanceSearch('SPE G6 EMPREENDIMENTO IMOBILIARIO LTDA','g_ empreend%ltda'),true);
-assert.equal(matchesFinanceSearch('Mharyellen','mha%llen'),true);
-assert.equal(matchesFinanceSearch('ICONE EMPREENDIMENTOS','lag*'),false);
-assert.equal(matchesFinanceSearch('A&E PARTICIPACOES','a&e'),true);
-assert.equal(matchesFinanceSearch('A&E PARTICIPACOES','a.e'),false);
-assert.equal(matchesFinanceSearch('Araguaína','ARAGUAINA'),true);
-assert.equal(matchesFinanceSearch('A3',''),true);
-assert.equal(matchesFinanceSearch('A3','***%%%'),true);
-assert.equal(matchesFinanceSearch('A3','a??'),false);
-assert.ok(view.includes('searchable.some(value=>matchesFinanceSearch(value,query))'));
-
-const emailDirectory=[{id:'account-j',name:'Julya Oficial',email:'CONTASAPAGAR2@fixurbanismo.com.br',active:true},{id:'account-g',name:'Geovana Oficial',email:'contasapagar3@fixurbanismo.com.br',active:true}];
-const a3=companies.find(r=>r.id==='a3')!;
-assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,emailDirectory,true,true)?.id,'account-j');
-assert.equal(resolvePaymentResponsibilityPerson(a3,record('account-g'),emailDirectory,true,true)?.id,'account-g','Saved ID wins');
-assert.equal(resolvePaymentResponsibilityPerson(a3,record(''),emailDirectory,true,true),undefined,'Explicit unlink wins');
-assert.equal(resolvePaymentResponsibilityPerson(a3,record('old'),emailDirectory,true,true),undefined,'Missing saved account is not silently replaced');
-assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,emailDirectory,false,true),undefined);
-assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,emailDirectory,true,false),undefined);
-assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,[{...emailDirectory[0],active:false}],true,true),undefined);
-assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,[{...emailDirectory[0],id:'participant:old'}],true,true),undefined);
-assert.equal(resolvePaymentResponsibilityPerson(a3,undefined,[emailDirectory[0],{...emailDirectory[0],id:'duplicate'}],true,true),undefined);
-assert.equal(groupPaymentResponsibilities([a3],{},emailDirectory,true,true)[0].referenceEmail,emailDirectory[0].email);
-assert.equal(groupPaymentResponsibilities([a3],{},directory,true,true)[0].suggestedId,'j1');
-assert.ok(service.includes("collection(accessDb,'flowtaskAccounts')"));
-assert.ok(service.includes("where('active','==',true)"));
-)"));
+assert.ok(financeRules.includes("id.matches('^participant:[^/:]+$')"));
 assert.ok(financeRules.includes("p.active==true && !('deletedAt' in p)"));
 assert.ok(rules.includes("id.matches('^[^/:]+$')"));
 assert.ok(rules.includes('allow create,update: if admin()'));
