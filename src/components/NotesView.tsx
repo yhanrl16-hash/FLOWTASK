@@ -599,9 +599,9 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
   <div className="ft-notes-board space-y-4 rounded-2xl border border-current/20 p-3 sm:p-4" aria-label="Quadro de notas">
    {(scope==='all'||scope==='system')&&(!processDataReady||shownSystem.length>0)&&<section className="space-y-2">
     <h3 className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={16}/> Notas automáticas</h3>
-    <p className="text-xs opacity-75">Somente leitura · geradas pelos processos. Conferência, correção e aprovação também ficam disponíveis nas respectivas abas.</p>
+    <p className="text-xs opacity-75">Somente leitura · geradas pelos processos e disponíveis exclusivamente no Workspace → Notas.</p>
     {!processDataReady?<p role="status" className="rounded-lg border border-amber-400/50 p-3 text-xs">Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.</p>:<>
-     {linkedSystem.length>0&&<nav className="flex flex-wrap gap-2" aria-label="Ir às notas nas abas de processos">{linkedSystem.map(note=><button key={note.id} type="button" className="ft-navigation-tab rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold" disabled={!onOpenSystemNote} onClick={()=>onOpenSystemNote?.(note.kind)}>{note.title} · {note.count}</button>)}</nav>}
+     {linkedSystem.length>0&&<nav className="flex flex-wrap gap-2" aria-label="Abrir as abas dos processos">{linkedSystem.map(note=><button key={note.id} type="button" className="ft-navigation-tab rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold" disabled={!onOpenSystemNote} title="Abrir a aba correspondente dos processos" onClick={()=>onOpenSystemNote?.(note.kind)}>{note.title} · {note.count}</button>)}</nav>}
      {shownSystem.length>0&&<div className={layout==='grid'?'ft-notes-mosaic':'space-y-2'} aria-label="Notas automáticas">
        {shownSystem.map(note=>{
         const card=note.kind==='pendings'?<SystemPendingCentralNote note={note} filter={pendingDistratoFilter} onFilter={setPendingDistratoFilter}/>:<SystemCentralNote note={note} filter={workflowFilters[note.kind]} onFilter={filter=>setWorkflowFilters(previous=>({...previous,[note.kind]:filter}))}/>;

@@ -125,16 +125,14 @@ assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central mantém atalho
 assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note.kind!=='pendings'/);
 assert.match(view,/shownSystem\.map\(note=>\{/,'Central renderiza os cartões reais da seleção');
 assert.match(view,/<SystemPendingCentralNote note=\{note\} filter=\{pendingDistratoFilter\}/,'Pendências gerais são um cartão real apenas na Central');
-assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('pendings'\)\}/);
-assert.match(view,/<SystemCentralNote note=\{note\} filter=\{workflowFilters\[note.kind\]\}/,'Cartões de conferência, correção e aprovação também ficam na Central');
-assert.match(app,/metricsNote=\{renderProcessNote\('conference'\)\}/);
-assert.match(app,/<ProcessNotesSplit note=\{renderProcessNote\('correction'\)\}>/);
-assert.match(app,/metricsNote=\{approvalTab==='pending'\?renderProcessNote\('ready'\):undefined\}/);
+assert.doesNotMatch(app,/\brenderProcessNote\b|\bProcessNotesSplit\b|\bProcessStageNote\b|\bmetricsNote\b/,'Cartões automáticos não são exibidos nas abas operacionais');
+assert.match(view,/<SystemCentralNote note=\{note\} filter=\{workflowFilters\[note.kind\]\}/,'Conferência, correção e aprovação ficam somente no Workspace');
+assert.match(app,/enableApprovalSummary=\{approvalTab==='pending'\}/,'Resumo oficial de aprovação permanece');
 assert.ok(view.includes('layout===\'grid\'?<NoteTile'),'Notas manuais continuam no mosaico');
 assert.ok(view.includes('observer.observe(card)'),'ResizeObserver reposiciona cartões após expandir');
-const placement=readFileSync('src/components/ProcessNotesLayout.tsx','utf8');
-assert.match(placement,/<SystemApprovalNoteCard note=\{note\}\/>/,'Cartão automático reutilizado na aba correspondente');
-assert.match(placement,/if\(!ready\)return null/,'Não construir nota com dados não confirmados');
+const list=readFileSync('src/components/ProcessListView.tsx','utf8');
+assert.doesNotMatch(list,/\bProcessNotesSplit\b|\bmetricsNote\b|ft-process-note-panel/,'Nenhuma coluna reservada às notas');
+assert.match(view,/!processDataReady\?<p role="status"/,'Não mostrar resumos com dados não confirmados');
 assert.doesNotMatch(view,/grid grid-cols-1 items-start gap-3 lg:grid-cols-2/,
  'Não criar uma linha separada com altura fixa pela maior das notas automáticas');
 assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemNote\)\[\]/);

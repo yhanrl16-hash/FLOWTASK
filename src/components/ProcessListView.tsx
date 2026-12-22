@@ -1,5 +1,4 @@
 import {ProcessCategoryEmblem} from './ProcessCategoryEmblem';
-import {ProcessNotesSplit} from './ProcessNotesSplit';
 import {AllProcessesImportPreview} from './AllProcessesImportPreview';
 import {isAllProcessesImportHeaders,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
 import {decodeCsvBytes,readAdministrativeCsv} from '../utils/administrativeCsv';
@@ -91,8 +90,6 @@ const loadWidths=():Record<TableColId,number>=>{
 
 interface ProcessListViewProps {
   processHub?:boolean;
-  /** Nota da própria aba ao lado dos indicadores, sem estreitar a tabela. */
-  metricsNote?:React.ReactNode;
   hubUserName?:string;
   onCorrectCompanyWork?: React.ComponentProps<typeof CompanyWorkAuditPanel>['onCorrect'];
   onPopulateExportKeys?:()=>Promise<number>;
@@ -210,7 +207,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   dailySpreadsheetExportPanel,
   spreadsheetImportActor,onImportAllProcesses,
   onExportGuardianBackup,guardianExportReady=false,guardianExportBusy=false,
-  processHub=false,hubUserName="",metricsNote,
+  processHub=false,hubUserName="",
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
   const [importSource,setImportSource]=useState<string|null>(null);
@@ -837,7 +834,6 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </section>);
   const archivePendingReport=(<ArchiveActionMenu compact={true} title="Protocolos, responsáveis e visualização" count={visibleSelection.length}>{pendingReportControls}<div className="mt-2 flex flex-wrap items-center gap-2">{viewModeControls}</div></ArchiveActionMenu>);
   return (
-    <ProcessNotesSplit note={processHub?metricsNote:undefined}>
     <div className={archiveCompact?"ft-archive-workspace grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]":"contents"}>
     <div className={processHub?"ft-process-hub space-y-2 pb-12":archiveCompact?"min-w-0 space-y-2 pb-12":"space-y-4 pb-12"}>
       {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
@@ -1782,6 +1778,5 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>
     </aside>}
     </div>
-    </ProcessNotesSplit>
   );
 };

@@ -27,7 +27,7 @@ assert.match(note.content,/1\. ID: A/);
 assert.match(note.content,/2\. ID: B/);
 assert.doesNotMatch(note.content,/ID: [CDEF]|CAMINHO:|PASTA TESTE/);
 assert.equal((note.content.match(/USUÁRIO DE CADASTRO: Operador sintético/g)||[]).length,2);
-assert.deepEqual(buildProcessStageNote('conference',tasks,stages).content,note.content,'A Central e a aba usam o mesmo gerador da fila');
+assert.deepEqual(buildProcessStageNote('conference',tasks,stages).content,note.content,'A Central usa o gerador da fila operacional');
 const filtered=buildProcessStageNote('conference',tasks,stages,'Distrato Bilateral');
 assert.equal(filtered.count,1);
 assert.match(filtered.content,/1\. ID: B/);
