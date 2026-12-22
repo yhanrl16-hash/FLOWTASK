@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {INITIAL_STAGES} from '../src/data/mockData';
-import {buildSystemApprovalNotes} from '../src/utils/systemApprovalNotes';
+import {buildSystemApprovalNotes,buildSystemForwardedNote} from '../src/utils/systemApprovalNotes';
 import {generateApprovalProcessesSummary} from '../src/utils/approvalProcessSummary';
 import {SystemApprovalNoteCard,buildUserNotesPrintHtml} from '../src/components/NotesView';
 import type {ProcessTask,Stage} from '../src/types';
@@ -31,7 +31,7 @@ assert.equal(ready.id,'system-approvals-ready');
 assert.equal(ready.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content.replace(/\n\nUSUÁRIO DE CADASTRO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
+assert.equal(ready.content.replace(/\n\nCAMINHO: [^\n]*/g,''),generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. ID:/);
@@ -39,7 +39,10 @@ assert.match(ready.content,/\n\n\.{72}\n\n2\. ID:/);
 assert.ok(!ready.content.includes('PAGAMENTO'));
 assert.ok(!ready.content.includes('CARLA CONFERENCIA'));
 assert.ok(!ready.content.includes('R$'),'Não inventar valores financeiros');
-assert.doesNotMatch(ready.content,/CAMINHO:/,'Encaminhamento para aprovação não inclui caminho');
+assert.match(ready.content,/CAMINHO:/,'Nota pendente de envio apresenta caminho');
+assert.doesNotMatch(ready.content,/USUÁRIO DE CADASTRO:/);
+const forwarded=buildSystemForwardedNote([{...tasks[0],approvalForwardedAt:'2026-11-19T15:30:00.000Z',customFields:{CAMINHO:'PASTA-SINTETICA','USR. CADASTRO':'Operador sintético'}}],INITIAL_STAGES);
+assert.equal(forwarded.count,1);assert.doesNotMatch(forwarded.content,/CAMINHO:|USUÁRIO DE CADASTRO:|PASTA-SINTETICA|Operador sintético/);
 
 // Gravação confirmada de data e hora remove imediatamente os processos das
 // notas automáticas (inclusive da cópia/impressão), sem mudar a etapa.
@@ -112,7 +115,7 @@ assert.ok(allPrint.includes('Notas do FLOWTASK (2)'));
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/,
+assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemForwardedNote\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
 assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central mantém atalhos de correção/aprovação');
 assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note.kind!=='pendings'/);

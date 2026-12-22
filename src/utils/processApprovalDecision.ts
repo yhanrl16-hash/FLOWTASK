@@ -4,7 +4,7 @@ import type {ApprovalDecision,CommentItem,ProcessTask,Stage,User} from '../types
 import {savedPaymentContext} from './stageRecordedContext';
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
 import {appendStageTransitionComment} from './stageTransitionComment';
-import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation} from './commissionSaleCancellationObservation';
+import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,ensureCommissionSaleCancellationPending} from './commissionSaleCancellationObservation';
 
 export function nextApprovalStage(task:ProcessTask,stages:readonly Stage[]):Stage|undefined{
  const current=stages.find(stage=>stage.id===task.currentStageId);
@@ -130,7 +130,7 @@ export function buildApprovalDecision(task:ProcessTask,stages:readonly Stage[],c
       ],
     };
 
-    const withPending=approvalDecision==='aprovado'?ensurePostApprovalPendings(updatedTask,timerStartedAt):updatedTask;
+    const withPending=approvalDecision==='aprovado'?ensureCommissionSaleCancellationPending(ensurePostApprovalPendings(updatedTask,timerStartedAt),timerStartedAt):updatedTask;
     if(approvalDecision!=='aprovado'||approvedAt)return withPending;
     return {...withPending,comments:approvalTimeComments(withPending,currentUser,'effective',
       undefined,newApprovalAction.decidedAt,timerStartedAt,'comment-approval-decision-'+approvalHistoryId)};

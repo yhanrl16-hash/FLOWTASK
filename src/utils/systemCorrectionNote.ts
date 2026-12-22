@@ -2,7 +2,7 @@ import type {PendingItem,ProcessTask,Stage} from '../types';
 import {generateGroupedProcessSummary} from './approvalProcessSummary';
 import {correctionProcesses} from './correctionNavigation';
 import {visibleProcessPendings} from './visibleProcessPendings';
-import {registrationUserNoteLine} from './processRegistrationUser';
+import {systemNoteShowsFolderPath,systemNoteRegistrationLine} from './systemNoteFieldPolicy';
 
 export type SystemCorrectionNote={
  readonly id:'system-process-correction';
@@ -34,11 +34,11 @@ export function buildSystemCorrectionNote(tasks:readonly ProcessTask[],stages:re
  const itemsByTask=new Map(active.map(task=>[task.id,visibleProcessPendings(task,catalog,now.toISOString())] as const));
  const pendingCount=[...itemsByTask.values()].reduce((total,items)=>total+items.length,0);
  const content=generateGroupedProcessSummary(active,catalog,now,{
-  heading,excludeRecorded:false,includePriorityEmoji:true,includeFolderPath:false,
+  heading,excludeRecorded:false,includePriorityEmoji:true,includeFolderPath:systemNoteShowsFolderPath('correction'),
   detailsForProcess:task=>{
    const stage=catalog.find(item=>item.id===task.currentStageId);
    const items=itemsByTask.get(task.id)||[];
-   return registrationUserNoteLine(task)+'\nETAPA ATUAL: '+(stage?.name||'Etapa não identificada').toLocaleUpperCase('pt-BR')
+   return systemNoteRegistrationLine('correction',task)+'\nETAPA ATUAL: '+(stage?.name||'Etapa não identificada').toLocaleUpperCase('pt-BR')
     +'\n\nPENDÊNCIAS IDENTIFICADAS:\n'+(items.length?items.map(pendingText).join('\n'):'Nenhuma pendência ativa registrada.');
   },
  });
