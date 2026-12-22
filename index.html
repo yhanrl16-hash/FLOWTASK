@@ -13,9 +13,85 @@
     <meta property="og:description" content="Sistema completo de registro, acompanhamento e controle de tarefas e processos administrativos com controle automático de prazos de 48h, aprovações, pagamentos e auditoria." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      #flowtask-intro {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        border: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #03050e;
+        z-index: 2147483647;
+      }
+      #flowtask-intro[open] { display: grid; place-items: center; }
+      #flowtask-intro::backdrop { background: #03050e; }
+      #flowtask-intro video {
+        width: min(92vmin, 520px);
+        height: auto;
+        mask-image: radial-gradient(circle closest-side, black 86%, transparent);
+        -webkit-mask-image: radial-gradient(circle closest-side, black 86%, transparent);
+      }
+      #flowtask-intro img { width: min(70vmin, 396px); }
+      #flowtask-intro [hidden] { display: none; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <dialog id="flowtask-intro" aria-label="Carregando o Flowtask">
+      <video muted playsinline disablepictureinpicture width="720" height="720" aria-hidden="true"></video>
+      <img hidden src="/favicon.svg" alt="Flowtask" />
+    </dialog>
+    <div id="root" inert></div>
+    <script>
+      (() => {
+        const intro = document.getElementById('flowtask-intro');
+        const root = document.getElementById('root');
+        const video = intro.querySelector('video');
+        const logo = intro.querySelector('img');
+        let holding = false;
+        let watchdog;
+        if (intro.showModal) intro.showModal();
+        else intro.setAttribute('open', '');
+        intro.addEventListener('cancel', event => event.preventDefault());
+
+        function holdLogo(fallback) {
+          if (holding) return;
+          holding = true;
+          clearTimeout(watchdog);
+          if (fallback) {
+            video.pause();
+            video.hidden = true;
+            logo.hidden = false;
+          }
+          // Count from playback completion, independently of React and authentication.
+          setTimeout(() => {
+            intro.remove();
+            root.removeAttribute('inert');
+          }, 2000);
+        }
+
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          holdLogo(true);
+          return;
+        }
+        // A blocked or stalled mobile player must never lock the sign-in screen.
+        function armWatchdog() {
+          clearTimeout(watchdog);
+          if (!holding) watchdog = setTimeout(() => holdLogo(true), 5000);
+        }
+        video.addEventListener('ended', () => holdLogo(false));
+        video.addEventListener('error', () => holdLogo(true));
+        video.addEventListener('timeupdate', armWatchdog);
+        video.muted = true;
+        video.src = '/media/flowtask-spiral-v1.mp4';
+        armWatchdog();
+        video.play()?.catch(() => holdLogo(true));
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
