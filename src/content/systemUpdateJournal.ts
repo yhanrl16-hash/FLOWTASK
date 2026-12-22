@@ -46,6 +46,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:802',pr:802,title:'Dashboard: auditoria por período global',date:'2026-12-22',includedInBuild:false},
  {id:'pr:804',pr:804,title:'Pendência de cancelamento da venda da comissão após aprovação efetiva',date:'2026-12-22',includedInBuild:false},
  {id:'pr:805',pr:805,title:'Notas automáticas em largura integral e campos por finalidade',date:'2026-12-22',includedInBuild:false},
+ {id:'pr:806',pr:806,title:'Base de modelos e validação do futuro gerenciador de notas',date:'2026-12-22',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
