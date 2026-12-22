@@ -1860,7 +1860,7 @@ export function App() {
     setCurrentView(view);
   };
   const navigateSystemNote=(kind:Exclude<SystemNote['kind'],'pendings'>)=>{
-    if(kind==='ready'){setApprovalBatchSelection([]);setApprovalNavigationTab('pending');navigateView('approvals');}
+    if(kind==='ready'||kind==='sent'){setApprovalBatchSelection([]);setApprovalNavigationTab(kind==='sent'?'sent':'pending');navigateView('approvals');}
     else if(kind==='correction'){if(correctionTab==='history')setCorrectionTab('waiting');navigateView('correction');}
   };
   const renderProcessNote=(kind:Exclude<SystemNote['kind'],'pendings'>)=><ProcessStageNote kind={kind} tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>;
@@ -2281,7 +2281,7 @@ export function App() {
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={openProcessEditor}
               onDeleteTask={handleDeleteTask}
-              metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}
+              metricsNote={approvalTab==='pending'?renderProcessNote('ready'):approvalTab==='sent'?renderProcessNote('sent'):undefined}
               enableApprovalSummary={approvalTab==='pending'}
               onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
               onBulkApprovalDecision={approvalTab==='sent'&&canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')

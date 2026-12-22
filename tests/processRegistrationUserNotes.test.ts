@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type {ProcessTask} from '../src/types';
 import {INITIAL_STAGES} from '../src/data/mockData';
 import {processRegistrationUser} from '../src/utils/processRegistrationUser';
-import {buildSystemApprovalNotes} from '../src/utils/systemApprovalNotes';
+import {buildSystemApprovalNotes,buildSystemForwardedNote} from '../src/utils/systemApprovalNotes';
 import {buildSystemCorrectionNote} from '../src/utils/systemCorrectionNote';
 import {buildSystemPendingNote} from '../src/utils/systemPendingNote';
 import {generateApprovalProcessesSummary} from '../src/utils/approvalProcessSummary';
@@ -24,13 +24,14 @@ assert.equal(processRegistrationUser({...task,csvImport}),'Usuária original','D
 const conference={...task,id:'conference',currentStageId:'stage-2'};
 const correction={...task,id:'correction',currentStageId:'stage-3',pendings:[{id:'p',description:'Corrigir cadastro',status:'pendente',assignee:'Equipe',createdAt:now.toISOString(),deadline:''}]} as ProcessTask;
 const records=[task,conference,correction],before=JSON.stringify(records);
-const notes=[...buildSystemApprovalNotes(records,INITIAL_STAGES),buildSystemCorrectionNote(records,INITIAL_STAGES,now),buildSystemPendingNote(records,INITIAL_STAGES,now)];
+const notes=[...buildSystemApprovalNotes(records,INITIAL_STAGES),buildSystemForwardedNote([{...task,approvalForwardedAt:'2026-12-21T10:00:00Z'}],INITIAL_STAGES,now),buildSystemCorrectionNote(records,INITIAL_STAGES,now),buildSystemPendingNote(records,INITIAL_STAGES,now)];
 for(const note of notes){
- assert.match(note.content,/USUÁRIO DE CADASTRO: Usuária original/,note.kind);
+ if(note.kind==='correction')assert.match(note.content,/USUÁRIO DE CADASTRO: Usuária original/,note.kind);
+ else assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO:/,note.kind);
  assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO: Responsável atual/);
- assert.equal((note.content.match(/USUÁRIO DE CADASTRO:/g)||[]).length,note.count);
+ assert.equal((note.content.match(/USUÁRIO DE CADASTRO:/g)||[]).length,note.kind==='correction'?note.count:0);
 }
-assert.match(buildSystemApprovalNotes([{...task,customFields:{}}],INITIAL_STAGES)[0].content,/USUÁRIO DE CADASTRO: Não informado/);
+assert.doesNotMatch(buildSystemApprovalNotes([{...task,customFields:{}}],INITIAL_STAGES)[0].content,/USUÁRIO DE CADASTRO:/);
 assert.doesNotMatch(generateApprovalProcessesSummary([task],INITIAL_STAGES,now),/USUÁRIO DE CADASTRO/,'Não alterar texto oficial do gerador de aprovação');
 assert.equal(JSON.stringify(records),before);
-console.log('Usuário de cadastro original em todas as notas: aliases, mapeamento CSV, divergência, ausência, criação nativa e leitura exclusiva.');
+console.log('Usuário de cadastro original exclusivamente nas notas de correção: aliases, mapeamento CSV, divergência, ausência, criação nativa e leitura exclusiva.');
