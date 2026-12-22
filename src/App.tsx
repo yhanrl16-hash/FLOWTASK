@@ -57,6 +57,7 @@ import {readArchiveReportSignatures} from './services/archiveReportIdentity';
 import {getExportFile,subscribeExportFile} from './utils/exportDownload';
 import type {ExportFile} from './utils/exportDownload';
 import {buildGlobalStatusNotices,reconcileGlobalStatusNotices} from './utils/globalStatusNotifications';
+import {writeLocalSnapshot} from './utils/localSnapshotCache';
 import {
  buildDuplicateAuditSnapshot,periodicDuplicateAuditDue,validateDuplicateDeletion,
  DUPLICATE_AUDIT_ENABLED_KEY,DUPLICATE_AUDIT_SNAPSHOT_KEY,DUPLICATE_AUDIT_DISMISSED_KEY,
@@ -192,6 +193,10 @@ export function App() {
     }catch{setThemeNotice('Não foi possível salvar neste navegador. A prévia continua ativa; tente novamente ou descarte.');}
   };
   const access=useAccess();
+  const [tasksCacheFailed,setTasksCacheFailed]=useState(false);
+  const [stagesCacheFailed,setStagesCacheFailed]=useState(false);
+  const [legacyBackupFailed,setLegacyBackupFailed]=useState(false);
+  const legacyBackupReady=useRef(false);
   const [tasks, setTasks] = useState<ProcessTask[]>(() => {
     const saved = localStorage.getItem('gestaofluxo_tasks');
     if (saved !== null) {
@@ -537,12 +542,18 @@ export function App() {
       assigneeMessage:ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE,
       googleSheetsEnabled:autoSync&&currentUser.role==='Administrador',
       googleSheetsMessage,auditError,
+      localCacheWarning:[
+        legacyBackupFailed?'Não foi possível criar a cópia dos processos locais antigos; a cópia anterior não será sobrescrita.': '',
+        tasksCacheFailed?'Não foi possível atualizar a cópia local dos processos.': '',
+        stagesCacheFailed?'Não foi possível atualizar a cópia local das etapas.': '',
+      ].filter(Boolean).join(' '),
     });
     setNotifications(previous=>reconcileGlobalStatusNotices(previous,active));
   },[
     sharedError,sharedReady,processSyncPending,sharedStagesError,sharedStagesReady,
     assigneeRulesUnavailable,autoSync,currentUser.role,
     sheetSyncStatus,accessToken,linkedSpreadsheetId,sheetReadAllowed,sheetWriteAllowed,auditError,
+    legacyBackupFailed,tasksCacheFailed,stagesCacheFailed,
   ]);
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
@@ -552,11 +563,11 @@ export function App() {
   const initialLocal=useRef<ProcessTask[]>(tasks);
   const [legacyCount]=useState(()=>initialLocal.current.length);
   useEffect(()=>{
-    try{
-      if(!localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup')){
-        localStorage.setItem('gestaofluxo_tasks_pre_firestore_backup',JSON.stringify(initialLocal.current));
-      }
-    }catch{/* Falha de armazenamento local não impede a conexão com o banco. */}
+    // Nunca sobrescrever a única cópia local antiga se o backup não couber.
+    legacyBackupReady.current=writeLocalSnapshot(
+      ()=>localStorage,'gestaofluxo_tasks_pre_firestore_backup',initialLocal.current,true
+    );
+    setLegacyBackupFailed(!legacyBackupReady.current);
     const unsubscribe=watchSharedProcesses(remote=>{
       remoteBaseline.current=new Map(remote.map(t=>[t.id,JSON.stringify(t)]));
       // A remote deletion must never be interpreted as a new local process.
@@ -683,6 +694,7 @@ export function App() {
   },[tasks,sharedReady]);
   const importLegacy=async()=>{
     if(currentUser.role!=='Administrador')return;
+    if(!legacyBackupReady.current){window.alert('Não foi possível preservar o backup local. A importação está bloqueada para proteger os dados antigos.');return;}
     if(localStorage.getItem('flowtask_shared_clear_completed_at')){window.alert('Importação de processos antigos bloqueada após a limpeza compartilhada. Para recuperar dados, utilize um procedimento de restauração deliberado.');return;}
     const backup=localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup');
     const legacy:ProcessTask[]=backup?JSON.parse(backup):[];
@@ -701,14 +713,21 @@ export function App() {
     }catch(err){window.alert('Falha na importação. Backup preservado. '+(err instanceof Error?err.message:String(err)));}
   };
 
-  // Persist tasks & stages in localStorage
+  // Cache auxiliar: quota local não altera o estado da sincronização Firestore.
+  const persistTasksCache=(snapshot:ProcessTask[])=>{
+    if(initialLocal.current.length&&!legacyBackupReady.current){
+      setTasksCacheFailed(true);
+      return;
+    }
+    setTasksCacheFailed(!writeLocalSnapshot(()=>localStorage,'gestaofluxo_tasks',snapshot));
+  };
   useEffect(() => {
-    if(sharedReady)localStorage.setItem('gestaofluxo_tasks', JSON.stringify(tasks));
-  }, [tasks,sharedReady]);
+    if(sharedReady)persistTasksCache(tasks);
+  }, [tasks,sharedReady,sharedConnectionRevision]);
 
   useEffect(() => {
-    localStorage.setItem('gestaofluxo_stages', JSON.stringify(stages));
-  }, [stages]);
+    setStagesCacheFailed(!writeLocalSnapshot(()=>localStorage,'gestaofluxo_stages',stages));
+  }, [stages,sharedConnectionRevision]);
 
   // Auth state listener
   useEffect(() => {
@@ -1055,7 +1074,7 @@ export function App() {
   const handleImportTasks = (importedTasks: ProcessTask[]) => {
     if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem importar dados.'); return; }
     setTasks(importedTasks);
-    localStorage.setItem('gestaofluxo_tasks', JSON.stringify(importedTasks));
+    persistTasksCache(importedTasks);
     setSelectedTask(null);
   };
 

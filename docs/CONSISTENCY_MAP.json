@@ -389,6 +389,33 @@
         }
       ],
       "instructions": "Acordo Jurídico: demonstrativos independentes, salvamento confirmado, sem somar aditivo ao original nem alterar parcelas; dispensa data de vistoria e inadimplência no ADM, preserva custas e histórico; XLSX preserva Processos consolidada e acrescenta uma aba colorida por processo, com as colunas judiciais específicas."
+    },
+    {
+      "id": "local-snapshot-cache",
+      "label": "Cache local auxiliar e quota de armazenamento",
+      "sources": [
+        "src/utils/localSnapshotCache.ts",
+        "src/App.tsx"
+      ],
+      "consumers": [
+        "src/utils/globalStatusNotifications.ts",
+        "tests/localSnapshotCache.test.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/App.tsx",
+          "contains": "if(sharedReady)persistTasksCache(tasks)"
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "if(initialLocal.current.length&&!legacyBackupReady.current)"
+        },
+        {
+          "path": "src/utils/globalStatusNotifications.ts",
+          "contains": "add('local-cache'"
+        }
+      ],
+      "instructions": "Cache auxiliar não é confirmação do Firestore. Em falha, preservar snapshot e backup, não excluir chaves, manter interface e sincronização, avisar na Central."
     }
   ],
   "requiredInstructions": [

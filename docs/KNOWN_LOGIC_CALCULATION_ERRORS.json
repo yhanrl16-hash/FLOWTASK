@@ -977,6 +977,26 @@
         792
       ],
       "safety": "Preservar bloqueio de identidade forte, alertas entre obras, validação da persistência, rascunhos e dados existentes."
+    },
+    {
+      "id": "LOGIC-060",
+      "domain": "persistencia",
+      "status": "correcao_proposta",
+      "symptom": "Aplicativo interrompido ao abrir a base de processos quando a quota de armazenamento local é excedida.",
+      "rootCause": "A cópia integral de processos e etapas era gravada diretamente em localStorage sem tratamento da exceção; a falha alcançava a barreira de erros.",
+      "expected": "Falha de cache não interrompe interface ou sincronização; preservar snapshot anterior e backup legado, avisar na Central e permitir recuperação quando houver espaço.",
+      "sources": [
+        "src/App.tsx",
+        "src/utils/localSnapshotCache.ts",
+        "src/utils/globalStatusNotifications.ts"
+      ],
+      "tests": [
+        "tests/localSnapshotCache.test.ts"
+      ],
+      "relatedPRs": [
+        809
+      ],
+      "safety": "Não limpar armazenamento, descartar processos, alterar regras Firestore ou sobrescrever a única cópia legada."
     }
   ]
 }
