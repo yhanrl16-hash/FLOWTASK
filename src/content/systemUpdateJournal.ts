@@ -44,6 +44,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:792',pr:792,title:'Otimização da janela de cadastro e verificação de duplicidades',date:'2026-12-21',includedInBuild:false},
  {id:'pr:793',pr:793,title:'Acordo jurídico: Tela de Aditivo independente e Excel por processo',date:'2026-12-21',includedInBuild:false},
  {id:'pr:802',pr:802,title:'Dashboard: auditoria por período global',date:'2026-12-22',includedInBuild:false},
+ {id:'pr:804',pr:804,title:'Pendência de cancelamento da venda da comissão após aprovação efetiva',date:'2026-12-22',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
