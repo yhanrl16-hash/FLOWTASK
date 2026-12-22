@@ -378,3 +378,12 @@
  backdrop-filter:none!important;
  -webkit-backdrop-filter:none!important;
 }
+
+/* Período personalizado: mantém o padrão compacto dos filtros FlowCommand. */
+.ft-flowcommand .ops-custom-period{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0;max-width:100%}
+.ft-flowcommand .ops-custom-period label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ft-flowcommand .ops-custom-period input[type="date"]{box-sizing:border-box;border:1px solid var(--ft-border-color,#64748b);border-radius:5px;padding:6px 8px;font:inherit;font-size:13px;min-height:34px;max-width:100%;color:inherit;background:var(--ft-surface,#152238)}
+.ft-flowcommand .ops-custom-period input[aria-invalid="true"]{border-color:#f87171}
+.ft-flowcommand .ops-custom-period .ops-filter-group button{min-height:34px}
+.ft-flowcommand .ops-custom-period-feedback{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px;font-size:11px;color:inherit;overflow-wrap:anywhere}
+@media(max-width:480px){.ft-flowcommand .ops-custom-period{width:100%}.ft-flowcommand .ops-custom-period label{flex:1 1 130px}.ft-flowcommand .ops-custom-period .ops-filter-group{flex:1 1 100%}}
