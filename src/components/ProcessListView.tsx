@@ -60,7 +60,7 @@ import {administrativeChargeSummary} from '../utils/administrativeCharges';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,exportPendingArchiveGuidePdf,type ArchiveReportScope,type ArchiveReportSigner,type ArchiveReportSignatures,type ArchiveReportSelection} from '../utils/archiveReport';
 import type {AssigneeDirectoryEntry} from '../utils/processAssigneeRouting';
-import {buildAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
+import {buildAllProcessesSpreadsheet, buildIndividualProcessSheets, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 import {buildProcessXlsx} from '../utils/processXlsx';
 import {downloadExport as downloadProcessWorkbook} from '../utils/exportDownload';
 import {EXPORT_HEADER_ORDER_KEY} from '../utils/dailySpreadsheetExport';
@@ -254,7 +254,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if(!window.confirm('Exportar todos os processos cadastrados, inclusive arquivados, independentemente dos filtros? O arquivo contém dados pessoais. Mantenha-o protegido e compartilhe somente com pessoas autorizadas.'+(withGuardian?' Também será gravado um JSON integral na pasta de contingência privada do Google Drive. Confirme que essa conta e pasta são autorizadas pela empresa.':'')))return;
     try{
       const result=buildAllProcessesSpreadsheet(tasks,stages,now,exportHeaderOrder);
-      const workbook=buildProcessXlsx(result.headers,result.rows);
+      const workbook=buildProcessXlsx(result.headers,result.rows,buildIndividualProcessSheets(tasks,stages,now,exportHeaderOrder));
       downloadProcessWorkbook(new Blob([workbook.slice().buffer as ArrayBuffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.xlsx');
       setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. O Excel mantém os identificadores como texto, sem listas de validação nas células.');
     }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));return;}

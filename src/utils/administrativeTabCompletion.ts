@@ -8,6 +8,8 @@ type AdministrativeStatusTask=Pick<ProcessTask,'category'|'adminCancellationData
  * Não confundir dados administrativos com o checklist da Revisão. */
 export function administrativePendingPanel(task:AdministrativeStatusTask,stages:Stage[]=[],now:Date=new Date()):'dados'|'vistoria'|null{
  const data=task.adminCancellationData;
+ // Acordo jurídico não exige data/foto de vistoria para completar o ADM.
+ if(task.category==='Acordo Jurídico')return data?null:'dados';
  if(task.category==='Distrato Bilateral')return data&&(data.calculationDate||data.formalizationDate||data.cartorioSentDate||data.cartorioReturnDate||data.administrativeNotes?.trim())?null:'dados';
  const date=data?.inspectionPhotoDate;
  if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||Date.parse(date)>now.getTime()||data.hasInspectionPhoto===false)return 'vistoria';

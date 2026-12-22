@@ -642,6 +642,8 @@ export interface ProcessTask {
   // Telas e Módulos Financeiros & Administrativos
   agreementData?: SettlementAgreementData; // Para Acordo Jurídico / Cancelamento sob Acordo Judicial
   distratoData?: DistratoScreenData; // Tela de Distrato (Obrigatória para todos)
+  /** Demonstrativo independente do aditivo judicial; não representa pagamento nem altera o distrato original. */
+  addendumData?: DistratoScreenData;
   adminCancellationData?: AdministrativeCancellationData; // Para Distrato Unilateral / Bilateral
   
   // Status de Arquivamento

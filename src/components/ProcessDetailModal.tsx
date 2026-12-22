@@ -1071,6 +1071,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(saveStageOfficialComment(updatedTask,currentStage,currentUser,new Date().toISOString())) : false;
   };
 
+  const handleUpdateAddendum = async (addendumData: DistratoScreenData) => {
+    if(task.category!=='Acordo Jurídico'||!canEditAdmin||!onSaveAdminTaskConfirmed)return false;
+    if(JSON.stringify(task.addendumData)===JSON.stringify(addendumData))return true;
+    return onSaveAdminTaskConfirmed({...task,addendumData,auditLogs:[
+      recordAudit('Tela de Aditivo Atualizada',undefined,`Total pago: ${addendumData.totalPaidAmount}; Retenção: ${addendumData.calculatedRetentionAmount}; Saldo: ${addendumData.totalToReceive}`),
+      ...task.auditLogs,
+    ]});
+  };
+
   const handleUpdateAgreement = (
     agreementData: SettlementAgreementData,
     updatedTaskPartial?: Partial<ProcessTask>
@@ -1634,12 +1643,21 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             return sync.difference>0?<div role="alert" className="rounded-lg border border-amber-500 p-3 text-sm font-semibold text-amber-600">Divergência de IPTU: calculado com taxa administrativa {formatBRL(sync.calculated!)} · informado no distrato {formatBRL(sync.amount)} · diferença {formatBRL(sync.difference)}. Confira os dois valores.</div>:null;
           })()}
           {activeTab === 'distrato' && (
-            <DistratoScreenTab
-              key={`distrato:${task.id}:${adminDraftSourceVersion(undefined,task.distratoData)}`}
-              task={task}
-              onUpdateDistrato={handleUpdateDistrato}
-              canEdit={true}
-            />
+            <div className="space-y-8">
+              <section aria-label="Tela de Distrato">
+                <DistratoScreenTab
+                  key={`distrato:${task.id}:${adminDraftSourceVersion(undefined,task.distratoData)}`}
+                  task={task}
+                  onUpdateDistrato={handleUpdateDistrato}
+                  canEdit={true}
+                />
+              </section>
+              {task.category==='Acordo Jurídico'&&<section aria-label="Tela de Aditivo" className="border-t border-slate-500/40 pt-6">
+                <DistratoScreenTab screen="aditivo"
+                  key={`aditivo:${task.id}:${adminDraftSourceVersion(undefined,task.addendumData)}`}
+                  task={task} onUpdateDistrato={handleUpdateAddendum} canEdit={canEditAdmin}/>
+              </section>}
+            </div>
           )}
 
           {activeTab === 'acordo' && (
