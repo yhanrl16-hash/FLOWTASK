@@ -999,7 +999,8 @@
         "tests/appErrorBoundary.test.tsx"
       ],
       "relatedPRs": [
-        809
+        809,
+        810
       ],
       "safety": "Não limpar armazenamento, descartar processos, alterar regras Firestore ou sobrescrever a única cópia legada. Recuperar versão sem limpar armazenamento ou alterar origem; revisão do build visível em caso de erro."
     },
@@ -1018,7 +1019,9 @@
         "tests/syncedSaleWorkCode.test.ts",
         "tests/appRecovery.test.ts"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [
+        810
+      ],
       "safety": "Restaurar indicação de código sem mudar consulta, automação, dados, bloqueios ou permissões."
     }
   ]
