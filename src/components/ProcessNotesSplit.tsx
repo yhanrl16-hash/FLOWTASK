@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** On narrow viewports the full-width list comes first; no extra wrapper
+/** At every viewport the full-width list comes first; no extra wrapper
  * affects existing process views when no note has been supplied. */
 export function ProcessNotesSplit({children,note}:{children:React.ReactNode;note?:React.ReactNode}){
  if(!note)return <>{children}</>;
