@@ -1,4 +1,5 @@
 import type {ProcessTask,Stage,User} from '../types';
+import type {DashboardPeriodRange} from './dashboardPeriodRange';
 import {archiveNavigationCount,getArchiveNavigationBuckets} from './archiveNavigation';
 import {approvalNavigationCount} from './approvalNavigation';
 import {getProcessesInNavigationGroup} from './processNavigationCounts';
@@ -9,7 +10,7 @@ import {pendingsWithSavedReview} from './reviewPendings';
 import {resolveProcessPriority,isOpenPriorityProcess} from './processPriority';
 import {formatBRL} from './processCalculations';
 
-export function dashboardSnapshot(tasks:ProcessTask[],stages:Stage[],users:User[],now:Date,scopes?:{registered:ProcessTask[];financial:ProcessTask[]}){
+export function dashboardSnapshot(tasks:ProcessTask[],stages:Stage[],users:User[],now:Date,scopes?:{registered:ProcessTask[];financial:ProcessTask[];financialRange?:DashboardPeriodRange}){
  const registered=scopes?.registered??tasks;
  const financial=scopes?.financial??tasks;
   const activeCount=tasks.filter(t=>isOperationallyActive(t,stages)).length;
@@ -99,7 +100,7 @@ export function dashboardSnapshot(tasks:ProcessTask[],stages:Stage[],users:User[
  const priorityCounts=Object.fromEntries(['urgente','alta','normal','baixa'].map(p=>[p,0])) as Record<string,number>;
  for(const t of tasks.filter(t=>isOpenPriorityProcess(t,stages)))priorityCounts[resolveProcessPriority(t,stages,now).level]++;
  const stageStats=stages.map(stage=>({stage,count:tasks.filter(t=>t.currentStageId===stage.id).length}));
- const finance=dashboardFinancialTotals(financial);
+ const finance=dashboardFinancialTotals(financial,scopes?.financialRange,now);
  return {activeCount,slaCount,pausedCount,totalTasks,emConferenciaCount,emAprovacaoCount,aguardandoPagamentoCount,pagamentoEmAndamentoCount,finalizadosCount,emEtapaFinalCount,canceladosCount,dentroDoPrazo,proximoVencimento,vencendo,vencidos,vencidos24h,vencidos48h,responsibleStats,archiveCount,archivePending:archiveBuckets.pending.length,archiveSent:archiveBuckets.sent.length,unilateralCount,bilateralCount,acordoCount,expiredInspections,pendingInspections,priorityCounts,stageStats,finance,missingStage:tasks.filter(t=>matchesDashboardStage(t,stages,'__sem_etapa',now)).length,reworkCount:tasks.filter(hasRepeatedStage).length,historicalOverdue:tasks.filter(t=>t.isOverdueEver).length};
 }
 export function dashboardIndicatorRows(s:ReturnType<typeof dashboardSnapshot>):[string,string][]{
