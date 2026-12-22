@@ -997,7 +997,8 @@
       "relatedPRs": [
         799,
         800,
-        801
+        801,
+        802
       ],
       "safety": "Somente leitura; manter identificadores de auditoria, detectar duplicidades sem excluir dados, não alterar fórmulas ou permissões."
     }
