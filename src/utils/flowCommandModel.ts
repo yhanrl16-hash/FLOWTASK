@@ -1,4 +1,5 @@
 import type {ProcessTask,Stage} from '../types';
+import type {DashboardPeriodRange} from './dashboardPeriodRange';
 import type {FlowRisk} from './flowIntelligence';
 import {operationsStageVolume} from './operationsCenter';
 import {buildReportOperationalMetrics} from './reportOperationalMetrics';
@@ -23,11 +24,11 @@ export function duplicateMetricOwners(owners:readonly {panel:string;key:string}[
  const grouped=new Map<string,string[]>();for(const {key,panel} of owners)grouped.set(key,[...(grouped.get(key)||[]),panel]);
  return [...grouped].filter(([,panels])=>panels.length>1).map(([key,panels])=>({key,panels}));
 }
-export function flowCommandStages(tasks:ProcessTask[],stages:Stage[],now:Date,clockReady:boolean,activeScope:ProcessTask[]=tasks){
+export function flowCommandStages(tasks:ProcessTask[],stages:Stage[],now:Date,clockReady:boolean,activeScope:ProcessTask[]=tasks,range?:DashboardPeriodRange){
  const volume=new Map(operationsStageVolume(activeScope,stages).map(r=>[r.stage.id,r.count]));
- const metrics=buildReportOperationalMetrics(tasks,stages,now,clockReady);
+ const metrics=buildReportOperationalMetrics(range&&range.kind!=='all'?activeScope:tasks,stages,now,clockReady,range);
  const history=new Map(metrics.stageRows.map(r=>[r.id,r]));
- return {rows:[...stages].sort((a,b)=>a.order-b.order).map(s=>({stageId:s.id,name:s.name,active:volume.get(s.id)||0,passages:history.get(s.id)?.passages||0,averageMs:history.get(s.id)?.averageMs??null})).filter(r=>r.active>0||r.passages>0),reworkCount:metrics.reworkCount,reworkBase:tasks.length};
+ return {rows:[...stages].sort((a,b)=>a.order-b.order).map(s=>({stageId:s.id,name:s.name,active:volume.get(s.id)||0,passages:history.get(s.id)?.passages||0,averageMs:history.get(s.id)?.averageMs??null})).filter(r=>r.active>0||r.passages>0),reworkCount:metrics.reworkCount,reworkBase:range&&range.kind!=='all'?activeScope.length:tasks.length};
 }
 export function flowCommandRisks(risks:readonly FlowRisk[],scope:ReadonlySet<string>){
  const attention=new Map<string,FlowRisk[]>(),payment=new Set<string>();

@@ -1,6 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
+import {systemNoteShowsFolderPath} from './systemNoteFieldPolicy';
 import {generateGroupedProcessSummary} from './approvalProcessSummary';
-import {registrationUserNoteLine} from './processRegistrationUser';
 import {getApprovalNavigationBuckets} from './approvalNavigation';
 import {hasApprovalForwardingDateTime} from './approvalForwardingPending';
 
@@ -34,7 +34,7 @@ function asSystemNote(
   const title='Processos prontos para aprovação';
   const heading='RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO';
   const generated=generateGroupedProcessSummary(tasks,[],new Date(),{
-    heading,excludeRecorded:true,includePriorityEmoji:true,includeFolderPath:false,detailsForProcess:registrationUserNoteLine,
+    heading,excludeRecorded:true,includePriorityEmoji:true,includeFolderPath:systemNoteShowsFolderPath('ready'),
   });
   return {
     id:'system-approvals-ready',
@@ -64,4 +64,17 @@ export function buildSystemApprovalNotes(
   const ready=getApprovalNavigationBuckets(unique,[...stages],new Date()).pending
     .filter(task=>!conferenceIds.has(task.id));
   return [asSystemNote(ready)];
+}
+
+/** A nota de encaminhados permanece independente dos pendentes de envio.
+ * Usa a mesma classificação da subguia Enviados, sem caminho ou autor do cadastro. */
+export type SystemForwardedNote=Omit<SystemApprovalNote,'id'|'kind'>&{
+ readonly id:'system-approvals-sent';readonly kind:'sent';
+};
+export function buildSystemForwardedNote(tasks:readonly ProcessTask[],stages:readonly Stage[],now=new Date()):SystemForwardedNote{
+ const sent=getApprovalNavigationBuckets(tasks,[...stages],now).sent;
+ const heading='RESUMO DOS PROCESSOS ENCAMINHADOS PARA APROVAÇÃO';
+ return {id:'system-approvals-sent',kind:'sent',systemGenerated:true,title:'Processos encaminhados para aprovação',
+  color:'#a7f3d0',updatedAt:'',count:sent.length,
+  content:generateGroupedProcessSummary(sent,[...stages],now,{heading,excludeRecorded:false,includePriorityEmoji:true,includeFolderPath:systemNoteShowsFolderPath('sent')})||heading+'\n\nNenhum processo nesta situação.'};
 }

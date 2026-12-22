@@ -3,11 +3,11 @@ import {processNoteCategories} from '../services/formCatalog';
 import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole,Search,LayoutGrid,List,Archive,ArchiveRestore,Users,NotebookPen} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
-import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
+import {buildSystemApprovalNotes,buildSystemForwardedNote,type SystemApprovalNote,type SystemForwardedNote} from '../utils/systemApprovalNotes';
 import type {SystemPendingNote} from '../utils/systemPendingNote';
 import {buildProcessStageNote,NOTE_DISTRATO_OPTIONS,type NoteDistratoFilter} from '../utils/processStageNotes';
 import {buildSystemCorrectionNote,type SystemCorrectionNote} from '../utils/systemCorrectionNote';
-export type SystemNote=SystemApprovalNote|SystemPendingNote|SystemCorrectionNote;
+export type SystemNote=SystemApprovalNote|SystemForwardedNote|SystemPendingNote|SystemCorrectionNote;
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
@@ -352,7 +352,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false,onOpenS
  // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
  // partir dos mesmos processos e etapas das guias operacionais.
  const [pendingDistratoFilter,setPendingDistratoFilter]=useState<NoteDistratoFilter>('all');
- const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemCorrectionNote(tasks,stages),buildProcessStageNote('pendings',tasks,stages,pendingDistratoFilter)]:[],[processDataReady,tasks,stages,pendingDistratoFilter]);
+ const systemNotes:readonly SystemNote[]=React.useMemo(()=>processDataReady?[...buildSystemApprovalNotes(tasks,stages),buildSystemForwardedNote(tasks,stages),buildSystemCorrectionNote(tasks,stages),buildProcessStageNote('pendings',tasks,stages,pendingDistratoFilter)]:[],[processDataReady,tasks,stages,pendingDistratoFilter]);
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [categoryFilter,setCategoryFilter]=useState('');
  const [scope,setScope]=useState<NotesScope>('all');
