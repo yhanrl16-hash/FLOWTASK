@@ -181,15 +181,15 @@
           "contains": "visibleProcessPendings(task,catalog"
         },
         {
-          "path": "src/components/ProcessNotesLayout.tsx",
-          "contains": "if(!ready)return null"
+          "path": "src/components/NotesView.tsx",
+          "contains": "processDataReady?["
         },
         {
-          "path": "src/App.tsx",
-          "contains": "metricsNote={approvalTab==='pending'?renderProcessNote('ready'):undefined}"
+          "path": "src/components/NotesView.tsx",
+          "contains": "shownSystem.map(note=>{"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas de conferência, correção e aprovação aparecem como cartões na Central e nas respectivas abas, com a mesma fonte, filtros independentes e sem persistência duplicada. A nota geral de pendências aparece somente na Central de Notas. Impressão conjunta e dados confirmados são preservados. Somente a nota automática de pendentes de aprovação exibe o caminho cadastrado (sem usuário de cadastro); o resumo oficial continua sem caminho. Nas demais notas, usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Notas automáticas de conferência, correção, aprovação e pendências gerais aparecem exclusivamente no Workspace > Notas, com filtros independentes e sem persistência duplicada. Abas de processos ocupam a largura disponível e não exibem cartões ou divisão para notas automáticas. Impressão conjunta e dados confirmados são preservados. Somente a nota automática de pendentes de aprovação exibe o caminho cadastrado (sem usuário de cadastro); o resumo oficial continua sem caminho. Nas demais notas, usuário de cadastro usa a origem confirmada, nunca o responsável atual ou importador. As notas automáticas são virtuais e não possuem mutações ou gravações na coleção de notas."
     },
     {
       "id": "visual-contrast",
