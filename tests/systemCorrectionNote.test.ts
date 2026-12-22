@@ -57,5 +57,5 @@ assert.match(buildSystemCorrectionNote([],stages,now).content,/Nenhum processo n
 const approval=generateApprovalProcessesSummary([first],stages,now);
 assert.doesNotMatch(approval,/PENDÊNCIAS IDENTIFICADAS|Corrigir identificação/,'Resumo de aprovação não ganha pendências');
 const view=readFileSync('src/components/NotesView.tsx','utf8');
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/);
+assert.match(view,/processDataReady\?\[\s*buildProcessStageNote\('conference',tasks,stages,workflowFilters\.conference\),\s*buildProcessStageNote\('correction',tasks,stages,workflowFilters\.correction\),\s*buildProcessStageNote\('ready',tasks,stages,workflowFilters\.ready\),\s*buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\),\s*\]:\[\]/);
 console.log('Nota de correção: etapas ativas, prioridade, numeração, pendências, detalhes, exclusões e atualização somente leitura OK.');

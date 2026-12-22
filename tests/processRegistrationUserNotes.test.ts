@@ -3,6 +3,7 @@ import type {ProcessTask} from '../src/types';
 import {INITIAL_STAGES} from '../src/data/mockData';
 import {processRegistrationUser} from '../src/utils/processRegistrationUser';
 import {buildSystemApprovalNotes} from '../src/utils/systemApprovalNotes';
+import {buildSystemConferenceNote} from '../src/utils/systemConferenceNote';
 import {buildSystemCorrectionNote} from '../src/utils/systemCorrectionNote';
 import {buildSystemPendingNote} from '../src/utils/systemPendingNote';
 import {generateApprovalProcessesSummary} from '../src/utils/approvalProcessSummary';
@@ -24,7 +25,7 @@ assert.equal(processRegistrationUser({...task,csvImport}),'Usuária original','D
 const conference={...task,id:'conference',currentStageId:'stage-2'};
 const correction={...task,id:'correction',currentStageId:'stage-3',pendings:[{id:'p',description:'Corrigir cadastro',status:'pendente',assignee:'Equipe',createdAt:now.toISOString(),deadline:''}]} as ProcessTask;
 const records=[task,conference,correction],before=JSON.stringify(records);
-const notes=[...buildSystemApprovalNotes(records,INITIAL_STAGES),buildSystemCorrectionNote(records,INITIAL_STAGES,now),buildSystemPendingNote(records,INITIAL_STAGES,now)];
+const notes=[...buildSystemApprovalNotes(records,INITIAL_STAGES),buildSystemConferenceNote(records,INITIAL_STAGES,now),buildSystemCorrectionNote(records,INITIAL_STAGES,now),buildSystemPendingNote(records,INITIAL_STAGES,now)];
 for(const note of notes.filter(note=>note.kind!=='ready')){
  assert.match(note.content,/USUÁRIO DE CADASTRO: Usuária original/,note.kind);
  assert.doesNotMatch(note.content,/USUÁRIO DE CADASTRO: Responsável atual/);

@@ -25,7 +25,7 @@ const tasks=[
  process('7','stage-2','Arquivado',{isArchived:true}),
 ];
 const notes=buildSystemApprovalNotes(tasks,INITIAL_STAGES);
-assert.equal(notes.length,1,'Somente a nota de aprovação permanece');
+assert.equal(notes.length,1,'Gerador exclusivo da aprovação conserva a mesma nota');
 const [ready]=notes;
 assert.equal(ready.id,'system-approvals-ready');
 assert.equal(ready.count,2);
@@ -119,13 +119,17 @@ assert.doesNotMatch(allPrint,/USUÁRIO DE CADASTRO:/);
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(view,/processDataReady\?\[\.\.\.buildSystemApprovalNotes\(tasks,stages\),buildSystemCorrectionNote\(tasks,stages\),buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\)\]:\[\]/,
+assert.match(view,/processDataReady\?\[\s*buildProcessStageNote\('conference',tasks,stages,workflowFilters\.conference\),\s*buildProcessStageNote\('correction',tasks,stages,workflowFilters\.correction\),\s*buildProcessStageNote\('ready',tasks,stages,workflowFilters\.ready\),\s*buildProcessStageNote\('pendings',tasks,stages,pendingDistratoFilter\),\s*\]:\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
 assert.ok(view.includes('onOpenSystemNote?.(note.kind)'),'Central mantém atalhos de correção/aprovação');
 assert.match(view,/linkedSystem=shownSystem\.filter\([^\n]*note.kind!=='pendings'/);
-assert.match(view,/pendingSystem&&<div[^\n]*<SystemPendingCentralNote note=\{pendingSystem\}/,'Pendências gerais são um cartão real apenas na Central');
+assert.match(view,/shownSystem\.map\(note=>\{/,'Central renderiza os cartões reais da seleção');
+assert.match(view,/<SystemPendingCentralNote note=\{note\} filter=\{pendingDistratoFilter\}/,'Pendências gerais são um cartão real apenas na Central');
 assert.doesNotMatch(app,/metricsNote=\{renderProcessNote\('pendings'\)\}/);
-assert.doesNotMatch(view,/shownSystem\.map\(note=>[^\n]*<SystemApprovalNoteCard/);
+assert.match(view,/<SystemCentralNote note=\{note\} filter=\{workflowFilters\[note.kind\]\}/,'Cartões de conferência, correção e aprovação também ficam na Central');
+assert.match(app,/metricsNote=\{renderProcessNote\('conference'\)\}/);
+assert.match(app,/<ProcessNotesSplit note=\{renderProcessNote\('correction'\)\}>/);
+assert.match(app,/metricsNote=\{approvalTab==='pending'\?renderProcessNote\('ready'\):undefined\}/);
 assert.ok(view.includes('layout===\'grid\'?<NoteTile'),'Notas manuais continuam no mosaico');
 assert.ok(view.includes('observer.observe(card)'),'ResizeObserver reposiciona cartões após expandir');
 const placement=readFileSync('src/components/ProcessNotesLayout.tsx','utf8');

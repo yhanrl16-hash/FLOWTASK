@@ -1862,6 +1862,7 @@ export function App() {
   const navigateSystemNote=(kind:Exclude<SystemNote['kind'],'pendings'>)=>{
     if(kind==='ready'){setApprovalBatchSelection([]);setApprovalNavigationTab('pending');navigateView('approvals');}
     else if(kind==='correction'){if(correctionTab==='history')setCorrectionTab('waiting');navigateView('correction');}
+    else if(kind==='conference')navigateView('conference');
   };
   const renderProcessNote=(kind:Exclude<SystemNote['kind'],'pendings'>)=><ProcessStageNote kind={kind} tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>;
   const navigateWorkspace=(item:WorkspaceItem)=>{navigateView('calendar');setWorkspaceIntegrated(false);setCalendarTab(item);};
@@ -2208,7 +2209,7 @@ export function App() {
             />
           )}
 
-          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={dockQueues.conference} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={openProcessEditor} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name}/>)}
+          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={dockQueues.conference} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={openProcessEditor} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name} metricsNote={renderProcessNote('conference')}/>)}
           {currentView === 'my_tasks' && (
             <ProcessListView
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}

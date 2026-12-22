@@ -15,7 +15,7 @@ export function ProcessStageNote({kind,tasks,stages,ready}:{kind:Exclude<Process
     {NOTE_DISTRATO_OPTIONS.map(option=><option key={option} value={option}>{option==='all'?'Todos os tipos':option}</option>)}
    </select>
   </label>
-  <p className="text-xs opacity-80">{kind==='correction'?'Etapas ativas de correção':'Processos pendentes de envio'} · filtro exclusivo da nota</p>
+  <p className="text-xs opacity-80">{kind==='conference'?'Processos da fila de conferência':kind==='correction'?'Etapas ativas de correção':'Processos pendentes de envio'} · filtro exclusivo da nota</p>
   <SystemApprovalNoteCard note={note}/>
  </div>;
 }
