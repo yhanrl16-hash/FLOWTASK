@@ -264,14 +264,26 @@ export function judicialExportFields(task:ProcessTask,stages:readonly Stage[],no
   'Status do processo':base['STATUS DO PROCESSO']||'',
  };
 }
-/** Uma aba por processo, além da aba consolidada Processos que continua importável. */
-export function buildIndividualProcessSheets(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]):ProcessXlsxSheet[]{
+/** Uma aba por categoria, além da aba consolidada Processos que continua importável. */
+export function buildProcessCategorySheets(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]):ProcessXlsxSheet[]{
  const normalized=normalizeAdminExportHeaders(headerOrder);
- return tasks.map(task=>{
-   const judicial=task.category==='Acordo Jurídico';
-   const fields=judicial?judicialExportFields(task,stages,now):administrativeExportFields(task,stages,now);
-   const headers=judicial?JUDICIAL_EXPORT_HEADERS:normalized;
-   const row=headers.map(header=>(fields as Record<string,string|undefined>)[header]||(!judicial?exportMissingReason(task,header,stages):''));
-   return {name:task.processNumber||task.id,color:PROCESS_SHEET_COLORS[task.category],headers,rows:[row]};
- });
+ const categories=Object.keys(PROCESS_SHEET_COLORS) as (keyof typeof PROCESS_SHEET_COLORS)[];
+ // Preserva a identificação antes localizada no nome da aba individual, mantendo as 30 colunas judiciais na ordem original.
+ const judicialHeaders=[...JUDICIAL_EXPORT_HEADERS,'Nº DO PROCESSO'];
+ const groups=new Map<string,ProcessXlsxSheet & {rows:string[][]}>();
+ for(const category of categories){
+  groups.set(category,{name:category.toLocaleUpperCase('pt-BR'),color:PROCESS_SHEET_COLORS[category],headers:category==='Acordo Jurídico'?judicialHeaders:normalized,rows:[]});
+ }
+ for(const task of tasks){
+  const judicial=task.category==='Acordo Jurídico';
+  const fields=judicial?judicialExportFields(task,stages,now):administrativeExportFields(task,stages,now);
+  let group=groups.get(task.category);
+  if(!group){
+   // Dados legados de tipo não reconhecido nunca são descartados.
+   group=groups.get('OUTROS TIPOS');
+   if(!group){group={name:'OUTROS TIPOS',headers:normalized,rows:[]};groups.set('OUTROS TIPOS',group);}
+  }
+  group.rows.push(group.headers.map(header=>header==='Nº DO PROCESSO'?(task.processNumber||task.id):(fields as Record<string,string|undefined>)[header]||(!judicial?exportMissingReason(task,header,stages):'')));
+ }
+ return [...groups.values()];
 }

@@ -50,7 +50,8 @@ assert.match(app,/authorized:currentUser.active&&currentUser.role==='Administrad
 assert.match(app,/dailySpreadsheetExportPanel=\{currentUser.active&&currentUser.role==='Administrador'/);
 assert.match(list,/buildAllProcessesSpreadsheet\(tasks,stages,now,exportHeaderOrder\)/);
 assert.match(hook,/buildAllProcessesSpreadsheet\(fresh.tasks!,fresh.stages,stamp,loadExportHeaderOrder\(\)\)/);
-assert.match(hook,/buildProcessXlsx\(rows.headers,rows.rows,buildIndividualProcessSheets\(/);
+assert.match(list,/buildProcessXlsx\(result.headers,result.rows,buildProcessCategorySheets\(/);
+assert.match(hook,/buildProcessXlsx\(rows.headers,rows.rows,buildProcessCategorySheets\(/);
 assert.match(hook,/navigator.locks.request/);
 const xlsx=buildProcessXlsx(['VENDA'],[['000123']]);
 assert.deepEqual([...xlsx.slice(0,4)],[80,75,3,4]);

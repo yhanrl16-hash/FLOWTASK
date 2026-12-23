@@ -33,9 +33,9 @@ export function workbookSheetNames(names:readonly string[]):string[]{
   seen.add(label.toLocaleLowerCase('pt-BR'));return label;
  });
 }
-export function buildProcessXlsx(headers:readonly string[],rows:readonly (readonly unknown[])[],individual:readonly ProcessXlsxSheet[]=[]):Uint8Array{
- const sheets:ProcessXlsxSheet[]=[{name:'Processos',headers,rows},...individual];
- if(sheets.length>10001)throw Error('Limite de 10.000 processos.');
+export function buildProcessXlsx(headers:readonly string[],rows:readonly (readonly unknown[])[],additionalSheets:readonly ProcessXlsxSheet[]=[]):Uint8Array{
+ const sheets:ProcessXlsxSheet[]=[{name:'Processos',headers,rows},...additionalSheets];
+ if(sheets.length>10001||sheets.some(sheet=>sheet.rows.length>10000))throw Error('Limite de 10.000 processos.');
  const names=workbookSheetNames(sheets.map(s=>s.name));
  const files:Record<string,string>={
  '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',

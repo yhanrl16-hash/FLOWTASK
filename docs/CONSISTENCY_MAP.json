@@ -351,7 +351,7 @@
     },
     {
       "id": "judicial-addendum-workbook",
-      "label": "Aditivo jurídico independente e exportação individual",
+      "label": "Aditivo jurídico independente e exportação por categoria",
       "sources": [
         "src/types/index.ts",
         "src/utils/processFieldReconciliation.ts",
@@ -368,7 +368,8 @@
         "src/utils/exportStagePolicy.ts",
         "src/components/ProcessListView.tsx",
         "src/hooks/useDailySpreadsheetExport.ts",
-        "tests/judicialAddendumWorkbook.test.ts"
+        "tests/judicialAddendumWorkbook.test.ts",
+        "tests/dailySpreadsheetExport.test.ts"
       ],
       "markers": [
         {
@@ -384,11 +385,15 @@
           "contains": "export const JUDICIAL_EXPORT_HEADERS="
         },
         {
+          "path": "src/utils/processSpreadsheet.ts",
+          "contains": "export function buildProcessCategorySheets("
+        },
+        {
           "path": "src/utils/processXlsx.ts",
           "contains": "export function workbookSheetNames("
         }
       ],
-      "instructions": "Acordo Jurídico: demonstrativos independentes, salvamento confirmado, sem somar aditivo ao original nem alterar parcelas; dispensa data de vistoria e inadimplência no ADM, preserva custas e histórico; XLSX preserva Processos consolidada e acrescenta uma aba colorida por processo, com as colunas judiciais específicas."
+      "instructions": "Acordo Jurídico: demonstrativos independentes, salvamento confirmado, sem somar aditivo ao original nem alterar parcelas; dispensa data de vistoria e inadimplência no ADM, preserva custas e histórico; XLSX preserva Processos consolidada e acrescenta uma aba colorida por categoria, uma linha por processo, com as colunas judiciais específicas e identificação do processo."
     },
     {
       "id": "local-snapshot-cache",

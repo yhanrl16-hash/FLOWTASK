@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {ProcessTask,Stage} from '../types';
-import {buildAllProcessesSpreadsheet,buildIndividualProcessSheets,normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
+import {buildAllProcessesSpreadsheet,buildProcessCategorySheets,normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 import {buildProcessXlsx} from '../utils/processXlsx';
 import {chooseDailyExportFolder,dailyExportDueDay,EXPORT_HEADER_ORDER_KEY,isDailyExportDue,localExportDay,readDailyExportSettings,removeDailyExportSettings,replaceDailyExportFile,saveDailyExportSettings,supportsDailyExport,DAILY_EXPORT_NAME,type DailyExportSettings} from '../utils/dailySpreadsheetExport';
 
@@ -59,7 +59,7 @@ export function useDailySpreadsheetExport(source:Source){
    setBusy(true);setStatus('Gerando planilha integral…');
    const fresh=current.current;
    const rows=buildAllProcessesSpreadsheet(fresh.tasks!,fresh.stages,stamp,loadExportHeaderOrder());
-   const workbook=buildProcessXlsx(rows.headers,rows.rows,buildIndividualProcessSheets(fresh.tasks!,fresh.stages,stamp,loadExportHeaderOrder()));
+   const workbook=buildProcessXlsx(rows.headers,rows.rows,buildProcessCategorySheets(fresh.tasks!,fresh.stages,stamp,loadExportHeaderOrder()));
    const blob=new Blob([workbook.slice().buffer as ArrayBuffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
    await replaceDailyExportFile(saved.folder,blob,ready);
    const due=dailyExportDueDay(stamp,fresh.end);
