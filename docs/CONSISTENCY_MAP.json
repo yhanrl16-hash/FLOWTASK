@@ -87,6 +87,31 @@
       "instructions": "Novo atributo: atualizar tipo, interface de edição, armazenamento, views/relatórios, comentários/export conforme relevância, sem duplicar estado. Campos importados com aliases devem ser consolidados por identidade semântica na visualização; conflitos de valores devem permanecer visíveis em um único campo e nunca apagar os dados de origem."
     },
     {
+      "id": "process-folder-path-alert",
+      "label": "Pendência de caminho da pasta e alerta visual",
+      "sources": [
+        "src/utils/processFolderPathPending.ts"
+      ],
+      "consumers": [
+        "src/components/ProcessFolderPathEditor.tsx",
+        "src/components/ProcessDetailModal.tsx",
+        "src/utils/reviewPendings.ts",
+        "src/index.css",
+        "tests/processFolderPathPending.test.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/components/ProcessDetailModal.tsx",
+          "contains": "hasAlert: missingProcessFolderPath(task)"
+        },
+        {
+          "path": "src/index.css",
+          "contains": "ft-pending-review-blink"
+        }
+      ],
+      "instructions": "Documentos deve sinalizar a ausência de caminho obrigatório pela regra canônica missingProcessFolderPath, usando o indicador de outras abas, preservando dispensa física, caminhos legados e redução de movimento."
+    },
+    {
       "id": "sale-modality",
       "label": "Modalidade comercial da venda",
       "sources": [

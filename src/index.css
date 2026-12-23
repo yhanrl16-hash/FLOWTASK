@@ -2710,7 +2710,7 @@ body { margin: 0; }
   -webkit-text-fill-color:#881337 !important;
 }
 
-/* Indicador de pendência nas abas Revisão e Cancelamento ADM.
+/* Indicador de pendência nas abas Revisão, Cancelamento ADM e Documentos.
    O efeito fica somente na luz; respeita redução de movimento. */
 .flowtask-app .ft-navigation-tab .ft-pending-review-light {
   background-color:#ef4444 !important;
