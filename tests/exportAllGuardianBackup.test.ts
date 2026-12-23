@@ -6,7 +6,7 @@ const backup=readFileSync('src/components/GuardianBackupPanel.tsx','utf8');
 const service=readFileSync('src/services/guardianBackup.ts','utf8');
 assert.equal((view.match(/Exportar todos \+ backup no Drive/g)||[]).length,2);
 assert.ok(view.includes('buildAllProcessesSpreadsheet(tasks,stages,now,exportHeaderOrder)'));
-assert.ok(view.includes('buildProcessXlsx(result.headers,result.rows,buildIndividualProcessSheets('));
+assert.ok(view.includes('buildProcessXlsx(result.headers,result.rows,buildProcessCategorySheets('));
 assert.ok(view.includes('downloadProcessWorkbook('));
 assert.ok(view.includes('onExportGuardianBackup(tasks.map(t=>t.id))'));
 assert.ok(view.includes('Planilha gerada; backup no Drive não confirmado'));

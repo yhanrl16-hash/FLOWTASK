@@ -47,6 +47,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:807',pr:807,title:'Notas de conferência, correção e aprovação na Central e nas abas correspondentes',date:'2026-12-22',includedInBuild:false},
  {id:'pr:808',pr:808,title:'Notas automáticas exclusivas do Workspace e listas sem cartões laterais',date:'2026-12-22',includedInBuild:false},
  {id:'pr:809',pr:809,title:'Correção da abertura do FLOWTASK quando o cache local excede a quota',date:'2026-12-22',includedInBuild:false},
+ {id:'pr:811',pr:811,title:'Exportação Excel com abas por tipo de processo',date:'2026-12-23',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
