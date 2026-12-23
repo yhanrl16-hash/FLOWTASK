@@ -20,6 +20,7 @@ Os rascunhos estão identificados pelo **UID da conta autenticada**, pela
 - Detalhes do processo: comentários em preparação, pendências, notas e seleção de sub-aba;
 - Cancelamento administrativo: quadro-resumo e conferência detalhada;
 - Gerador de Comentários: modelo, variáveis manuais, textos, confirmações e parcelas;
+- Simulador Interativo de Cálculos em Tempo Real: valores, retenção, descontos, datas, parcelas, provisionado e receitas de IPTU; os resultados são recalculados ao retornar, sem gravar processos;
 - Taxa de troca de titularidade: campos de comentário contábil e nome do arquivo;
 - Navegação: visão principal e sub-aba de configurações.
 
@@ -55,6 +56,7 @@ Arquivos de implementação:
 - `src/components/AdministrativeCancellationOverview.tsx`
 - `src/components/CancelamentoAdminTab.tsx`
 - `src/components/CommentGeneratorView.tsx`
+- `src/components/RealTimeSimulatorView.tsx`
 - `src/components/MunicipalTitleFeeGenerator.tsx`
 - `src/App.tsx`
 

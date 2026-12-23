@@ -1,47 +1,47 @@
 import React,{useState} from 'react';
 import type {AnnualRevenue} from '../types';
+import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {AlertTriangle,Calculator,Camera,CheckCircle2,Gavel,Percent,Sparkles} from 'lucide-react';
 import {FinancialSummary} from './FinancialSummary';
 import {IptuPeriodFields} from './AdministrativeChargeFields';
 import {calculateDistratoTotals,calculateInstallmentsSchedule,validateInspectionPhotoDate,calculateCompensationAmount,formatBRL} from '../utils/processCalculations';
 
 /** Ferramenta isolada: usa os mesmos cálculos existentes sem salvar processos/configurações. */
-export function RealTimeSimulatorView(){
+export function RealTimeSimulatorView({userId=''}:{userId?:string}={}){
+ const draftScope='realtime-simulator';
  const [settings]=useState<{defaultRetentionPercentage?:number;defaultIptuAdminRate?:number}>(()=>{
   try{return JSON.parse(localStorage.getItem('distratoflow_calc_settings')||'null')||{};}catch{return {};}
  });
   // Estados do Simulador Interativo
-  const [simPrincipal, setSimPrincipal] = useState<number>(0);
-  const [simInterest, setSimInterest] = useState<number>(0);
-  const [simCorrection, setSimCorrection] = useState<number>(0);
-  const [simAddition, setSimAddition] = useState<number>(0);
-  const [simDiscount, setSimDiscount] = useState<number>(0);
-  const [simCession, setSimCession] = useState<number>(0);
-  const [simRetentionPct, setSimRetentionPct] = useState<number>(settings.defaultRetentionPercentage ?? 0);
-  const [simOutstandingIptu, setSimOutstandingIptu] = useState<number>(0);
-  const [simOutstandingCosts, setSimOutstandingCosts] = useState<number>(0);
+  const [simPrincipal, setSimPrincipal] = useSessionDraftState<number>(userId,draftScope,'simPrincipal', 0);
+  const [simInterest, setSimInterest] = useSessionDraftState<number>(userId,draftScope,'simInterest', 0);
+  const [simCorrection, setSimCorrection] = useSessionDraftState<number>(userId,draftScope,'simCorrection', 0);
+  const [simAddition, setSimAddition] = useSessionDraftState<number>(userId,draftScope,'simAddition', 0);
+  const [simDiscount, setSimDiscount] = useSessionDraftState<number>(userId,draftScope,'simDiscount', 0);
+  const [simCession, setSimCession] = useSessionDraftState<number>(userId,draftScope,'simCession', 0);
+  const [simRetentionPct, setSimRetentionPct] = useSessionDraftState<number>(userId,draftScope,'simRetentionPct', settings.defaultRetentionPercentage ?? 0);
+  const [simOutstandingIptu, setSimOutstandingIptu] = useSessionDraftState<number>(userId,draftScope,'simOutstandingIptu', 0);
+  const [simOutstandingCosts, setSimOutstandingCosts] = useSessionDraftState<number>(userId,draftScope,'simOutstandingCosts', 0);
 
   // Acordo & Indenização
-  const [simAgreementAmount, setSimAgreementAmount] = useState<number>(0);
-  const [simAddendumAmount, setSimAddendumAmount] = useState<number>(0);
-  const [simInstallmentsCount, setSimInstallmentsCount] = useState<number>(0);
-  const [simFirstDueDate, setSimFirstDueDate] = useState<string>(
-    ''
-  );
+  const [simAgreementAmount, setSimAgreementAmount] = useSessionDraftState<number>(userId,draftScope,'simAgreementAmount', 0);
+  const [simAddendumAmount, setSimAddendumAmount] = useSessionDraftState<number>(userId,draftScope,'simAddendumAmount', 0);
+  const [simInstallmentsCount, setSimInstallmentsCount] = useSessionDraftState<number>(userId,draftScope,'simInstallmentsCount', 0);
+  const [simFirstDueDate, setSimFirstDueDate] = useSessionDraftState<string>(userId,draftScope,'simFirstDueDate', '');
 
   // Vistoria e IPTU
-  const [simPhotoDate,setSimPhotoDate]=useState('');
-  const [simIptuBase, setSimIptuBase] = useState<number>(0);
-  const [simOriginalPeriodAmount,setSimOriginalPeriodAmount]=useState<number|undefined>(undefined);
-  const [simOriginalPeriodAsOf,setSimOriginalPeriodAsOf]=useState('');
-  const [simSaleDate,setSimSaleDate]=useState('');
-  const [simIptuDate,setSimIptuDate]=useState('');
-  const [simIptuItems,setSimIptuItems]=useState<AnnualRevenue[]>([]);
-  const [simRefundBase,setSimRefundBase]=useState(0);
-  const [simDiscountOne,setSimDiscountOne]=useState(0);
-  const [simDiscountTwo,setSimDiscountTwo]=useState(0);
-  const [simIptuDivisor,setSimIptuDivisor]=useState(360);
-  const [simIptuRate, setSimIptuRate] = useState<number>(settings.defaultIptuAdminRate ?? 0);
+  const [simPhotoDate, setSimPhotoDate] = useSessionDraftState(userId,draftScope,'simPhotoDate', '');
+  const [simIptuBase, setSimIptuBase] = useSessionDraftState<number>(userId,draftScope,'simIptuBase', 0);
+  const [simOriginalPeriodAmount, setSimOriginalPeriodAmount] = useSessionDraftState<number|undefined>(userId,draftScope,'simOriginalPeriodAmount', undefined);
+  const [simOriginalPeriodAsOf, setSimOriginalPeriodAsOf] = useSessionDraftState(userId,draftScope,'simOriginalPeriodAsOf', '');
+  const [simSaleDate, setSimSaleDate] = useSessionDraftState(userId,draftScope,'simSaleDate', '');
+  const [simIptuDate, setSimIptuDate] = useSessionDraftState(userId,draftScope,'simIptuDate', '');
+  const [simIptuItems, setSimIptuItems] = useSessionDraftState<AnnualRevenue[]>(userId,draftScope,'simIptuItems', []);
+  const [simRefundBase, setSimRefundBase] = useSessionDraftState(userId,draftScope,'simRefundBase', 0);
+  const [simDiscountOne, setSimDiscountOne] = useSessionDraftState(userId,draftScope,'simDiscountOne', 0);
+  const [simDiscountTwo, setSimDiscountTwo] = useSessionDraftState(userId,draftScope,'simDiscountTwo', 0);
+  const [simIptuDivisor, setSimIptuDivisor] = useSessionDraftState(userId,draftScope,'simIptuDivisor', 360);
+  const [simIptuRate, setSimIptuRate] = useSessionDraftState<number>(userId,draftScope,'simIptuRate', settings.defaultIptuAdminRate ?? 0);
 
   // Cálculos do Simulador
   const distratoTotals = calculateDistratoTotals({
