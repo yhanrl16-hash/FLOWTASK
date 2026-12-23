@@ -26,7 +26,7 @@ export function SimulationView({tasks,userId,isAdmin=false,baseReady,tab,onTabCh
   {/* Permanecem montados para preservar os campos ao alternar ferramentas. */}
   <section role="tabpanel" id="simulation-panel-comments" aria-labelledby="simulation-tab-comments" hidden={tab!=='comments'}><CommentGeneratorView baseReady={baseReady} onSaveMunicipalPaymentTexts={onSaveMunicipalPaymentTexts} tasks={tasks} userId={userId} isAdmin={isAdmin} onSaveGeneratedComment={onSaveGeneratedComment} onSaveAllGeneratedComments={onSaveAllGeneratedComments} onSaveInstallments={onSaveInstallments} onNavigateToProcess={onNavigateToProcess} onSaveFinancialSourceValue={onSaveFinancialSourceValue} onAddFinancialSourceItem={onAddFinancialSourceItem}/></section>
   <section role="tabpanel" id="simulation-panel-installments" aria-labelledby="simulation-tab-installments" hidden={tab!=='installments'}><InstallmentMaintenanceView tasks={tasks} onSave={onSaveInstallments}/></section>
-  <section role="tabpanel" id="simulation-panel-realtime" aria-labelledby="simulation-tab-realtime" hidden={tab!=='realtime'}><RealTimeSimulatorView/></section>
+  <section role="tabpanel" id="simulation-panel-realtime" aria-labelledby="simulation-tab-realtime" hidden={tab!=='realtime'}><RealTimeSimulatorView key={userId} userId={userId}/></section>
   <section role="tabpanel" id="simulation-panel-taxes" aria-labelledby="simulation-tab-taxes" hidden={tab!=='taxes'}><TaxResponsibilitySimulation onSave={onSaveFlowTax} tasks={tasks} userId={userId} baseReady={baseReady}/></section>
  </div>;
 }

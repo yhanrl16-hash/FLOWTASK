@@ -1043,6 +1043,28 @@
         810
       ],
       "safety": "Não mudar lógica de pagamento ou tributos, regras Firestore, critérios esperados nem desativar testes; retirar somente trecho duplicado literal."
+    },
+    {
+      "id": "LOGIC-063",
+      "domain": "persistencia",
+      "status": "correcao_proposta",
+      "symptom": "Campos preenchidos no simulador interativo são reinicializados ao sair da área Simulação e retornar.",
+      "rootCause": "App desmonta SimulationView ao navegar para outra área; RealTimeSimulatorView mantém os dados exclusivamente em estados React locais.",
+      "expected": "Restaurar os campos e receitas do simulador para o mesmo UID e sessão, recalculando os resultados pelas funções existentes sem gravar processos.",
+      "sources": [
+        "src/components/RealTimeSimulatorView.tsx",
+        "src/components/SimulationView.tsx",
+        "src/hooks/useSessionDraftState.ts"
+      ],
+      "tests": [
+        "tests/realtimeSimulatorDraft.test.tsx",
+        "tests/sessionDraft.test.ts",
+        "tests/simulationNavigation.test.tsx"
+      ],
+      "relatedPRs": [
+        813
+      ],
+      "safety": "Não alterar cálculos, dados dos processos, configurações financeiras, Firestore ou cache de tarefas. Respeitar isolamento, logout e validade do rascunho da sessão."
     }
   ]
 }
