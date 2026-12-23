@@ -1383,6 +1383,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               id: 'documentos',
               label: 'Documentos', count: task.documents.length,
               icon: Paperclip,
+              hasAlert: missingProcessFolderPath(task),
+              alertTitle: 'Caminho da pasta do processo pendente',
             },
             {
               id: 'aprovacao',

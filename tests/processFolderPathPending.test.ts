@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import type {ProcessTask,PendingItem} from '../src/types';
 import {
  PROCESS_FOLDER_PATH_PENDING_ID,PROCESS_FOLDER_PATH_KEY,
@@ -103,3 +104,22 @@ assert.equal(digital.pendings[0].status,'pendente');
 assert.equal(missingProcessFolderPath(digital),true);
 assert.equal(missingProcessFolderPath({...saved,archiveMedium:'digital'}),false);
 assert.equal(missingProcessFolderPath(base()),true);
+
+/** A luz deve acompanhar o caminho real do processo, não o número de anexos ou a aba ativa. */
+assert.equal(missingProcessFolderPath({...missing,archiveMedium:'digital'}),true);
+assert.equal(missingProcessFolderPath(saved),false);
+assert.equal(missingProcessFolderPath(removed),true);
+assert.equal(missingProcessFolderPath(falseCompletion),true);
+assert.equal(missingProcessFolderPath(legacyComment),false);
+assert.equal(missingProcessFolderPath(legacyLabel),false);
+assert.equal(missingProcessFolderPath(physical),false);
+assert.equal(missingProcessFolderPath(digital),true);
+const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const documentTab=detail.slice(detail.indexOf("id: 'documentos',"),detail.indexOf("id: 'aprovacao',"));
+assert.match(documentTab,/hasAlert: missingProcessFolderPath\(task\)/);
+assert.match(documentTab,/alertTitle: 'Caminho da pasta do processo pendente'/);
+assert.match(detail,/tab\.hasAlert && \([\s\S]*?role="img"[\s\S]*?ft-pending-review-light/);
+const css=readFileSync('src/index.css','utf8');
+assert.match(css,/\.ft-pending-review-light\s*\{[\s\S]*?animation:ft-pending-review-blink 1\.05s ease-in-out infinite/);
+assert.match(css,/@media\(prefers-reduced-motion:reduce\)\s*\{\s*\.flowtask-app \.ft-navigation-tab \.ft-pending-review-light \{animation:none/);
+console.log('Documentos: luz compartilhada enquanto caminho obrigatório estiver ausente, com dispensa física e dados legados.');

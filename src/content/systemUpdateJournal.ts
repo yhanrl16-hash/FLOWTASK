@@ -2,6 +2,7 @@
  * Não equivale à confirmação de deploy ou de testes de todas as alterações. */
 export type SystemUpdate={id:string;pr:number;title:string;date:string;includedInBuild:boolean};
 export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
+ {id:'pr:812',pr:812,title:'Alerta de caminho pendente na aba Documentos',date:'2026-12-23',includedInBuild:false},
  {id:'pr:732',pr:732,title:'Remoção dos vínculos e da integração Zoho',date:'2026-12-10',includedInBuild:true},
  {id:'pr:733',pr:733,title:'Workspace: informações de empresas e responsáveis financeiros',date:'2026-12-10',includedInBuild:true},
  {id:'pr:734',pr:734,title:'Salvamento de comentários sem duplicidade e filtros recolhíveis',date:'2026-12-10',includedInBuild:true},
