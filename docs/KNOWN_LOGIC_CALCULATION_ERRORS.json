@@ -1061,7 +1061,9 @@
         "tests/sessionDraft.test.ts",
         "tests/simulationNavigation.test.tsx"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [
+        813
+      ],
       "safety": "Não alterar cálculos, dados dos processos, configurações financeiras, Firestore ou cache de tarefas. Respeitar isolamento, logout e validade do rascunho da sessão."
     }
   ]
