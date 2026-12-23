@@ -395,11 +395,17 @@
       "label": "Cache local auxiliar e quota de armazenamento",
       "sources": [
         "src/utils/localSnapshotCache.ts",
-        "src/App.tsx"
+        "src/App.tsx",
+        "src/utils/appRecovery.ts",
+        "src/components/AppErrorBoundary.tsx",
+        "vite.config.ts",
+        "public/_headers"
       ],
       "consumers": [
         "src/utils/globalStatusNotifications.ts",
-        "tests/localSnapshotCache.test.ts"
+        "tests/localSnapshotCache.test.ts",
+        "tests/appRecovery.test.ts",
+        "tests/appErrorBoundary.test.tsx"
       ],
       "markers": [
         {
@@ -413,9 +419,17 @@
         {
           "path": "src/utils/globalStatusNotifications.ts",
           "contains": "add('local-cache'"
+        },
+        {
+          "path": "src/components/AppErrorBoundary.tsx",
+          "contains": "window.location.replace(recoveryReloadUrl(window.location.href))"
+        },
+        {
+          "path": "public/_headers",
+          "contains": "Cache-Control: no-store"
         }
       ],
-      "instructions": "Cache auxiliar não é confirmação do Firestore. Em falha, preservar snapshot e backup, não excluir chaves, manter interface e sincronização, avisar na Central."
+      "instructions": "Cache auxiliar não é confirmação do Firestore. Em falha, preservar snapshot e backup, não excluir chaves, manter interface e sincronização, avisar na Central. Diagnóstico de revisão do bundle e recarga de versão sem tocar nos dados locais."
     }
   ],
   "requiredInstructions": [

@@ -13,6 +13,12 @@ export default defineConfig(() => {
   const globeV2Ready=['webm','mp4'].every(ext=>{const file=path.resolve(__dirname,'public/media/flowtask-globo-v2-loop.'+ext);return existsSync(file)&&statSync(file).size>1024;})&&existsSync(stamp)&&readFileSync(stamp,'utf8').trim()===sourceHash;
   // Only PR numbers and dates are bundled; private Git metadata stays in Firestore.
   const buildUpdates:{pr:number;date:string}[]=[];
+  // Short Git revision identifies the actual loaded bundle even on login failure.
+  let buildRevision='local';
+  try{
+    const revision=execFileSync('git',['rev-parse','--short=12','HEAD'],{encoding:'utf8',timeout:5000}).trim();
+    if(/^[0-9a-f]{7,40}$/i.test(revision))buildRevision=revision;
+  }catch{/* Builds outside a Git checkout remain identifiable as local. */}
   try{
     const lines=execFileSync('git',['log','--first-parent','--format=%cs%x09%s','HEAD'],{encoding:'utf8',maxBuffer:8*1024*1024,timeout:10000}).split('\n');
     for(const line of lines){
@@ -22,7 +28,7 @@ export default defineConfig(() => {
     }
   }catch{console.warn('[FLOWTASK] Histórico Git do build indisponível; usar registro recuperado e catálogo privado.');}
   return {
-    define:{__FLOWTASK_GLOBE_V2_READY__:JSON.stringify(globeV2Ready),__FLOWTASK_BUILD_UPDATES__:JSON.stringify(buildUpdates)},
+    define:{__FLOWTASK_GLOBE_V2_READY__:JSON.stringify(globeV2Ready),__FLOWTASK_BUILD_UPDATES__:JSON.stringify(buildUpdates),__FLOWTASK_BUILD_REVISION__:JSON.stringify(buildRevision)},
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

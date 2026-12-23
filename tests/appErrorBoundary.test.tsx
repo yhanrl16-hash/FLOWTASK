@@ -15,4 +15,9 @@ assert.match(markup,/Não foi possível abrir o FLOWTASK/,'Erro gera tela de rec
 assert.match(markup,/Falha de teste/,'A mensagem técnica fica visível');
 assert.match(markup,/Recarregar o FLOWTASK/,'Usuário possui ação de recuperação');
 assert.doesNotMatch(markup,/localStorage\.clear|indexedDB\.deleteDatabase/,'A tela não apaga dados locais');
+assert.match(markup,/Revisão da versão:/,'Identificar o build realmente executado na sessão');
+fallback.state={error:new DOMException("Failed to execute 'setItem' on 'Storage': Setting the value of 'gestaofluxo_tasks' exceeded the quota.",'QuotaExceededError')};
+const quotaMarkup=renderToStaticMarkup(fallback.render());
+assert.match(quotaMarkup,/limite de armazenamento local/);
+assert.match(quotaMarkup,/sem limpar os dados do site/);
 console.log('Tratamento de erro de renderização preserva a tela normal e evita página branca.');

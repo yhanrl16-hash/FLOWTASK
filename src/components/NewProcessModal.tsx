@@ -552,7 +552,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   }
                 }} className="w-full p-2 rounded border border-indigo-200 text-sm" />
                 <datalist id="ft-synced-work-options">{workRows.map(row=><option key={row.workCode} value={row.workCode} label={(row.workName||row.loteamento||row.company)+(isCommissionWork(row)?' — COMISSÃO':'')}/>)}</datalist>
-                
+                {normalizedLookupWork&&<p className="mt-1 text-xs">Código consultado na planilha: <strong>{normalizedLookupWork}</strong></p>}
               </div>
               <button type="button" disabled={lookupLoading||!saleNumber.trim()||!lookupWork.trim()} onClick={()=>void handleLookup()} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar'}</button>
             </div>
