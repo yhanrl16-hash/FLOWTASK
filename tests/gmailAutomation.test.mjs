@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {gmailCode} from '../scripts/build-gmail.mjs';
 const script=gmailCode();
+assert.doesNotMatch(script,/\b[0-9]+n\b|\?\.|\?\?/, "Evitar sintaxe moderna incompatível com o editor do Apps Script");
 assert.doesNotMatch(script,/api.resend.com|RESEND_API_KEY|cloudfunctions.net/);
 assert.match(readFileSync('firestore.rules','utf8'),/match \/flowtaskGmail\/\{key\}[\s\S]*?allow get: if admin\(\)/);
 const db=new Map(), sent=[],props=new Map();
@@ -38,6 +39,7 @@ function fetch(url,options){
 function response(obj){return {getResponseCode:()=>obj?200:404,getContentText:()=>JSON.stringify(obj)};}
 const trigger={timeBased(){return this;},everyMinutes(n){assert.equal(n,5);return this;},create(){triggers++;}};
 const ctx=vm.createContext({
+  BigInt:undefined,
   Session:{getEffectiveUser:()=>({getEmail:()=>recipient})},
   ScriptApp:{getOAuthToken:()=>'',getProjectTriggers:()=>[],newTrigger:()=>trigger},
   UrlFetchApp:{fetch},MailApp:{getRemainingDailyQuota:()=>remaining,sendEmail:m=>sent.push(m)},
