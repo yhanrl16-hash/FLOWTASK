@@ -37,7 +37,8 @@ const line = value => String(value||'—').replace(/[\r\n\t]+/g,' ').slice(0,120
 function message(config, task, row, now=new Date()) {
   return batchMessage(config,[{task,row}],now);
 }
-function batchMessage(config,items,now=new Date(),realTest=false) {
+function batchMessage(config,items,now=new Date(),isTest=false) {
+  items=[...items].sort((a,b)=>a.row.date.localeCompare(b.row.date));
   const {row,task}=items[0], multi=items.length>1;
   const dates=Array.from(new Set(items.map(i=>i.row.date.split('-').reverse().join('/'))));
   const range=dates.length===1?dates[0]:dates[0]+' a '+dates[dates.length-1];
@@ -54,7 +55,14 @@ function batchMessage(config,items,now=new Date(),realTest=false) {
     ['Valor',(row.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})],
     ['Vencimento',row.date.split('-').reverse().join('/')],['Aprovação',row.approved?'Registrada':'A conferir'],['Processo de pagamento','Não informado']
   ]);
-  const intro=realTest?'Simulação com dados reais de '+items.length+' parcela(s). Vencimento previsto para **'+range+'**. Nenhuma providência é necessária.':multi?'Foram identificadas **'+items.length+' primeiras parcelas** de acordos judiciais sem número de processo de pagamento, com vencimentos de hoje até os próximos **10 dias**.':'Foi identificado um acordo judicial com pagamento programado para **'+date+'**, com vencimento '+(row.days===0?'**hoje**':row.days===1?'**amanhã**':'em **'+row.days+' dias**')+', sem a identificação do respectivo número de processo de pagamento.';
+  const period=items.every(i=>i.row.days>=0&&i.row.days<=10)
+    ?'de hoje até os próximos **10 dias**'
+    :(dates.length===1?'em ':'no período de ')+'**'+range+'**';
+  const due=row.days<0?'há **'+(-row.days)+(row.days===-1?' dia**':' dias**')
+    :row.days===0?'**hoje**':row.days===1?'**amanhã**':'em **'+row.days+' dias**';
+  const intro=multi
+    ?'Foram identificadas **'+items.length+' primeiras parcelas** de acordos judiciais sem número de processo de pagamento, com vencimentos '+period+'.'
+    :'Foi identificado um acordo judicial com pagamento programado para **'+date+'**, com vencimento '+due+', sem a identificação do respectivo número de processo de pagamento.';
   const steps=[
     !approved && 'Considerando a proximidade do vencimento, faz-se necessária a **verificação imediata da situação de aprovação do acordo judicial**. Caso ainda esteja pendente, deverá ser solicitado o devido posicionamento ao responsável pela aprovação, com a prioridade que a situação exige.',
     (approved?'Com a aprovação registrada':'Após a aprovação')+', deverá ser providenciada, **em caráter de extrema urgência, a abertura do processo de pagamento no sistema**.',
@@ -72,18 +80,13 @@ function batchMessage(config,items,now=new Date(),realTest=false) {
   const para=s=>'<p>'+esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p>';
   const table=data=>data.map(([key,v],i)=>'<tr style="background:'+(i%2?'#ffffff':'#eff5fa')+'"><th align="left" style="padding:8px">'+key+'</th><td style="padding:8px">'+(i===5||i===6||i===8?'<strong>'+esc(v)+'</strong>':esc(v))+'</td></tr>').join('');
   const html='<div style="max-width:660px;font:15px/1.55 Arial,sans-serif;color:#18324a"><strong>'+greeting+'</strong>'+para(intro)+tables.map((data,i)=>'<h3>'+heading(i)+'</h3><table style="border-collapse:collapse;width:100%">'+table(data)+'</table>').join('')+'<h3>'+actions+'</h3>'+steps.map(para).join('')+para(sign)+'<hr><small><em>'+notice+'</em><br>'+rights+'</small></div>';
-  if(realTest){
-    const warning='TESTE COM DADOS REAIS • NÃO EFETUAR PAGAMENTO';
-    return {subject:'[TESTE] '+subject,text:warning+'\n\n'+text,html:'<p style="color:#9f1239"><strong>'+warning+'</strong></p>'+html};
-  }
-  return {subject,text,html};
+  return {subject:isTest?'[TESTE] '+subject:subject,text,html};
 }
 function testMessage(config,day,now=new Date()){
   const date=new Date(Date.parse(now.toLocaleDateString('sv-SE',{timeZone}))+Number(day)*86400000).toISOString().slice(0,10);
-  const sample=message(config,{processNumber:'DEMO-001',enterprise:'Obra de exemplo',clientName:'Cliente fictício'},
-    {date,days:Number(day),amountCents:125000,purpose:'Restituição do requerente',parcel:'1/3',approved:false},now);
-  const alert='TESTE • Dados fictícios. Nenhuma providência é necessária.';
-  return {subject:'[TESTE] '+sample.subject,text:alert+'\n\n'+sample.text,html:'<p><strong>'+alert+'</strong></p>'+sample.html};
+  const task={processNumber:'DEMO-001',enterprise:'Obra de exemplo',clientName:'Cliente fictício'};
+  const row={date,days:Number(day),amountCents:125000,purpose:'Restituição do requerente',parcel:'1/3',approved:false};
+  return batchMessage(config,[{task,row}],now,true);
 }
 
 function send(mail,route,content){

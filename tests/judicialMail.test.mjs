@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {settings,testMessage,send,message} from '../functions/judicialMail.cjs';
+import {batchMessage,settings,testMessage,send,message} from '../functions/judicialMail.cjs';
 const route={to:'a@example.org',cc:'A@example.org; b@example.org',bcc:'b@example.org,c@example.org'};
 const config=settings({hour:8,enabled:false,subject:'Conferência',instructions:'Orientação de exemplo',routes:{10:route,1:route}});
 assert.throws(()=>settings({hour:8,routes:{10:{to:'incorreto'}}}));
@@ -9,7 +9,18 @@ assert.equal(config.enabled,false);
 assert.equal(config.routes[3],undefined);
 const sample=testMessage(config,1,new Date('2027-01-01T01:00:00Z'));
 assert.match(sample.subject,/^\[TESTE\].*Conferência.*01\/01\/2027/);
-assert.match(sample.text,/Dados fictícios/);
+const now=new Date('2027-01-01T01:00:00Z');
+const task={processNumber:'DEMO-001',enterprise:'Obra de exemplo',clientName:'Cliente fictício'};
+const row={date:'2027-01-01',days:1,amountCents:125000,purpose:'Restituição do requerente',parcel:'1/3',approved:false};
+const marked=official=>({...official,subject:'[TESTE] '+official.subject});
+assert.deepEqual(sample,marked(message(config,task,row,now)));
+const first={task,row},later={task,row:{...row,date:'2027-01-30',days:30,approved:true}};
+for(const items of [[first],[later],[first,{task,row:{...row,days:3,date:'2027-01-03'}}],[later,first]]){
+  const official=batchMessage(config,items,now);
+  assert.deepEqual(batchMessage(config,items,now,true),marked(official));
+}
+assert.match(batchMessage(config,[later,first],now,true).text,/01\/01\/2027 a 30\/01\/2027/);
+assert.match(batchMessage(config,[{task,row:{...row,date:'2026-12-30',days:-1}}],now,true).text,/há 1 dia/);
 assert.match(sample.text,/verificação imediata/);
 assert.match(sample.text,/Orientação de exemplo/);
 assert.doesNotMatch(sample.text,/c@example.org/);
