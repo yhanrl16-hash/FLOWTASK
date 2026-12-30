@@ -10,6 +10,18 @@ const defaults:Config={enabled:false,hour:8,subject:'Pagamento judicial pendente
 const input='block w-full rounded-lg border border-slate-300 bg-white text-slate-900 p-2 mt-1';
 const button='rounded-lg border px-3 py-2 font-semibold disabled:opacity-50';
 
+export function alertError(e:{code?:string;message?:string}){
+  switch(e.code){
+    case 'functions/not-found': return 'Função manageJudicialAlerts não encontrada. Confira a publicação do painel no Firebase.';
+    case 'functions/unauthenticated': return 'Entre novamente com uma conta com e-mail verificado.';
+    case 'functions/permission-denied': return 'O painel exige um administrador ativo com departamento ativo.';
+    case 'functions/invalid-argument':
+    case 'functions/failed-precondition': return e.message || 'Revise os dados da configuração.';
+    case 'functions/unavailable': return e.message?.startsWith('Falha no envio de teste') ? e.message : 'Serviço temporariamente indisponível. Tente novamente.';
+    default: return 'Sem resposta válida de manageJudicialAlerts. Verifique a publicação da função no Firebase e a conexão.';
+  }
+}
+
 export function JudicialAlertSettings(){
   const [draft,setDraft]=useState(defaults);
   const [data,setData]=useState<Data>();
@@ -21,6 +33,7 @@ export function JudicialAlertSettings(){
       if(!to.trim()){setNotice('Informe o destinatário em Para.');return;}
       if(!window.confirm(['Enviar agora um e-mail de teste com dados fictícios?', 'Prazo de '+day+' dia(s)', 'Para: '+to,'CC: '+(cc||'—'),'CCO: '+(bcc||'—'),'O teste usa os campos atuais e não altera o envio automático.'].join('\n'))) return;
     }
+    let confirmed = false;
     setBusy(true);
     setNotice('');
     try{
@@ -28,6 +41,7 @@ export function JudicialAlertSettings(){
       const call=httpsCallable<unknown,Data>(getFunctions(auth.app),'manageJudicialAlerts');
       if(action!=='read'){
         await call({action,input:draft,day});
+        confirmed=true;
         setNotice(action==='test'?'Teste aceito pelo provedor.':'Configuração salva no servidor.');
       }
       const next=(await call({action:'read'})).data;
@@ -38,7 +52,8 @@ export function JudicialAlertSettings(){
         setDraft({...next.config,routes});
       }
     }catch(e:any){
-      setNotice(['functions/invalid-argument','functions/failed-precondition','functions/unavailable'].includes(e.code)?e.message:'Não foi possível confirmar a operação. Confira a conexão, as permissões e a publicação das funções.');
+      if(confirmed) setNotice(previous=>previous+' Não foi possível atualizar o painel. Reabra para conferir o histórico.');
+      else setNotice(alertError(e));
     }finally{setBusy(false);}
   }
   return <section className="rounded-xl border p-4 text-sm space-y-3">
@@ -47,7 +62,7 @@ export function JudicialAlertSettings(){
     {!data && <button type="button" className={button} disabled={busy} onClick={()=>run('read')}>Configurar alertas por e-mail</button>}
     {data && <fieldset disabled={busy} className="space-y-4">
       <p className="font-semibold">{data.config?.enabled?'Envio ativo':'Envio desativado'} • Horário de Araguaína</p>
-      {!data.ready && <p role="alert">Configure o remetente e a chave do provedor no Firebase antes de ativar.</p>}
+      {!data.ready && <p role="alert">Painel disponível apenas para configuração. Salve os destinatários com o envio desativado. Para testar ou ativar, publique as funções de alertas com remetente e chave do provedor.</p>}
       <div className="flex flex-wrap items-center gap-4">
         <label><input type="checkbox" checked={draft.enabled} disabled={!data.ready} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/> Ativar envio automático</label>
         <label>Hora do envio <select className={input} value={draft.hour} onChange={e=>setDraft({...draft,hour:Number(e.target.value)})}>{Array.from({length:24},(_,h)=><option key={h} value={h}>{String(h).padStart(2,'0')}h00</option>)}</select></label>
