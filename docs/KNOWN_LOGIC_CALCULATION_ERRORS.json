@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "SYNC-041",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Painel inacessível com erro genérico.",
+      "rootCause": "Função retornou HTTP 404. Publicação anterior exigia o provedor até para configurar.",
+      "expected": "Publicar painel isolado e diferenciar acesso de indisponibilidade.",
+      "sources": ["functions/judicialAutomation.cjs","src/components/JudicialAlertSettings.tsx"],
+      "tests": ["tests/judicialAlerts.test.tsx"],
+      "relatedPRs": [814],
+      "safety": "Impedir ativação e testes sem serviço de envio."
+    },
+    {
       "id": "LOGIC-001",
       "domain": "revisao",
       "status": "correcao_proposta",

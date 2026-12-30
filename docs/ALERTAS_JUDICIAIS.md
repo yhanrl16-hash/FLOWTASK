@@ -17,3 +17,13 @@ A rotina lê acordos judiciais ativos, por parcela do requerente ou dos honorár
 As tentativas ficam em flowtaskAutomations/judicial/history, com endereços, horário e situação. A tela mostra as últimas 30. Defina a política interna de retenção antes de ativar. A reserva por documento, origem, data e antecedência evita duplicações. A rotina relê a configuração e a parcela na reserva. Alterações após a reserva não recolhem e-mails em trânsito.
 
 Para interromper, use Desativar agora ou pause o agendador no projeto. Reverter o frontend isoladamente mantém a rotina no servidor. Nenhum processo financeiro precisa de migração ou reversão.
+
+## Publicação manual pelo GitHub Actions
+
+Em Publicar convites Firebase, selecione o escopo antes de executar.
+
+- **painel** publica apenas manageJudicialAlerts sem acesso à chave. Use apenas na instalação inicial. Salvar com envio desativado é permitido. Este modo não substitui nem desliga um agendador já publicado.
+- **alertas** publica o painel completo e a rotina agendada. Requer JUDICIAL_MAIL_FROM nas variáveis do repositório e RESEND_API_KEY no Secret Manager do projeto Firebase.
+- **todas** publica também os demais serviços do projeto.
+
+Se o painel retornar 404, confira o resultado da execução e o projeto de destino. Ao testar com uma requisição de leitura sem sessão, a função publicada deve rejeitar a autenticação.

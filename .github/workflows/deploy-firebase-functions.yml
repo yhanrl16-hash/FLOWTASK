@@ -2,6 +2,15 @@ name: Publicar convites Firebase
 
 on:
   workflow_dispatch:
+    inputs:
+      escopo:
+        description: 'Funções a publicar'
+        type: choice
+        default: painel
+        options:
+          - painel
+          - alertas
+          - todas
 
 permissions:
   contents: read
@@ -37,4 +46,25 @@ jobs:
       - name: Verificar sintaxe
         run: node --check functions/index.js
       - name: Publicar Cloud Functions
-        run: npx --yes firebase-tools@latest deploy --only functions --project flowtask-81d5f --non-interactive
+        env:
+          SCOPE: ${{ inputs.escopo }}
+          SENDER: ${{ vars.JUDICIAL_MAIL_FROM }}
+        run: |
+          case "$SCOPE" in
+            painel|'')
+              target=functions:manageJudicialAlerts
+              printf 'JUDICIAL_PANEL_ONLY=true\n' > functions/.env
+              export JUDICIAL_PANEL_ONLY=true
+              ;;
+            alertas|todas)
+              if [[ ! "$SENDER" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ ]]; then
+                echo "::error::Configure a variável JUDICIAL_MAIL_FROM com o remetente verificado."
+                exit 1
+              fi
+              printf 'JUDICIAL_MAIL_FROM=%s\nJUDICIAL_PANEL_ONLY=false\n' "$SENDER" > functions/.env
+              target=functions:manageJudicialAlerts,functions:runJudicialAlerts
+              if [[ "$SCOPE" == todas ]]; then target=functions; fi
+              ;;
+            *) exit 1 ;;
+          esac
+          npx --yes firebase-tools@latest deploy --only "$target" --project flowtask-81d5f --non-interactive

@@ -4,7 +4,9 @@ const {defineSecret,defineString} = require('firebase-functions/params');
 const {randomUUID} = require('node:crypto');
 const {pendingJudicial,paymentCalendarDay} = require('./judicialSources.cjs');
 const {testMessage,settings,message,send,digest,timeZone,hourAt} = require('./judicialMail.cjs');
-const key = defineSecret('RESEND_API_KEY');
+// A publicação inicial do painel não precisa da chave nem do agendador.
+const panelOnly = process.env.JUDICIAL_PANEL_ONLY === 'true';
+const key = panelOnly ? null : defineSecret('RESEND_API_KEY');
 const sender = defineString('JUDICIAL_MAIL_FROM',{default:''});
 
 module.exports = (db,requireAdmin) => {
@@ -12,14 +14,14 @@ module.exports = (db,requireAdmin) => {
   const history = config.collection('history');
   const catalog = db.doc('flowtaskSettings/stages');
   const deliver = (route,content,id) => send(key.value(),sender.value(),route,content,id);
-  const manageJudicialAlerts = onCall({secrets:[key]},async req=>{
+  const manageJudicialAlerts = onCall({secrets:key?[key]:[]},async req=>{
     await requireAdmin(req);
     const {action,input,day} = req.data || {};
     if(action==='read'){
       const [snap,logs,users]=await Promise.all([config.get(),history.orderBy('at','desc').limit(30).get(),
         db.collection('flowtaskAccounts').where('active','==',true).select('email').get()]);
       return {config:snap.data()?.settings||null,history:logs.docs.map(d=>d.data()),
-        users:users.docs.map(d=>d.data().email).filter(Boolean),ready:Boolean(sender.value()&&key.value())};
+        users:users.docs.map(d=>d.data().email).filter(Boolean),ready:Boolean(sender.value()&&key?.value())};
     }
     if(action==='disable'){
       await config.update({'settings.enabled':false,updatedBy:req.auth.uid});
@@ -27,7 +29,7 @@ module.exports = (db,requireAdmin) => {
     }
     let value;
     try {value=settings(input);} catch(e){throw new HttpsError('invalid-argument',e.message);}
-    if((action==='test'||value.enabled)&&(!sender.value()||!key.value())) throw new HttpsError('failed-precondition','Configure o serviço de envio.');
+    if((action==='test'||value.enabled)&&(!sender.value()||!key?.value())) throw new HttpsError('failed-precondition','Configure o serviço de envio.');
     if(action==='save'){
       await config.set({settings:value,updatedBy:req.auth.uid});
       return {ok:true};
@@ -46,6 +48,7 @@ module.exports = (db,requireAdmin) => {
     return {ok:true};
   });
 
+  if(panelOnly) return {manageJudicialAlerts};
   const runJudicialAlerts=onSchedule({schedule:'0 * * * *',timeZone,secrets:[key],timeoutSeconds:540,maxInstances:1,retryCount:2,minBackoffSeconds:120},async event=>{
     const now=new Date(), today=paymentCalendarDay(now);
     const initial=(await config.get()).data()?.settings;
