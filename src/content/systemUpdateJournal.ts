@@ -56,6 +56,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:820',pr:820,title:'Remetente institucional verificado para alertas judiciais pelo Gmail',date:'2026-12-30',includedInBuild:false},
  {id:'pr:821',pr:821,title:'Aviso Não Responda e endereço dedicado para respostas aos alertas',date:'2026-12-30',includedInBuild:false},
  {id:'pr:818',pr:818,title:'Carregamento do painel Gmail após atualizações do Flowtask',date:'2026-12-30',includedInBuild:false},
+ {id:'pr:819',pr:819,title:'Copyright nos e-mails de teste e nos alertas judiciais',date:'2026-12-30',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};

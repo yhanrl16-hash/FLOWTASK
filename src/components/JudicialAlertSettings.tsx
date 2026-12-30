@@ -8,7 +8,7 @@ type Config={enabled:boolean;hour:number;subject:string;instructions:string;rout
 type SavedRoute=Record<keyof Route,string[]>;
 type Log={at:number;day:number;route:SavedRoute;status:string;reference:string};
 type Data={sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{routes:Record<number,SavedRoute>}};
-const defaults:Config={enabled:false,hour:8,subject:'Pagamento judicial pendente',instructions:'',routes:{10:{to:'',cc:'',bcc:''}}};
+const defaults:Config={enabled:false,hour:8,subject:'Pagamento Judicial Pendente',instructions:'',routes:{10:{to:'',cc:'',bcc:''}}};
 const input='block w-full rounded-lg border border-slate-300 bg-white text-slate-900 p-2 mt-1';
 const button='rounded-lg border px-3 py-2 font-semibold disabled:opacity-50';
 
@@ -58,7 +58,7 @@ export function JudicialAlertSettings(){
   }
   return <section className="rounded-xl border p-4 text-sm space-y-3">
     <h2 className="font-bold text-lg">Automações • Pagamentos judiciais pelo Gmail</h2>
-    <p>Aviso de extrema importância para parcelas sem número de pagamento, mesmo antes da aprovação. A configuração vale para toda a empresa.</p>
+    <p>Aviso de extrema importância para a primeira parcela de cada obrigação sem número de pagamento, mesmo antes da aprovação. A configuração vale para toda a empresa.</p>
     {!data && <button type="button" className={button} disabled={busy} onClick={()=>run('read')}>Configurar alertas por e-mail</button>}
     <details className="rounded-lg border p-3 space-y-2">
       <summary className="font-semibold cursor-pointer">Conectar conta Google • instalação única</summary>

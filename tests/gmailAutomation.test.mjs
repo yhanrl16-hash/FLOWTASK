@@ -40,16 +40,25 @@ function response(obj){return {getResponseCode:()=>obj?200:404,getContentText:()
 const trigger={timeBased(){return this;},everyMinutes(n){assert.equal(n,5);return this;},create(){triggers++;}};
 function sendMime({raw},account){
   assert.equal(account,'me');
-  const [headers,body]=Buffer.from(raw,'base64url').toString().split('\r\n\r\n');
+  const mime=Buffer.from(raw,'base64url').toString();
+  const [headers,plain,rich]=mime.split('--ft_alt_2026');
+  assert.match(plain,/text\/plain/);
+  assert.match(rich,/text\/html/);
+  const body=plain.split('\r\n\r\n')[1];
+  const html=Buffer.from(rich.split('\r\n\r\n')[1],'base64').toString();
+  assert.match(html,/Planilha do Zoho Mail/);
+  assert.equal(html.match(/flowtask/gi).length,1);
+  assert.match(html,/© \d{4} Yhan Lopes/);
   const h=Object.fromEntries(headers.replace(/\r\n /g,'').split('\r\n').map(s=>s.split(': ')));
   const decode=s=>s.replace(/=\?UTF-8\?B\?([^?]+)\?=/g,(_,v)=>Buffer.from(v,'base64').toString());
   assert.equal(decode(h.From),'FLOWTASK | Não Responda <flowtask.admin@gmail.com>');
   assert.equal(h['Reply-To'],'flowtask.admin+respostas-flowtask@gmail.com');
-  assert.ok(Buffer.from(body,'base64').toString().includes('Atenciosamente,\nFlowtask | FIX Urbanismo'));
+  assert.ok(Buffer.from(body,'base64').toString().includes('FLOWTASK | Sistema de Gestão de Processos\nFIX Urbanismo'));
   assert.equal(Buffer.from(body,'base64').toString().split('Esta é uma mensagem automática. Por favor, não responda a este e-mail.').length,2);
   assert.equal(h.to,'a@example.org');
   assert.equal(h.cc,'b@example.org');
   assert.equal(h.bcc,'c@example.org');
+  assert.doesNotMatch(decode(h.Subject),/flowtask/i);
   assert.match(decode(h.Subject),/EXTREMA IMPORTÂNCIA/);
   sent.push({subject:decode(h.Subject),body:Buffer.from(body,'base64').toString(),bcc:h.bcc});
   return {id:'ok'};

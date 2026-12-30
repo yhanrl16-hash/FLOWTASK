@@ -46,8 +46,13 @@ function enviarEmailFlowtask(m) {
     if (/[\r\n]/.test(m[key])) throw Error('Destinatário inválido');
     headers.push(key + ': ' + m[key].split(',').join(',\r\n '));
   }
-  headers.push('MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64','',encode(m.body.replace(/\n\nAtenciosamente,\nFlowtask \| FIX Urbanismo/, '\n\nEsta é uma mensagem automática. Por favor, não responda a este e-mail.$&')).match(/.{1,76}/g).join('\r\n'));
+  const boundary='ft_alt_2026';
+  headers.push('MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','');
+  for (const [type,body] of [['plain',m.body],['html',m.htmlBody]]) {
+    headers.push('--'+boundary,'Content-Type: text/'+type+'; charset=UTF-8',
+      'Content-Transfer-Encoding: base64','',encode(body).match(/.{1,76}/g).join('\r\n'));
+  }
+  headers.push('--'+boundary+'--','');
   const raw = Utilities.base64EncodeWebSafe(headers.join('\r\n'), Utilities.Charset.UTF_8);
   const result = Gmail.Users.Messages.send({raw}, 'me');
   if (!result || !result.id) throw Error('Envio sem confirmação do Gmail.');
