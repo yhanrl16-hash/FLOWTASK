@@ -37,8 +37,8 @@ function enviarEmailFlowtask(m) {
   const parts = [];
   while (subject.length) parts.push(word(subject.splice(0, 10).join('')));
   const headers = [
-    'From: ' + word('FLOWTASK | Notificações Automáticas') + ' <' + address + '>',
-    'Reply-To: ' + address,
+    'From: ' + word('FLOWTASK | Não Responda') + ' <' + address + '>',
+    'Reply-To: flowtask.admin+respostas-flowtask@gmail.com',
     'Subject: ' + parts.join('\r\n ')
   ];
   for (const key of ['to','cc','bcc']) {
@@ -47,7 +47,7 @@ function enviarEmailFlowtask(m) {
     headers.push(key + ': ' + m[key].split(',').join(',\r\n '));
   }
   headers.push('MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64','',encode(m.body).match(/.{1,76}/g).join('\r\n'));
+    'Content-Transfer-Encoding: base64','',encode(m.body.replace(/\n\nAtenciosamente,\nFlowtask \| FIX Urbanismo/, '\n\nEsta é uma mensagem automática. Por favor, não responda a este e-mail.$&')).match(/.{1,76}/g).join('\r\n'));
   const raw = Utilities.base64EncodeWebSafe(headers.join('\r\n'), Utilities.Charset.UTF_8);
   const result = Gmail.Users.Messages.send({raw}, 'me');
   if (!result || !result.id) throw Error('Envio sem confirmação do Gmail.');
