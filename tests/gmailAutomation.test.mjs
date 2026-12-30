@@ -38,12 +38,27 @@ function fetch(url,options){
 }
 function response(obj){return {getResponseCode:()=>obj?200:404,getContentText:()=>JSON.stringify(obj)};}
 const trigger={timeBased(){return this;},everyMinutes(n){assert.equal(n,5);return this;},create(){triggers++;}};
+function sendMime({raw},account){
+  assert.equal(account,'me');
+  const [headers,body]=Buffer.from(raw,'base64url').toString().split('\r\n\r\n');
+  const h=Object.fromEntries(headers.replace(/\r\n /g,'').split('\r\n').map(s=>s.split(': ')));
+  const decode=s=>s.replace(/=\?UTF-8\?B\?([^?]+)\?=/g,(_,v)=>Buffer.from(v,'base64').toString());
+  assert.equal(decode(h.From),'FLOWTASK | Notificações Automáticas <flowtask.admin@gmail.com>');
+  assert.equal(h['Reply-To'],'flowtask.admin@gmail.com');
+  assert.equal(h.to,'a@example.org');
+  assert.equal(h.cc,'b@example.org');
+  assert.equal(h.bcc,'c@example.org');
+  assert.match(decode(h.Subject),/EXTREMA IMPORTÂNCIA/);
+  sent.push({subject:decode(h.Subject),body:Buffer.from(body,'base64').toString(),bcc:h.bcc});
+  return {id:'ok'};
+}
 const ctx=vm.createContext({
+  Gmail:{Users:{Messages:{send:sendMime}}},
   BigInt:undefined,
   Session:{getEffectiveUser:()=>({getEmail:()=>recipient})},
   ScriptApp:{getOAuthToken:()=>'',getProjectTriggers:()=>[],newTrigger:()=>trigger},
-  UrlFetchApp:{fetch},MailApp:{getRemainingDailyQuota:()=>remaining,sendEmail:m=>sent.push(m)},
-  Utilities:{base64EncodeWebSafe:()=> 'unique',computeDigest:()=>[],DigestAlgorithm:{}},
+  UrlFetchApp:{fetch},MailApp:{getRemainingDailyQuota:()=>remaining},
+  Utilities:{Charset:{UTF_8:'utf8'},base64Encode:s=>Buffer.from(s).toString('base64'),base64EncodeWebSafe:s=>typeof s==='string'?Buffer.from(s).toString('base64url'):'unique',computeDigest:()=>[],DigestAlgorithm:{}},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})}
 });
