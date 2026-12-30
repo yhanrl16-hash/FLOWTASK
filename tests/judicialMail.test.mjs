@@ -10,10 +10,10 @@ assert.equal(config.routes[3],undefined);
 const sample=testMessage(config,1,new Date('2027-01-01T01:00:00Z'));
 assert.match(sample.subject,/^\[TESTE\].*Conferência.*01\/01\/2027/);
 assert.match(sample.text,/Dados fictícios/);
-assert.match(sample.text,/acionem imediatamente/);
+assert.match(sample.text,/verificação imediata/);
 assert.match(sample.text,/Orientação de exemplo/);
 assert.doesNotMatch(sample.text,/c@example.org/);
-assert.match(message(config,{}, {date:'2027-01-05',days:5,approved:true,amountCents:100}).text,/Providenciem a abertura/);
+assert.match(message(config,{}, {date:'2027-01-05',days:5,approved:true,amountCents:100}).text,/Com a aprovação registrada/);
 let payload;
 const mail={getRemainingDailyQuota:()=>3,sendEmail:options=>{payload=options;}};
 send(mail,config.routes[1],sample);
@@ -22,3 +22,19 @@ assert.equal(payload.bcc,'c@example.org');
 assert.equal(payload.to,'a@example.org');
 assert.equal(payload.body,sample.text);
 assert.throws(()=>send({...mail,getRemainingDailyQuota:()=>2},config.routes[1],sample),/Cota/);
+
+const final=testMessage({...config,subject:'[FLOWTASK] Pagamento judicial pendente',instructions:'<script>teste</script>'},10,new Date('2027-01-05T11:00:00Z'));
+assert.equal(final.subject,'[TESTE] EXTREMA IMPORTÂNCIA | Pagamento Judicial Pendente | 15/01/2027 | DEMO-001');
+assert.ok(final.html.includes('&lt;script&gt;'));
+assert.match(final.html,/<table/);
+assert.match(final.text,/Prezados, bom dia!/);
+for(const body of [final.text,final.html]){
+  assert.equal(body.match(/flowtask/gi).length,1);
+  assert.match(body,/Planilha do Zoho Mail/);
+  assert.match(body,/01\/03/);
+  assert.match(body,/© 2027 Yhan Lopes/);
+  assert.match(body,/atualização do status/);
+}
+for(const invalid of [{minute:60},{minute:-1},{frequency:'once'},{startDate:'2027-02-30'}]){
+  assert.throws(()=>settings({...invalid,hour:9,routes:{10:route}}));
+}

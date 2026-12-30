@@ -19,6 +19,7 @@ export function pendingJudicial(task: ProcessTask | undefined, stages: Stage[] =
   const approved = Boolean(effectiveApprovalTime(task, stages, now));
   const today = Date.parse(paymentCalendarDay(now));
   return rows.flatMap(row => {
+    if (!row.parcel.startsWith('1/')) return [];
     const linked = entries.filter(e => e.sourceId === row.id);
     // Uma referência antiga sem vínculo só identifica uma parcela sem ambiguidade.
     const legacy = !linked.length && (rows.length === 1 || (allocation?.paymentDate === row.dueDate &&
