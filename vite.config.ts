@@ -1,3 +1,4 @@
+import {gmailCode} from './scripts/build-gmail.mjs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -29,7 +30,7 @@ export default defineConfig(() => {
   }catch{console.warn('[FLOWTASK] Histórico Git do build indisponível; usar registro recuperado e catálogo privado.');}
   return {
     define:{__FLOWTASK_GLOBE_V2_READY__:JSON.stringify(globeV2Ready),__FLOWTASK_BUILD_UPDATES__:JSON.stringify(buildUpdates),__FLOWTASK_BUILD_REVISION__:JSON.stringify(buildRevision)},
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), {name:'flowtask-gmail',generateBundle(){this.emitFile({type:'asset',fileName:'flowtask-gmail.gs.txt',source:gmailCode()})},configureServer(server){server.middlewares.use('/flowtask-gmail.gs.txt',(_req,res)=>{res.setHeader('Content-Type','text/plain; charset=utf-8');res.end(gmailCode())})}}],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

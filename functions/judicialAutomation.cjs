@@ -1,89 +1,148 @@
-const {onSchedule} = require('firebase-functions/v2/scheduler');
-const {onCall,HttpsError} = require('firebase-functions/v2/https');
-const {defineSecret,defineString} = require('firebase-functions/params');
-const {randomUUID} = require('node:crypto');
-const {pendingJudicial,paymentCalendarDay} = require('./judicialSources.cjs');
-const {testMessage,settings,message,send,digest,timeZone,hourAt} = require('./judicialMail.cjs');
-// A publicação inicial do painel não precisa da chave nem do agendador.
-const panelOnly = process.env.JUDICIAL_PANEL_ONLY === 'true';
-const key = panelOnly ? null : defineSecret('RESEND_API_KEY');
-const sender = defineString('JUDICIAL_MAIL_FROM',{default:''});
-
-module.exports = (db,requireAdmin) => {
-  const config = db.doc('flowtaskAutomations/judicial');
-  const history = config.collection('history');
-  const catalog = db.doc('flowtaskSettings/stages');
-  const deliver = (route,content,id) => send(key.value(),sender.value(),route,content,id);
-  const manageJudicialAlerts = onCall({secrets:key?[key]:[]},async req=>{
-    await requireAdmin(req);
-    const {action,input,day} = req.data || {};
-    if(action==='read'){
-      const [snap,logs,users]=await Promise.all([config.get(),history.orderBy('at','desc').limit(30).get(),
-        db.collection('flowtaskAccounts').where('active','==',true).select('email').get()]);
-      return {config:snap.data()?.settings||null,history:logs.docs.map(d=>d.data()),
-        users:users.docs.map(d=>d.data().email).filter(Boolean),ready:Boolean(sender.value()&&key?.value())};
+// Executado no Apps Script privado. Nunca publicar como aplicativo web.
+const {pendingJudicial,paymentCalendarDay}=require('../src/utils/judicialAlerts');
+const {message,testMessage,settings,send,hourAt}=require('./judicialMail.cjs');
+const {POLICY_ACCEPTANCE_VERSION}=require('../src/content/flowtaskPolicies');
+const root='projects/flowtask-81d5f/databases/(default)/documents';
+const box='/flowtaskGmail/';
+const fields=['category','currentStageId','currentStageStartedAt','completionRegistration','isArchived',
+  'archiveDestination','remittances','agreementData','paymentEntries','paymentAllocations','paymentProcessNumber',
+  'paymentDate','payment','approvals','approvalForwardedAt','approvalEffectiveRegistration','enterprise','clientName','processNumber'];
+function request(path,method='get',body,optional=false){
+  const options={method,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false};
+  if(body){options.contentType='application/json';options.payload=JSON.stringify(body);}
+  const response=UrlFetchApp.fetch('https://firestore.googleapis.com/v1/'+root+path,options);
+  const code=response.getResponseCode();
+  if(optional && code===404) return null;
+  if(code<200||code>=300) throw Error('Firestore HTTP '+code+'. Confira a conta e a permissão de acesso ao projeto.');
+  return JSON.parse(response.getContentText()||'{}');
+}
+function decode(v){
+  if(v.mapValue) return unpack(v.mapValue);
+  if(v.arrayValue) return (v.arrayValue.values||[]).map(decode);
+  if(v.integerValue!==undefined) return Number(v.integerValue);
+  return Object.values(v)[0];
+}
+function unpack(doc){
+  return Object.fromEntries(Object.entries(doc.fields||{}).map(([k,v])=>[k,decode(v)]));
+}
+function pack(obj){
+  return {fields:Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,typeof v==='number'?{integerValue:String(v)}:{stringValue:v}]))};
+}
+const read=key=>request(box+key,'get',null,true);
+function authorized(){
+  const cfg=read('config');
+  if(!cfg) throw Error('Salve a configuração do Gmail no Flowtask.');
+  const data=unpack(cfg);
+  const email=Session.getEffectiveUser().getEmail().toLowerCase();
+  if(!email || email!==data.sender) throw Error('Use a conta Google cadastrada como remetente.');
+  if(!request('/flowtaskPolicyAcceptances/'+encodeURIComponent(data.owner+'_'+POLICY_ACCEPTANCE_VERSION),'get',null,true))
+    throw Error('Aceite a política atual no Flowtask.');
+  const account=unpack(request('/flowtaskAccounts/'+encodeURIComponent(data.owner)));
+  if(!account.active || account.email!==email || account.role!=='Administrador' ||
+    !unpack(request('/flowtaskDepartments/'+encodeURIComponent(account.departmentId))).active)
+    throw Error('Administrador ou departamento inativo.');
+  return {...settings(JSON.parse(data.payload)),enabled:data.enabled===true,email,version:cfg.updateTime};
+}
+function hash(value){
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(value))).replace(/=+$/,'');
+}
+function deliver(id,route,content,reference,day,test){
+  const path=box+'status/history/'+id;
+  if(read('status/history/'+id)) return;
+  const log={at:Date.now(),day,reference,route:JSON.stringify(route),status:'Reservado • conferir se interrompido'};
+  const writes=[{update:{name:root+path,...pack(log)},currentDocument:{exists:false}}];
+  if(test) writes.push({delete:root+box+'test',currentDocument:{updateTime:test.updateTime}});
+  const count=route.to.length+route.cc.length+route.bcc.length;
+  if(MailApp.getRemainingDailyQuota()<count) throw Error('Cota insuficiente');
+  request(':commit','post',{writes});
+  // Não repetir automaticamente um envio de resultado incerto.
+  try{send(MailApp,route,content);log.status='Enviado pelo Gmail';}
+  catch{log.status='Falha • confira os enviados antes de repetir';}
+  request(path,'patch',pack(log));
+  return log.status;
+}
+function processTest(cfg){
+  const test=read('test');
+  if(!test) return;
+  const t=unpack(test);
+  if(t.sender!==cfg.email||Date.now()-Date.parse(t.at)>=900000) return;
+  const sample=settings(JSON.parse(t.payload));
+  deliver('test-'+t.id,sample.routes[t.day],testMessage(sample,t.day),'Teste',t.day,test);
+}
+function scan(cfg,now){
+  const day=paymentCalendarDay(now);
+  const props=PropertiesService.getScriptProperties();
+  const key=day+'-'+cfg.version;
+  if(!cfg.enabled || hourAt(now)<cfg.hour || props.getProperty('done')===key) return;
+  const stageDoc=request('/flowtaskSettings/stages','get',null,true);
+  const stages=stageDoc?unpack(stageDoc).stages:undefined;
+  const query={from:[{collectionId:'flowtaskProcesses'}],
+    select:{fields:fields.map(f=>({fieldPath:'task.'+f}))},
+    where:{fieldFilter:{field:{fieldPath:'task.category'},op:'EQUAL',value:{stringValue:'Acordo Jurídico'}}},
+    orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit:20};
+  const checkpoint=JSON.parse(props.getProperty('cursor')||'{}');
+  if(checkpoint.key===key) query.startAt={values:[{referenceValue:checkpoint.name}],before:false};
+  while(Date.now()-now.getTime()<210000){
+    const docs=request(':runQuery','post',{structuredQuery:query}).filter(r=>r.document).map(r=>r.document);
+    for(const d of docs){
+      const rows=pendingJudicial(unpack(d).task,stages,now).filter(r=>cfg.routes[r.days]);
+      for(const row of rows){
+        const id=hash([d.name,row.id,row.date,row.days]);
+        if(read('status/history/'+id)) continue;
+        const live=read('config');
+        if(!live||live.updateTime!==cfg.version||paymentCalendarDay(new Date())!==day) return;
+        const updated=request('/flowtaskProcesses/'+encodeURIComponent(d.name.split('/').pop()),'get',null,true);
+        if(!updated) continue;
+        const task=unpack(updated).task;
+        const fresh=pendingJudicial(task,stages,new Date()).find(r=>r.id===row.id && r.date===row.date);
+        if(fresh) deliver(id,cfg.routes[row.days],message(cfg,task,fresh),(task.processNumber||'Processo')+' • '+row.id,row.days);
+      }
+      if(Date.now()-now.getTime()>210000){
+        props.setProperty('cursor',JSON.stringify({key,name:d.name}));
+        return;
+      }
     }
-    if(action==='disable'){
-      await config.update({'settings.enabled':false,updatedBy:req.auth.uid});
-      return {ok:true};
+    if(docs.length<query.limit){
+      props.setProperty('done',key);
+      props.deleteProperty('cursor');
+      return;
     }
-    let value;
-    try {value=settings(input);} catch(e){throw new HttpsError('invalid-argument',e.message);}
-    if((action==='test'||value.enabled)&&(!sender.value()||!key?.value())) throw new HttpsError('failed-precondition','Configure o serviço de envio.');
-    if(action==='save'){
-      await config.set({settings:value,updatedBy:req.auth.uid});
-      return {ok:true};
-    }
-    if(action!=='test'||!Object.hasOwn(value.routes,day)) throw new HttpsError('invalid-argument','Ação inválida.');
-    const route=value.routes[day];
-    const log=history.doc();
-    await log.create({at:Date.now(),day,route,status:'Enviando',reference:'Teste'});
+    const name=docs[docs.length-1].name;
+    props.setProperty('cursor',JSON.stringify({key,name}));
+    query.startAt={values:[{referenceValue:name}],before:false};
+  }
+}
+function report(email,state){
+  request(box+'status','patch',pack({email,state,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
+}
+function tick(){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return;
+  try{
+    const cfg=authorized();
     try{
-      await deliver(route,testMessage(value,day),randomUUID());
-    }catch{
-      await log.update({status:'Falha'});
-      throw new HttpsError('unavailable','Falha no envio de teste. Confira o remetente e os destinatários.');
+      processTest(cfg);
+      scan(cfg,new Date());
+      report(cfg.email,'Conectado');
+    }catch(e){
+      report(cfg.email,e.message==='Cota insuficiente'?'Cota insuficiente':'Falha na rotina • confira Execuções');
+      throw e;
     }
-    await log.update({status:'Aceito pelo provedor'});
-    return {ok:true};
-  });
-
-  if(panelOnly) return {manageJudicialAlerts};
-  const runJudicialAlerts=onSchedule({schedule:'0 * * * *',timeZone,secrets:[key],timeoutSeconds:540,maxInstances:1,retryCount:2,minBackoffSeconds:120},async event=>{
-    const now=new Date(), today=paymentCalendarDay(now);
-    const initial=(await config.get()).data()?.settings;
-    if(!initial?.enabled || hourAt(now)!==initial.hour || paymentCalendarDay(new Date(event.scheduleTime))!==today) return;
-    const stages=(await catalog.get()).data()?.stages;
-    const query=db.collection('flowtaskProcesses').where('task.category','==','Acordo Jurídico');
-    let failed=0;
-    for await (const doc of query.stream()){
-      try {
-        for(const row of pendingJudicial(doc.data().task,stages,now)){
-          if(!initial.routes[row.days]) continue;
-          const id=digest([doc.id,row.id,row.date,row.days]);
-          const log=history.doc(id);
-          // A reserva é atômica. Só o vencedor envia e o provedor recebe a mesma chave nas tentativas.
-          const job=await db.runTransaction(async tx=>{
-            const [prior,current,latest,stageDoc]=await tx.getAll(log,doc.ref,config,catalog);
-            const previous=prior.data(), live=latest.data()?.settings, clock=new Date();
-            if(previous && (previous.status==='Aceito pelo provedor'||(previous.status==='Enviando'&&Date.now()-previous.at<60000))) return;
-            if(!live?.enabled || live.hour!==hourAt(clock) || paymentCalendarDay(clock)!==today) return;
-            const route=live.routes[row.days],task=current.data()?.task;
-            const found=pendingJudicial(task,stageDoc.data()?.stages,clock).find(r=>r.id===row.id&&r.date===row.date);
-            if(!route||!found) return;
-            const content=message(live,task,found);
-            tx.set(log,{at:Date.now(),day:row.days,route,reference:(task.processNumber||doc.id)+' • '+row.id,status:'Enviando',attempts:(previous?.attempts||0)+1});
-            return {route,content};
-          });
-          if(!job) continue;
-          try {await deliver(job.route,job.content,id);}
-          catch {await log.update({status:'Falha'});failed++;continue;}
-          await log.update({status:'Aceito pelo provedor'});
-          await new Promise(resolve=>setTimeout(resolve,550));
-        }
-      }catch {failed++;}
-    }
-    if(failed) throw Error('Falhas na execução de alertas judiciais: '+failed);
-  });
-  return {manageJudicialAlerts,runJudicialAlerts};
-};
+  }finally{lock.releaseLock();}
+}
+function removeTriggers(){
+  ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='verificarFlowtask').forEach(t=>ScriptApp.deleteTrigger(t));
+}
+function install(){
+  const cfg=authorized();
+  MailApp.getRemainingDailyQuota();
+  removeTriggers();
+  ScriptApp.newTrigger('verificarFlowtask').timeBased().everyMinutes(5).create();
+  report(cfg.email,'Conectado');
+}
+function disconnect(){
+  removeTriggers();
+  const cfg=authorized();
+  report(cfg.email,'Desconectado');
+}
+module.exports={install,tick,disconnect};

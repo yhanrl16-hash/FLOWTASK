@@ -6,7 +6,7 @@ import React, {useMemo,useState} from 'react';
  * dos valores nem transfere automaticamente dados locais para o Firestore.
  */
 export const PARAMETER_SECTIONS=[
- {id:'advanced',title:'Cadastros, modelos e integrações',description:'Obras/SPE, tipos de custas, bloqueios, campos, consultas, comentários, boletos, fórmulas editáveis.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
+ {id:'advanced',title:'Cadastros, modelos e integrações',description:'Gmail, alertas de pagamento judicial por e-mail, obras/SPE, tipos de custas, bloqueios, campos, consultas, comentários, boletos, fórmulas editáveis.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
  {id:'preferences',title:'Preferências e responsáveis',description:'Prazos sugeridos, pendências por etapa (consulta administrativa), checklist, retenção padrão, notificações, relatórios, auditoria e responsáveis por função conforme a categoria de distrato.',source:'Preferências administrativas',storage:'Firestore',admin:false},
  {id:'rules',title:'Regras de negócio e cálculos',description:'Manual de fórmulas, bloqueios, arredondamento, regras financeiras, parâmetros de cálculo e marca dos relatórios.',source:'Regras e cálculos',storage:'Navegador e regras do código',admin:false},
  {id:'appearance',title:'Design Studio — Aparência e cores',description:'Temas completos, superfícies Glassy, tipografia, fundos, hologramas, contraste e laboratório visual.',source:'Aparência e cores',storage:'Neste navegador',admin:false},

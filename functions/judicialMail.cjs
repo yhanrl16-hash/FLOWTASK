@@ -1,7 +1,6 @@
-const {createHash} = require('node:crypto');
 const timeZone = 'America/Araguaina';
 const hourAt = now => Number(new Intl.DateTimeFormat('pt-BR',{timeZone,hour:'2-digit',hourCycle:'h23'}).format(now));
-const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
 const fields = ['to','cc','bcc'];
 function recipients(input) {
   const seen = new Set(), result = {};
@@ -53,13 +52,13 @@ function testMessage(config,day,now=new Date()){
     {date,days:Number(day),amountCents:125000,purpose:'Restituição do requerente',parcel:'1/3',stage:'Exemplo',approved:false});
   return {subject:'[TESTE] '+sample.subject,text:'TESTE • Dados fictícios. Nenhuma providência é necessária.\n\n'+sample.text};
 }
-async function send(key, from, route, content, id) {
-  const payload={from,...content,headers:{'X-Priority':'1',Importance:'high'}};
-  for(const field of fields) if(route[field].length) payload[field]=route[field];
-  const response=await fetch('https://api.resend.com/emails',{
-    method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':id},
-    body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)
-  });
-  if(!response.ok || !(await response.json()).id) throw Error('Falha no envio ('+response.status+')');
+
+function send(mail,route,content){
+  const count = route.to.length+route.cc.length+route.bcc.length;
+  if (mail.getRemainingDailyQuota()<count) throw Error('Cota insuficiente');
+  const options = {to:route.to.join(','),name:'Flowtask',subject:content.subject,body:content.text};
+  if(route.cc.length) options.cc=route.cc.join(',');
+  if(route.bcc.length) options.bcc=route.bcc.join(',');
+  mail.sendEmail(options);
 }
-module.exports={testMessage,settings,message,send,digest,timeZone,hourAt};
+module.exports={settings,testMessage,message,send,hourAt};

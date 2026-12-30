@@ -9,4 +9,3 @@ coverage/
 
 # Catálogo privado gerado no CI; nunca distribuir pelo frontend.
 .history-build/
-/functions/judicialSources.cjs

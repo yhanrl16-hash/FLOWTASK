@@ -22,7 +22,6 @@ assert.equal(check({paymentProcessNumber:'PG-1',paymentDate:'2027-01-09'})[0].id
 assert.equal(check({agreementData:{...base.agreementData,installmentsCount:1},paymentProcessNumber:'PG-1'}).length,0);
 assert.equal(check({agreementData:{...base.agreementData,lawyerFeesAmount:30,lawyerInstallmentsCount:1,lawyerFirstDueDate:'2027-01-09'},paymentEntries:[{...entry,processNumber:'PG-2'}]})[1].id,'lawyer:1');
 
-assert.match(alertError({code:'functions/not-found'}),/manageJudicialAlerts/);
-assert.match(alertError({code:'functions/internal'}),/publicação/);
-assert.match(alertError({code:'functions/permission-denied'}),/administrador/);
-assert.match(alertError({code:'functions/unauthenticated'}),/verificado/);
+assert.match(alertError({code:'permission-denied'}),/administrador/);
+assert.match(alertError({code:'unauthenticated'}),/verificada/);
+assert.match(renderToStaticMarkup(<JudicialAlertSettings/>),/instalarFlowtask/);
