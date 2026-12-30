@@ -63,7 +63,7 @@ export function JudicialAlertSettings(){
     <details className="rounded-lg border p-3 space-y-2">
       <summary className="font-semibold cursor-pointer">Conectar conta Google • instalação única</summary>
       <ol className="list-decimal pl-5 space-y-2">
-        <li>Abra a configuração com a conta Google administradora que enviará as mensagens. Preencha Para e salve com o envio desligado.</li>
+        <li>Abra a configuração com a conta Google administradora que executará a automação. No Gmail dessa conta, confirme flowtask.admin@gmail.com em “Enviar e-mail como” antes de instalar. Preencha Para e salve com o envio desligado.</li>
         <li>Com a mesma conta, abra um <a className="underline" target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create">projeto privado no Apps Script</a>. A conta precisa de acesso de leitura e gravação ao Firestore do projeto. Não compartilhe nem publique o script na web.</li>
         <li>Nas configurações do projeto, exiba o arquivo appsscript.json. No editor, substitua seu conteúdo pelo manifesto abaixo.</li>
         <li>Substitua o conteúdo de Código.gs pelo código abaixo. Salve, selecione <strong>instalarFlowtask</strong>, execute e autorize. A instalação não envia mensagens.</li>
@@ -78,7 +78,9 @@ export function JudicialAlertSettings(){
     {data && <fieldset disabled={busy} className="space-y-4">
       <p className="font-semibold">{data.config?.enabled?'Envio ativo':'Envio desativado'} • Horário de Araguaína</p>
       <div className="rounded-lg border p-3 space-y-2">
-        <p><strong>Remetente</strong> {data.sender}</p>
+        <p><strong>Conta da automação</strong> {data.sender}</p>
+        <p><strong>Remetente previsto</strong> FLOWTASK | Notificações Automáticas &lt;flowtask.admin@gmail.com&gt;</p>
+        <p>Confirme o endereço no Gmail e atualize o manifesto e o Código.gs antes de testar.</p>
         <p>{data.ready?data.state:'Sem conexão recente com o Apps Script'} • Cota restante na última consulta {data.quota??'—'} destinatários</p>
         <p>Última execução {data.at?new Date(data.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'}):'aguardando instalação'}</p>
         {!data.ready&&<p>Salve os destinatários com o envio desligado e siga as instruções em Conectar conta Google.</p>}
