@@ -89,31 +89,44 @@ function deliver(id,route,content,reference,day,test,reservations=[]){
   request(path,'patch',pack(log));
   return log.status;
 }
+// O painel usa TextEncoder. Preserve as chaves históricas dos envios automáticos.
+function selectionHash(key){
+  const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(key),Utilities.Charset.UTF_8);
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/,'');
+}
 function processRealTest(cfg,now,test,t,data){
   const stageDoc=request('/flowtaskSettings/stages','get',null,true);
   const stages=stageDoc?unpack(stageDoc).stages:undefined;
-  let reason='Dados alterados ou seleção vencida. Refazer a consulta.';
+  let reason=data.today!==paymentCalendarDay(now)?'A data da consulta mudou.':
+    data.config!==cfg.payload?'As configurações mudaram.':'Seleção inválida ou repetida.';
   const items=[],seen=new Set();
   const valid=data.today===paymentCalendarDay(now)&&data.config===cfg.payload&&
     Array.isArray(data.selection)&&data.selection.length>0&&data.selection.length<=50;
   if(valid)for(const selected of data.selection){
     if(!selected||typeof selected.id!=='string'||!selected.id||/[\/]/.test(selected.id)||seen.has(selected.hash))break;
     const doc=request('/flowtaskProcesses/'+encodeURIComponent(selected.id),'get',null,true);
-    if(!doc)break;
-    const match=testCandidates(selected.id,unpack(doc).task,stages,now,data.filter).find(i=>hash(i.key)===selected.hash);
-    if(!match)break;
+    if(!doc){reason='Processo não encontrado.';break;}
+    const rows=testCandidates(selected.id,unpack(doc).task,stages,now,data.filter);
+    const match=rows.find(i=>selectionHash(i.key)===selected.hash);
+    if(!match){
+      reason='Item '+(items.length+1)+(rows.length?' com dados alterados.':' fora do filtro ou sem parcela apta.');
+      break;
+    }
     seen.add(selected.hash);
     items.push(match);
   }
   const route=settings({hour:0,routes:{10:{to:data.to}}}).routes[10];
-  if(valid&&items.length===data.selection.length&&route.to.length===1&&route.to[0]===data.to){
+  const validTo=route.to.length===1&&route.to[0]===data.to;
+  if(!validTo)reason='Destinatário de teste inválido.';
+  if(valid&&items.length===data.selection.length&&validTo){
+    reason='A configuração ou a data mudou durante a conferência.';
     const content=batchMessage(cfg,items,now,true);
     const live=read('config');
     if(live&&live.updateTime===cfg.version&&paymentCalendarDay(new Date())===data.today){
       return deliver('test-'+t.id,route,content,'Teste real • '+items.map(i=>i.task.processNumber).join(', '),10,test);
     }
   }
-  const log={at:Date.now(),day:10,reference:'Teste real cancelado',route:JSON.stringify({to:[],cc:[],bcc:[]}),status:reason};
+  const log={at:Date.now(),day:10,reference:'Teste real cancelado',route:JSON.stringify({to:validTo?route.to:[],cc:[],bcc:[]}),status:reason+' Refazer a consulta.'};
   request(':commit','post',{writes:[
     {delete:root+box+'test',currentDocument:{updateTime:test.updateTime}},
     {update:{name:root+box+'status/history/test-'+t.id,...pack(log)},currentDocument:{exists:false}}
