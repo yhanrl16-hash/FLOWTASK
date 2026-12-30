@@ -58,6 +58,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:820',pr:820,title:'Remetente institucional verificado para alertas judiciais pelo Gmail',date:'2026-12-30',includedInBuild:false},
  {id:'pr:821',pr:821,title:'Aviso Não Responda e endereço dedicado para respostas aos alertas',date:'2026-12-30',includedInBuild:false},
  {id:'pr:822',pr:822,title:'Aviso judicial da primeira parcela com orientação para a Planilha do Zoho Mail',date:'2026-12-30',includedInBuild:false},
+ {id:'pr:823',pr:823,title:'Agenda por minuto, prévia e envio agrupado de alertas judiciais em até dez dias',date:'2026-12-30',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
