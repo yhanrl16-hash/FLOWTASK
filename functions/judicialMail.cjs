@@ -42,7 +42,8 @@ function message(config, task, row) {
     ['Processo Flowtask: '+line(task.processNumber),'Empreendimento: '+line(task.enterprise),'Cliente: '+line(task.clientName),
     row.purpose+' • Parcela '+row.parcel+' • '+value,'Etapa: '+line(row.stage),'Aprovação: '+(row.approved?'registrada':'a conferir')].join('\n'),
     action,'Se o processo de pagamento já foi aberto, registrem imediatamente o número na respectiva parcela do Flowtask. Comuniquem qualquer impedimento ao responsável pelo acordo.',
-    config.instructions,'Atenciosamente,\nFlowtask | FIX Urbanismo'
+    config.instructions,'Atenciosamente,\nFlowtask | FIX Urbanismo',
+    '© '+new Date().toLocaleDateString('pt-BR',{timeZone,year:'numeric'})+' Yhan Lopes. Todos os direitos reservados sobre os elementos de sua titularidade.'
   ].filter(Boolean).join('\n\n');
   return {subject,text};
 }
