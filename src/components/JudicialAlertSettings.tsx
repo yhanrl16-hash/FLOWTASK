@@ -79,7 +79,7 @@ export function JudicialAlertSettings(){
       <p className="font-semibold">{data.config?.enabled?'Envio ativo':'Envio desativado'} • Horário de Araguaína</p>
       <div className="rounded-lg border p-3 space-y-2">
         <p><strong>Conta da automação</strong> {data.sender}</p>
-        <p><strong>Remetente previsto</strong> FLOWTASK | Notificações Automáticas &lt;flowtask.admin@gmail.com&gt;</p>
+        <p><strong>Remetente previsto</strong> FLOWTASK | Não Responda &lt;flowtask.admin@gmail.com&gt;</p>
         <p>Confirme o endereço no Gmail e atualize o manifesto e o Código.gs antes de testar.</p>
         <p>{data.ready?data.state:'Sem conexão recente com o Apps Script'} • Cota restante na última consulta {data.quota??'—'} destinatários</p>
         <p>Última execução {data.at?new Date(data.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'}):'aguardando instalação'}</p>

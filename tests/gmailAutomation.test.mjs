@@ -43,8 +43,10 @@ function sendMime({raw},account){
   const [headers,body]=Buffer.from(raw,'base64url').toString().split('\r\n\r\n');
   const h=Object.fromEntries(headers.replace(/\r\n /g,'').split('\r\n').map(s=>s.split(': ')));
   const decode=s=>s.replace(/=\?UTF-8\?B\?([^?]+)\?=/g,(_,v)=>Buffer.from(v,'base64').toString());
-  assert.equal(decode(h.From),'FLOWTASK | Notificações Automáticas <flowtask.admin@gmail.com>');
-  assert.equal(h['Reply-To'],'flowtask.admin@gmail.com');
+  assert.equal(decode(h.From),'FLOWTASK | Não Responda <flowtask.admin@gmail.com>');
+  assert.equal(h['Reply-To'],'flowtask.admin+respostas-flowtask@gmail.com');
+  assert.ok(Buffer.from(body,'base64').toString().includes('Atenciosamente,\nFlowtask | FIX Urbanismo'));
+  assert.equal(Buffer.from(body,'base64').toString().split('Esta é uma mensagem automática. Por favor, não responda a este e-mail.').length,2);
   assert.equal(h.to,'a@example.org');
   assert.equal(h.cc,'b@example.org');
   assert.equal(h.bcc,'c@example.org');
