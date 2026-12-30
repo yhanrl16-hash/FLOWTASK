@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "LOGIC-063",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "O editor do Apps Script rejeita Código.gs na linha 198 com token ilegal.",
+      "rootCause": "O pacote ES2020 inclui literais BigInt em rotinas financeiras importadas.",
+      "expected": "Gerar JavaScript ES2018 compatível com o editor e validar o pacote final.",
+      "sources": ["scripts/build-gmail.mjs"],
+      "tests": ["tests/gmailAutomation.test.mjs"],
+      "relatedPRs": [816],
+      "safety": "Preservar os cálculos do Flowtask. Substituir apenas o código do projeto privado."
+    },
+    {
       "id": "SYNC-041",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",
