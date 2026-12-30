@@ -327,3 +327,5 @@ Object.assign(exports, require("./assistantGemini"));
 Object.assign(exports, require('./pexelsWallpapers'));
 
 Object.assign(exports, require('./unsplashWallpapers'));
+
+Object.assign(exports, require("./judicialAutomation.cjs")(db, requireAdmin));

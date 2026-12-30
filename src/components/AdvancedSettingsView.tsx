@@ -1,3 +1,4 @@
+import {JudicialAlertSettings} from './JudicialAlertSettings';
 import {AdvancedFilterSettings} from './AdvancedFilterSettings';
 import {DEFAULT_FILTER_PATTERNS,validateFilterPattern} from '../utils/advancedFilter';
 import {SearchableSelect} from './SearchableSelect';
@@ -128,6 +129,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       <button type="button" disabled={!isAdmin} className="rounded border border-indigo-700 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50" onClick={() => {try {saveClientBlockCatalog(blockOptions);setBlockNotice('Bloqueios salvos neste navegador.');} catch {setBlockNotice('Não foi possível salvar os bloqueios.');}}}>Salvar opções de bloqueio</button>
       {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}
     </section>
+    {isAdmin && <JudicialAlertSettings/>}
     <CompanyWorksSettings isAdmin={isAdmin}/>
     <FormCatalogSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-3">
