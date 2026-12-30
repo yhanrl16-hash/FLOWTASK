@@ -1,3 +1,6 @@
+import {effectiveApprovalTime} from './approvalEffectiveTime';
+import {INITIAL_STAGES} from '../data/mockData';
+import {paymentCalendarDay} from './judicialAlerts';
 import {pendingJudicial} from './judicialAlerts';
 import type {ProcessTask,Stage} from '../types';
 
@@ -20,4 +23,26 @@ export function groupCandidates<T extends {group:string;row:{date:string};name:s
     groups.get(item.group)!.push(item);
   }
   return Array.from(groups.values());
+}
+
+export type TestRange={min:number|null;max:number|null;approval:'all'|'approved'|'pending'|'today'};
+export function validateTestRange(filter:TestRange){
+  if(!filter||!['all','approved','pending','today'].includes(filter.approval)||
+      [filter.min,filter.max].some(n=>n!==null&&!Number.isSafeInteger(n))||
+      (filter.min!==null&&filter.max!==null&&filter.min>filter.max))
+    throw Error('Informe dias inteiros e um prazo final igual ou maior que o inicial.');
+}
+export function testCandidates(id:string,task:ProcessTask,stages:Stage[]|undefined,now:Date,filter:TestRange){
+  validateTestRange(filter);
+  return pendingJudicial(task,stages,now).flatMap(row=>{
+    const approvedAt=effectiveApprovalTime(task,stages||INITIAL_STAGES,now)?.at;
+    const approvalDate=approvedAt?paymentCalendarDay(new Date(approvedAt)):'';
+    if((filter.min!==null&&row.days<filter.min)||(filter.max!==null&&row.days>filter.max)||
+       (filter.approval==='approved'&&!row.approved)||(filter.approval==='pending'&&row.approved)||
+       (filter.approval==='today'&&approvalDate!==paymentCalendarDay(now)))return [];
+    // A confirmação vale somente para os dados apresentados na consulta.
+    const key=[id,row.id,row.date,row.amountCents,row.parcel,row.purpose,approvalDate,
+      task.processNumber,task.enterprise,task.clientName].map(v=>v??'');
+    return [{id,task,row,key,approvalDate}];
+  });
 }

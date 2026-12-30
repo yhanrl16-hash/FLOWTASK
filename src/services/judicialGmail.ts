@@ -1,4 +1,4 @@
-import {candidates,groupCandidates} from '../utils/judicialBatch';
+import {candidates,groupCandidates,testCandidates,validateTestRange,type TestRange} from '../utils/judicialBatch';
 import {paymentCalendarDay} from '../utils/judicialAlerts';
 import type {ProcessTask} from '../types';
 
@@ -73,9 +73,48 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
   ]);
   const cfg=saved.data(),pulse=health.data(),queued=queue.data();
   const ready=Boolean(cfg&&pulse&&pulse.email===cfg.sender&&pulse.state!=='Desconectado'&&Date.now()-pulse.at<1200000);
-  return {protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
+  return {realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
     pending:!!queued&&Date.now()-queued.at.toMillis()<900000,
     config:cfg?{...JSON.parse(cfg.payload),enabled:cfg.enabled}:null,
     users:users.docs.map(d=>d.data().email).filter(Boolean),
     history:logs.docs.map(d=>({...d.data(),route:JSON.parse(d.data().route)}))};
+}
+
+export async function previewRealTest(filter:TestRange){
+  validateTestRange(filter);
+  const saved=(await getDocFromServer(config)).data();
+  if(!saved||saved.sender!==auth.currentUser?.email?.toLowerCase()) throw Error('Entre com a conta vinculada e salve os alertas antes do teste.');
+  const [docs,stages]=await Promise.all([
+    getDocsFromServer(query(collection(accessDb,'flowtaskProcesses'),where('task.category','==','Acordo Jurídico'))),
+    getDocFromServer(doc(accessDb,'flowtaskSettings','stages'))
+  ]);
+  const now=new Date();
+  const rows=docs.docs.flatMap(d=>testCandidates(d.id,d.data().task as ProcessTask,stages.data()?.stages,now,filter));
+  const items=await Promise.all(rows.map(async ({id,key,row,task,approvalDate})=>({
+    id,hash:await historyKey(key),row,approvalDate,number:task.processNumber,client:task.clientName,enterprise:task.enterprise
+  })));
+  items.sort((a,b)=>a.row.days-b.row.days||String(a.number).localeCompare(String(b.number)));
+  return {items,filter,config:saved.payload,today:paymentCalendarDay(now),at:now.getTime()};
+}
+export type TestPreview=Awaited<ReturnType<typeof previewRealTest>>;
+export async function queueRealTest(preview:TestPreview,selected:string[],address:string){
+  const sender=auth.currentUser?.email?.toLowerCase();
+  if(!sender||!auth.currentUser?.emailVerified)throw Error('Entre com uma conta verificada.');
+  const to=address.trim().toLowerCase();
+  const routes:Record<number,{to:string[]}>=settings({hour:0,routes:{10:{to}}}).routes;
+  const route=routes[10];
+  if(route.to.length!==1||route.to[0]!==to)throw Error('Informe apenas um e-mail de teste.');
+  const selection=preview.items.filter(i=>selected.includes(i.hash)).map(({id,hash})=>({id,hash}));
+  if(!selection.length||selection.length>50||selection.length!==selected.length)throw Error('Selecione de 1 a 50 parcelas.');
+  const payload=JSON.stringify({mode:'real-test',to,filter:preview.filter,config:preview.config,today:preview.today,selection});
+  if(payload.length>32000)throw Error('Seleção muito grande. Reduza a quantidade de parcelas.');
+  await runTransaction(accessDb,async tx=>{
+    const current=(await tx.get(config)).data(),pulse=(await tx.get(status)).data(),pending=(await tx.get(test)).data();
+    if(current?.sender!==sender||current.payload!==preview.config||Date.now()-preview.at>300000||preview.today!==paymentCalendarDay())
+      throw Error('Atualize a consulta antes de confirmar o envio.');
+    if(pulse?.email!==sender||pulse.realTest!==1||pulse.state==='Desconectado'||Date.now()-pulse.at>=1200000)
+      throw Error('Atualize a conexão do Apps Script para testar com dados reais.');
+    if(pending&&Date.now()-pending.at.toMillis()<900000)throw Error('Há uma solicitação pendente. Atualize o histórico.');
+    tx.set(test,{sender,payload,day:10,id:'real-'+crypto.randomUUID(),at:serverTimestamp()});
+  });
 }

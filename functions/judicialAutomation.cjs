@@ -1,5 +1,5 @@
 // Executado no Apps Script privado. Nunca publicar como aplicativo web.
-const {candidates,groupCandidates}=require('../src/utils/judicialBatch');
+const {candidates,groupCandidates,testCandidates}=require('../src/utils/judicialBatch');
 const {paymentCalendarDay}=require('../src/utils/judicialAlerts');
 const {batchMessage,testMessage,settings,send,hourAt}=require('./judicialMail.cjs');
 const {POLICY_ACCEPTANCE_VERSION}=require('../src/content/flowtaskPolicies');
@@ -89,11 +89,42 @@ function deliver(id,route,content,reference,day,test,reservations=[]){
   request(path,'patch',pack(log));
   return log.status;
 }
+function processRealTest(cfg,now,test,t,data){
+  const stageDoc=request('/flowtaskSettings/stages','get',null,true);
+  const stages=stageDoc?unpack(stageDoc).stages:undefined;
+  let reason='Dados alterados ou seleção vencida. Refazer a consulta.';
+  const items=[],seen=new Set();
+  const valid=data.today===paymentCalendarDay(now)&&data.config===cfg.payload&&
+    Array.isArray(data.selection)&&data.selection.length>0&&data.selection.length<=50;
+  if(valid)for(const selected of data.selection){
+    if(!selected||typeof selected.id!=='string'||!selected.id||/[\/]/.test(selected.id)||seen.has(selected.hash))break;
+    const doc=request('/flowtaskProcesses/'+encodeURIComponent(selected.id),'get',null,true);
+    if(!doc)break;
+    const match=testCandidates(selected.id,unpack(doc).task,stages,now,data.filter).find(i=>hash(i.key)===selected.hash);
+    if(!match)break;
+    seen.add(selected.hash);
+    items.push(match);
+  }
+  const route=settings({hour:0,routes:{10:{to:data.to}}}).routes[10];
+  if(valid&&items.length===data.selection.length&&route.to.length===1&&route.to[0]===data.to){
+    const content=batchMessage(cfg,items,now,true);
+    const live=read('config');
+    if(live&&live.updateTime===cfg.version&&paymentCalendarDay(new Date())===data.today){
+      return deliver('test-'+t.id,route,content,'Teste real • '+items.map(i=>i.task.processNumber).join(', '),10,test);
+    }
+  }
+  const log={at:Date.now(),day:10,reference:'Teste real cancelado',route:JSON.stringify({to:[],cc:[],bcc:[]}),status:reason};
+  request(':commit','post',{writes:[
+    {delete:root+box+'test',currentDocument:{updateTime:test.updateTime}},
+    {update:{name:root+box+'status/history/test-'+t.id,...pack(log)},currentDocument:{exists:false}}
+  ]});
+}
 function processQueue(cfg,now,test){
   if(!test) return;
   const t=unpack(test);
   if(t.sender!==cfg.email||Date.now()-Date.parse(t.at)>=900000) return;
   const data=JSON.parse(t.payload);
+  if(data.mode==='real-test'&&t.id.startsWith('real-'))return processRealTest(cfg,now,test,t,data);
   if(data.mode==='manual' && t.id.startsWith('manual-')){
     const valid=data.config===cfg.payload && data.today===paymentCalendarDay(now) && Array.isArray(data.keys) && data.keys.length;
     const count=valid?scan(cfg,now,new Set(data.keys)):0;
@@ -165,7 +196,7 @@ function scan(cfg,now,manual){
   return count;
 }
 function report(email,state){
-  request(box+'status','patch',pack({email,state,protocol:2,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
+  request(box+'status','patch',pack({email,state,protocol:2,realTest:1,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
 }
 function tick(){
   const lock=LockService.getScriptLock();
