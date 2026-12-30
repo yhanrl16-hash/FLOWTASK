@@ -25,7 +25,7 @@ export function JudicialRealTest({ready,queued,onQueued}:{ready:boolean;queued:b
     if(!results||busy||!selected.length)return;
     const chosen=results.items.filter(i=>selected.includes(i.hash));
     const details=chosen.map(i=>[i.number,i.row.purpose,i.row.parcel,date(i.row.date),amount(i.row.amountCents)].join(' • '));
-    if(!window.confirm(['Enviar um único TESTE com dados reais para '+to.trim()+'?', 'Sem CC ou CCO. A mensagem inclui cliente, empreendimento, aprovação e valores.',...details,'O teste não registra aviso oficial.'].join('\n')))return;
+    if(!window.confirm(['Enviar um único TESTE com dados reais para '+to.trim()+'?', 'Sem CC ou CCO. A mensagem inclui cliente, empreendimento, aprovação e valores.',...details,'O corpo é igual ao do aviso oficial. Apenas o assunto identifica o teste com [TESTE]. O teste não registra aviso oficial.'].join('\n')))return;
     setBusy(true);
     try{
       await queueRealTest(results,selected,to);

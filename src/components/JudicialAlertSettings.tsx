@@ -55,7 +55,7 @@ export function JudicialAlertSettings(){
     if(action==='test'){
       const {to,cc,bcc}=draft.routes[day];
       if(!to.trim()){setNotice('Informe o destinatário em Para.');return;}
-      if(!window.confirm(['Agendar para a próxima verificação um e-mail de teste com dados fictícios?', 'Prazo de '+day+' dia(s)', 'Para: '+to,'CC: '+(cc||'—'),'CCO: '+(bcc||'—'),'O teste usa os campos atuais e não altera o envio automático.'].join('\n'))) return;
+      if(!window.confirm(['Agendar para a próxima verificação um e-mail de teste com dados fictícios?', 'Prazo de '+day+' dia(s)', 'Para: '+to,'CC: '+(cc||'—'),'CCO: '+(bcc||'—'),'O corpo é igual ao do aviso oficial. Apenas o assunto identifica o teste com [TESTE]. O teste usa os campos atuais e não altera o envio automático.'].join('\n'))) return;
     }
     try{
       setBusy(true);

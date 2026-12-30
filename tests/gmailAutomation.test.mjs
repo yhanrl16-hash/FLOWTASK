@@ -56,7 +56,9 @@ function sendMime({raw},account){
   assert.equal(h['Reply-To'],'flowtask.admin+respostas-flowtask@gmail.com');
   assert.ok(Buffer.from(body,'base64').toString().includes('FLOWTASK | Sistema de Gestão de Processos\nFIX Urbanismo'));
   assert.equal(Buffer.from(body,'base64').toString().split('Esta é uma mensagem automática. Por favor, não responda a este e-mail.').length,2);
-  if(decode(h.Subject).startsWith('[TESTE]')&&html.includes('TESTE COM DADOS REAIS')){
+  assert.match(html,/^<div[^>]*><strong>Prezados,/);
+  if(decode(h.Subject).startsWith('[TESTE]')&&!html.includes('DEMO-001')){
+    assert.match(decode(h.Subject),/^\[TESTE\]/);
     assert.equal(h.to,'only@example.org');
     assert.equal(h.cc,undefined);
     assert.equal(h.bcc,undefined);
@@ -162,7 +164,8 @@ assert.equal(sent.length,6);
 assert.match(sent[5].subject,/^\[TESTE\]/);
 assert.match(sent[5].body,/distant/);
 assert.match(sent[5].body,/near/);
-assert.doesNotMatch(sent[5].body,/próximos 10 dias/);
+assert.match(sent[5].body,/^Prezados,[\s\S]*Foram identificadas 2 primeiras parcelas/);
+assert.doesNotMatch(sent[5].body,/próximos 10 dias|Simulação|TESTE/);
 assert.equal(db.has('/flowtaskGmail/test'),false);
 testReal([['near',6],['distant',32]],'two');
 entry('distant',32,{paymentProcessNumber:'PG-1'});
