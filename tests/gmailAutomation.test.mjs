@@ -72,5 +72,10 @@ props.clear();
 ctx.verificarFlowtask();
 assert.equal(sent.length,2);
 assert.doesNotMatch(sent[1].subject,/TESTE/);
+const year = new Date().toLocaleDateString('pt-BR',{timeZone:'America/Araguaina',year:'numeric'});
+for (const {body} of sent) {
+  assert.ok(body.endsWith('© '+year+' Yhan Lopes. Todos os direitos reservados sobre os elementos de sua titularidade.'));
+  assert.equal(body.split('©').length,2);
+}
 recipient='outra@example.org';
 assert.throws(()=>ctx.verificarFlowtask(),/conta Google/);
