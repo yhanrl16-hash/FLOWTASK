@@ -60,6 +60,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:822',pr:822,title:'Aviso judicial da primeira parcela com orientação para a Planilha do Zoho Mail',date:'2026-12-30',includedInBuild:false},
  {id:'pr:823',pr:823,title:'Agenda por minuto, prévia e envio agrupado de alertas judiciais em até dez dias',date:'2026-12-30',includedInBuild:false},
  {id:'pr:824',pr:824,title:'Consulta de acordos por prazo e aprovação com teste de dados reais selecionados',date:'2026-12-30',includedInBuild:false},
+ {id:'pr:825',pr:825,title:'Validação de acentos e motivo do cancelamento no teste real de e-mail',date:'2026-12-30',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};

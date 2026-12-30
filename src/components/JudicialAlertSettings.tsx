@@ -171,7 +171,9 @@ export function JudicialAlertSettings(){
         {data.history.length===0 && <p>Nenhuma tentativa registrada.</p>}
         {data.history.map((item,i)=><div className="border-b py-2 break-words" key={i}>
           <strong>{item.status}</strong> • {new Date(item.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})} • {item.reference}
-          <p>Para {item.route.to.join(', ')} | CC {item.route.cc.join(', ')||'—'} | CCO {item.route.bcc.join(', ')||'—'}</p>
+          <p>{item.reference==='Teste real cancelado'
+            ? (item.route.to.length?'Destino previsto • '+item.route.to.join(', '):'Destinatário não registrado')
+            : <>Para {item.route.to.join(', ')||'—'} | CC {item.route.cc.join(', ')||'—'} | CCO {item.route.bcc.join(', ')||'—'}</>}</p>
         </div>)}
       </details>
     </fieldset>}

@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "LOGIC-065",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Teste real cancelado mesmo sem alteração na primeira parcela.",
+      "rootCause": "A codificação padrão do resumo no Apps Script difere do UTF-8 do painel para dados acentuados.",
+      "expected": "Conferir a seleção com UTF-8 explícito e cancelar todo o lote diante de alteração real.",
+      "sources": ["functions/judicialAutomation.cjs","src/components/JudicialAlertSettings.tsx"],
+      "tests": ["tests/gmailAutomation.test.mjs"],
+      "relatedPRs": [824],
+      "safety": "Preservar chaves automáticas, destinatário único e revalidação de elegibilidade."
+    },
+    {
       "id": "LOGIC-064",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",

@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
@@ -75,7 +76,7 @@ const ctx=vm.createContext({
   Session:{getEffectiveUser:()=>({getEmail:()=>recipient})},
   ScriptApp:{getOAuthToken:()=>'',getProjectTriggers:()=>[],newTrigger:()=>trigger},
   UrlFetchApp:{fetch},MailApp:{getRemainingDailyQuota:()=>remaining},
-  Utilities:{Charset:{UTF_8:'utf8'},base64Encode:s=>Buffer.from(s).toString('base64'),base64EncodeWebSafe:s=>typeof s==='string'?Buffer.from(s).toString('base64url'):'unique',computeDigest:(_,s)=>s,DigestAlgorithm:{}},
+  Utilities:{Charset:{UTF_8:'utf8'},base64Encode:s=>Buffer.from(s).toString('base64'),base64EncodeWebSafe:s=>Buffer.from(s).toString('base64url'),computeDigest:(_,s,charset)=>createHash('sha256').update(s,charset??'latin1').digest(),DigestAlgorithm:{}},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})}
 });
@@ -126,7 +127,8 @@ ctx.verificarFlowtask();
 assert.equal(sent.length,3);
 found=[entry('fresh',2),entry('notConfirmed',3),entry('changed',4)];
 entry('changed',4,{paymentProcessNumber:'PG-9'});
-const manualKey=d=>Buffer.from(JSON.stringify([d.document.name,'applicant:1',d.document.fields.task.mapValue.fields.agreementData.mapValue.fields.firstDueDate.stringValue,10])).toString('base64url');
+const browserHash=key=>createHash('sha256').update(new TextEncoder().encode(JSON.stringify(key))).digest('base64url');
+const manualKey=d=>browserHash([d.document.name,'applicant:1',d.document.fields.task.mapValue.fields.agreementData.mapValue.fields.firstDueDate.stringValue,10]);
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:false,payload},'v5');
 set('/flowtaskGmail/test',{sender,id:'manual-01',day:10,at:new Date().toISOString(),payload:JSON.stringify({mode:'manual',today:nowDay,keys:[manualKey(found[0]),manualKey(found[2])],config:payload})});
 ctx.verificarFlowtask();
@@ -149,7 +151,7 @@ ctx.Date=Date;
 const realPayload=JSON.stringify({...cfg,enabled:false});
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:false,payload:realPayload},'v8');
 const testReal=(ids,code)=>{
- const selection=ids.map(([id,days])=>({id,hash:Buffer.from(JSON.stringify([id,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente','',id,'',''])).toString('base64url')}));
+ const selection=ids.map(([id,days])=>({id,hash:browserHash([id,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente','',id,'',''])}));
  set('/flowtaskGmail/test',{sender,id:'real-'+code,day:10,at:new Date().toISOString(),payload:JSON.stringify({mode:'real-test',to:'only@example.org',today:nowDay,config:realPayload,filter:{min:0,max:null,approval:'pending'},selection})});
 };
 entry('distant',32);entry('near',6);
@@ -167,6 +169,14 @@ entry('distant',32,{paymentProcessNumber:'PG-1'});
 ctx.verificarFlowtask();
 assert.equal(sent.length,6);
 assert.equal(db.has('/flowtaskGmail/test'),false);
+const cancelled=db.get('/flowtaskGmail/status/history/test-real-two').fields;
+assert.match(cancelled.status.stringValue,/Item 2.*sem parcela apta/);
+assert.deepEqual(JSON.parse(cancelled.route.stringValue),{to:['only@example.org'],cc:[],bcc:[]});
+testReal([['near',6]],'three');
+entry('near',6,{clientName:'José'});
+ctx.verificarFlowtask();
+assert.equal(sent.length,6);
+assert.match(db.get('/flowtaskGmail/status/history/test-real-three').fields.status.stringValue,/dados alterados/);
 found=[entry('near',6)];
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload},'v9');
 ctx.verificarFlowtask();
