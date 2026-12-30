@@ -52,6 +52,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:814',pr:814,title:'Alertas judiciais por parcela sem número de pagamento com CC, CCO e envio de teste',date:'2026-12-30',includedInBuild:false},
  {id:'pr:815',pr:815,title:'Publicação separada do painel judicial e diagnóstico de acesso',date:'2026-12-30',includedInBuild:false},
  {id:'pr:816',pr:816,title:'Alertas judiciais pelo Gmail com teste, cópias e controle da cota no Apps Script',date:'2026-12-30',includedInBuild:false},
+ {id:'pr:817',pr:817,title:'Correção da sintaxe do Código.gs exportado para o Gmail',date:'2026-12-30',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};
