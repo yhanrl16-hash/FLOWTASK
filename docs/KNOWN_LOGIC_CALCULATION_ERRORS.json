@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "LOGIC-064",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Avisos separados e perda do primeiro alerta para cadastros dentro da janela.",
+      "rootCause": "Filtro por dia exato e envio individual no laço de processos.",
+      "expected": "Consolidar as primeiras parcelas de hoje até dez dias por conjunto de destinatários.",
+      "sources": ["functions/judicialAutomation.cjs","src/utils/judicialBatch.ts"],
+      "tests": ["tests/gmailAutomation.test.mjs","tests/judicialAlerts.test.tsx"],
+      "relatedPRs": [822],
+      "safety": "Revalidar as pendências, separar listas de cópias distintas e reservar antes do envio."
+    },
+    {
       "id": "SYNC-042",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",

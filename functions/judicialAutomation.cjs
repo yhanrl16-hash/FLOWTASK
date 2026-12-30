@@ -1,6 +1,7 @@
 // Executado no Apps Script privado. Nunca publicar como aplicativo web.
-const {pendingJudicial,paymentCalendarDay}=require('../src/utils/judicialAlerts');
-const {message,testMessage,settings,send,hourAt}=require('./judicialMail.cjs');
+const {candidates,groupCandidates}=require('../src/utils/judicialBatch');
+const {paymentCalendarDay}=require('../src/utils/judicialAlerts');
+const {batchMessage,testMessage,settings,send,hourAt}=require('./judicialMail.cjs');
 const {POLICY_ACCEPTANCE_VERSION}=require('../src/content/flowtaskPolicies');
 const root='projects/flowtask-81d5f/databases/(default)/documents';
 const box='/flowtaskGmail/';
@@ -57,8 +58,7 @@ function enviarEmailFlowtask(m) {
   const result = Gmail.Users.Messages.send({raw}, 'me');
   if (!result || !result.id) throw Error('Envio sem confirmação do Gmail.');
 }
-function authorized(){
-  const cfg=read('config');
+function authorized(cfg=read('config')){
   if(!cfg) throw Error('Salve a configuração do Gmail no Flowtask.');
   const data=unpack(cfg);
   const email=Session.getEffectiveUser().getEmail().toLowerCase();
@@ -69,16 +69,16 @@ function authorized(){
   if(!account.active || account.email!==email || account.role!=='Administrador' ||
     !unpack(request('/flowtaskDepartments/'+encodeURIComponent(account.departmentId))).active)
     throw Error('Administrador ou departamento inativo.');
-  return {...settings(JSON.parse(data.payload)),enabled:data.enabled===true,email,version:cfg.updateTime};
+  return {...settings(JSON.parse(data.payload)),enabled:data.enabled===true,email,payload:data.payload,version:cfg.updateTime};
 }
 function hash(value){
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(value))).replace(/=+$/,'');
 }
-function deliver(id,route,content,reference,day,test){
+function deliver(id,route,content,reference,day,test,reservations=[]){
   const path=box+'status/history/'+id;
   if(read('status/history/'+id)) return;
   const log={at:Date.now(),day,reference,route:JSON.stringify(route),status:'Reservado • conferir se interrompido'};
-  const writes=[{update:{name:root+path,...pack(log)},currentDocument:{exists:false}}];
+  const writes=[...reservations,{update:{name:root+path,...pack(log)},currentDocument:{exists:false}}];
   if(test) writes.push({delete:root+box+'test',currentDocument:{updateTime:test.updateTime}});
   const count=route.to.length+route.cc.length+route.bcc.length;
   if(MailApp.getRemainingDailyQuota()<count) throw Error('Cota insuficiente');
@@ -89,69 +89,102 @@ function deliver(id,route,content,reference,day,test){
   request(path,'patch',pack(log));
   return log.status;
 }
-function processTest(cfg){
-  const test=read('test');
+function processQueue(cfg,now,test){
   if(!test) return;
   const t=unpack(test);
   if(t.sender!==cfg.email||Date.now()-Date.parse(t.at)>=900000) return;
-  const sample=settings(JSON.parse(t.payload));
+  const data=JSON.parse(t.payload);
+  if(data.mode==='manual' && t.id.startsWith('manual-')){
+    const valid=data.config===cfg.payload && data.today===paymentCalendarDay(now) && Array.isArray(data.keys) && data.keys.length;
+    const count=valid?scan(cfg,now,new Set(data.keys)):0;
+    const status=!valid?'Configuração ou data alterada • atualize a lista':count?'Envio manual processado • consulte os lotes':'Nenhuma parcela ainda apta';
+    const log={at:Date.now(),day:10,reference:'Solicitação manual',route:JSON.stringify({to:[],cc:[],bcc:[]}),status};
+    request(':commit','post',{writes:[
+      {delete:root+box+'test',currentDocument:{updateTime:test.updateTime}},
+      {update:{name:root+box+'status/history/'+t.id,...pack(log)},currentDocument:{exists:false}}
+    ]});
+    return;
+  }
+  const sample=settings(data);
   deliver('test-'+t.id,sample.routes[t.day],testMessage(sample,t.day),'Teste',t.day,test);
 }
-function scan(cfg,now){
+function scheduled(cfg,now){
+  const day=paymentCalendarDay(now);
+  if(!cfg.enabled||day<cfg.startDate||(cfg.frequency==='once'&&day!==cfg.startDate))return false;
+  const minute=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Araguaina',minute:'2-digit'}).format(now));
+  return hourAt(now)*60+minute>=cfg.hour*60+cfg.minute;
+}
+function scan(cfg,now,manual){
   const day=paymentCalendarDay(now);
   const props=PropertiesService.getScriptProperties();
   const key=day+'-'+cfg.version;
-  if(!cfg.enabled || hourAt(now)<cfg.hour || props.getProperty('done')===key) return;
+  if(!manual&&(!scheduled(cfg,now)||props.getProperty('done')===key))return 0;
   const stageDoc=request('/flowtaskSettings/stages','get',null,true);
   const stages=stageDoc?unpack(stageDoc).stages:undefined;
   const query={from:[{collectionId:'flowtaskProcesses'}],
     select:{fields:fields.map(f=>({fieldPath:'task.'+f}))},
     where:{fieldFilter:{field:{fieldPath:'task.category'},op:'EQUAL',value:{stringValue:'Acordo Jurídico'}}},
-    orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit:20};
-  const checkpoint=JSON.parse(props.getProperty('cursor')||'{}');
-  if(checkpoint.key===key) query.startAt={values:[{referenceValue:checkpoint.name}],before:false};
-  while(Date.now()-now.getTime()<210000){
+    orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit:50};
+  const items=[];
+  const seen=new Set();
+  for(;;){
     const docs=request(':runQuery','post',{structuredQuery:query}).filter(r=>r.document).map(r=>r.document);
     for(const d of docs){
-      const rows=pendingJudicial(unpack(d).task,stages,now).filter(r=>cfg.routes[r.days]);
-      for(const row of rows){
-        const id=hash([d.name,row.id,row.date,row.days]);
-        if(read('status/history/'+id)) continue;
-        const live=read('config');
-        if(!live||live.updateTime!==cfg.version||paymentCalendarDay(new Date())!==day) return;
-        const updated=request('/flowtaskProcesses/'+encodeURIComponent(d.name.split('/').pop()),'get',null,true);
-        if(!updated) continue;
-        const task=unpack(updated).task;
-        const fresh=pendingJudicial(task,stages,new Date()).find(r=>r.id===row.id && r.date===row.date);
-        if(fresh) deliver(id,cfg.routes[row.days],message(cfg,task,fresh),(task.processNumber||'Processo')+' • '+row.id,row.days);
-      }
-      if(Date.now()-now.getTime()>210000){
-        props.setProperty('cursor',JSON.stringify({key,name:d.name}));
-        return;
+      for(const item of candidates(d.name,unpack(d).task,stages,now,cfg.routes)){
+        const id=hash(item.key);
+        if(seen.has(id)||(manual&&!manual.has(id))||read('status/history/'+id))continue;
+        seen.add(id);
+        items.push({...item,id});
       }
     }
-    if(docs.length<query.limit){
-      props.setProperty('done',key);
-      props.deleteProperty('cursor');
-      return;
-    }
-    const name=docs[docs.length-1].name;
-    props.setProperty('cursor',JSON.stringify({key,name}));
-    query.startAt={values:[{referenceValue:name}],before:false};
+    if(docs.length<query.limit)break;
+    query.startAt={values:[{referenceValue:docs[docs.length-1].name}],before:false};
   }
+  let count=0;
+  for(const group of groupCandidates(items)){
+    const fresh=[],writes=[];
+    for(const item of group){
+      const doc=request('/flowtaskProcesses/'+encodeURIComponent(item.name.split('/').pop()),'get',null,true);
+      if(!doc)continue;
+      const actual=candidates(item.name,unpack(doc).task,stages,now,cfg.routes).find(x=>hash(x.key)===item.id);
+      if(!actual)continue;
+      fresh.push(actual);
+      const ids=[item.id];
+      const initial=hash(item.initial);
+      if(initial!==item.id&&!read('status/history/'+initial))ids.push(initial);
+      for(const id of ids)writes.push({update:{name:root+box+'status/history/'+id,...pack({reference:item.task.processNumber||'Processo',batch:group[0].id})},currentDocument:{exists:false}});
+    }
+    if(!fresh.length)continue;
+    const live=read('config');
+    if(!live||live.updateTime!==cfg.version||paymentCalendarDay(new Date())!==day)throw Error('Atualize a configuração.');
+    const ref=fresh.map(i=>(i.task.processNumber||'Processo')+' • '+i.row.purpose+' • '+i.row.date).join(' | ');
+    const status=deliver('batch-'+hash(fresh[0].key),group[0].route,batchMessage(cfg,fresh,now),ref,group[0].day,null,writes);
+    if(status)count++;
+  }
+  if(!manual)props.setProperty('done',key);
+  return count;
 }
 function report(email,state){
-  request(box+'status','patch',pack({email,state,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
+  request(box+'status','patch',pack({email,state,protocol:2,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
 }
 function tick(){
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return;
   try{
-    const cfg=authorized();
+    const now=new Date(), source=read('config'), queue=read('test');
+    const props=PropertiesService.getScriptProperties();
+    // A consulta por minuto só precisa das leituras de autorização quando há trabalho ou renovação do estado.
+    if(source&&!queue&&now.getTime()-Number(props.getProperty('heartbeat')||0)<300000){
+      const data=unpack(source);
+      const plan={...settings(JSON.parse(data.payload)),enabled:data.enabled===true};
+      if(!scheduled(plan,now)||props.getProperty('done')===paymentCalendarDay(now)+'-'+source.updateTime)return;
+    }
+    const cfg=authorized(source);
     try{
-      processTest(cfg);
+      processQueue(cfg,now,queue);
       scan(cfg,new Date());
       report(cfg.email,'Conectado');
+      props.setProperty('heartbeat',String(now.getTime()));
     }catch(e){
       report(cfg.email,e.message==='Cota insuficiente'?'Cota insuficiente':'Falha na rotina • confira Execuções');
       throw e;
@@ -164,8 +197,9 @@ function removeTriggers(){
 function install(){
   const cfg=authorized();
   MailApp.getRemainingDailyQuota();
-  removeTriggers();
-  ScriptApp.newTrigger('verificarFlowtask').timeBased().everyMinutes(5).create();
+  const previous=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='verificarFlowtask');
+  ScriptApp.newTrigger('verificarFlowtask').timeBased().everyMinutes(1).create();
+  previous.forEach(t=>ScriptApp.deleteTrigger(t));
   report(cfg.email,'Conectado');
 }
 function disconnect(){

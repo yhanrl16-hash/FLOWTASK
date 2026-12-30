@@ -37,7 +37,7 @@ function fetch(url,options){
   return response(db.get(path));
 }
 function response(obj){return {getResponseCode:()=>obj?200:404,getContentText:()=>JSON.stringify(obj)};}
-const trigger={timeBased(){return this;},everyMinutes(n){assert.equal(n,5);return this;},create(){triggers++;}};
+const trigger={timeBased(){return this;},everyMinutes(n){assert.equal(n,1);return this;},create(){triggers++;}};
 function sendMime({raw},account){
   assert.equal(account,'me');
   const mime=Buffer.from(raw,'base64url').toString();
@@ -69,7 +69,7 @@ const ctx=vm.createContext({
   Session:{getEffectiveUser:()=>({getEmail:()=>recipient})},
   ScriptApp:{getOAuthToken:()=>'',getProjectTriggers:()=>[],newTrigger:()=>trigger},
   UrlFetchApp:{fetch},MailApp:{getRemainingDailyQuota:()=>remaining},
-  Utilities:{Charset:{UTF_8:'utf8'},base64Encode:s=>Buffer.from(s).toString('base64'),base64EncodeWebSafe:s=>typeof s==='string'?Buffer.from(s).toString('base64url'):'unique',computeDigest:()=>[],DigestAlgorithm:{}},
+  Utilities:{Charset:{UTF_8:'utf8'},base64Encode:s=>Buffer.from(s).toString('base64'),base64EncodeWebSafe:s=>typeof s==='string'?Buffer.from(s).toString('base64url'):'unique',computeDigest:(_,s)=>s,DigestAlgorithm:{}},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})}
 });
@@ -98,5 +98,47 @@ props.clear();
 ctx.verificarFlowtask();
 assert.equal(sent.length,2);
 assert.doesNotMatch(sent[1].subject,/TESTE/);
+const nowDay=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Araguaina'});
+const dayPlus=n=>new Date(Date.parse(nowDay)+n*86400000).toISOString().slice(0,10);
+const entry=(name,n,patch={})=>{
+ const data={...task,processNumber:name,agreementData:{...task.agreementData,firstDueDate:dayPlus(n)},...patch};
+ const path='/flowtaskProcesses/'+name;
+ set(path,{task:data});
+ return {document:{name:'root/documents'+path,...pack({task:data})}};
+};
+let found=[entry('today',0),entry('seven',7),entry('other',7),entry('late',-1),entry('future',11),entry('registered',6,{paymentProcessNumber:'PG-3'}),entry('ten',10)];
+ctx.UrlFetchApp.fetch=(url,o)=>extract(url)===':runQuery'?response(found):fetch(url,o);
+set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload},'v4');
+ctx.verificarFlowtask();
+assert.equal(sent.length,3);
+assert.match(sent[2].subject,/4 pagamentos/);
+assert.ok(sent[2].body.indexOf('today')<sent[2].body.indexOf('seven'));
+assert.doesNotMatch(sent[2].body,/late|future|registered/);
+assert.equal(sent[2].body.match(/Planilha do Zoho Mail/g).length,1);
+props.clear();
+ctx.verificarFlowtask();
+assert.equal(sent.length,3);
+found=[entry('fresh',2),entry('notConfirmed',3),entry('changed',4)];
+entry('changed',4,{paymentProcessNumber:'PG-9'});
+const manualKey=d=>Buffer.from(JSON.stringify([d.document.name,'applicant:1',d.document.fields.task.mapValue.fields.agreementData.mapValue.fields.firstDueDate.stringValue,10])).toString('base64url');
+set('/flowtaskGmail/config',{sender,owner:'abc',enabled:false,payload},'v5');
+set('/flowtaskGmail/test',{sender,id:'manual-01',day:10,at:new Date().toISOString(),payload:JSON.stringify({mode:'manual',today:nowDay,keys:[manualKey(found[0]),manualKey(found[2])],config:payload})});
+ctx.verificarFlowtask();
+ctx.verificarFlowtask();
+assert.equal(sent.length,4);
+assert.match(sent[3].body,/fresh/);
+assert.doesNotMatch(sent[3].body,/notConfirmed|changed/);
+assert.ok(!db.has('/flowtaskGmail/test'));
+const timed={...cfg,enabled:true,frequency:'once',hour:8,minute:37,startDate:nowDay};
+const setTime=(t)=>{ctx.Date=class extends Date{constructor(...args){super(...(args.length?args:[nowDay+'T'+t+':00-03:00']));}}};
+found=[entry('clock',3)];
+set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload:JSON.stringify(timed)},'v6');
+setTime('08:36');ctx.verificarFlowtask();assert.equal(sent.length,4);
+setTime('08:37');ctx.verificarFlowtask();assert.equal(sent.length,5);
+setTime('08:38');ctx.verificarFlowtask();assert.equal(sent.length,5);
+found=[entry('later',2)];
+set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload:JSON.stringify({...timed,startDate:dayPlus(-1)})},'v7');
+ctx.verificarFlowtask();assert.equal(sent.length,5);
+props.clear();
 recipient='outra@example.org';
 assert.throws(()=>ctx.verificarFlowtask(),/conta Google/);

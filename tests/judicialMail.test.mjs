@@ -35,3 +35,6 @@ for(const body of [final.text,final.html]){
   assert.match(body,/© 2027 Yhan Lopes/);
   assert.match(body,/atualização do status/);
 }
+for(const invalid of [{minute:60},{minute:-1},{frequency:'once'},{startDate:'2027-02-30'}]){
+  assert.throws(()=>settings({...invalid,hour:9,routes:{10:route}}));
+}
