@@ -1,3 +1,4 @@
+import {gmailPanel} from '../services/judicialGmail';
 import {useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
 
@@ -42,7 +43,6 @@ export function JudicialAlertSettings(){
       if(!window.confirm(['Agendar para a próxima verificação um e-mail de teste com dados fictícios?', 'Prazo de '+day+' dia(s)', 'Para: '+to,'CC: '+(cc||'—'),'CCO: '+(bcc||'—'),'O teste usa os campos atuais e não altera o envio automático.'].join('\n'))) return;
     }
     try{
-      const {gmailPanel}=await import('../services/judicialGmail');
       const next=await gmailPanel(action,draft,day) as Data;
       if(action==='test') setNotice('Teste solicitado. Confira o histórico após a próxima execução.');
       if(action==='save'||action==='disable') setNotice('Configuração salva no Firestore.');

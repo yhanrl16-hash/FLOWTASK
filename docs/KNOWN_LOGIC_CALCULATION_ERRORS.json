@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "SYNC-042",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Uma aba anterior à publicação não abre o painel do Gmail.",
+      "rootCause": "A importação dinâmica solicitou um arquivo antigo e recebeu HTML no lugar de JavaScript.",
+      "expected": "Carregar o serviço junto ao painel e só consultar os dados por ação do administrador.",
+      "sources": ["src/components/JudicialAlertSettings.tsx", "src/services/judicialGmail.ts"],
+      "tests": ["tests/judicialGmailBundle.test.mjs"],
+      "relatedPRs": [816, 817],
+      "safety": "Não forçar atualização em abas com dados não salvos. Preservar permissões e automações."
+    },
+    {
       "id": "LOGIC-063",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",
