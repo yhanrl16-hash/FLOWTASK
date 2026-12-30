@@ -29,6 +29,29 @@ function pack(obj){
   return {fields:Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,typeof v==='number'?{integerValue:String(v)}:{stringValue:v}]))};
 }
 const read=key=>request(box+key,'get',null,true);
+function enviarEmailFlowtask(m) {
+  const address = 'flowtask.admin@gmail.com';
+  const encode = s => Utilities.base64Encode(s, Utilities.Charset.UTF_8);
+  const word = s => '=?UTF-8?B?' + encode(s) + '?=';
+  const subject = Array.from(m.subject);
+  const parts = [];
+  while (subject.length) parts.push(word(subject.splice(0, 10).join('')));
+  const headers = [
+    'From: ' + word('FLOWTASK | Notificações Automáticas') + ' <' + address + '>',
+    'Reply-To: ' + address,
+    'Subject: ' + parts.join('\r\n ')
+  ];
+  for (const key of ['to','cc','bcc']) {
+    if (!m[key]) continue;
+    if (/[\r\n]/.test(m[key])) throw Error('Destinatário inválido');
+    headers.push(key + ': ' + m[key].split(',').join(',\r\n '));
+  }
+  headers.push('MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64','',encode(m.body).match(/.{1,76}/g).join('\r\n'));
+  const raw = Utilities.base64EncodeWebSafe(headers.join('\r\n'), Utilities.Charset.UTF_8);
+  const result = Gmail.Users.Messages.send({raw}, 'me');
+  if (!result || !result.id) throw Error('Envio sem confirmação do Gmail.');
+}
 function authorized(){
   const cfg=read('config');
   if(!cfg) throw Error('Salve a configuração do Gmail no Flowtask.');
@@ -56,7 +79,7 @@ function deliver(id,route,content,reference,day,test){
   if(MailApp.getRemainingDailyQuota()<count) throw Error('Cota insuficiente');
   request(':commit','post',{writes});
   // Não repetir automaticamente um envio de resultado incerto.
-  try{send(MailApp,route,content);log.status='Enviado pelo Gmail';}
+  try{send({getRemainingDailyQuota:()=>MailApp.getRemainingDailyQuota(),sendEmail:enviarEmailFlowtask},route,content);log.status='Enviado pelo Gmail';}
   catch{log.status='Falha • confira os enviados antes de repetir';}
   request(path,'patch',pack(log));
   return log.status;
