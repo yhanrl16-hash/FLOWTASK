@@ -108,6 +108,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     return value == null || value === '' ? '[não informado]' : String(value);
   }) : 'Selecione um processo cadastrado para visualizar o texto preenchido.';
   return <div className="max-w-5xl space-y-6 pb-12">
+    {isAdmin && <JudicialAlertSettings/>}
     <div><h1 className="text-2xl font-bold">Configurações de Cálculos e Textos</h1><p className="text-sm text-slate-600">Defina operações entre dados do sistema e modelos de comentários por tipo de processo.</p></div>
     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">As regras configuradas calculam valores para uso nos textos, mas não substituem os cálculos financeiros oficiais nem alteram valores gravados nos processos. Configurações armazenadas somente neste navegador. A permissão administrativa exibida depende do perfil da interface, não de autenticação segura.</div>
     <section className="bg-white border rounded-xl p-4 space-y-3">
@@ -129,7 +130,6 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       <button type="button" disabled={!isAdmin} className="rounded border border-indigo-700 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50" onClick={() => {try {saveClientBlockCatalog(blockOptions);setBlockNotice('Bloqueios salvos neste navegador.');} catch {setBlockNotice('Não foi possível salvar os bloqueios.');}}}>Salvar opções de bloqueio</button>
       {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}
     </section>
-    {isAdmin && <JudicialAlertSettings/>}
     <CompanyWorksSettings isAdmin={isAdmin}/>
     <FormCatalogSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-3">

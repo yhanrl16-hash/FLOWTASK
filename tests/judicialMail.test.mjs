@@ -14,16 +14,11 @@ assert.match(sample.text,/acionem imediatamente/);
 assert.match(sample.text,/Orientação de exemplo/);
 assert.doesNotMatch(sample.text,/c@example.org/);
 assert.match(message(config,{}, {date:'2027-01-05',days:5,approved:true,amountCents:100}).text,/Providenciem a abertura/);
-const original=globalThis.fetch;
-try {
- globalThis.fetch=async (_,init)=>{
-   const payload=JSON.parse(init.body);
-   assert.deepEqual(payload.cc,config.routes[1].cc);
-   assert.deepEqual(payload.bcc,config.routes[1].bcc);
-   assert.equal(init.headers['Idempotency-Key'],'teste');
-   return Response.json({id:'simulado'});
- };
- await send('ficticia','teste@example.org',config.routes[1],sample,'teste');
- globalThis.fetch=async()=>new Response('',{status:429});
- await assert.rejects(send('ficticia','teste@example.org',config.routes[1],sample,'teste'));
-}finally{globalThis.fetch=original;}
+let payload;
+const mail={getRemainingDailyQuota:()=>3,sendEmail:options=>{payload=options;}};
+send(mail,config.routes[1],sample);
+assert.equal(payload.cc,'b@example.org');
+assert.equal(payload.bcc,'c@example.org');
+assert.equal(payload.to,'a@example.org');
+assert.equal(payload.body,sample.text);
+assert.throws(()=>send({...mail,getRemainingDailyQuota:()=>2},config.routes[1],sample),/Cota/);

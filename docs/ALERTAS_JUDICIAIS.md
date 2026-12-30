@@ -1,29 +1,23 @@
-# Alertas de pagamentos judiciais
+# Alertas judiciais pelo Gmail
 
-A automação começa desligada. Apenas administradores verificados e ativos, vinculados a departamento ativo, podem consultar os endereços e o histórico, testar e configurar o envio. O servidor usa o Firestore, sem depender do navegador.
+**Mantenha o projeto no plano Spark para trabalhar sem faturamento.** Não é necessário vincular uma conta de cobrança, contratar provedor, ativar Cloud Build ou publicar Cloud Functions. O consumo do Firestore é compartilhado com o restante do Flowtask. Se as cotas forem atingidas, as operações poderão parar. Confira diariamente a execução e mantenha uma conferência humana independente dos prazos judiciais.
 
-## Publicação
+## Instalação por um administrador
 
-1. Avalie o tratamento dos dados pelo Resend com a empresa e valide o domínio do remetente. A mensagem real inclui nome do cliente, obra, identificador, parcela, valor e data.
-2. No projeto Firebase de destino, configure o segredo RESEND_API_KEY com `firebase functions:secrets:set RESEND_API_KEY`. Defina JUDICIAL_MAIL_FROM em functions/.env com o endereço verificado. Não versionar credenciais. O deploy automático de frontend não publica as funções.
-3. Na raiz, execute `npm install --prefix functions` com dependências de desenvolvimento e `firebase deploy --only functions:manageJudicialAlerts,functions:runJudicialAlerts`. O predeploy empacota a mesma fonte de parcelas da interface. Confirme o agendamento e as permissões para Cloud Scheduler e Secret Manager. Publique também o frontend.
-4. Em Configurações avançadas, abra Automações • Pagamentos judiciais. Ainda com o envio desativado, preencha Para e, se necessário, CC e CCO. Use destinatários controlados e clique em Enviar e-mail de teste. A confirmação dispara uma mensagem real com processo fictício e as orientações digitadas. Confira as caixas e a ausência de CCO nos cabeçalhos visíveis. A aceitação pelo provedor não comprova entrega.
-5. Revise os endereços, marque Ativar envio automático e salve. O prazo inicial é 10 dias corridos. Os reenvios de 7, 5, 3 e 1 dia são opcionais e independentes. O servidor confere o horário a cada hora cheia em Araguaína. Não há envio retroativo para prazos perdidos.
+1. Confirme a publicação do frontend e de firestore.rules. No GitHub, a integração na main dispara a publicação das regras quando elas mudam. Confira o resultado. Não execute o fluxo de convites do Firebase para instalar os alertas.
+2. Use a conta Google verificada que será a remetente. Ela precisa ser administradora ativa do Flowtask e ter acesso IAM de leitura e escrita de documentos no Firestore do projeto flowtask-81d5f. O perfil da interface sozinho não confere esse acesso. Utilize uma conta autorizada pela empresa. O script privado usa o token temporário do Google para acessar o Firestore e o serviço MailApp para enviar, sem ler a caixa de entrada.
+3. Em **Configurações → Parâmetros**, pesquise **Gmail** e abra **Cadastros, modelos e integrações**. Clique em **Configurar alertas por e-mail**. Confira o remetente, preencha Para com um destinatário controlado e salve com **Ativar envio automático** desmarcado.
+4. Abra **Conectar conta Google** e crie um [projeto privado](https://script.google.com/home/projects/create) com a mesma conta. Não compartilhe o projeto nem publique um app da Web. No ícone de engrenagem, habilite a exibição do manifesto appsscript.json. Volte ao editor, substitua o manifesto e o conteúdo de Código.gs usando os dois botões de cópia no painel. O código gerado durante o build inclui a lógica compartilhada de parcelas.
+5. Salve e execute **instalarFlowtask** uma vez. Confira as permissões e autorize. O script verifica a conta e configura uma rotina a cada cinco minutos. Se houver erro 403, confirme o acesso ao Firestore e a disponibilidade da API Firestore para o projeto do script. Não conceda acesso a pessoas externas.
+6. No Flowtask, clique em **Atualizar conexão e histórico**. Confira remetente, horário e cota. Use **Enviar e-mail de teste**. A confirmação coloca uma mensagem com dados fictícios na fila por até 15 minutos. As instruções adicionais e os endereços digitados são reais. Atualize o painel após o próximo ciclo e confira a caixa de entrada. Teste antes de incluir destinatários definitivos.
+7. Configure os endereços, inclusive CC e CCO, e o horário de Araguaína. Cada endereço consome uma unidade da cota. Habilite os reenvios desejados e só então ative e salve.
 
-## Operação e reversão
+## Funcionamento e limites
 
-A rotina lê acordos judiciais ativos, por parcela do requerente ou dos honorários. Sem classificação explícita, vale o padrão judicial do cadastro jurídico. Referências antigas sem vínculo são usadas quando a parcela é única ou o vencimento distingue uma única parcela. Revise vínculos ambíguos antes de ativar. O número geral do Flowtask não é o número do pagamento.
+A primeira verificação após o horário escolhido examina os acordos ativos. A rotina usa dias corridos e a data programada da parcela. O aviso de dez dias independe da aprovação. Os de sete, cinco, três e um dia são opcionais. Não há recuperação de dias perdidos. O Gmail envia em nome da conta que instalou o gatilho. A mensagem inclui cliente, obra, número do Flowtask, etapa, aprovação, valor e vencimento da parcela.
 
-As tentativas ficam em flowtaskAutomations/judicial/history, com endereços, horário e situação. A tela mostra as últimas 30. Defina a política interna de retenção antes de ativar. A reserva por documento, origem, data e antecedência evita duplicações. A rotina relê a configuração e a parcela na reserva. Alterações após a reserva não recolhem e-mails em trânsito.
+Antes do envio, a rotina relê a configuração e o processo. O número de pagamento válido, a baixa e o cancelamento impedem o disparo. Referências antigas sem vínculo precisam identificar uma parcela sem ambiguidade. O registro por processo, parcela, data e antecedência impede repetição. Após uma interrupção com status de reserva ou falha, confira o Gmail antes de reenviar manualmente. O histórico comprova a tentativa e a aceitação pelo serviço, sem comprovar a entrega.
 
-Para interromper, use Desativar agora ou pause o agendador no projeto. Reverter o frontend isoladamente mantém a rotina no servidor. Nenhum processo financeiro precisa de migração ou reversão.
+Os administradores consultam até 30 registros no painel. Os documentos ficam em flowtaskGmail, separados dos processos. Aplique a política de retenção da empresa aos endereços e ao histórico. O script não grava em processos, contas ou departamentos.
 
-## Publicação manual pelo GitHub Actions
-
-Em Publicar convites Firebase, selecione o escopo antes de executar.
-
-- **painel** publica apenas manageJudicialAlerts sem acesso à chave. Use apenas na instalação inicial. Salvar com envio desativado é permitido. Este modo não substitui nem desliga um agendador já publicado.
-- **alertas** publica o painel completo e a rotina agendada. Requer JUDICIAL_MAIL_FROM nas variáveis do repositório e RESEND_API_KEY no Secret Manager do projeto Firebase.
-- **todas** publica também os demais serviços do projeto.
-
-Se o painel retornar 404, confira o resultado da execução e o projeto de destino. Ao testar com uma requisição de leitura sem sessão, a função publicada deve rejeitar a autenticação.
+**Para pausar**, clique em Desativar agora. Um teste já solicitado é independente da ativação. Para remover o agendamento, execute desconectarFlowtask no projeto privado e confira a lista de acionadores. Ao atualizar o código, substitua Código.gs no mesmo projeto e execute instalarFlowtask novamente. O merge não atualiza cópias privadas do Apps Script.

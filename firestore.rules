@@ -621,6 +621,28 @@ service cloud.firestore {
     && request.resource.data.updatedAt is string;
    allow delete: if false;
   }
+  // Painel Gmail. Apenas o script privado grava a cota e o histórico via IAM.
+  match /flowtaskGmail/{key} {
+   allow get: if admin() && key in ['config','status','test'];
+   allow create,update: if admin() && key == 'config'
+    && request.resource.data.keys().hasOnly(['sender','owner','enabled','payload','updatedAt'])
+    && request.resource.data.sender == email() && request.resource.data.owner == request.auth.uid
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt == request.time
+    && request.resource.data.payload is string && request.resource.data.payload.size() <= 32000;
+   allow update: if admin() && key == 'config' && request.resource.data.enabled == false
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled']);
+   allow create,update: if admin() && key == 'test'
+    && (resource == null || resource.data.at < request.time - duration.value(15, 'm'))
+    && request.resource.data.keys().hasOnly(['at','sender','id','payload','day'])
+    && request.resource.data.at == request.time && request.resource.data.sender == email()
+    && request.resource.data.id is string && request.resource.data.id.matches('^[a-zA-Z0-9-]{20,64}$')
+    && request.resource.data.day in [10,7,5,3,1]
+    && request.resource.data.payload is string && request.resource.data.payload.size() <= 32000;
+  }
+  match /flowtaskGmail/status/history/{eventId} {
+   allow read: if admin();
+  }
+
   match /flowtaskProcesses/{processId} {
    // Ephemeral focus metadata only, scoped to an existing process.
    match /editingPresence/{sessionId} {
