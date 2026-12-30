@@ -1,3 +1,4 @@
+import {JudicialRealTest} from './JudicialRealTest';
 import {gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
 import {useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
@@ -7,7 +8,7 @@ type Route=Record<keyof typeof labels,string>;
 type Config={minute:number;frequency:"daily"|"once";startDate:string;enabled:boolean;hour:number;subject:string;instructions:string;routes:Record<number,Route>};
 type SavedRoute=Record<keyof Route,string[]>;
 type Log={at:number;day:number;route:SavedRoute;status:string;reference:string};
-type Data={protocol?:number;sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{routes:Record<number,SavedRoute>}};
+type Data={realTest?:number;protocol?:number;sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{routes:Record<number,SavedRoute>}};
 const defaults:Config={minute:0,frequency:"daily",startDate:"",enabled:false,hour:8,subject:'Pagamento Judicial Pendente',instructions:'',routes:{10:{to:'',cc:'',bcc:''}}};
 const formatDay=(d:string)=>d.split('-').reverse().join('/');
 const pad=(n:number)=>String(n).padStart(2,'0');
@@ -98,6 +99,8 @@ export function JudicialAlertSettings(){
         <a className={button} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(manifest,null,2))} download="appsscript.json">Baixar manifesto</a>
       </div>
     </details>
+    {data?.registered&&<JudicialRealTest ready={data.ready&&data.realTest===1&&!busy} queued={data.pending}
+      onQueued={()=>{setData({...data,pending:true});setPreview(undefined);setNotice('');}}/>}
     {data && <fieldset onChange={()=>{setDirty(true);setPreview(undefined);}} disabled={busy} className="space-y-4">
       <p className="font-semibold">{data.config?.enabled?'Envio ativo':'Envio desativado'} • Horário de Araguaína</p>
       <div className="rounded-lg border p-3 space-y-2">

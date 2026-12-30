@@ -55,9 +55,15 @@ function sendMime({raw},account){
   assert.equal(h['Reply-To'],'flowtask.admin+respostas-flowtask@gmail.com');
   assert.ok(Buffer.from(body,'base64').toString().includes('FLOWTASK | Sistema de Gestão de Processos\nFIX Urbanismo'));
   assert.equal(Buffer.from(body,'base64').toString().split('Esta é uma mensagem automática. Por favor, não responda a este e-mail.').length,2);
+  if(decode(h.Subject).startsWith('[TESTE]')&&html.includes('TESTE COM DADOS REAIS')){
+    assert.equal(h.to,'only@example.org');
+    assert.equal(h.cc,undefined);
+    assert.equal(h.bcc,undefined);
+  }else{
   assert.equal(h.to,'a@example.org');
   assert.equal(h.cc,'b@example.org');
   assert.equal(h.bcc,'c@example.org');
+  }
   assert.doesNotMatch(decode(h.Subject),/flowtask/i);
   assert.match(decode(h.Subject),/EXTREMA IMPORTÂNCIA/);
   sent.push({subject:decode(h.Subject),body:Buffer.from(body,'base64').toString(),bcc:h.bcc});
@@ -139,6 +145,33 @@ setTime('08:38');ctx.verificarFlowtask();assert.equal(sent.length,5);
 found=[entry('later',2)];
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload:JSON.stringify({...timed,startDate:dayPlus(-1)})},'v7');
 ctx.verificarFlowtask();assert.equal(sent.length,5);
+ctx.Date=Date;
+const realPayload=JSON.stringify({...cfg,enabled:false});
+set('/flowtaskGmail/config',{sender,owner:'abc',enabled:false,payload:realPayload},'v8');
+const testReal=(ids,code)=>{
+ const selection=ids.map(([id,days])=>({id,hash:Buffer.from(JSON.stringify([id,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente','',id,'',''])).toString('base64url')}));
+ set('/flowtaskGmail/test',{sender,id:'real-'+code,day:10,at:new Date().toISOString(),payload:JSON.stringify({mode:'real-test',to:'only@example.org',today:nowDay,config:realPayload,filter:{min:0,max:null,approval:'pending'},selection})});
+};
+entry('distant',32);entry('near',6);
+testReal([['near',6],['distant',32]],'one');
+ctx.verificarFlowtask();
+ctx.verificarFlowtask();
+assert.equal(sent.length,6);
+assert.match(sent[5].subject,/^\[TESTE\]/);
+assert.match(sent[5].body,/distant/);
+assert.match(sent[5].body,/near/);
+assert.doesNotMatch(sent[5].body,/próximos 10 dias/);
+assert.equal(db.has('/flowtaskGmail/test'),false);
+testReal([['near',6],['distant',32]],'two');
+entry('distant',32,{paymentProcessNumber:'PG-1'});
+ctx.verificarFlowtask();
+assert.equal(sent.length,6);
+assert.equal(db.has('/flowtaskGmail/test'),false);
+found=[entry('near',6)];
+set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload},'v9');
+ctx.verificarFlowtask();
+assert.equal(sent.length,7);
+assert.doesNotMatch(sent[6].subject,/TESTE/);
 props.clear();
 recipient='outra@example.org';
 assert.throws(()=>ctx.verificarFlowtask(),/conta Google/);

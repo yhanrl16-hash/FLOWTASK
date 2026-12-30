@@ -37,3 +37,20 @@ const mixed=[...forDays(10),...forDays(7),...forDays(0),...forDays(11),...forDay
 assert.deepEqual(groupCandidates(mixed).map(g=>g.map(i=>i.row.days)),[[0,7,10]]);
 const other=candidates('other',base as unknown as ProcessTask,undefined,new Date('2027-01-02T12:00:00Z'),{...routes,7:{...recipients,bcc:['private@example.org']}});
 assert.equal(groupCandidates([...mixed,...other]).length,2);
+
+import {testCandidates,type TestRange} from '../src/utils/judicialBatch';
+import {JudicialRealTest} from '../src/components/JudicialRealTest';
+const testPage=renderToStaticMarkup(<JudicialRealTest ready={true} queued={false} onQueued={()=>{}}/>);
+assert.match(testPage,/Aprovados hoje/);
+assert.match(testPage,/Sem máximo/);
+const filter=(approval:TestRange['approval'],min:number|null,max:number|null,patch:object={})=>
+  testCandidates('d',{...base,...patch} as unknown as ProcessTask,undefined,new Date('2026-12-20T22:00:00Z'),{min,max,approval});
+const approvedToday={approvalEffectiveRegistration:{approvedAt:'2026-12-20T13:00:00Z'}};
+assert.equal(filter('pending',20,20).length,1);
+assert.equal(filter('all',null,19).length,0);
+assert.equal(filter('today',0,null,approvedToday).length,1);
+assert.equal(filter('today',0,null,{approvalEffectiveRegistration:{approvedAt:'2026-12-20T01:00:00Z'}}).length,0);
+assert.equal(filter('approved',null,null).length,0);
+assert.equal(filter('pending',null,null,approvedToday).length,0);
+assert.equal(filter('all',0,null,{paymentEntries:[{...entry,processNumber:'PG-9'}]}).length,0);
+assert.throws(()=>filter('all',30,20));
