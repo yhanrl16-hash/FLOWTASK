@@ -114,3 +114,7 @@ assert.match(checkButton({},3600000),/futuros/);
 assert.deepEqual(retainSelected(['a','b'],[[{id:'c'}],[{id:'b'},{id:'a'}]]),['a','b']);
 assert.deepEqual(retainSelected(['a','b'],[[{id:'c'},{id:'b'}]]),['b']);
 assert.deepEqual(retainSelected(['a','b'],[]),[]);
+
+import {inTenMinutes} from '../src/components/JudicialAlertSettings';
+assert.deepEqual(inTenMinutes(Date.parse('2026-12-31T05:57:25-03:00')),{startDate:'2026-12-31',hour:6,minute:7});
+assert.deepEqual(inTenMinutes(Date.parse('2026-12-31T23:54:00-03:00')),{startDate:'2027-01-01',hour:0,minute:4});

@@ -46,10 +46,19 @@ export function ScheduledConfirmation({date,time,count}:{date:string;time:string
 }
 
 type Health=Pick<Data,'pending'|'ready'|'protocol'|'scheduledSelection'|'state'|'quota'|'at'>;
+export function inTenMinutes(now=Date.now()){
+  const local=new Intl.DateTimeFormat('en-GB',{
+    timeZone:'America/Araguaina',year:'numeric',month:'2-digit',day:'2-digit',
+    hourCycle:'h23',hour:'2-digit',minute:'2-digit'
+  }).formatToParts(new Date(now+600000));
+  const {year,month,day,hour,minute}=Object.fromEntries(local.map(part=>[part.type,part.value]));
+  return {startDate:[year,month,day].join('-'),hour:Number(hour),minute:Number(minute)};
+}
+
 export function scheduleBlock(data:Health,at:number,previewAt:number,now:number){
   if(!(at>now))return 'Escolha uma data e um horário futuros em Araguaína.';
   if(!data.ready||!data.at||now-data.at>=1200000)return 'Sem conexão recente. Verifique a conta e a execução do Apps Script.';
-  if(data.protocol!==2||data.scheduledSelection!==1)return 'O Apps Script ainda não confirmou suporte ao agendamento por seleção. Substitua Código.gs, salve e execute instalarFlowtask na conta remetente.';
+  if(data.protocol!==2||data.scheduledSelection!==1)return 'Atualize Código.gs e execute instalarFlowtask para agendar a seleção.';
   if(data.pending)return 'Há uma solicitação na fila. Aguarde o processamento e atualize a conexão.';
   if(data.quota===0)return 'Cota de envio esgotada. Aguarde a renovação da cota.';
   if(data.state!=='Conectado'||!data.quota)return 'Verifique o estado da automação e a cota de envio no Apps Script.';
@@ -168,7 +177,7 @@ export function JudicialAlertSettings(){
       if(action==='manual')setNotice('Envio solicitado. Acompanhe a confirmação no histórico.');
       setSelected([]);
       if(action==='test') setNotice('Teste solicitado. Confira o histórico após a próxima execução.');
-      if(action==='save'||action==='disable') setNotice('Configuração salva no Firestore.');
+      if(action==='save'||action==='disable') setNotice('Configuração salva.');
       setData(next);
       if(['read','save','disable'].includes(action) && next.config){
         const routes:Config['routes']={};
@@ -186,7 +195,7 @@ export function JudicialAlertSettings(){
   }
   return <section className="rounded-xl border p-4 text-sm space-y-3">
     <h2 className="font-bold text-lg">Automações • Pagamentos judiciais pelo Gmail</h2>
-    <p>Aviso de extrema importância para a primeira parcela de cada obrigação sem número de pagamento, mesmo antes da aprovação. A configuração vale para toda a empresa.</p>
+    <p>Alertas da empresa para primeiras parcelas sem processo de pagamento.</p>
     {!data && <button type="button" className={button} disabled={busy} onClick={()=>run('read')}>Configurar alertas por e-mail</button>}
     <details className="rounded-lg border p-3 space-y-2">
       <summary className="font-semibold cursor-pointer">Conectar conta Google • instalação única</summary>
@@ -210,11 +219,10 @@ export function JudicialAlertSettings(){
       <div className="rounded-lg border p-3 space-y-2">
         <p><strong>Conta da automação</strong> {data.sender}</p>
         <p><strong>Remetente previsto</strong> FLOWTASK | Não Responda &lt;flowtask.admin@gmail.com&gt;</p>
-        <p>Confirme o endereço no Gmail e atualize o manifesto e o Código.gs antes de testar.</p>
-        <p>{data.ready?data.state:'Sem conexão recente com o Apps Script'} • Cota restante na última consulta {data.quota??'—'} destinatários</p>
+        <p>{data.ready?data.state:'Sem conexão recente com o Apps Script'} • Cota disponível na consulta: {data.quota??'—'} destinatários</p>
         <p>Última execução {data.at?new Date(data.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'}):'aguardando instalação'}</p>
         {!data.ready&&<p>Salve os destinatários com o envio desligado e siga as instruções em Conectar conta Google.</p>}
-        {data.pending&&<p role="status">Solicitação na fila. A rotina atualizada verifica a cada minuto. A solicitação expira em 15 minutos.</p>}
+        {data.pending&&<p role="status">Na fila • Validade de 15 minutos.</p>}
         <button type="button" className={button} onClick={()=>run('refresh')}>Atualizar conexão e histórico</button>
       </div>
       <div className="flex flex-wrap items-center gap-4">
@@ -226,47 +234,54 @@ export function JudicialAlertSettings(){
           <input className={input} type="date" value={draft.startDate} onChange={e=>setDraft({...draft,startDate:e.target.value})}/></label>
         <label>Horário de Araguaína<input className={input} type="time" step={60} value={pad(draft.hour)+':'+pad(draft.minute)}
           onChange={e=>{if(e.target.value){const [hour,minute]=e.target.value.split(':').map(Number);setDraft({...draft,hour,minute});}}}/></label>
+        {draft.frequency==='once'&&<button type="button" className={button} onClick={()=>{
+          setDraft({...draft,...inTenMinutes()});
+          setDirty(true);
+          setNotice('');
+        }}>Daqui a 10 minutos</button>}
       </div>
-      <p>O envio ocorre na primeira verificação a partir do horário escolhido. O Google pode atrasar a execução.</p>
-      {dirty&&<p role="status">Alterações não salvas. A confirmação abaixo se refere à programação anterior.</p>}
+      <p>Envio na primeira verificação a partir do horário marcado.</p>
+      {dirty&&<p role="status">Alterações não salvas. A lista ainda mostra os destinatários anteriores.</p>}
       {missing>0&&<p role="alert">{missing} parcela(s) programadas mudaram ou deixaram de estar aptas. Revise a seleção.</p>}
       {saved&&schedule&&(scheduled.length&&!missing
         ?<ScheduledConfirmation date={saved.startDate} time={pad(saved.hour)+':'+pad(saved.minute)} count={scheduled.length}/>
         :<p role="status">{scheduleTime(saved)<=Date.now()?'Horário atingido. Atualize a conexão e consulte o histórico dos lotes.':'Sem confirmação ao vivo da agenda. Atualize a conexão e confira a configuração salva.'}</p>)}
-      {draft.frequency==='once'&&<p>Marque as parcelas e salve para agendar somente a seleção, em qualquer prazo. Sem seleção, a agenda abrange os pagamentos de 0 a 10 dias.</p>}
-      {draft.frequency==='once'&&data.scheduledSelection!==1&&<p role="status">Para agendar por seleção, atualize o Código.gs, execute instalarFlowtask e atualize a conexão.</p>}
+      {draft.frequency==='once'&&!selected.length&&(!schedule||dirty)&&<p>Sem seleção, a agenda inclui vencimentos de hoje até 10 dias.</p>}
+      {!picking&&draft.frequency==='once'&&data.protocol===2&&data.scheduledSelection!==1&&<p role="status">Para agendar parcelas, atualize Código.gs e execute instalarFlowtask.</p>}
       {data.protocol!==2&&<p role="status">Atualize o Código.gs e execute instalarFlowtask para habilitar a agenda por minuto e o envio imediato.</p>}
       <section className="space-y-3 rounded-xl border p-3" onChange={e=>e.stopPropagation()}>
-        <h3 className="font-bold">Acordos judiciais sem número de processo de pagamento</h3>
+        <h3 className="font-bold">Parcelas sem processo de pagamento</h3>
         {data.manualSelection!==1&&<p>Atualize o Apps Script e aguarde a próxima verificação para liberar a seleção manual.</p>}
-        <p>Selecione as primeiras parcelas sem número de pagamento, com ou sem aprovação, em qualquer prazo. Inclui vencidos e permite reenviar avisos. O limite de 10 dias vale para a agenda sem seleção.</p>
-        <p>Datas diferentes seguem no mesmo e-mail quando Para, CC e CCO coincidem. Reenvios opcionais respeitam os dias e destinatários configurados.</p>
-        {dirty&&<p>Alterações ainda não salvas. A lista mostra os destinatários anteriores. Confira os novos destinos ao confirmar o agendamento.</p>}
+        <details>
+          <summary className="cursor-pointer">Como funciona o envio?</summary>
+          <p>A seleção inclui vencidas e não aprovadas. Parcelas com os mesmos destinatários seguem juntas.</p>
+          <p>Enviar agora usa a próxima verificação. A consulta vale 5 minutos para confirmar a seleção.</p>
+        </details>
         <button type="button" className={button} onClick={()=>run('preview')}>Atualizar lista</button>
         <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
-        <p>Enviar agora usa a próxima execução, mesmo com o automático desligado. Para aguardar a data marcada, use Confirmar seleção e agendar envio. A prévia vale por 5 minutos para confirmar. Essa validade não limita a data programada.</p>
         {picking&&<p className="font-semibold">Somente a seleção • {selected.length} parcela(s) • {formatDay(draft.startDate)||'Informe a data'} às {pad(draft.hour)}:{pad(draft.minute)}</p>}
         {picking&&blocked&&<div role="status" className="rounded-lg border border-amber-500 p-3 space-y-2">
-          <strong>Agendamento ainda não confirmado</strong>
+          <strong>Agendamento pendente</strong>
           <p>{blocked}</p>
           {data.scheduledSelection!==1&&<button type="button" className={button} onClick={()=>copy('Código.gs')}>Copiar Código.gs atualizado</button>}
-          <button type="button" className={button} onClick={()=>run('refresh')}>Atualizar conexão e revalidar seleção</button>
+          <button type="button" className={button} onClick={()=>run('refresh')}>Revalidar seleção</button>
         </div>}
         {picking&&<button type="button" className={button+' bg-emerald-700 text-white'} disabled={!!blocked} onClick={()=>run('save')}>Confirmar seleção e agendar envio</button>}
-        {(picking||notice)&&<p role="status">{busy?'Aguarde…':notice}</p>}
+        {(busy||notice)&&<p role="status">{busy?'Aguarde…':notice}</p>}
         <QueueConfirmation count={confirmed.length}/>
         {preview&&<>
-          <p className="font-semibold">{preview.total} processo(s) • {preview.review.length} somente para consulta • {preview.groups.flat().length} parcela(s) apta(s) • {data.pending?'Aguardando processamento':selected.length+' selecionada(s) • '+chosen.length+' e-mail(s)'} • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
+          <p className="font-semibold">{preview.groups.flat().length} parcela(s) apta(s)
+            {data.pending?' • Na fila':selected.length?' • '+selected.length+' selecionada(s) • '+chosen.length+' e-mail(s)':''}</p>
           {!preview.canSend&&<p>Para enviar, use a conta vinculada e salve os destinatários.</p>}
-          {preview.review.length>0&&<div className="rounded-lg border p-3">
-            <strong>Somente consulta • {preview.review.length}</strong>
+          {preview.review.length>0&&<details className="rounded-lg border p-3">
+            <summary className="cursor-pointer font-semibold">Somente consulta • {preview.review.length}</summary>
             <div className="max-h-64 overflow-auto divide-y">
               {preview.review.map(item=><div key={item.id} className="py-2 break-words">
                 <strong>{item.number||'Sem identificação'}</strong> • {item.client}<br/>{item.property}<br/>
                 <span className="font-semibold">{item.reason}</span>
               </div>)}
             </div>
-          </div>}
+          </details>}
           {!preview.groups.length&&<p>Nenhuma parcela apta para envio agora.</p>}
           {preview.groups.map((group,i)=><div key={group[0].group} className="rounded-lg border p-3 space-y-2 break-words">
             <strong>Grupo {i+1} • {group.length} parcela(s)</strong>
@@ -280,8 +295,8 @@ export function JudicialAlertSettings(){
       </section>
       <label className="block">Assunto após o aviso de extrema importância<input className={input} maxLength={100} value={draft.subject} onChange={e=>setDraft({...draft,subject:e.target.value})}/></label>
       <label className="block">Orientações adicionais no corpo do e-mail<textarea className={input} maxLength={1500} value={draft.instructions} onChange={e=>setDraft({...draft,instructions:e.target.value})}/></label>
-      <p>Separe os endereços por vírgula. Para é obrigatório. Os reenvios começam com uma cópia dos destinatários de 10 dias e podem ser ajustados individualmente.</p>
-      <p>Cada endereço em Para, CC ou CCO consome cota. O teste usa dados fictícios e funciona mesmo com a automação desligada. Confira os destinatários antes de confirmar.</p>
+      <p>Para é obrigatório. Separe os endereços por vírgula.</p>
+      <p>Cada destinatário consome cota. O teste usa dados fictícios.</p>
       <datalist id="judicial-users">{data.users.map(u=><option key={u} value={u}/>)}</datalist>
       {[10,7,5,3,1].map(day=>{
         const route=draft.routes[day];
@@ -297,7 +312,7 @@ export function JudicialAlertSettings(){
             <button type="button" className={button} disabled={!data.ready||data.pending} onClick={()=>run('test',day)}>Enviar e-mail de teste</button></>}
         </div>;
       })}
-      <button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')} disabled={!!blocked}>{picking?'Confirmar seleção e agendar envio':'Salvar alertas'}</button>
+      {!picking&&<button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')}>Salvar alertas</button>}
       {data.config?.enabled && <button type="button" className={button} onClick={()=>run('disable')}>Desativar agora</button>}
       <details><summary>Histórico dos últimos 30 envios</summary>
         {data.history.length===0 && <p>Nenhuma tentativa registrada.</p>}
