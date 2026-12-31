@@ -154,12 +154,18 @@ function processQueue(cfg,now,test){
 }
 function scheduled(cfg,now){
   const day=paymentCalendarDay(now);
-  if(!cfg.enabled||day<cfg.startDate||(cfg.frequency==='once'&&day!==cfg.startDate))return false;
+  if(!cfg.enabled||day<cfg.startDate||(cfg.frequency!=='daily'&&day!==cfg.startDate))return false;
   const minute=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Araguaina',minute:'2-digit'}).format(now));
   return hourAt(now)*60+minute>=cfg.hour*60+cfg.minute;
 }
 function scan(cfg,now,manual,requestId){
   // Pedidos antigos usam as reservas da agenda. Cada nova confirmação manual tem identidade própria.
+  const plan=!manual&&cfg.frequency==='selected-once'?cfg.schedule:null;
+  if(plan){
+    requestId='scheduled-'+plan.id;
+    if(read('status/history/'+requestId))return 0;
+  }
+  const allowed=plan?new Set(plan.keys):manual;
   const selectionId=item=>requestId?selectionHash(item.selection):hash(item.key);
   const day=paymentCalendarDay(now);
   const props=PropertiesService.getScriptProperties();
@@ -178,7 +184,7 @@ function scan(cfg,now,manual,requestId){
     for(const d of docs){
       for(const item of candidates(d.name,unpack(d).task,stages,now,cfg.routes,!!requestId)){
         const id=selectionId(item);
-        if(seen.has(id)||(manual&&!manual.has(id))||(!requestId&&read('status/history/'+id)))continue;
+        if(seen.has(id)||(allowed&&!allowed.has(id))||(!requestId&&read('status/history/'+id)))continue;
         seen.add(id);
         items.push({...item,id});
       }
@@ -186,7 +192,7 @@ function scan(cfg,now,manual,requestId){
     if(docs.length<query.limit)break;
     query.startAt={values:[{referenceValue:docs[docs.length-1].name}],before:false};
   }
-  let count=0;
+  let count=0, reviewed=0;
   for(const group of groupCandidates(items)){
     const fresh=[],writes=[];
     for(const item of group){
@@ -207,15 +213,22 @@ function scan(cfg,now,manual,requestId){
     const live=read('config');
     if(!live||live.updateTime!==cfg.version||paymentCalendarDay(new Date())!==day)throw Error('Atualize a configuração.');
     const ref=fresh.map(i=>(i.task.processNumber||'Processo')+' • '+i.row.purpose+' • '+i.row.date).join(' | ');
+    reviewed+=fresh.length;
     const batchId=requestId?requestId+'-'+selectionHash(group[0].group):'batch-'+hash(fresh[0].key);
     const status=deliver(batchId,group[0].route,batchMessage(cfg,fresh,now),ref,group[0].day,null,writes);
     if(status)count++;
+  }
+  if(plan){
+    const log={at:Date.now(),day:10,reference:'Agendamento único por seleção',
+      route:JSON.stringify({to:[],cc:[],bcc:[]}),
+      status:'Verificação concluída • '+reviewed+' de '+plan.keys.length+' parcela(s) apta(s) • confira o resultado de cada lote'};
+    request(':commit','post',{writes:[{update:{name:root+box+'status/history/'+requestId,...pack(log)},currentDocument:{exists:false}}]});
   }
   if(!manual)props.setProperty('done',key);
   return count;
 }
 function report(email,state){
-  request(box+'status','patch',pack({email,state,protocol:2,manualSelection:1,realTest:1,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
+  request(box+'status','patch',pack({email,state,protocol:2,scheduledSelection:1,manualSelection:1,realTest:1,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
 }
 function tick(){
   const lock=LockService.getScriptLock();
