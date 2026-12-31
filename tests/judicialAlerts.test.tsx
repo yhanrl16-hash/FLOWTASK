@@ -122,7 +122,7 @@ assert.deepEqual(inTenMinutes(Date.parse('2026-12-31T23:54:00-03:00')),{startDat
 const mailWorkspace=renderToStaticMarkup(<JudicialAlertSettings workspace/>);
 assert.match(mailWorkspace,/aria-label="Programação de e-mails"/);
 assert.match(mailWorkspace,/aria-label="Seções da programação de e-mails"/);
-for(const name of ['Programação','Mensagem e destinatários','Testes','Histórico','Conexão'])
+for(const name of ['Programação','Mensagem e destinatários','Programados','Testes','Histórico','Conexão'])
   assert.ok(mailWorkspace.includes(name+'</button>'));
 assert.equal((mailWorkspace.match(/aria-current="page"/g)||[]).length,1);
 assert.doesNotMatch(renderToStaticMarkup(<JudicialAlertSettings/>),/Seções da programação de e-mails/);
