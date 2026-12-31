@@ -136,3 +136,10 @@
 .ft-mail .ft-mail-body>div>details{background:#182940}
 .ft-mail .ft-mail-time>button:not(.bg-emerald-700,.bg-indigo-700){border-color:#526781}
 .ft-mail .ft-mail-body :is(input,select,textarea).bg-white{color:#16243b!important;-webkit-text-fill-color:#16243b!important;background:#fff!important}
+
+.ft-upcoming{min-width:0;overflow-wrap:anywhere}
+.ft-upcoming :is(details,input,button){border:1px solid var(--mail-line);border-radius:10px;padding:10px;background:var(--mail-fill);max-width:100%}
+.ft-upcoming input[type=search]{flex:1 1 260px;min-width:0}
+.ft-upcoming summary{cursor:pointer}
+.ft-upcoming details[open] summary{margin-bottom:10px}
+.ft-upcoming summary span{font-size:.93em;margin-top:4px}
