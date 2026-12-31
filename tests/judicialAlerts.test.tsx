@@ -30,9 +30,10 @@ assert.match(renderToStaticMarkup(<JudicialAlertSettings/>),/instalarFlowtask/);
 import {groupCandidates,candidates} from '../src/utils/judicialBatch';
 const recipients={to:['a@example.org','b@example.org'],cc:[],bcc:[]};
 const routes={10:recipients,7:{...recipients,to:recipients.to.slice().reverse()}};
-const forDays=(n:number)=>candidates('test'+n,{...base,agreementData:{...base.agreementData,
+const forDays=(n:number,manual=false)=>candidates('test'+n,{...base,agreementData:{...base.agreementData,
   firstDueDate:new Date(Date.parse('2027-01-02')+n*86400000).toISOString().slice(0,10)}} as unknown as ProcessTask,
-  undefined,new Date('2027-01-02T12:00:00Z'),routes);
+  undefined,new Date('2027-01-02T12:00:00Z'),routes,manual);
+assert.deepEqual([-3,0,1,10,25].flatMap(n=>forDays(n,true)).map(i=>i.row.days),[-3,0,1,10,25]);
 const mixed=[...forDays(10),...forDays(7),...forDays(0),...forDays(11),...forDays(-1)];
 assert.deepEqual(groupCandidates(mixed).map(g=>g.map(i=>i.row.days)),[[0,7,10]]);
 const other=candidates('other',base as unknown as ProcessTask,undefined,new Date('2027-01-02T12:00:00Z'),{...routes,7:{...recipients,bcc:['private@example.org']}});

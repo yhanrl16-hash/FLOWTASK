@@ -37,6 +37,12 @@ const line = value => String(value||'—').replace(/[\r\n\t]+/g,' ').slice(0,120
 function message(config, task, row, now=new Date()) {
   return batchMessage(config,[{task,row}],now);
 }
+function paymentTerm(days){
+  if(days===0)return 'Vence hoje';
+  if(days===1)return 'Falta 1 dia';
+  if(days<0)return 'Vencido há '+(-days)+(days===-1?' dia':' dias');
+  return 'Faltam '+days+' dias';
+}
 function batchMessage(config,items,now=new Date(),isTest=false) {
   items=[...items].sort((a,b)=>a.row.date.localeCompare(b.row.date));
   const {row,task}=items[0], multi=items.length>1;
@@ -53,7 +59,7 @@ function batchMessage(config,items,now=new Date(),isTest=false) {
     ['Cliente',line(task.clientName)],['Natureza',line(row.purpose)],
     ['Parcela',line(row.parcel).split('/').map(n=>n.padStart(2,'0')).join('/')],
     ['Valor',(row.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})],
-    ['Vencimento',row.date.split('-').reverse().join('/')],['Aprovação',row.approved?'Registrada':'A conferir'],['Processo de pagamento','Não informado']
+    ['Vencimento',row.date.split('-').reverse().join('/')],['Aprovação',row.approved?'Registrada':'A conferir'],['Processo de pagamento','Não informado'],['Prazo para pagamento',paymentTerm(row.days)]
   ]);
   const period=items.every(i=>i.row.days>=0&&i.row.days<=10)
     ?'de hoje até os próximos **10 dias**'
@@ -78,7 +84,7 @@ function batchMessage(config,items,now=new Date(),isTest=false) {
   const text=[greeting,intro,...tables.map((data,i)=>heading(i)+'\n\n'+data.map(pair=>pair.join(': ')).join('\n')),actions,...steps,sign,notice,rights].join('\n\n').replace(/\*\*/g,'');
   const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const para=s=>'<p>'+esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p>';
-  const table=data=>data.map(([key,v],i)=>'<tr style="background:'+(i%2?'#ffffff':'#eff5fa')+'"><th align="left" style="padding:8px">'+key+'</th><td style="padding:8px">'+(i===5||i===6||i===8?'<strong>'+esc(v)+'</strong>':esc(v))+'</td></tr>').join('');
+  const table=data=>data.map(([key,v],i)=>'<tr style="background:'+(i%2?'#ffffff':'#eff5fa')+'"><th align="left" style="padding:8px">'+key+'</th><td style="padding:8px">'+(i===5||i===6||i===8||i===9?'<strong>'+esc(v)+'</strong>':esc(v))+'</td></tr>').join('');
   const html='<div style="max-width:660px;font:15px/1.55 Arial,sans-serif;color:#18324a"><strong>'+greeting+'</strong>'+para(intro)+tables.map((data,i)=>'<h3>'+heading(i)+'</h3><table style="border-collapse:collapse;width:100%">'+table(data)+'</table>').join('')+'<h3>'+actions+'</h3>'+steps.map(para).join('')+para(sign)+'<hr><small><em>'+notice+'</em><br>'+rights+'</small></div>';
   return {subject:isTest?'[TESTE] '+subject:subject,text,html};
 }

@@ -25,13 +25,12 @@ export async function previewJudicial(){
   ]);
   const now=new Date();
   const rows=docs.docs.flatMap(d=>candidates('projects/'+accessDb.app.options.projectId+'/databases/(default)/documents/'+d.ref.path,
-    d.data().task as ProcessTask,stages.data()?.stages,now,cfg.routes));
+    d.data().task as ProcessTask,stages.data()?.stages,now,cfg.routes,true));
   const ready=await Promise.all(rows.map(async item=>{
-    const id=await historyKey(item.key);
-    if((await getDocFromServer(doc(status,'history',id))).exists())return null;
-    return {id,name:item.name,group:item.group,route:item.route,row:item.row,number:item.task.processNumber};
+    const id=await historyKey(item.selection);
+    return {id,client:item.task.clientName,name:item.name,group:item.group,route:item.route,row:item.row,number:item.task.processNumber};
   }));
-  const groups=groupCandidates(ready.filter(item=>item!==null));
+  const groups=groupCandidates(ready);
   return {groups,today:paymentCalendarDay(now),config:saved.payload,at:now.getTime()};
 }
 export type JudicialPreview=Awaited<ReturnType<typeof previewJudicial>>;
@@ -52,11 +51,12 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
       if((action==='manual'||value.enabled)&&pulse?.protocol!==2)throw Error('Atualize o Código.gs e execute instalarFlowtask antes de usar a nova agenda.');
       if((action==='manual'||action==='test'||value.enabled)&&!connected) throw Error('Conecte a conta no Apps Script e atualize o painel.');
       if(action==='manual'){
+        if(pulse?.manualSelection!==1)throw Error('Atualize o Apps Script e aguarde a próxima verificação antes do envio manual.');
         if(!preview?.groups.length||current?.payload!==preview.config||preview.today!==paymentCalendarDay()||Date.now()-preview.at>300000)
           throw Error('Prévia vencida ou configuração alterada. Atualize os processos aptos.');
         const keys=preview.groups.flat().map(item=>item.id);
-        payload=JSON.stringify({mode:'manual',config:preview.config,today:preview.today,keys});
-        if(payload.length>32000)throw Error('Lista muito grande para envio manual. Utilize o agendamento.');
+        payload=JSON.stringify({mode:'manual',selected:true,config:preview.config,today:preview.today,keys});
+        if(payload.length>32000)throw Error('Selecione menos parcelas por envio.');
       }
       if(action==='test'||action==='manual'){
         const pending=(await tx.get(test)).data();
@@ -73,7 +73,7 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
   ]);
   const cfg=saved.data(),pulse=health.data(),queued=queue.data();
   const ready=Boolean(cfg&&pulse&&pulse.email===cfg.sender&&pulse.state!=='Desconectado'&&Date.now()-pulse.at<1200000);
-  return {realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
+  return {manualSelection:pulse?.manualSelection,realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
     pending:!!queued&&Date.now()-queued.at.toMillis()<900000,
     config:cfg?{...JSON.parse(cfg.payload),enabled:cfg.enabled}:null,
     users:users.docs.map(d=>d.data().email).filter(Boolean),

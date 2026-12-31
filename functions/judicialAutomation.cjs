@@ -140,7 +140,7 @@ function processQueue(cfg,now,test){
   if(data.mode==='real-test'&&t.id.startsWith('real-'))return processRealTest(cfg,now,test,t,data);
   if(data.mode==='manual' && t.id.startsWith('manual-')){
     const valid=data.config===cfg.payload && data.today===paymentCalendarDay(now) && Array.isArray(data.keys) && data.keys.length;
-    const count=valid?scan(cfg,now,new Set(data.keys)):0;
+    const count=valid?scan(cfg,now,new Set(data.keys),data.selected===true?t.id:null):0;
     const status=!valid?'Configuração ou data alterada • atualize a lista':count?'Envio manual processado • consulte os lotes':'Nenhuma parcela ainda apta';
     const log={at:Date.now(),day:10,reference:'Solicitação manual',route:JSON.stringify({to:[],cc:[],bcc:[]}),status};
     request(':commit','post',{writes:[
@@ -158,7 +158,9 @@ function scheduled(cfg,now){
   const minute=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Araguaina',minute:'2-digit'}).format(now));
   return hourAt(now)*60+minute>=cfg.hour*60+cfg.minute;
 }
-function scan(cfg,now,manual){
+function scan(cfg,now,manual,requestId){
+  // Pedidos antigos usam as reservas da agenda. Cada nova confirmação manual tem identidade própria.
+  const selectionId=item=>requestId?selectionHash(item.selection):hash(item.key);
   const day=paymentCalendarDay(now);
   const props=PropertiesService.getScriptProperties();
   const key=day+'-'+cfg.version;
@@ -174,9 +176,9 @@ function scan(cfg,now,manual){
   for(;;){
     const docs=request(':runQuery','post',{structuredQuery:query}).filter(r=>r.document).map(r=>r.document);
     for(const d of docs){
-      for(const item of candidates(d.name,unpack(d).task,stages,now,cfg.routes)){
-        const id=hash(item.key);
-        if(seen.has(id)||(manual&&!manual.has(id))||read('status/history/'+id))continue;
+      for(const item of candidates(d.name,unpack(d).task,stages,now,cfg.routes,!!requestId)){
+        const id=selectionId(item);
+        if(seen.has(id)||(manual&&!manual.has(id))||(!requestId&&read('status/history/'+id)))continue;
         seen.add(id);
         items.push({...item,id});
       }
@@ -190,26 +192,30 @@ function scan(cfg,now,manual){
     for(const item of group){
       const doc=request('/flowtaskProcesses/'+encodeURIComponent(item.name.split('/').pop()),'get',null,true);
       if(!doc)continue;
-      const actual=candidates(item.name,unpack(doc).task,stages,now,cfg.routes).find(x=>hash(x.key)===item.id);
+      const actual=candidates(item.name,unpack(doc).task,stages,now,cfg.routes,!!requestId).find(x=>selectionId(x)===item.id);
       if(!actual)continue;
       fresh.push(actual);
-      const ids=[item.id];
-      const initial=hash(item.initial);
-      if(initial!==item.id&&!read('status/history/'+initial))ids.push(initial);
-      for(const id of ids)writes.push({update:{name:root+box+'status/history/'+id,...pack({reference:item.task.processNumber||'Processo',batch:group[0].id})},currentDocument:{exists:false}});
+      // Um aviso antecipado não consome a reserva dos dez dias.
+      if(actual.row.days<0||actual.row.days>10)continue;
+      const automaticId=hash(actual.key);
+      for(const id of new Set([automaticId,hash(actual.initial)])){
+        if((requestId||id!==automaticId)&&read('status/history/'+id))continue;
+        writes.push({update:{name:root+box+'status/history/'+id,...pack({reference:actual.task.processNumber||'Processo',batch:group[0].id})},currentDocument:{exists:false}});
+      }
     }
     if(!fresh.length)continue;
     const live=read('config');
     if(!live||live.updateTime!==cfg.version||paymentCalendarDay(new Date())!==day)throw Error('Atualize a configuração.');
     const ref=fresh.map(i=>(i.task.processNumber||'Processo')+' • '+i.row.purpose+' • '+i.row.date).join(' | ');
-    const status=deliver('batch-'+hash(fresh[0].key),group[0].route,batchMessage(cfg,fresh,now),ref,group[0].day,null,writes);
+    const batchId=requestId?requestId+'-'+selectionHash(group[0].group):'batch-'+hash(fresh[0].key);
+    const status=deliver(batchId,group[0].route,batchMessage(cfg,fresh,now),ref,group[0].day,null,writes);
     if(status)count++;
   }
   if(!manual)props.setProperty('done',key);
   return count;
 }
 function report(email,state){
-  request(box+'status','patch',pack({email,state,protocol:2,realTest:1,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
+  request(box+'status','patch',pack({email,state,protocol:2,manualSelection:1,realTest:1,at:Date.now(),quota:MailApp.getRemainingDailyQuota()}));
 }
 function tick(){
   const lock=LockService.getScriptLock();
