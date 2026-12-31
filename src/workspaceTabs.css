@@ -47,3 +47,92 @@
  box-shadow:inset 0 -3px 0 var(--workspace-tab-accent),0 0 0 2px color-mix(in srgb,var(--workspace-tab-accent) 46%,transparent)!important;font-weight:800!important;
 }
 .flowtask-app main .ft-simulation-nav > button.ft-navigation-tab[data-simulation-tab]:focus-visible{outline:2px solid var(--workspace-tab-accent)!important;outline-offset:3px;}
+
+.flowtask-app .ft-nexus-nav > button.ft-navigation-tab[data-workspace-tab="email"] {
+  --workspace-tab-color:#4338ca; --workspace-tab-accent:#a5b4fc;
+}
+.ft-mail {
+  --mail-line:color-mix(in srgb,currentColor 18%,transparent);
+  --mail-fill:color-mix(in srgb,#818cf8 8%,transparent);
+  container:mail / inline-size;
+  margin-inline:auto; width:100%; max-width:1480px; min-width:0;
+  padding:4px 0 calc(90px + env(safe-area-inset-bottom)); overflow-wrap:anywhere;
+}
+.ft-mail [hidden]{display:none!important}
+.ft-mail :is(fieldset,section,div,label,input,select){min-width:0}
+.ft-mail .ft-mail-head{
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;
+  border:1px solid var(--mail-line); border-radius:18px; padding:18px 22px;
+  background:linear-gradient(115deg,var(--mail-fill),transparent);
+}
+.ft-mail-kicker,.ft-mail dt{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.ft-mail h2{font-size:clamp(20px,3cqw,27px);line-height:1.25;font-weight:750;letter-spacing:-.025em}
+.ft-mail h3{font-weight:700;font-size:17px}
+.ft-mail dl{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;border-top:1px solid var(--mail-line);padding-top:12px}
+.ft-mail dd{font-weight:650;font-variant-numeric:tabular-nums;margin-top:4px}
+.ft-mail button,.ft-mail summary{cursor:pointer;min-height:38px;max-width:100%;white-space:normal}
+.ft-mail button:disabled{cursor:not-allowed}
+.ft-mail button:focus-visible,.ft-mail input:focus-visible,.ft-mail summary:focus-visible{outline:3px solid #818cf8;outline-offset:2px}
+.ft-mail :is(.ft-mail-head,.ft-mail-nav) button,.ft-mail-search label{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.ft-mail-nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.ft-mail-nav button{border:1px solid var(--mail-line);border-radius:10px;padding:8px 14px;font-weight:600}
+.ft-mail-nav button:hover,.ft-mail .ft-mail-row:hover{background:var(--mail-fill)}
+.ft-mail .ft-mail-nav button[aria-current=page]{background:#4338ca!important;color:white!important;-webkit-text-fill-color:white!important;border-color:#4338ca}
+.ft-mail-body{padding:0;margin:0;border:0}
+.ft-mail-agenda{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(315px,1fr);align-items:start;gap:16px}
+.ft-mail-agenda>section,.ft-mail-body>section,.ft-mail-body>div>details,.ft-mail-notice{
+  border:1px solid var(--mail-line);border-radius:16px;padding:18px;margin-bottom:12px
+}
+.ft-mail-time{grid-column:2;grid-row:1;background:var(--mail-fill)}
+.ft-mail-time>div:first-of-type{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ft-mail-time>div:first-of-type>:is(label:nth-child(-n+2),button){grid-column:1/-1}
+.ft-mail-time>button{display:block;width:100%;margin-inline:0}
+.ft-mail-route{text-align:left;padding:12px;border-radius:10px;border:1px solid var(--mail-line)}
+.ft-mail-route>*{display:block;margin:3px 0}
+.ft-mail-search{display:flex;flex-wrap:wrap;gap:8px}
+.ft-mail-search label{flex:1 1 190px;border:1px solid var(--mail-line);border-radius:9px;padding:6px 10px}
+.ft-mail-search input{flex:1;background:transparent;color:inherit;width:100%}
+.ft-mail-search p{width:100%}
+.ft-mail .ft-mail-row{cursor:pointer;display:grid;grid-template-columns:1.5fr 1fr .9fr;padding:12px 6px;gap:12px;align-items:center}
+.ft-mail .ft-mail-row:has(input:checked){background:var(--mail-fill);box-shadow:inset 3px 0 #818cf8}
+.ft-mail input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin-right:5px}
+.ft-mail .ft-mail-row span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.ft-mail summary{font-weight:600}
+.ft-mail-notice{background:var(--mail-fill)}
+@container mail (max-width:900px){
+  .ft-mail-agenda{display:flex;flex-direction:column;gap:0}
+  .ft-mail-agenda>section{width:100%}
+  .ft-mail dl{grid-template-columns:1fr 1fr}
+}
+@container mail (max-width:620px){
+  .ft-mail .ft-mail-head,.ft-mail-agenda>section,.ft-mail-body>section{padding:12px}
+  .ft-mail-nav{display:grid;grid-template-columns:1fr 1fr}
+  .ft-mail-nav button{padding:8px;font-size:13px}
+  .ft-mail-nav button:nth-child(2){grid-column:1/-1;grid-row:2}
+  .ft-mail .ft-mail-row{grid-template-columns:1fr;gap:4px;padding:12px 9px}
+  .ft-mail .ft-mail-row span:not(:first-child){padding-left:25px}
+  .ft-mail button{min-height:44px}
+  .ft-mail .ft-mail-head button{width:100%}
+  .ft-mail :is(input:not([type=checkbox]),select,textarea){max-width:100%;font-size:16px}
+  .ft-mail-time>div:first-of-type{grid-template-columns:1fr}
+}
+.flowtask-app main .ft-mail{
+  background:#101c30;
+  color:#edf3ff;
+  padding:clamp(10px,1.5vw,22px) clamp(10px,1.5vw,22px) calc(80px + env(safe-area-inset-bottom));
+  border-radius:20px;
+}
+.ft-mail .ft-mail-head,.ft-mail .ft-mail-agenda>section,.ft-mail-body>section{background-color:#182940}
+.ft-mail dt,.ft-mail-kicker{color:#b2c6ff}
+.ft-mail .ft-mail-route span,.ft-mail .ft-mail-row span:not(:first-child){color:#c9d9f0}
+.ft-mail .ft-mail-row strong.text-emerald-700{color:#6ee7b7}
+.ft-mail .ft-mail-row span:first-child strong:first-of-type{display:inline-block;margin-bottom:5px}
+.ft-mail .ft-mail-search label{background:#0f1d31}
+.ft-mail .ft-mail-row,.ft-mail .ft-mail-search label{border-radius:9px}
+.ft-mail .ft-mail-search input::placeholder{color:#aabbd7}
+.ft-mail .ft-mail-nav button:not([aria-current]):hover{background:#273b56}
+.ft-mail .ft-mail-body>div>details{background:#182940}
+.ft-mail .ft-mail-time>button:not(.bg-emerald-700,.bg-indigo-700){border-color:#526781}
+.ft-mail .ft-mail-body :is(input,select,textarea).bg-white{color:#16243b!important;-webkit-text-fill-color:#16243b!important;background:#fff!important}
