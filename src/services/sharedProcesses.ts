@@ -1,4 +1,5 @@
-import {captureConfirmedProcessDocuments,type ConfirmedProcessBackup} from '../utils/driveProcessBackup';
+import {processSnapshotIndex} from '../utils/processSnapshotIndex';
+import {captureConfirmedProcessDocuments,type ConfirmedProcessDocument,type ConfirmedProcessBackup} from '../utils/driveProcessBackup';
 import {assertFinanceDispatch} from '../utils/financeDispatch';
 import {applyFinanceQueueAction,financeDispatchExpectation,type FinanceDispatchExpectation,type FinanceQueueAction} from '../utils/financeDispatchActions';
 import {validateStageWithAdministrativeException,recordAdministrativeException} from '../utils/adminStageOverride';
@@ -41,21 +42,29 @@ const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
 export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(error:Error)=>void,onConfirmed?:(tasks:ProcessTask[]|null)=>void,onBackupSnapshot?:(source:ConfirmedProcessBackup|null)=>void){
  // Um snapshot apenas do cache pode estar incompleto/desatualizado após F5.
  // Não tratá-lo como confirmação da etapa ou de uma lista vazia.
+ let index=processSnapshotIndex();
+ let last:ReturnType<typeof index>|undefined;
+ let confirmed=false;
+ const copies=new WeakMap<object,ConfirmedProcessDocument>();
  return onSnapshot(processes,{includeMetadataChanges:true},snapshot=>{
-  if(snapshot.metadata.fromCache){onConfirmed?.(null);onBackupSnapshot?.(null);return;}
+  if(snapshot.metadata.fromCache){
+   // docChanges is relative to the previous event, including skipped cache events.
+   index=processSnapshotIndex();last=undefined;confirmed=false;
+   onConfirmed?.(null);onBackupSnapshot?.(null);return;
+  }
+  const rows=index(snapshot);
+  const changed=rows!==last;
+  if(!changed&&confirmed===!snapshot.metadata.hasPendingWrites)return;
+  last=rows;
+  confirmed=!snapshot.metadata.hasPendingWrites;
   if(onBackupSnapshot){
-   try{onBackupSnapshot(snapshot.metadata.hasPendingWrites?null:captureConfirmedProcessDocuments(snapshot.docs));}
+   try{onBackupSnapshot(snapshot.metadata.hasPendingWrites?null:captureConfirmedProcessDocuments(rows,undefined,copies));}
    catch{onBackupSnapshot(null);}
   }
-  if(onConfirmed){
-   const confirmed=snapshot.docs.map(d=>d.data().task as ProcessTask|undefined);
-   const valid=!snapshot.metadata.hasPendingWrites&&confirmed.every((task,i)=>task?.id===snapshot.docs[i].id);
-   onConfirmed(valid?confirmed as ProcessTask[]:null);
-  }
-  next(snapshot.docs.flatMap(d=>{
-   const data=d.data();
-   return data.task && typeof data.task.id==='string'?[data.task as ProcessTask]:[];
-  }));
+  const tasks=rows.map(row=>row.data().task as ProcessTask|undefined);
+  const valid=confirmed&&tasks.every((task,i)=>task?.id===rows[i].id);
+  onConfirmed?.(valid?tasks as ProcessTask[]:null);
+  if(changed)next(tasks.filter((task):task is ProcessTask=>!!task&&typeof task.id==='string'));
  },error=>{onConfirmed?.(null);onBackupSnapshot?.(null);fail(error);});
 }
 export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{flowTaxExpectedSignature?:string;requireUnchangedPaymentEntries?:boolean;commentOnlySelection?:{rows:readonly ImportedCommentAmount[];amountCents:number};recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];validateNewRegistration?:(existing:ProcessTask[])=>void;preserveNewIdentity?:boolean;stageException?:{actor:AccountProfile;reason:string}}={}){
