@@ -1,8 +1,9 @@
+import {projectSchedule} from '../utils/judicialSchedule';
 import {propertySummary,reviewReason,candidates,groupCandidates,testCandidates,validateTestRange,type TestRange} from '../utils/judicialBatch';
 import {paymentCalendarDay} from '../utils/judicialAlerts';
 import type {ProcessTask} from '../types';
 
-import {onSnapshot,type DocumentData,collection,doc,getDocFromServer,getDocsFromServer,limit,orderBy,query,serverTimestamp,updateDoc,where,runTransaction} from 'firebase/firestore';
+import {documentId,onSnapshot,type DocumentData,collection,doc,getDocFromServer,getDocsFromServer,limit,orderBy,query,serverTimestamp,updateDoc,where,runTransaction} from 'firebase/firestore';
 import {auth} from './googleAuth';
 import {accessDb} from './accountAccess';
 import {settings} from '../../functions/judicialMail.cjs';
@@ -59,7 +60,7 @@ export function watchJudicialQueue(update:(keys:string[])=>void,finish:(message:
   return ()=>{stopped=true;clearTimeout(timer);unsubscribe.forEach(stop=>stop());};
 }
 
-async function historyKey(parts:unknown[]){
+async function historyKey(parts:unknown){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(parts)));
   return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
@@ -88,7 +89,7 @@ export async function previewJudicial(){
     return {id,property:propertySummary(item.task),client:item.task.clientName,name:item.name,group:item.group,route:item.route,row:item.row,number:item.task.processNumber};
   }));
   const groups=groupCandidates(ready);
-  return {groups,review,canSend,total:new Set(ready.map(r=>r.name)).size+review.length,today:paymentCalendarDay(now),config:saved?.payload,at:now.getTime()};
+  return {groups,review,canSend,enabled:saved?.enabled===true,total:new Set(ready.map(r=>r.name)).size+review.length,today:paymentCalendarDay(now),config:saved?.payload,at:now.getTime()};
 }
 export type JudicialPreview=Awaited<ReturnType<typeof previewJudicial>>;
 
@@ -198,7 +199,7 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
   const cfg=saved.data(),pulse=health.data(),queued=queue.data();
   const stored=cfg?JSON.parse(cfg.payload):null;
   if(stored?.frequency==='selected-once')stored.frequency='once';
-  return {...connectionStatus(cfg?.sender,pulse),sender:cfg?.sender||sender,registered:!!cfg,
+  return {viewer:auth.currentUser?.uid,...connectionStatus(cfg?.sender,pulse),sender:cfg?.sender||sender,registered:!!cfg,
     pending:!!queued&&Date.now()-queued.at.toMillis()<queueLifetime,
     config:cfg?{...stored,enabled:cfg.enabled}:null,
     users:users.docs.map(d=>d.data().email).filter(Boolean),
@@ -242,4 +243,24 @@ export async function queueRealTest(preview:TestPreview,selected:string[],addres
     if(pending&&Date.now()-pending.at.toMillis()<queueLifetime)throw Error('Há uma solicitação pendente. Atualize o histórico.');
     tx.set(test,{sender,payload,day:10,id:'real-'+crypto.randomUUID(),at:serverTimestamp()});
   });
+}
+
+async function reservations(ids:string[]){
+  const found=new Set<string>();
+  for(let i=0;i<ids.length;i+=90){
+    const reads=[];
+    for(let j=i;j<Math.min(i+90,ids.length);j+=30){
+      reads.push(getDocsFromServer(query(collection(status,'history'),where(documentId(),'in',ids.slice(j,j+30)))));
+    }
+    for(const snap of await Promise.all(reads))snap.forEach(d=>found.add(d.id));
+  }
+  return found;
+}
+
+export async function scheduledEmails(){
+  const preview=await previewJudicial();
+  if(!preview.enabled||!preview.config)return null;
+  const plan=settings(JSON.parse(preview.config));
+  const schedule=await projectSchedule(plan,preview.groups.flat(),preview.today,historyKey,reservations);
+  return {...schedule,frequency:plan.frequency,at:preview.at,today:preview.today};
 }
