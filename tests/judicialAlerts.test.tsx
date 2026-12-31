@@ -100,3 +100,17 @@ assert.throws(()=>scheduledPayload(clock,keys,id,at),/futuras/);
 assert.throws(()=>scheduledPayload(clock,[],id,at-60000),/Selecione/);
 assert.throws(()=>scheduledPayload(clock,[...keys,...keys],id,at-60000),/Selecione/);
 assert.match(renderToStaticMarkup(<ScheduledConfirmation date={clock.startDate} time="21:39" count={1}/>),/checkbox.*checked.*02\/01\/2027 às 21:39/s);
+
+import {scheduleBlock,retainSelected} from '../src/components/JudicialAlertSettings';
+const health={ready:true,scheduledSelection:1,state:'Conectado',quota:100,protocol:2,pending:false,at:instant};
+const checkButton=(patch:Partial<typeof health>,elapsed=0)=>scheduleBlock({...health,...patch},instant+3600000,instant,instant+elapsed);
+assert.equal(checkButton({}),'');
+assert.match(checkButton({scheduledSelection:0}),/Código.gs/);
+assert.match(checkButton({ready:false}),/conexão recente/);
+assert.match(checkButton({pending:true}),/fila/);
+assert.match(checkButton({quota:0}),/esgotada/);
+assert.match(checkButton({},300001),/consulta venceu/);
+assert.match(checkButton({},3600000),/futuros/);
+assert.deepEqual(retainSelected(['a','b'],[[{id:'c'}],[{id:'b'},{id:'a'}]]),['a','b']);
+assert.deepEqual(retainSelected(['a','b'],[[{id:'c'},{id:'b'}]]),['b']);
+assert.deepEqual(retainSelected(['a','b'],[]),[]);
