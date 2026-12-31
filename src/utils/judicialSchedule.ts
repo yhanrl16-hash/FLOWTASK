@@ -52,3 +52,23 @@ export async function projectSchedule(plan:Plan,items:Item[],today:string,
   result.batches=[...batches.values()].sort((a,b)=>a.date.localeCompare(b.date));
   return result;
 }
+
+// A entrada na janela é uma data de calendário, independente da automação salva.
+export function futureWindows(items:Item[],today:string,batches:Batch[]){
+  const next=new Map<string,Batch>();
+  for(const batch of batches){
+    for(const {item} of batch.items){
+      if(!next.has(item.id))next.set(item.id,batch);
+    }
+  }
+  const now=Date.parse(today);
+  return items.flatMap(item=>{
+    const start=Date.parse(item.row.date)-10*dayMs;
+    if(!Number.isFinite(start)||start<=now)return [];
+    const batch=next.get(item.id);
+    return [{
+      item,start:new Date(start).toISOString().slice(0,10),waitDays:(start-now)/dayMs,
+      sendDate:batch?.date,route:batch?.route
+    }];
+  }).sort((a,b)=>a.start.localeCompare(b.start));
+}

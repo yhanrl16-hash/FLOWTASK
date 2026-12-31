@@ -1,4 +1,4 @@
-import {projectSchedule} from '../utils/judicialSchedule';
+import {futureWindows,projectSchedule} from '../utils/judicialSchedule';
 import {propertySummary,reviewReason,candidates,groupCandidates,testCandidates,validateTestRange,type TestRange} from '../utils/judicialBatch';
 import {paymentCalendarDay} from '../utils/judicialAlerts';
 import type {ProcessTask} from '../types';
@@ -259,8 +259,10 @@ async function reservations(ids:string[]){
 
 export async function scheduledEmails(){
   const preview=await previewJudicial();
-  if(!preview.enabled||!preview.config)return null;
-  const plan=settings(JSON.parse(preview.config));
-  const schedule=await projectSchedule(plan,preview.groups.flat(),preview.today,historyKey,reservations);
-  return {...schedule,frequency:plan.frequency,at:preview.at,today:preview.today};
+  const items=preview.groups.flat();
+  const plan=preview.enabled&&preview.config?settings(JSON.parse(preview.config)):null;
+  const schedule=plan?await projectSchedule(plan,items,preview.today,historyKey,reservations)
+    :{time:'',batches:[],missing:0,expired:false,completed:false};
+  return {...schedule,frequency:plan?.frequency,at:preview.at,today:preview.today,
+    windows:futureWindows(items,preview.today,schedule.batches)};
 }
