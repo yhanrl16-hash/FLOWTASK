@@ -37,3 +37,9 @@ Os administradores consultam até 30 registros no painel. Os documentos ficam em
 Após abrir **Configurar alertas por e-mail**, use **Teste com dados reais**. Os limites de vencimento são inclusivos, em dias corridos de Araguaína. Para um prazo exato, informe o mesmo valor em **De** e **Até**. Campos vazios retiram os limites. Zero indica vencimento hoje e números negativos incluem parcelas vencidas. **Aprovados hoje** considera a data efetiva da aprovação, independentemente da data de vencimento. **Sem aprovação efetiva** inclui todos os acordos ainda sem registro válido.
 
 A consulta mantém a regra da primeira parcela sem número de pagamento. Selecione de uma a 50 parcelas, confira cliente, empreendimento, vencimento e valor e informe um único destinatário autorizado. O teste envia dados reais, sem CC ou CCO. Apenas o assunto identifica o teste com [TESTE]. A seleção expira em cinco minutos para confirmação e o pedido expira em 15 minutos na fila. Se uma parcela mudar entre a consulta e a execução, a rotina cancela o teste inteiro. Consulte o histórico antes de repetir. O teste não altera a agenda nem consome as reservas dos alertas oficiais.
+
+### Programados e histórico
+
+No workspace, **Programados** consulta a configuração salva e as primeiras parcelas aptas ao abrir a aba ou clicar em **Atualizar**. A previsão considera o início, o horário de Brasília, o vencimento e os lembretes ativos. Agrupa destinos iguais por data e exclui reservas já gravadas. Não há limite de meses para vencimentos futuros. O executor revalida os dados antes de enviar. Após o horário previsto, consulte **Histórico** para verificar o resultado.
+
+**Limpar histórico** oculta os registros até o último horário exibido para a conta no navegador atual. **Restaurar histórico** volta a mostrar os últimos 30 registros. A limpeza preserva as reservas contra duplicidade, os agendamentos e os registros no servidor.
