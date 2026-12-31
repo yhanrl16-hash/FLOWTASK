@@ -105,6 +105,19 @@ export function scheduledPayload(input:unknown,keys:string[],id:string,now=Date.
   return payload;
 }
 
+function connectionStatus(sender:string|undefined,pulse?:DocumentData){
+  const ready=Boolean(sender&&pulse&&pulse.email===sender&&pulse.state!=='Desconectado'&&Date.now()-pulse.at<1200000);
+  return {ready,scheduledSelection:pulse?.scheduledSelection,manualSelection:pulse?.manualSelection,
+    realTest:pulse?.realTest,protocol:pulse?.protocol,quota:pulse?.quota,at:pulse?.at,state:pulse?.state};
+}
+
+export function watchScheduleConnection(sender:string,update:(state:ReturnType<typeof connectionStatus>)=>void){
+  return onSnapshot(status,{includeMetadataChanges:true},snapshot=>{
+    if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+    update(connectionStatus(sender,snapshot.data()));
+  },()=>update(connectionStatus(sender)));
+}
+
 export function watchSchedule(id:string,at:number,update:(verified:boolean)=>void){
   let saved:DocumentData|undefined,pulse:DocumentData|undefined;
   function check(){
@@ -183,10 +196,9 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
     getDocFromServer(test)
   ]);
   const cfg=saved.data(),pulse=health.data(),queued=queue.data();
-  const ready=Boolean(cfg&&pulse&&pulse.email===cfg.sender&&pulse.state!=='Desconectado'&&Date.now()-pulse.at<1200000);
   const stored=cfg?JSON.parse(cfg.payload):null;
   if(stored?.frequency==='selected-once')stored.frequency='once';
-  return {scheduledSelection:pulse?.scheduledSelection,manualSelection:pulse?.manualSelection,realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
+  return {...connectionStatus(cfg?.sender,pulse),sender:cfg?.sender||sender,registered:!!cfg,
     pending:!!queued&&Date.now()-queued.at.toMillis()<queueLifetime,
     config:cfg?{...stored,enabled:cfg.enabled}:null,
     users:users.docs.map(d=>d.data().email).filter(Boolean),

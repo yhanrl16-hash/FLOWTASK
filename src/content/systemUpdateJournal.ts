@@ -2,6 +2,7 @@
  * Não equivale à confirmação de deploy ou de testes de todas as alterações. */
 export type SystemUpdate={id:string;pr:number;title:string;date:string;includedInBuild:boolean};
 export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
+ {id:'pr:831',pr:831,title:'Motivo do bloqueio e preservação da seleção na agenda judicial',date:'2026-12-31',includedInBuild:false},
  {id:'pr:830',pr:830,title:'Programação única de parcelas judiciais selecionadas em qualquer prazo',date:'2026-12-30',includedInBuild:false},
  {id:'pr:829',pr:829,title:'Confirmação em verde das parcelas na fila de envio judicial',date:'2026-12-30',includedInBuild:false},
  {id:'pr:812',pr:812,title:'Alerta de caminho pendente na aba Documentos',date:'2026-12-23',includedInBuild:false},
