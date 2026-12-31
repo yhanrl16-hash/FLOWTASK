@@ -55,3 +55,13 @@ assert.equal(filter('approved',null,null).length,0);
 assert.equal(filter('pending',null,null,approvedToday).length,0);
 assert.equal(filter('all',0,null,{paymentEntries:[{...entry,processNumber:'PG-9'}]}).length,0);
 assert.throws(()=>filter('all',30,20));
+
+import {reviewReason,propertySummary} from '../src/utils/judicialBatch';
+const review=(patch:object)=>reviewReason({...base,...patch} as unknown as ProcessTask);
+assert.match(review({agreementData:undefined}),/pendentes/);
+assert.match(review({isArchived:true}),/Arquivado/);
+assert.equal(review({paymentProcessNumber:'PG-1'}),'');
+assert.equal(review({paymentEntries:[{...entry,processNumber:'PG-2'}]}),'');
+assert.ok(review({paymentEntries:[{...entry,processNumber:'PG-2',status:'cancelado'}]}));
+assert.ok(review({paymentProcessNumber:'pendente'}));
+assert.equal(propertySummary({...base,enterprise:'OB',loteamento:'Jardim',quadra:'QD 02',lote:'LT 07',agreementData:{sublote:'A'}} as unknown as ProcessTask),'OB • Jardim • Quadra 02 • Lote 07 • Sublote A');

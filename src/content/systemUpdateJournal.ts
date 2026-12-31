@@ -63,6 +63,7 @@ export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
  {id:'pr:825',pr:825,title:'Validação de acentos e motivo do cancelamento no teste real de e-mail',date:'2026-12-30',includedInBuild:false},
  {id:'pr:826',pr:826,title:'Mesmo corpo de e-mail nos testes e nos avisos oficiais de pagamentos judiciais',date:'2026-12-30',includedInBuild:false},
  {id:'pr:827',pr:827,title:'Envio manual de acordos por seleção em qualquer prazo e dias até cada pagamento',date:'2026-12-30',includedInBuild:false},
+ {id:'pr:828',pr:828,title:'Acordos sem número de pagamento na programação e identificação de cada imóvel nos e-mails',date:'2026-12-30',includedInBuild:false},
 ];
 type HistoryEntry={number:number;title:string;state:string;base:string;mergedAt:string|null};
 export type BuildUpdate={pr:number;date:string};

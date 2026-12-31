@@ -1,4 +1,4 @@
-import {candidates,groupCandidates,testCandidates,validateTestRange,type TestRange} from '../utils/judicialBatch';
+import {propertySummary,reviewReason,candidates,groupCandidates,testCandidates,validateTestRange,type TestRange} from '../utils/judicialBatch';
 import {paymentCalendarDay} from '../utils/judicialAlerts';
 import type {ProcessTask} from '../types';
 
@@ -17,21 +17,30 @@ async function historyKey(parts:unknown[]){
 }
 export async function previewJudicial(){
   const saved=(await getDocFromServer(config)).data();
-  if(!saved||saved.sender!==auth.currentUser?.email?.toLowerCase())throw Error('Use a conta vinculada e salve os destinatários primeiro.');
-  const cfg=settings(JSON.parse(saved.payload));
+  const canSend=!!saved&&saved.sender===auth.currentUser?.email?.toLowerCase();
+  const routes=saved?settings(JSON.parse(saved.payload)).routes:{10:{to:[],cc:[],bcc:[]}};
   const [docs,stages]=await Promise.all([
     getDocsFromServer(query(collection(accessDb,'flowtaskProcesses'),where('task.category','==','Acordo Jurídico'))),
     getDocFromServer(doc(accessDb,'flowtaskSettings','stages'))
   ]);
   const now=new Date();
-  const rows=docs.docs.flatMap(d=>candidates('projects/'+accessDb.app.options.projectId+'/databases/(default)/documents/'+d.ref.path,
-    d.data().task as ProcessTask,stages.data()?.stages,now,cfg.routes,true));
+  const review:{id:string;number:string;client:string;property:string;reason:string}[]=[];
+  const rows=docs.docs.flatMap(d=>{
+    const task=d.data().task as ProcessTask;
+    const name='projects/'+accessDb.app.options.projectId+'/databases/(default)/documents/'+d.ref.path;
+    const items=candidates(name,task,stages.data()?.stages,now,routes,true);
+    if(!items.length){
+      const reason=reviewReason(task,stages.data()?.stages);
+      if(reason)review.push({id:d.id,number:task.processNumber,client:task.clientName,property:propertySummary(task),reason});
+    }
+    return items;
+  });
   const ready=await Promise.all(rows.map(async item=>{
     const id=await historyKey(item.selection);
-    return {id,client:item.task.clientName,name:item.name,group:item.group,route:item.route,row:item.row,number:item.task.processNumber};
+    return {id,property:propertySummary(item.task),client:item.task.clientName,name:item.name,group:item.group,route:item.route,row:item.row,number:item.task.processNumber};
   }));
   const groups=groupCandidates(ready);
-  return {groups,today:paymentCalendarDay(now),config:saved.payload,at:now.getTime()};
+  return {groups,review,canSend,total:new Set(ready.map(r=>r.name)).size+review.length,today:paymentCalendarDay(now),config:saved?.payload,at:now.getTime()};
 }
 export type JudicialPreview=Awaited<ReturnType<typeof previewJudicial>>;
 
@@ -52,7 +61,7 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
       if((action==='manual'||action==='test'||value.enabled)&&!connected) throw Error('Conecte a conta no Apps Script e atualize o painel.');
       if(action==='manual'){
         if(pulse?.manualSelection!==1)throw Error('Atualize o Apps Script e aguarde a próxima verificação antes do envio manual.');
-        if(!preview?.groups.length||current?.payload!==preview.config||preview.today!==paymentCalendarDay()||Date.now()-preview.at>300000)
+        if(!preview?.canSend||!preview.groups.length||current?.payload!==preview.config||preview.today!==paymentCalendarDay()||Date.now()-preview.at>300000)
           throw Error('Prévia vencida ou configuração alterada. Atualize os processos aptos.');
         const keys=preview.groups.flat().map(item=>item.id);
         payload=JSON.stringify({mode:'manual',selected:true,config:preview.config,today:preview.today,keys});
@@ -91,7 +100,7 @@ export async function previewRealTest(filter:TestRange){
   const now=new Date();
   const rows=docs.docs.flatMap(d=>testCandidates(d.id,d.data().task as ProcessTask,stages.data()?.stages,now,filter));
   const items=await Promise.all(rows.map(async ({id,key,row,task,approvalDate})=>({
-    id,hash:await historyKey(key),row,approvalDate,number:task.processNumber,client:task.clientName,enterprise:task.enterprise
+    id,hash:await historyKey(key),row,approvalDate,number:task.processNumber,client:task.clientName,property:propertySummary(task)
   })));
   items.sort((a,b)=>a.row.days-b.row.days||String(a.number).localeCompare(String(b.number)));
   return {items,filter,config:saved.payload,today:paymentCalendarDay(now),at:now.getTime()};

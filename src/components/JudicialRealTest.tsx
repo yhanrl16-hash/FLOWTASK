@@ -24,8 +24,8 @@ export function JudicialRealTest({ready,queued,onQueued}:{ready:boolean;queued:b
   async function sendTest(){
     if(!results||busy||!selected.length)return;
     const chosen=results.items.filter(i=>selected.includes(i.hash));
-    const details=chosen.map(i=>[i.number,i.row.purpose,i.row.parcel,date(i.row.date),amount(i.row.amountCents)].join(' • '));
-    if(!window.confirm(['Enviar um único TESTE com dados reais para '+to.trim()+'?', 'Sem CC ou CCO. A mensagem inclui cliente, empreendimento, aprovação e valores.',...details,'O corpo é igual ao do aviso oficial. Apenas o assunto identifica o teste com [TESTE]. O teste não registra aviso oficial.'].join('\n')))return;
+    const details=chosen.map(i=>[i.number,i.property,i.row.purpose,i.row.parcel,date(i.row.date),amount(i.row.amountCents)].join(' • '));
+    if(!window.confirm(['Enviar um único TESTE com dados reais para '+to.trim()+'?', 'Sem CC ou CCO. A mensagem inclui cliente, imóvel, aprovação e valores.',...details,'O corpo é igual ao do aviso oficial. Apenas o assunto identifica o teste com [TESTE]. O teste não registra aviso oficial.'].join('\n')))return;
     setBusy(true);
     try{
       await queueRealTest(results,selected,to);
@@ -57,7 +57,7 @@ export function JudicialRealTest({ready,queued,onQueued}:{ready:boolean;queued:b
             <input type="checkbox" className="mt-1" checked={selected.includes(i.hash)} disabled={selected.length>=50&&!selected.includes(i.hash)}
               onChange={e=>setSelected(e.target.checked?[...selected,i.hash]:selected.filter(h=>h!==i.hash))}/>
             <span className="min-w-0"><strong>{i.number} • {date(i.row.date)} • {days(i.row.days)}</strong><br/>
-              {i.client} • {i.enterprise}<br/>{i.row.purpose} • Parcela {i.row.parcel} • {amount(i.row.amountCents)}<br/>
+              {i.client} • {i.property}<br/>{i.row.purpose} • Parcela {i.row.parcel} • {amount(i.row.amountCents)}<br/>
               {i.approvalDate?'Aprovado em '+date(i.approvalDate):'Sem aprovação efetiva'}</span>
           </label>)}
         </div>
