@@ -1,3 +1,4 @@
+import {ProcessTableRows} from './ProcessTableRows';
 import {ProcessCategoryEmblem} from './ProcessCategoryEmblem';
 import {AllProcessesImportPreview} from './AllProcessesImportPreview';
 import {isAllProcessesImportHeaders,type SpreadsheetRowPlan} from '../utils/allProcessesImport';
@@ -388,9 +389,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const sentIds=new Set(getArchiveNavigationBuckets(tasks,stages).sent.map(task=>task.id));
     return tasks.filter(task=>!sentIds.has(task.id));
   },[processHub,tasks,stages]);
-  const enterprises = Array.from(new Set(operationalTasks.map((t) => t.enterprise))).filter(Boolean);
-  const departments = Array.from(new Set(operationalTasks.map((t) => t.department))).filter(Boolean);
-  const spes = Array.from(new Set(operationalTasks.map((t) => t.companySpe))).filter(Boolean);
+  const {enterprises,departments,spes}=React.useMemo(()=>({
+    enterprises:Array.from(new Set(operationalTasks.map(t=>t.enterprise))).filter(Boolean),
+    departments:Array.from(new Set(operationalTasks.map(t=>t.department))).filter(Boolean),
+    spes:Array.from(new Set(operationalTasks.map(t=>t.companySpe))).filter(Boolean)
+  }),[operationalTasks]);
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -435,11 +438,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if(!side||!workspace)return;
     const measure=()=>{setHubHeight(Math.max(320,Math.ceil(side.getBoundingClientRect().height)));};
     const observer=new ResizeObserver(measure);observer.observe(side);observer.observe(workspace);
-    window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);measure();
-    return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
+    window.addEventListener('resize',measure);measure();
+    return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
   },[processHub,hubSideOpen,stages.length]);
-  const hubActive=operationalTasks.filter(t=>!isTaskClosed(t.currentStageId,stages));
-  const hubMatches=(task:ProcessTask,scope:string)=>{
+  const tableBody=React.useRef<HTMLTableSectionElement>(null);
+  const hubMatches=React.useCallback((task:ProcessTask,scope:string)=>{
     if(scope==='all')return true;
     if(scope==='mine')return task.currentAssignee===hubUserName;
     if(scope==='conference')return matchesDashboardStage(task,stages,'__conferencia',now);
@@ -448,9 +451,17 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if(scope==='overdue')return matchesDashboardSla(task,stages,now,'prazo_vencido');
     if(scope==='active')return !isTaskClosed(task.currentStageId,stages);
     return task.currentStageId===scope;
-  };
-  const hubViews=[['all','Todos os processos'],['mine','Meus processos'],['active','Em andamento'],['conference','Em conferência'],['urgent','Urgentes'],['risk','SLA em risco'],['overdue','Atrasados']];
-  const filteredTasks = orderProcesses(operationalTasks.filter((task) => {
+  },[stages,hubUserName,now]);
+  const hubViews=React.useMemo(()=>[['all','Todos os processos'],['mine','Meus processos'],['active','Em andamento'],['conference','Em conferência'],['urgent','Urgentes'],['risk','SLA em risco'],['overdue','Atrasados']],[]);
+  const counts=React.useMemo(()=>{
+    const scopes=new Map<string,number>(),byStage=new Map<string,number>();
+    if(processHub)for(const task of operationalTasks){
+      byStage.set(task.currentStageId,(byStage.get(task.currentStageId)??0)+1);
+      for(const [key] of hubViews)if(hubMatches(task,key))scopes.set(key,(scopes.get(key)??0)+1);
+    }
+    return {scopes,byStage};
+  },[processHub,operationalTasks,hubViews,hubMatches]);
+  const filteredTasks = React.useMemo(()=>orderProcesses(operationalTasks.filter((task) => {
     if(processHub&&!hubMatches(task,hubScope))return false;
     if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
     if(searchQuery.trim()&&!processSearchScore(task,searchQuery))return false;
@@ -468,7 +479,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if (filterSLA && !matchesDashboardSla(task,stages,now,filterSLA)) return false;
 
     return true;
-  }),processOrder,stages,now);
+  }),processOrder,stages,now),[operationalTasks,processHub,hubMatches,hubScope,remittanceFilter,searchQuery,
+    filterCategory,filterStage,filterAssignee,filterDepartment,filterPriority,filterEnterprise,
+    filterQuadra,filterLote,filterSpe,filterSLA,processOrder,stages,now]);
 
   const getPriorityBadge = (task: ProcessTask) => {
     if(!isOpenPriorityProcess(task,stages))return <span
@@ -492,10 +505,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   // A auditoria só é calculada após a solicitação do usuário e consulta a lista completa.
   const duplicateReview=React.useMemo(()=>duplicateReviewOpen&&enableDuplicateReview?findDuplicateReviewPairs(tasks,stages):[],[duplicateReviewOpen,enableDuplicateReview,tasks,stages]);
   const [restoreOnlyCompanyNames,setRestoreOnlyCompanyNames]=React.useState(true);
-  const restorePreview=React.useMemo(()=>onRestoreNamesAll?tasks.map(task=>({
+  const restorePreview=React.useMemo(()=>settingsOpen&&onRestoreNamesAll?tasks.map(task=>({
     task,name:standardTaskName(task).trim()
-  })).filter(row=>row.name&&row.name!==row.task.taskName&&(!restoreOnlyCompanyNames||(taskNameLoteamento(row.task)&&taskNameUsesLegacyCompany(row.task)))):[],[onRestoreNamesAll,tasks,restoreOnlyCompanyNames]);
-  const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
+  })).filter(row=>row.name&&row.name!==row.task.taskName&&(!restoreOnlyCompanyNames||(taskNameLoteamento(row.task)&&taskNameUsesLegacyCompany(row.task)))):[],[settingsOpen,Boolean(onRestoreNamesAll),tasks,restoreOnlyCompanyNames]);
+  const visibleSelection=React.useMemo(()=>selectedVisibleProcesses(filteredTasks,selectedIds),[filteredTasks,selectedIds]);
   // O Arquivo unifica processos finalizados para navegação, mas o resumo de
   // encaminhamentos não deve atribuir remessa a processos apenas concluídos.
   // A gravação confirmada do timestamp retira o processo do resumo em todos os
@@ -558,8 +571,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
     }finally{setArchiveReportBusy(false);}
   };
-  const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
-  useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
+  const visibleIdsKey=React.useMemo(()=>JSON.stringify(filteredTasks.map(t=>t.id)),[filteredTasks]);
+  useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.every(id=>visible.has(id))?old:old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   const archiveCompact=archiveOnlyRemittance&&archivePreview!==undefined;
   const viewModeControls=(<div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
@@ -836,7 +849,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   return (
     <div className={archiveCompact?"ft-archive-workspace grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]":"contents"}>
     <div className={processHub?"ft-process-hub space-y-2 pb-12":archiveCompact?"min-w-0 space-y-2 pb-12":"space-y-4 pb-12"}>
-      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:operationalTasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
+      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{counts.scopes.get(id)??0}</strong></button>)}</div>}
       {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1285,7 +1298,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>}
 </>}
       <div ref={hubWorkspaceRef} className={processHub?'ft-hub-workspace':'contents'} style={processHub&&hubHeight?{'--ft-hub-height':hubHeight+'px'} as React.CSSProperties:undefined}>
-      {processHub&&<aside ref={hubSideRef} className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{operationalTasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{operationalTasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
+      {processHub&&<aside ref={hubSideRef} className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{counts.scopes.get(id)??0}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{counts.byStage.get(stage.id)??0}</small></button>)}</>}</aside>}
       <div className={processHub?'ft-hub-results':'contents'}>
       {processHub&&(viewMode==='matrix'||viewMode==='timeline') ? (
         <div className={viewMode==='matrix'?'ft-hub-matrix':'ft-hub-timeline'}>
@@ -1294,7 +1307,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       ) : viewMode === 'table' ? (
         <div className="ft-table-glass-frame bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto" role="region" aria-label="Tabela de processos com rolagem horizontal" tabIndex={0}>
-            <table className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
+            <table aria-rowcount={filteredTasks.length+1} className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
               <colgroup>{canSelect&&<col style={{width:48}}/>}{TABLE_COLS.map(c=><col key={c.id} style={{width:widths[c.id]}}/>)}</colgroup>
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
@@ -1302,7 +1315,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                   {TABLE_COLS.map(renderHead)}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody ref={tableBody} className="divide-y divide-slate-100">
                 {filteredTasks.length === 0 ? (
                   <tr>
                     <td colSpan={canSelect?13:12} className="py-12 px-4 text-center">
@@ -1355,7 +1368,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredTasks.map((task) => {
+                  <ProcessTableRows tasks={filteredTasks} columns={TABLE_COLS.length+(canSelect?1:0)} enabled={processHub} body={tableBody}>{(task,index) => {
                     const currentStage = stages.find((s) => s.id === task.currentStageId);
                     const isCompleted = isTaskSlaExempt(task, stages);
                     const sla = calculateProcessSLA(task, stages, now);
@@ -1364,7 +1377,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
                     return (
                       <tr
-                        key={task.id}
+                        key={task.id} data-process-row={task.id} aria-rowindex={index+2}
                         onClick={()=>{if(processHub)setHubPeek(task.id);}}
                         aria-selected={processHub?hubPeek===task.id:undefined}
                         className={`hover:bg-slate-50/90 transition group ${
@@ -1563,7 +1576,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
                       </tr>
                     );
-                  })
+                  }}</ProcessTableRows>
                 )}
               </tbody>
             </table>
