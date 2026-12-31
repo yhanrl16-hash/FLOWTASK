@@ -7,7 +7,7 @@ const root='projects/flowtask-81d5f/databases/(default)/documents';
 const box='/flowtaskGmail/';
 const fields=['category','currentStageId','currentStageStartedAt','completionRegistration','isArchived',
   'archiveDestination','remittances','agreementData','paymentEntries','paymentAllocations','paymentProcessNumber',
-  'paymentDate','payment','approvals','approvalForwardedAt','approvalEffectiveRegistration','enterprise','clientName','processNumber'];
+  'paymentDate','payment','approvals','approvalForwardedAt','approvalEffectiveRegistration','enterprise','clientName','processNumber','loteamento','quadra','lote','sublote','customFields.`Loteamento cadastrado`'];
 function request(path,method='get',body,optional=false){
   const options={method,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false};
   if(body){options.contentType='application/json';options.payload=JSON.stringify(body);}

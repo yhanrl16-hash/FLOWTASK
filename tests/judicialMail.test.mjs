@@ -10,7 +10,7 @@ assert.equal(config.routes[3],undefined);
 const sample=testMessage(config,1,new Date('2027-01-01T01:00:00Z'));
 assert.match(sample.subject,/^\[TESTE\].*Conferência.*01\/01\/2027/);
 const now=new Date('2027-01-01T01:00:00Z');
-const task={processNumber:'DEMO-001',enterprise:'Obra de exemplo',clientName:'Cliente fictício'};
+const task={processNumber:'DEMO-001',enterprise:'Obra de exemplo',loteamento:'Loteamento de exemplo',quadra:'01',lote:'02',sublote:'A',clientName:'Cliente fictício'};
 const row={date:'2027-01-01',days:1,amountCents:125000,purpose:'Restituição do requerente',parcel:'1/3',approved:false};
 const marked=official=>({...official,subject:'[TESTE] '+official.subject});
 assert.deepEqual(sample,marked(message(config,task,row,now)));
@@ -49,3 +49,12 @@ for(const body of [final.text,final.html]){
 for(const invalid of [{minute:60},{minute:-1},{frequency:'once'},{startDate:'2027-02-30'}]){
   assert.throws(()=>settings({...invalid,hour:9,routes:{10:route}}));
 }
+
+const properties=batchMessage(config,[
+  {task:{...task,loteamento:'Jardim & Sol',quadra:'01',lote:'08',sublote:'C'},row},
+  {task:{...task,loteamento:'Vista',quadra:'07',lote:'11',sublote:''},row:later.row}
+],now);
+assert.match(properties.text,/Imóvel: Jardim & Sol • Quadra 01 • Lote 08 • Sublote C/);
+assert.match(properties.html,/Jardim &amp; Sol • Quadra 01 • Lote 08 • Sublote C/);
+assert.match(properties.text,/PAGAMENTO 2 • 30\/01\/2027[\s\S]+Imóvel: Vista • Quadra 07 • Lote 11/);
+assert.equal(properties.text.match(/Sublote/g).length,1);

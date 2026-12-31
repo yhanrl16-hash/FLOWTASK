@@ -34,6 +34,14 @@ function settings(input) {
   return clean;
 }
 const line = value => String(value||'—').replace(/[\r\n\t]+/g,' ').slice(0,120);
+function propertyLabel(task){
+  const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,120);
+  const subdivision=clean(task.loteamento)||clean(task.customFields?.['Loteamento cadastrado']);
+  const block=clean(task.quadra).replace(/^(?:quadra|qd)\.?\s*/i,'');
+  const lot=clean(task.lote).replace(/^(?:lote|lt)\.?\s*/i,'');
+  const sub=clean(task.sublote)||clean(task.agreementData?.sublote);
+  return [subdivision,'Quadra '+(block||'não informada'),'Lote '+(lot||'não informado'),sub&&'Sublote '+sub].filter(Boolean).join(' • ');
+}
 function message(config, task, row, now=new Date()) {
   return batchMessage(config,[{task,row}],now);
 }
@@ -56,7 +64,7 @@ function batchMessage(config,items,now=new Date(),isTest=false) {
   const subject='EXTREMA IMPORTÂNCIA | '+(!title||/^pagamento judicial pendente$/i.test(title)?'Pagamento Judicial Pendente':title)+' | '+(multi?items.length+' pagamentos | '+range:date+' | '+line(task.processNumber));
   const tables=items.map(({task,row})=>[
     ['Identificação do processo',line(task.processNumber)],['Empreendimento',line(task.enterprise)],
-    ['Cliente',line(task.clientName)],['Natureza',line(row.purpose)],
+    ['Imóvel',propertyLabel(task)],['Cliente',line(task.clientName)],['Natureza',line(row.purpose)],
     ['Parcela',line(row.parcel).split('/').map(n=>n.padStart(2,'0')).join('/')],
     ['Valor',(row.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})],
     ['Vencimento',row.date.split('-').reverse().join('/')],['Aprovação',row.approved?'Registrada':'A conferir'],['Processo de pagamento','Não informado'],['Prazo para pagamento',paymentTerm(row.days)]
@@ -80,17 +88,17 @@ function batchMessage(config,items,now=new Date(),isTest=false) {
   const sign='Atenciosamente,\n\n**FLOWTASK | Sistema de Gestão de Processos**\nFIX Urbanismo';
   const notice='Esta é uma mensagem automática. Por favor, não responda a este e-mail.';
   const rights='© '+now.toLocaleDateString('pt-BR',{timeZone,year:'numeric'})+' Yhan Lopes. Todos os direitos reservados.';
-  const heading=i=>multi?'PAGAMENTO '+(i+1)+' • '+tables[i][6][1]:info;
+  const heading=i=>multi?'PAGAMENTO '+(i+1)+' • '+items[i].row.date.split('-').reverse().join('/'):info;
   const text=[greeting,intro,...tables.map((data,i)=>heading(i)+'\n\n'+data.map(pair=>pair.join(': ')).join('\n')),actions,...steps,sign,notice,rights].join('\n\n').replace(/\*\*/g,'');
   const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const para=s=>'<p>'+esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p>';
-  const table=data=>data.map(([key,v],i)=>'<tr style="background:'+(i%2?'#ffffff':'#eff5fa')+'"><th align="left" style="padding:8px">'+key+'</th><td style="padding:8px">'+(i===5||i===6||i===8||i===9?'<strong>'+esc(v)+'</strong>':esc(v))+'</td></tr>').join('');
+  const table=data=>data.map(([key,v],i)=>'<tr style="background:'+(i%2?'#ffffff':'#eff5fa')+'"><th align="left" style="padding:8px">'+key+'</th><td style="padding:8px">'+(['Imóvel','Valor','Vencimento','Processo de pagamento','Prazo para pagamento'].includes(key)?'<strong>'+esc(v)+'</strong>':esc(v))+'</td></tr>').join('');
   const html='<div style="max-width:660px;font:15px/1.55 Arial,sans-serif;color:#18324a"><strong>'+greeting+'</strong>'+para(intro)+tables.map((data,i)=>'<h3>'+heading(i)+'</h3><table style="border-collapse:collapse;width:100%">'+table(data)+'</table>').join('')+'<h3>'+actions+'</h3>'+steps.map(para).join('')+para(sign)+'<hr><small><em>'+notice+'</em><br>'+rights+'</small></div>';
   return {subject:isTest?'[TESTE] '+subject:subject,text,html};
 }
 function testMessage(config,day,now=new Date()){
   const date=new Date(Date.parse(now.toLocaleDateString('sv-SE',{timeZone}))+Number(day)*86400000).toISOString().slice(0,10);
-  const task={processNumber:'DEMO-001',enterprise:'Obra de exemplo',clientName:'Cliente fictício'};
+  const task={processNumber:'DEMO-001',enterprise:'Obra de exemplo',loteamento:'Loteamento de exemplo',quadra:'01',lote:'02',sublote:'A',clientName:'Cliente fictício'};
   const row={date,days:Number(day),amountCents:125000,purpose:'Restituição do requerente',parcel:'1/3',approved:false};
   return batchMessage(config,[{task,row}],now,true);
 }
@@ -103,4 +111,4 @@ function send(mail,route,content){
   if(route.bcc.length) options.bcc=route.bcc.join(',');
   mail.sendEmail(options);
 }
-module.exports={batchMessage,settings,testMessage,message,send,hourAt};
+module.exports={propertyLabel,batchMessage,settings,testMessage,message,send,hourAt};

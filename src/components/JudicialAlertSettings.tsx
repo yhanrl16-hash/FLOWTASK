@@ -47,10 +47,10 @@ export function JudicialAlertSettings(){
   async function run(action:string,day=10){
     if(busy)return;
     if(action==='manual'){
-      if(!preview||!chosen.length||dirty)return;
+      if(!preview?.canSend||!chosen.length||dirty)return;
       const summary=chosen.map(group=>{
         const r=group[0].route;
-        return [group.map(i=>[i.number,i.client,i.row.purpose,formatDay(i.row.date),term(i.row.days)].join(' • ')).join('\n'),
+        return [group.map(i=>[i.number,i.client,i.property,i.row.purpose,formatDay(i.row.date),term(i.row.days)].join(' • ')).join('\n'),
           'Para: '+r.to.join(', '),'CC: '+(r.cc.join(', ')||'—'),'CCO: '+(r.bcc.join(', ')||'—')].join('\n');
       }).join('\n\n');
       if(!window.confirm('Confirmar o envio de '+chosen.length+' e-mail(s) oficiais? Mesmo quem já recebeu um aviso poderá recebê-lo novamente.\n\n'+summary))return;
@@ -71,7 +71,7 @@ export function JudicialAlertSettings(){
       }
       const next=await gmailPanel(action,draft,day,preview?{...preview,groups:chosen}:undefined) as Data;
       if(action==='manual')setNotice('Envio solicitado. Acompanhe a confirmação no histórico.');
-      setPreview(undefined);
+      setSelected([]);
       if(action==='test') setNotice('Teste solicitado. Confira o histórico após a próxima execução.');
       if(action==='save'||action==='disable') setNotice('Configuração salva no Firestore.');
       setData(next);
@@ -79,6 +79,10 @@ export function JudicialAlertSettings(){
         const routes:Config['routes']={};
         for(const [days,r] of Object.entries(next.config.routes)) routes[Number(days)]={to:r.to.join(', '),cc:r.cc.join(', '),bcc:r.bcc.join(', ')};
         setDraft({...defaults,...next.config,routes});setDirty(false);
+      }
+      if(['read','save','disable'].includes(action)){
+        setPreview(undefined);
+        setPreview(await previewJudicial());
       }
     }catch(e:any){
       setNotice(alertError(e));
@@ -104,8 +108,8 @@ export function JudicialAlertSettings(){
       </div>
     </details>
     {data?.registered&&<JudicialRealTest ready={data.ready&&data.realTest===1&&!busy} queued={data.pending}
-      onQueued={()=>{setData({...data,pending:true});setPreview(undefined);setNotice('');}}/>}
-    {data && <fieldset onChange={()=>{setDirty(true);setPreview(undefined);}} disabled={busy} className="space-y-4">
+      onQueued={()=>{setData({...data,pending:true});setSelected([]);setNotice('');}}/>}
+    {data && <fieldset onChange={()=>{setDirty(true);setSelected([]);}} disabled={busy} className="space-y-4">
       <p className="font-semibold">{data.config?.enabled?'Envio ativo':'Envio desativado'} • Horário de Araguaína</p>
       <div className="rounded-lg border p-3 space-y-2">
         <p><strong>Conta da automação</strong> {data.sender}</p>
@@ -130,22 +134,32 @@ export function JudicialAlertSettings(){
       <p>O envio ocorre na primeira verificação a partir do horário escolhido. O Google pode atrasar a execução.</p>
       {data.protocol!==2&&<p role="status">Atualize o Código.gs e execute instalarFlowtask para habilitar a agenda por minuto e o envio imediato.</p>}
       <section className="space-y-3 rounded-xl border p-3" onChange={e=>e.stopPropagation()}>
-        <h3 className="font-bold">Processos aptos para envio</h3>
+        <h3 className="font-bold">Acordos judiciais sem número de processo de pagamento</h3>
         {data.manualSelection!==1&&<p>Atualize o Apps Script e aguarde a próxima verificação para liberar a seleção manual.</p>}
         <p>Selecione as primeiras parcelas sem número de pagamento, com ou sem aprovação, em qualquer prazo. Inclui vencidos e permite reenviar avisos. O limite de 10 dias vale apenas para a agenda automática.</p>
         <p>Datas diferentes seguem no mesmo e-mail quando Para, CC e CCO coincidem. Reenvios opcionais respeitam os dias e destinatários configurados.</p>
-        {dirty&&<p>Salve as alterações antes de consultar os processos.</p>}
-        <button type="button" className={button} disabled={dirty||!data.registered} onClick={()=>run('preview')}>Atualizar processos aptos</button>
-        <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
-        <p>Atualize a lista e marque os processos desejados. Após confirmação, a rotina revalida a lista na próxima execução, mesmo com o automático desligado. A prévia vale por 5 minutos.</p>
+        {dirty&&<p>A lista usa a configuração salva. Salve as alterações antes de enviar.</p>}
+        <button type="button" className={button} onClick={()=>run('preview')}>Atualizar lista</button>
+        <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
+        <p>Marque os processos desejados. Após confirmação, a rotina revalida a lista na próxima execução, mesmo com o automático desligado. A prévia vale por 5 minutos.</p>
         {preview&&<>
-          <p className="font-semibold">{preview.groups.flat().length} parcela(s) • {selected.length} selecionada(s) • {chosen.length} e-mail(s) • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
+          <p className="font-semibold">{preview.total} processo(s) • {preview.review.length} somente para consulta • {preview.groups.flat().length} parcela(s) apta(s) • {selected.length} selecionada(s) • {chosen.length} e-mail(s) • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
+          {!preview.canSend&&<p>Para enviar, use a conta vinculada e salve os destinatários.</p>}
+          {preview.review.length>0&&<div className="rounded-lg border p-3">
+            <strong>Somente consulta • {preview.review.length}</strong>
+            <div className="max-h-64 overflow-auto divide-y">
+              {preview.review.map(item=><div key={item.id} className="py-2 break-words">
+                <strong>{item.number||'Sem identificação'}</strong> • {item.client}<br/>{item.property}<br/>
+                <span className="font-semibold">{item.reason}</span>
+              </div>)}
+            </div>
+          </div>}
           {!preview.groups.length&&<p>Nenhuma parcela apta para envio agora.</p>}
           {preview.groups.map((group,i)=><div key={group[0].group} className="rounded-lg border p-3 space-y-2 break-words">
             <strong>Grupo {i+1} • {group.length} parcela(s)</strong>
-            <p>Para {group[0].route.to.join(', ')} | CC {group[0].route.cc.join(', ')||'—'} | CCO {group[0].route.bcc.join(', ')||'—'}</p>
-            {group.map(({id,number,row,client})=><label key={id} className="grid gap-1 border-t pt-2 md:grid-cols-3">
-              <span><input type="checkbox" checked={selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {client}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
+            <p>Para {group[0].route.to.join(', ')||'—'} | CC {group[0].route.cc.join(', ')||'—'} | CCO {group[0].route.bcc.join(', ')||'—'}</p>
+            {group.map(({id,number,row,client,property})=><label key={id} className="grid gap-1 border-t pt-2 md:grid-cols-3">
+              <span><input type="checkbox" disabled={!preview.canSend||dirty} checked={selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {client}<br/>{property}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
               <span>{formatDay(row.date)} • {term(row.days)}</span>
             </label>)}
           </div>)}

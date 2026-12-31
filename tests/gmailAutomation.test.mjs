@@ -115,11 +115,12 @@ const entry=(name,n,patch={})=>{
  set(path,{task:data});
  return {document:{name:'root/documents'+path,...pack({task:data})}};
 };
-let found=[entry('today',0),entry('seven',7),entry('other',7),entry('late',-1),entry('future',11),entry('registered',6,{paymentProcessNumber:'PG-3'}),entry('ten',10)];
+let found=[entry('today',0),entry('seven',7,{loteamento:'Jardim',quadra:'04',lote:'02',sublote:'B'}),entry('other',7),entry('late',-1),entry('future',11),entry('registered',6,{paymentProcessNumber:'PG-3'}),entry('ten',10)];
 ctx.UrlFetchApp.fetch=(url,o)=>extract(url)===':runQuery'?response(found):fetch(url,o);
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload},'v4');
 ctx.verificarFlowtask();
 assert.equal(sent.length,3);
+assert.match(sent[2].body,/Imóvel: Jardim • Quadra 04 • Lote 02 • Sublote B/);
 assert.match(sent[2].subject,/4 pagamentos/);
 assert.ok(sent[2].body.indexOf('today')<sent[2].body.indexOf('seven'));
 assert.doesNotMatch(sent[2].body,/late|future|registered/);
@@ -153,7 +154,7 @@ ctx.Date=Date;
 const realPayload=JSON.stringify({...cfg,enabled:false});
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:false,payload:realPayload},'v8');
 const testReal=(ids,code)=>{
- const selection=ids.map(([id,days])=>({id,hash:browserHash([id,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente','',id,'',''])}));
+ const selection=ids.map(([id,days])=>({id,hash:browserHash([id,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente','',id,'','','Quadra não informada • Lote não informado'])}));
  set('/flowtaskGmail/test',{sender,id:'real-'+code,day:10,at:new Date().toISOString(),payload:JSON.stringify({mode:'real-test',to:'only@example.org',today:nowDay,config:realPayload,filter:{min:0,max:null,approval:'pending'},selection})});
 };
 entry('distant',32);entry('near',6);
@@ -189,10 +190,10 @@ assert.doesNotMatch(sent[6].subject,/TESTE/);
 set('/flowtaskGmail/config',{sender,owner:'abc',enabled:false,payload:realPayload},'v10');
 found=[entry('advance',25),entry('overdue',-2),entry('near',6),entry('outside',30),entry('paid',18),entry('altered',19)];
 entry('paid',18,{paymentProcessNumber:'PG-7'});
-entry('altered',19,{clientName:'Novo cliente'});
+entry('altered',19,{quadra:'09',lote:'11'});
 const selectedKey=(index,days)=>{
  const name=found[index].document.name;
- return browserHash([name,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente',false,name.split('/').pop(),null,null]);
+ return browserHash([name,'applicant:1',dayPlus(days),15000,'1/1','Restituição do requerente',false,name.split('/').pop(),null,null,'Quadra não informada • Lote não informado']);
 };
 const enqueue=(id,keys)=>set('/flowtaskGmail/test',{sender,id:'manual-'+id,day:10,at:new Date().toISOString(),payload:JSON.stringify({mode:'manual',selected:true,today:nowDay,keys,config:realPayload})});
 enqueue('picked',[selectedKey(0,25),selectedKey(1,-2),selectedKey(2,6),selectedKey(4,18),selectedKey(5,19)]);
