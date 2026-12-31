@@ -21,7 +21,7 @@ function settings(input) {
   if (!Number.isInteger(hour) || hour<0 || hour>23) throw Error('Horário inválido.');
   const minute=input.minute??0, startDate=input.startDate??'', frequency=input.frequency??'daily';
   if(!Number.isInteger(minute)||minute<0||minute>59)throw Error('Minutos inválidos.');
-  if(!['daily','once'].includes(frequency)||(!startDate&&frequency==='once')||
+  if(!['daily','once','selected-once'].includes(frequency)||(!startDate&&frequency!=='daily')||
      (startDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!Number.isFinite(Date.parse(startDate))||new Date(startDate).toISOString().slice(0,10)!==startDate)))throw Error('Confira a data do agendamento.');
   const clean = {minute,startDate,frequency,enabled:input.enabled===true,hour,subject:String(input.subject||'').trim(),
     instructions:String(input.instructions||'').trim(),routes:{}};
@@ -31,6 +31,15 @@ function settings(input) {
     if (day!==10 && !route) continue;
     clean.routes[day]=recipients(route || {});
   }
+  // Uma frequência distinta impede que um executor antigo envie a lista geral.
+  if(frequency==='selected-once'){
+    const {keys,id}=input.schedule||{};
+    if(!Array.isArray(keys)||!keys.length||keys.length>200||new Set(keys).size!==keys.length||
+      keys.some(k=>typeof k!=='string'||!/^[a-zA-Z0-9_-]{43}$/.test(k))||
+      typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw Error('Selecione de 1 a 200 parcelas válidas.');
+    return {...clean,schedule:{id,keys}};
+  }
+  if(input.schedule!=null)throw Error('Confira a modalidade da programação.');
   return clean;
 }
 const line = value => String(value||'—').replace(/[\r\n\t]+/g,' ').slice(0,120);
