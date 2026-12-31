@@ -2,7 +2,7 @@ import {propertySummary,reviewReason,candidates,groupCandidates,testCandidates,v
 import {paymentCalendarDay} from '../utils/judicialAlerts';
 import type {ProcessTask} from '../types';
 
-import {collection,doc,getDocFromServer,getDocsFromServer,limit,orderBy,query,serverTimestamp,updateDoc,where,runTransaction} from 'firebase/firestore';
+import {onSnapshot,type DocumentData,collection,doc,getDocFromServer,getDocsFromServer,limit,orderBy,query,serverTimestamp,updateDoc,where,runTransaction} from 'firebase/firestore';
 import {auth} from './googleAuth';
 import {accessDb} from './accountAccess';
 import {settings} from '../../functions/judicialMail.cjs';
@@ -10,6 +10,54 @@ import {settings} from '../../functions/judicialMail.cjs';
 const config=doc(accessDb,'flowtaskGmail','config');
 const status=doc(accessDb,'flowtaskGmail','status');
 const test=doc(accessDb,'flowtaskGmail','test');
+
+const queueLifetime=900000;
+export function confirmedKeys(queue:DocumentData,cfg:DocumentData,pulse:DocumentData,now=Date.now()):string[]{
+  const age=now-queue.at?.toMillis();
+  if(!(age>=0&&age<queueLifetime)||!queue.id?.startsWith('manual-')||
+    !cfg.sender||queue.sender!==cfg.sender||pulse.email!==cfg.sender||
+    pulse.state!=='Conectado'||pulse.protocol!==2||pulse.manualSelection!==1||
+    !(now-pulse.at<1200000)||pulse.quota===0)return [];
+  try{
+    const request=JSON.parse(queue.payload);
+    if(request.mode==='manual'&&request.selected===true&&request.config===cfg.payload&&
+      request.today===paymentCalendarDay(new Date(now))&&Array.isArray(request.keys)&&
+      request.keys.every((key:unknown)=>typeof key==='string'&&key.length>0))
+      return request.keys;
+  }catch{ /* Um pedido ilegível não confirma nenhuma parcela. */ }
+  return [];
+}
+
+// O mesmo documento recebe testes e envios oficiais. Nunca confirmar uma gravação local.
+export function watchJudicialQueue(update:(keys:string[])=>void,finish:(message:string)=>void){
+  const docs=new Map<string,DocumentData>();
+  let stopped=false;
+  let timer:ReturnType<typeof setTimeout>;
+  function end(message:string){
+    if(stopped)return;
+    stopped=true;
+    finish(message);
+  }
+  function check(){
+    clearTimeout(timer);
+    if(stopped)return;
+    const queue=docs.get(test.id);
+    const cfg=docs.get(config.id),pulse=docs.get(status.id);
+    if(!queue||!cfg||!pulse){update([]);return;}
+    const remaining=queue.at?.toMillis()+queueLifetime-Date.now();
+    if(!(remaining>0))return end('Prazo da fila encerrado. Atualize o histórico para conferir o resultado.');
+    update(confirmedKeys(queue,cfg,pulse));
+    timer=setTimeout(check,Math.min(remaining,5000));
+  }
+  const unsubscribe=[test,config,status].map(ref=>onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
+    if(stopped)return;
+    if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)docs.delete(ref.id);
+    else if(ref===test&&!snapshot.exists())return end('Solicitação fora da fila. Atualize o histórico para conferir o resultado.');
+    else docs.set(ref.id,snapshot.data()??{});
+    check();
+  },()=>end('Não foi possível verificar a fila. Atualize a conexão e o histórico.')));
+  return ()=>{stopped=true;clearTimeout(timer);unsubscribe.forEach(stop=>stop());};
+}
 
 async function historyKey(parts:unknown[]){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(parts)));
@@ -69,7 +117,7 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
       }
       if(action==='test'||action==='manual'){
         const pending=(await tx.get(test)).data();
-        if(pending && Date.now()-pending.at.toMillis()<900000) throw Error('Já existe uma solicitação na fila. Atualize o histórico em alguns minutos.');
+        if(pending && Date.now()-pending.at.toMillis()<queueLifetime) throw Error('Já existe uma solicitação na fila. Atualize o histórico em alguns minutos.');
         tx.set(test,{sender,payload,day,id:(action==='manual'?'manual-':'')+crypto.randomUUID(),at:serverTimestamp()});
       }else tx.set(config,{sender,owner:user.uid,payload,enabled:value.enabled,updatedAt:serverTimestamp()});
     });
@@ -83,7 +131,7 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
   const cfg=saved.data(),pulse=health.data(),queued=queue.data();
   const ready=Boolean(cfg&&pulse&&pulse.email===cfg.sender&&pulse.state!=='Desconectado'&&Date.now()-pulse.at<1200000);
   return {manualSelection:pulse?.manualSelection,realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
-    pending:!!queued&&Date.now()-queued.at.toMillis()<900000,
+    pending:!!queued&&Date.now()-queued.at.toMillis()<queueLifetime,
     config:cfg?{...JSON.parse(cfg.payload),enabled:cfg.enabled}:null,
     users:users.docs.map(d=>d.data().email).filter(Boolean),
     history:logs.docs.map(d=>({...d.data(),route:JSON.parse(d.data().route)}))};
@@ -123,7 +171,7 @@ export async function queueRealTest(preview:TestPreview,selected:string[],addres
       throw Error('Atualize a consulta antes de confirmar o envio.');
     if(pulse?.email!==sender||pulse.realTest!==1||pulse.state==='Desconectado'||Date.now()-pulse.at>=1200000)
       throw Error('Atualize a conexão do Apps Script para testar com dados reais.');
-    if(pending&&Date.now()-pending.at.toMillis()<900000)throw Error('Há uma solicitação pendente. Atualize o histórico.');
+    if(pending&&Date.now()-pending.at.toMillis()<queueLifetime)throw Error('Há uma solicitação pendente. Atualize o histórico.');
     tx.set(test,{sender,payload,day:10,id:'real-'+crypto.randomUUID(),at:serverTimestamp()});
   });
 }
