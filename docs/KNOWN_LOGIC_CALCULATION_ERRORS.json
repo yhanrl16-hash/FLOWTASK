@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "LOGIC-066",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Agendamento único não inclui parcelas marcadas com vencimento além de dez dias.",
+      "rootCause": "A seleção era descartada ao salvar e somente o envio imediato recebia as chaves.",
+      "expected": "Persistir e revalidar exclusivamente as parcelas da seleção programada, no horário de Araguaína.",
+      "sources": ["functions/judicialAutomation.cjs","functions/judicialMail.cjs","src/components/JudicialAlertSettings.tsx","src/services/judicialGmail.ts"],
+      "tests": ["tests/gmailAutomation.test.mjs","tests/judicialAlerts.test.tsx"],
+      "relatedPRs": [830],
+      "safety": "Exigir executor compatível, manter agenda diária e impedir repetição ou envio a itens não selecionados."
+    },
+    {
       "id": "LOGIC-065",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",
