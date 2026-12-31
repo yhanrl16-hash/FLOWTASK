@@ -65,3 +65,24 @@ assert.equal(review({paymentEntries:[{...entry,processNumber:'PG-2'}]}),'');
 assert.ok(review({paymentEntries:[{...entry,processNumber:'PG-2',status:'cancelado'}]}));
 assert.ok(review({paymentProcessNumber:'pendente'}));
 assert.equal(propertySummary({...base,enterprise:'OB',loteamento:'Jardim',quadra:'QD 02',lote:'LT 07',agreementData:{sublote:'A'}} as unknown as ProcessTask),'OB • Jardim • Quadra 02 • Lote 07 • Sublote A');
+
+import {confirmedKeys} from '../src/services/judicialGmail';
+import {QueueConfirmation} from '../src/components/JudicialAlertSettings';
+const instant=Date.parse('2026-12-31T02:55:00Z');
+const cfg={sender:'demo@example.org',payload:'{}'};
+const pulse={at:instant,email:cfg.sender,state:'Conectado',protocol:2,manualSelection:1,quota:10};
+const request={mode:'manual',selected:true,today:'2026-12-30',config:cfg.payload,keys:['a','b']};
+const queue={id:'manual-1',sender:cfg.sender,at:{toMillis:()=>instant},payload:JSON.stringify(request)};
+assert.deepEqual(confirmedKeys(queue,cfg,pulse,instant),['a','b']);
+for(const patch of [{id:'real-1'},{sender:'other@example.org'},{payload:'invalid'},{at:null},
+  ...[{mode:'real-test'},{selected:false},{config:'changed'},{keys:[null]}].map(p=>({payload:JSON.stringify({...request,...p})}))])
+  assert.deepEqual(confirmedKeys({...queue,...patch},cfg,pulse,instant),[]);
+assert.deepEqual(confirmedKeys(queue,cfg,pulse,instant+300000),[]); // Virada do dia em Araguaína.
+const earlier=instant-3600000;
+const earlierQueue={...queue,at:{toMillis:()=>earlier}};
+const earlierPulse={...pulse,at:earlier};
+assert.deepEqual(confirmedKeys(earlierQueue,cfg,earlierPulse,earlier+899999),['a','b']);
+assert.deepEqual(confirmedKeys(earlierQueue,cfg,earlierPulse,earlier+900000),[]);
+assert.deepEqual(confirmedKeys(queue,cfg,{...pulse,state:'Desconectado'},instant),[]);
+assert.equal(renderToStaticMarkup(<QueueConfirmation count={0}/>),'');
+assert.match(renderToStaticMarkup(<QueueConfirmation count={2}/>),/checkbox.*checked.*Seleção confirmada e programada para envio/s);

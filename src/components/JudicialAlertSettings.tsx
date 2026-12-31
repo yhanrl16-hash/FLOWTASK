@@ -1,6 +1,6 @@
 import {JudicialRealTest} from './JudicialRealTest';
-import {gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
-import {useState} from 'react';
+import {watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
+import {useEffect,useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
 
 const labels={to:'Para',cc:'CC',bcc:'CCO'};
@@ -23,6 +23,17 @@ export function alertError(e:{code?:string;message?:string}){
   return 'Não foi possível consultar o Firestore. Verifique a conexão e atualize antes de repetir a operação.';
 }
 
+export function QueueConfirmation({count}:{count:number}){
+  if(!count)return null;
+  return <div role="status" className="rounded-lg border border-emerald-600 bg-emerald-50 p-3 text-emerald-950">
+    <label className="flex items-center gap-2 font-bold">
+      <input type="checkbox" checked readOnly aria-disabled="true" onClick={event=>event.preventDefault()} className="size-5 accent-emerald-700"/>
+      Seleção confirmada e programada para envio
+    </label>
+    <p>{count} parcela(s) na fila para a próxima verificação. A rotina revalida os dados antes do envio. Confira o resultado no histórico.</p>
+  </div>;
+}
+
 export function JudicialAlertSettings(){
   const [draft,setDraft]=useState(defaults);
   const [data,setData]=useState<Data>();
@@ -32,6 +43,16 @@ export function JudicialAlertSettings(){
   const [dirty,setDirty]=useState(false);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
+  const [confirmed,setConfirmed]=useState<string[]>([]);
+  useEffect(()=>{
+    setConfirmed([]);
+    if(!data?.pending)return;
+    return watchJudicialQueue(setConfirmed,message=>{
+      setConfirmed([]);
+      setData(current=>current&&{...current,pending:false});
+      setNotice(message);
+    });
+  },[data?.pending]);
   async function copy(kind:string){
     try{
       let content=JSON.stringify(manifest,null,2);
@@ -142,8 +163,9 @@ export function JudicialAlertSettings(){
         <button type="button" className={button} onClick={()=>run('preview')}>Atualizar lista</button>
         <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
         <p>Marque os processos desejados. Após confirmação, a rotina revalida a lista na próxima execução, mesmo com o automático desligado. A prévia vale por 5 minutos.</p>
+        <QueueConfirmation count={confirmed.length}/>
         {preview&&<>
-          <p className="font-semibold">{preview.total} processo(s) • {preview.review.length} somente para consulta • {preview.groups.flat().length} parcela(s) apta(s) • {selected.length} selecionada(s) • {chosen.length} e-mail(s) • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
+          <p className="font-semibold">{preview.total} processo(s) • {preview.review.length} somente para consulta • {preview.groups.flat().length} parcela(s) apta(s) • {data.pending?'Aguardando processamento':selected.length+' selecionada(s) • '+chosen.length+' e-mail(s)'} • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
           {!preview.canSend&&<p>Para enviar, use a conta vinculada e salve os destinatários.</p>}
           {preview.review.length>0&&<div className="rounded-lg border p-3">
             <strong>Somente consulta • {preview.review.length}</strong>
@@ -159,7 +181,7 @@ export function JudicialAlertSettings(){
             <strong>Grupo {i+1} • {group.length} parcela(s)</strong>
             <p>Para {group[0].route.to.join(', ')||'—'} | CC {group[0].route.cc.join(', ')||'—'} | CCO {group[0].route.bcc.join(', ')||'—'}</p>
             {group.map(({id,number,row,client,property})=><label key={id} className="grid gap-1 border-t pt-2 md:grid-cols-3">
-              <span><input type="checkbox" disabled={!preview.canSend||dirty} checked={selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {client}<br/>{property}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
+              <span><input type="checkbox" className={confirmed.includes(id)?"accent-emerald-700":"accent-indigo-700"} disabled={!preview.canSend||dirty||data.pending} checked={data.pending?confirmed.includes(id):selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {confirmed.includes(id)&&<strong className="text-emerald-700">Na fila • </strong>} {client}<br/>{property}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
               <span>{formatDay(row.date)} • {term(row.days)}</span>
             </label>)}
           </div>)}
