@@ -86,3 +86,17 @@ assert.deepEqual(confirmedKeys(earlierQueue,cfg,earlierPulse,earlier+900000),[])
 assert.deepEqual(confirmedKeys(queue,cfg,{...pulse,state:'Desconectado'},instant),[]);
 assert.equal(renderToStaticMarkup(<QueueConfirmation count={0}/>),'');
 assert.match(renderToStaticMarkup(<QueueConfirmation count={2}/>),/checkbox.*checked.*Seleção confirmada e programada para envio/s);
+
+import {scheduledPayload,scheduleTime} from '../src/services/judicialGmail';
+import {ScheduledConfirmation} from '../src/components/JudicialAlertSettings';
+const clock={frequency:'once',startDate:'2027-01-02',hour:21,minute:39,enabled:true,routes:{10:{to:'demo@example.org'}}};
+const at=scheduleTime(clock);
+assert.equal(at,Date.parse('2027-01-03T00:39:00Z'));
+const id='f32be4fa-0101-45e2-bc12-783ed5355431',keys=['x'.repeat(43)];
+const payload16=JSON.parse(scheduledPayload(clock,keys,id,at-60000));
+assert.equal(payload16.frequency,'selected-once');
+assert.deepEqual(payload16.schedule,{keys,id});
+assert.throws(()=>scheduledPayload(clock,keys,id,at),/futuras/);
+assert.throws(()=>scheduledPayload(clock,[],id,at-60000),/Selecione/);
+assert.throws(()=>scheduledPayload(clock,[...keys,...keys],id,at-60000),/Selecione/);
+assert.match(renderToStaticMarkup(<ScheduledConfirmation date={clock.startDate} time="21:39" count={1}/>),/checkbox.*checked.*02\/01\/2027 às 21:39/s);

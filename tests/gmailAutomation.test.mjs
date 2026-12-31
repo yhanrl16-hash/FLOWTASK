@@ -215,3 +215,27 @@ assert.doesNotMatch(sent[8].body,/overdue|near/);
 props.clear();
 recipient='outra@example.org';
 assert.throws(()=>ctx.verificarFlowtask(),/conta Google/);
+
+// A agenda por seleção deve ignorar o limite de 10 dias sem incluir vizinhos.
+recipient=sender;
+found=[entry('escolhida',16),entry('foraDaLista',2),entry('comPagamento',16),entry('mudou',16)];
+const planId='f32be4fa-0101-45e2-bc12-783ed5355431';
+const plan={...timed,frequency:'selected-once',schedule:{id:planId,keys:[selectedKey(0,16),selectedKey(2,16),selectedKey(3,16)]}};
+entry('comPagamento',16,{paymentProcessNumber:'PG-88'});
+entry('mudou',16,{quadra:'22'});
+const configurePlan=(data,version)=>set('/flowtaskGmail/config',{sender,owner:'abc',enabled:true,payload:JSON.stringify(data)},version);
+configurePlan({...plan,startDate:dayPlus(1)},'v11');
+setTime('08:38');ctx.verificarFlowtask();assert.equal(sent.length,9);
+configurePlan(plan,'v12');
+setTime('08:36');ctx.verificarFlowtask();assert.equal(sent.length,9);
+setTime('08:37');ctx.verificarFlowtask();assert.equal(sent.length,10);
+assert.match(sent[9].body,/escolhida/);
+assert.match(sent[9].body,/Faltam 16 dias/);
+assert.doesNotMatch(sent[9].body,/foraDaLista|comPagamento|mudou/);
+assert.match(db.get('/flowtaskGmail/status/history/scheduled-'+planId).fields.status.stringValue,/1 de 3/);
+assert.equal(db.get('/flowtaskGmail/status').fields.scheduledSelection.integerValue,'1');
+props.delete('done');
+setTime('08:38');ctx.verificarFlowtask();assert.equal(sent.length,10);
+configurePlan({...plan,schedule:{...plan.schedule,keys:[]}},'v13');
+assert.throws(()=>ctx.verificarFlowtask(),/Selecione/);
+assert.equal(sent.length,10);

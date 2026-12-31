@@ -1,5 +1,6 @@
 import {JudicialRealTest} from './JudicialRealTest';
-import {watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
+import {settings} from "../../functions/judicialMail.cjs";
+import {scheduleTime,watchSchedule,watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
 import {useEffect,useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
 
@@ -8,7 +9,7 @@ type Route=Record<keyof typeof labels,string>;
 type Config={minute:number;frequency:"daily"|"once";startDate:string;enabled:boolean;hour:number;subject:string;instructions:string;routes:Record<number,Route>};
 type SavedRoute=Record<keyof Route,string[]>;
 type Log={at:number;day:number;route:SavedRoute;status:string;reference:string};
-type Data={manualSelection?:number;realTest?:number;protocol?:number;sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{routes:Record<number,SavedRoute>}};
+type Data={scheduledSelection?:number;manualSelection?:number;realTest?:number;protocol?:number;sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{schedule?:{keys:string[];id:string};routes:Record<number,SavedRoute>}};
 const defaults:Config={minute:0,frequency:"daily",startDate:"",enabled:false,hour:8,subject:'Pagamento Judicial Pendente',instructions:'',routes:{10:{to:'',cc:'',bcc:''}}};
 const formatDay=(d:string)=>d.split('-').reverse().join('/');
 const term=(n:number)=>n===0?'Vence hoje':n===1?'Falta 1 dia':n<0?'Vencido há '+(-n)+(n===-1?' dia':' dias'):'Faltam '+n+' dias';
@@ -28,9 +29,19 @@ export function QueueConfirmation({count}:{count:number}){
   return <div role="status" className="rounded-lg border border-emerald-600 bg-emerald-50 p-3 text-emerald-950">
     <label className="flex items-center gap-2 font-bold">
       <input type="checkbox" checked readOnly aria-disabled="true" onClick={event=>event.preventDefault()} className="size-5 accent-emerald-700"/>
-      Seleção confirmada e programada para envio
+      Seleção confirmada e programada para envio imediato
     </label>
     <p>{count} parcela(s) na fila para a próxima verificação. A rotina revalida os dados antes do envio. Confira o resultado no histórico.</p>
+  </div>;
+}
+
+export function ScheduledConfirmation({date,time,count}:{date:string;time:string;count:number}){
+  return <div role="status" className="rounded-lg border border-emerald-600 bg-emerald-50 p-3 text-emerald-950">
+    <label className="flex items-center gap-2 font-bold">
+      <input type="checkbox" checked readOnly aria-disabled="true" onClick={e=>e.preventDefault()} className="size-5 accent-emerald-700"/>
+      Seleção confirmada e programada para {formatDay(date)} às {time} (Araguaína)
+    </label>
+    <p>{count} parcela(s) salvas. A rotina confere os dados novamente antes de enviar.</p>
   </div>;
 }
 
@@ -43,6 +54,17 @@ export function JudicialAlertSettings(){
   const [dirty,setDirty]=useState(false);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
+  const saved=data?.config;
+  const schedule=saved?.enabled?saved.schedule:undefined;
+  const [verified,setVerified]=useState('');
+  useEffect(()=>{
+    setVerified('');
+    if(!schedule||!saved)return;
+    return watchSchedule(schedule.id,scheduleTime(saved),ok=>setVerified(ok?schedule.id:''));
+  },[saved,schedule]);
+  const scheduled=schedule&&verified===schedule.id?schedule.keys:[];
+  const missing=preview?scheduled.filter(key=>!preview.groups.some(group=>group.some(item=>item.id===key))).length:0;
+  const picking=draft.enabled&&draft.frequency==='once'&&chosen.length>0;
   const [confirmed,setConfirmed]=useState<string[]>([]);
   useEffect(()=>{
     setConfirmed([]);
@@ -67,6 +89,24 @@ export function JudicialAlertSettings(){
   }
   async function run(action:string,day=10){
     if(busy)return;
+    if(action==='save'){
+      try{
+        if(picking){
+          const routes:Record<number,SavedRoute>=settings(draft).routes;
+          const items=chosen.flat().map(item=>{
+            const days=Math.round((Date.parse(item.row.date)-Date.parse(draft.startDate))/86400000);
+            const r=routes[days]||routes[10];
+            return [item.number,item.property,item.row.purpose,term(days),'Para '+r.to.join(', '),
+              'CC '+(r.cc.join(', ')||'—'),'CCO '+(r.bcc.join(', ')||'—')].join(' • ');
+          });
+          if(!window.confirm(['Substituir a agenda atual e enviar somente as parcelas abaixo em '+formatDay(draft.startDate)+' às '+pad(draft.hour)+':'+pad(draft.minute)+' (Araguaína)?',
+            'Inclui prazos fora de 10 dias e avisos já enviados.',...items].join('\n')))return;
+        }else if(schedule||selected.length||(draft.enabled&&draft.frequency==='once')){
+          const summary=draft.enabled?'A agenda usará todos os pagamentos aptos de 0 a 10 dias, sem seleção individual.':'O envio automático ficará desativado.';
+          if(!window.confirm('Substituir a programação atual? '+summary))return;
+        }
+      }catch(e:any){setNotice(alertError(e));return;}
+    }
     if(action==='manual'){
       if(!preview?.canSend||!chosen.length||dirty)return;
       const summary=chosen.map(group=>{
@@ -99,7 +139,8 @@ export function JudicialAlertSettings(){
       if(['read','save','disable'].includes(action) && next.config){
         const routes:Config['routes']={};
         for(const [days,r] of Object.entries(next.config.routes)) routes[Number(days)]={to:r.to.join(', '),cc:r.cc.join(', '),bcc:r.bcc.join(', ')};
-        setDraft({...defaults,...next.config,routes});setDirty(false);
+        const {schedule:previousSchedule,...base}=next.config;
+        setDraft({...defaults,...base,routes});setDirty(false);
       }
       if(['read','save','disable'].includes(action)){
         setPreview(undefined);
@@ -130,8 +171,8 @@ export function JudicialAlertSettings(){
     </details>
     {data?.registered&&<JudicialRealTest ready={data.ready&&data.realTest===1&&!busy} queued={data.pending}
       onQueued={()=>{setData({...data,pending:true});setSelected([]);setNotice('');}}/>}
-    {data && <fieldset onChange={()=>{setDirty(true);setSelected([]);}} disabled={busy} className="space-y-4">
-      <p className="font-semibold">{data.config?.enabled?'Envio ativo':'Envio desativado'} • Horário de Araguaína</p>
+    {data && <fieldset onChange={()=>setDirty(true)} disabled={busy} className="space-y-4">
+      <p className="font-semibold">{saved?.enabled?(saved.frequency==='once'&&scheduleTime(saved)<=Date.now()?'Horário da programação única atingido':'Envio ativo'):'Envio desativado'} • Horário de Araguaína</p>
       <div className="rounded-lg border p-3 space-y-2">
         <p><strong>Conta da automação</strong> {data.sender}</p>
         <p><strong>Remetente previsto</strong> FLOWTASK | Não Responda &lt;flowtask.admin@gmail.com&gt;</p>
@@ -153,16 +194,25 @@ export function JudicialAlertSettings(){
           onChange={e=>{if(e.target.value){const [hour,minute]=e.target.value.split(':').map(Number);setDraft({...draft,hour,minute});}}}/></label>
       </div>
       <p>O envio ocorre na primeira verificação a partir do horário escolhido. O Google pode atrasar a execução.</p>
+      {dirty&&<p role="status">Alterações não salvas. A confirmação abaixo se refere à programação anterior.</p>}
+      {missing>0&&<p role="alert">{missing} parcela(s) programadas mudaram ou deixaram de estar aptas. Revise a seleção.</p>}
+      {saved&&schedule&&(scheduled.length&&!missing
+        ?<ScheduledConfirmation date={saved.startDate} time={pad(saved.hour)+':'+pad(saved.minute)} count={scheduled.length}/>
+        :<p role="status">{scheduleTime(saved)<=Date.now()?'Horário atingido. Atualize a conexão e consulte o histórico dos lotes.':'Sem confirmação ao vivo da agenda. Atualize a conexão e confira a configuração salva.'}</p>)}
+      {draft.frequency==='once'&&<p>Marque as parcelas e salve para agendar somente a seleção, em qualquer prazo. Sem seleção, a agenda abrange os pagamentos de 0 a 10 dias.</p>}
+      {draft.frequency==='once'&&data.scheduledSelection!==1&&<p role="status">Para agendar por seleção, atualize o Código.gs, execute instalarFlowtask e atualize a conexão.</p>}
       {data.protocol!==2&&<p role="status">Atualize o Código.gs e execute instalarFlowtask para habilitar a agenda por minuto e o envio imediato.</p>}
       <section className="space-y-3 rounded-xl border p-3" onChange={e=>e.stopPropagation()}>
         <h3 className="font-bold">Acordos judiciais sem número de processo de pagamento</h3>
         {data.manualSelection!==1&&<p>Atualize o Apps Script e aguarde a próxima verificação para liberar a seleção manual.</p>}
-        <p>Selecione as primeiras parcelas sem número de pagamento, com ou sem aprovação, em qualquer prazo. Inclui vencidos e permite reenviar avisos. O limite de 10 dias vale apenas para a agenda automática.</p>
+        <p>Selecione as primeiras parcelas sem número de pagamento, com ou sem aprovação, em qualquer prazo. Inclui vencidos e permite reenviar avisos. O limite de 10 dias vale para a agenda sem seleção.</p>
         <p>Datas diferentes seguem no mesmo e-mail quando Para, CC e CCO coincidem. Reenvios opcionais respeitam os dias e destinatários configurados.</p>
-        {dirty&&<p>A lista usa a configuração salva. Salve as alterações antes de enviar.</p>}
+        {dirty&&<p>Alterações ainda não salvas. A lista mostra os destinatários anteriores. Confira os novos destinos ao confirmar o agendamento.</p>}
         <button type="button" className={button} onClick={()=>run('preview')}>Atualizar lista</button>
         <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
-        <p>Marque os processos desejados. Após confirmação, a rotina revalida a lista na próxima execução, mesmo com o automático desligado. A prévia vale por 5 minutos.</p>
+        <p>Enviar agora usa a próxima execução, mesmo com o automático desligado. Para aguardar a data marcada, use Confirmar seleção e agendar envio. A prévia vale por 5 minutos para confirmar. Essa validade não limita a data programada.</p>
+        {picking&&<p className="font-semibold">Somente a seleção • {selected.length} parcela(s) • {formatDay(draft.startDate)||'Informe a data'} às {pad(draft.hour)}:{pad(draft.minute)}</p>}
+        {picking&&<button type="button" className={button+' bg-emerald-700 text-white'} disabled={!data.ready||data.scheduledSelection!==1||data.pending} onClick={()=>run('save')}>Confirmar seleção e agendar envio</button>}
         <QueueConfirmation count={confirmed.length}/>
         {preview&&<>
           <p className="font-semibold">{preview.total} processo(s) • {preview.review.length} somente para consulta • {preview.groups.flat().length} parcela(s) apta(s) • {data.pending?'Aguardando processamento':selected.length+' selecionada(s) • '+chosen.length+' e-mail(s)'} • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
@@ -181,7 +231,7 @@ export function JudicialAlertSettings(){
             <strong>Grupo {i+1} • {group.length} parcela(s)</strong>
             <p>Para {group[0].route.to.join(', ')||'—'} | CC {group[0].route.cc.join(', ')||'—'} | CCO {group[0].route.bcc.join(', ')||'—'}</p>
             {group.map(({id,number,row,client,property})=><label key={id} className="grid gap-1 border-t pt-2 md:grid-cols-3">
-              <span><input type="checkbox" className={confirmed.includes(id)?"accent-emerald-700":"accent-indigo-700"} disabled={!preview.canSend||dirty||data.pending} checked={data.pending?confirmed.includes(id):selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {confirmed.includes(id)&&<strong className="text-emerald-700">Na fila • </strong>} {client}<br/>{property}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
+              <span><input type="checkbox" className={confirmed.includes(id)?"accent-emerald-700":"accent-indigo-700"} disabled={!preview.canSend||data.pending} checked={data.pending?confirmed.includes(id):selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {scheduled.includes(id)&&<strong className="text-emerald-700">Agendada • </strong>} {confirmed.includes(id)&&<strong className="text-emerald-700">Na fila • </strong>} {client}<br/>{property}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
               <span>{formatDay(row.date)} • {term(row.days)}</span>
             </label>)}
           </div>)}
@@ -206,7 +256,7 @@ export function JudicialAlertSettings(){
             <button type="button" className={button} disabled={!data.ready||data.pending} onClick={()=>run('test',day)}>Enviar e-mail de teste</button></>}
         </div>;
       })}
-      <button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')}>Salvar alertas</button>
+      <button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')} disabled={picking&&(!data.ready||data.scheduledSelection!==1||data.pending)}>{picking?'Confirmar seleção e agendar envio':'Salvar alertas'}</button>
       {data.config?.enabled && <button type="button" className={button} onClick={()=>run('disable')}>Desativar agora</button>}
       <details><summary>Histórico dos últimos 30 envios</summary>
         {data.history.length===0 && <p>Nenhuma tentativa registrada.</p>}
