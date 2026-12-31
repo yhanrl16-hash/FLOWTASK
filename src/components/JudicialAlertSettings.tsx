@@ -1,6 +1,6 @@
 import {JudicialRealTest} from './JudicialRealTest';
 import {settings} from "../../functions/judicialMail.cjs";
-import {scheduleTime,watchSchedule,watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
+import {watchScheduleConnection,scheduleTime,watchSchedule,watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
 import {useEffect,useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
 
@@ -45,6 +45,23 @@ export function ScheduledConfirmation({date,time,count}:{date:string;time:string
   </div>;
 }
 
+type Health=Pick<Data,'pending'|'ready'|'protocol'|'scheduledSelection'|'state'|'quota'|'at'>;
+export function scheduleBlock(data:Health,at:number,previewAt:number,now:number){
+  if(!(at>now))return 'Escolha uma data e um horário futuros em Araguaína.';
+  if(!data.ready||!data.at||now-data.at>=1200000)return 'Sem conexão recente. Verifique a conta e a execução do Apps Script.';
+  if(data.protocol!==2||data.scheduledSelection!==1)return 'O Apps Script ainda não confirmou suporte ao agendamento por seleção. Substitua Código.gs, salve e execute instalarFlowtask na conta remetente.';
+  if(data.pending)return 'Há uma solicitação na fila. Aguarde o processamento e atualize a conexão.';
+  if(data.quota===0)return 'Cota de envio esgotada. Aguarde a renovação da cota.';
+  if(data.state!=='Conectado'||!data.quota)return 'Verifique o estado da automação e a cota de envio no Apps Script.';
+  if(now-previewAt>300000)return 'A consulta venceu. Atualize a lista para revalidar as parcelas marcadas.';
+  return '';
+}
+
+export function retainSelected(ids:string[],groups:{id:string}[][]){
+  const eligible=new Set(groups.flat().map(item=>item.id));
+  return ids.filter(id=>eligible.has(id));
+}
+
 export function JudicialAlertSettings(){
   const [draft,setDraft]=useState(defaults);
   const [data,setData]=useState<Data>();
@@ -65,6 +82,16 @@ export function JudicialAlertSettings(){
   const scheduled=schedule&&verified===schedule.id?schedule.keys:[];
   const missing=preview?scheduled.filter(key=>!preview.groups.some(group=>group.some(item=>item.id===key))).length:0;
   const picking=draft.enabled&&draft.frequency==='once'&&chosen.length>0;
+  const [clock,setClock]=useState(Date.now);
+  const sender=picking?data?.sender:undefined;
+  useEffect(()=>{
+    if(!sender)return;
+    setClock(Date.now());
+    const timer=setInterval(()=>setClock(Date.now()),1000);
+    const stop=watchScheduleConnection(sender,health=>setData(previous=>previous?.sender===sender?{...previous,...health}:previous));
+    return ()=>{clearInterval(timer);stop();};
+  },[sender]);
+  const blocked=picking&&data&&preview?scheduleBlock(data,scheduleTime(draft),preview.at,clock):'';
   const [confirmed,setConfirmed]=useState<string[]>([]);
   useEffect(()=>{
     setConfirmed([]);
@@ -81,7 +108,7 @@ export function JudicialAlertSettings(){
       if(kind==='Código.gs'){
         const response=await fetch('/flowtask-gmail.gs.txt',{cache:'no-store'});
         content=await response.text();
-        if(!response.ok||!content.includes('function instalarFlowtask()')) throw Error();
+        if(!response.ok||!content.includes('function instalarFlowtask()')||!content.includes('scheduledSelection')) throw Error();
       }
       await navigator.clipboard.writeText(content);
       setNotice(kind+' copiado.');
@@ -124,10 +151,17 @@ export function JudicialAlertSettings(){
     try{
       setBusy(true);
       setNotice('');
-      if(action==='preview'){
-        setPreview(undefined);
-        setSelected([]);
-        setPreview(await previewJudicial());
+      if(action==='preview'||action==='refresh'){
+        if(action==='refresh')setData(await gmailPanel('refresh',draft,day) as Data);
+        if(action==='preview'||selected.length){
+          const fresh=await previewJudicial();
+          const kept=fresh.canSend?retainSelected(selected,fresh.groups):[];
+          setPreview(fresh);
+          setSelected(kept);
+          const removed=selected.length-kept.length;
+          if(removed)setNotice(removed+' parcela(s) removidas após a atualização. Confira os dados antes de confirmar.');
+          else if(kept.length)setNotice('Seleção preservada. Confira as parcelas antes de confirmar.');
+        }
         return;
       }
       const next=await gmailPanel(action,draft,day,preview?{...preview,groups:chosen}:undefined) as Data;
@@ -212,7 +246,14 @@ export function JudicialAlertSettings(){
         <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
         <p>Enviar agora usa a próxima execução, mesmo com o automático desligado. Para aguardar a data marcada, use Confirmar seleção e agendar envio. A prévia vale por 5 minutos para confirmar. Essa validade não limita a data programada.</p>
         {picking&&<p className="font-semibold">Somente a seleção • {selected.length} parcela(s) • {formatDay(draft.startDate)||'Informe a data'} às {pad(draft.hour)}:{pad(draft.minute)}</p>}
-        {picking&&<button type="button" className={button+' bg-emerald-700 text-white'} disabled={!data.ready||data.scheduledSelection!==1||data.pending} onClick={()=>run('save')}>Confirmar seleção e agendar envio</button>}
+        {picking&&blocked&&<div role="status" className="rounded-lg border border-amber-500 p-3 space-y-2">
+          <strong>Agendamento ainda não confirmado</strong>
+          <p>{blocked}</p>
+          {data.scheduledSelection!==1&&<button type="button" className={button} onClick={()=>copy('Código.gs')}>Copiar Código.gs atualizado</button>}
+          <button type="button" className={button} onClick={()=>run('refresh')}>Atualizar conexão e revalidar seleção</button>
+        </div>}
+        {picking&&<button type="button" className={button+' bg-emerald-700 text-white'} disabled={!!blocked} onClick={()=>run('save')}>Confirmar seleção e agendar envio</button>}
+        {(picking||notice)&&<p role="status">{busy?'Aguarde…':notice}</p>}
         <QueueConfirmation count={confirmed.length}/>
         {preview&&<>
           <p className="font-semibold">{preview.total} processo(s) • {preview.review.length} somente para consulta • {preview.groups.flat().length} parcela(s) apta(s) • {data.pending?'Aguardando processamento':selected.length+' selecionada(s) • '+chosen.length+' e-mail(s)'} • Consulta em {new Date(preview.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})}</p>
@@ -256,7 +297,7 @@ export function JudicialAlertSettings(){
             <button type="button" className={button} disabled={!data.ready||data.pending} onClick={()=>run('test',day)}>Enviar e-mail de teste</button></>}
         </div>;
       })}
-      <button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')} disabled={picking&&(!data.ready||data.scheduledSelection!==1||data.pending)}>{picking?'Confirmar seleção e agendar envio':'Salvar alertas'}</button>
+      <button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')} disabled={!!blocked}>{picking?'Confirmar seleção e agendar envio':'Salvar alertas'}</button>
       {data.config?.enabled && <button type="button" className={button} onClick={()=>run('disable')}>Desativar agora</button>}
       <details><summary>Histórico dos últimos 30 envios</summary>
         {data.history.length===0 && <p>Nenhuma tentativa registrada.</p>}
@@ -268,6 +309,6 @@ export function JudicialAlertSettings(){
         </div>)}
       </details>
     </fieldset>}
-    <p role="status">{busy?'Aguarde…':notice}</p>
+    {!data&&<p role="status">{busy?'Aguarde…':notice}</p>}
   </section>;
 }
