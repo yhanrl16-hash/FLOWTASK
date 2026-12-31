@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "LOGIC-068",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Agendamento por seleção bloqueado com relógio no minuto atual e rotina antiga.",
+      "rootCause": "O início do minuto já passou e o acionador privado não informava suporte à seleção.",
+      "expected": "Oferecer horário futuro em Araguaína, exigir rotina compatível e confirmação da agenda.",
+      "sources": ["src/components/JudicialAlertSettings.tsx","functions/judicialAutomation.cjs"],
+      "tests": ["tests/judicialAlerts.test.tsx","tests/gmailAutomation.test.mjs"],
+      "relatedPRs": [832],
+      "safety": "O atalho só preenche data e hora. Não habilitar o envio nem agendar sem confirmação."
+    },
+    {
       "id": "LOGIC-067",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",
