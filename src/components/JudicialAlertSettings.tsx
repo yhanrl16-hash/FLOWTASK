@@ -1,7 +1,8 @@
 import {JudicialRealTest} from './JudicialRealTest';
 import {settings} from "../../functions/judicialMail.cjs";
 import {watchScheduleConnection,scheduleTime,watchSchedule,watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
-import {useEffect,useState} from 'react';
+import {CalendarClock,Mail,History,Plug,FlaskConical,RefreshCw,Search} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
 
 const labels={to:'Para',cc:'CC',bcc:'CCO'};
@@ -71,7 +72,19 @@ export function retainSelected(ids:string[],groups:{id:string}[][]){
   return ids.filter(id=>eligible.has(id));
 }
 
-export function JudicialAlertSettings(){
+const mailPages=[
+  ['agenda','Programação',CalendarClock],['content','Mensagem e destinatários',Mail],
+  ['tests','Testes',FlaskConical],['history','Histórico',History],['connection','Conexão',Plug]
+] as const;
+type MailPage=typeof mailPages[number][0];
+
+export function JudicialAlertSettings({workspace=false}:{workspace?:boolean}={}){
+  const [page,setPage]=useState<MailPage>('agenda');
+  const [search,setSearch]=useState('');
+  const opened=useRef(false);
+  useEffect(()=>{
+    if(workspace&&!opened.current){opened.current=true;void run('read');}
+  },[workspace]);
   const [draft,setDraft]=useState(defaults);
   const [data,setData]=useState<Data>();
   const [preview,setPreview]=useState<JudicialPreview>();
@@ -175,7 +188,7 @@ export function JudicialAlertSettings(){
       }
       const next=await gmailPanel(action,draft,day,preview?{...preview,groups:chosen}:undefined) as Data;
       if(action==='manual')setNotice('Envio solicitado. Acompanhe a confirmação no histórico.');
-      setSelected([]);
+      if(action!=='test'||!workspace)setSelected([]);
       if(action==='test') setNotice('Teste solicitado. Confira o histórico após a próxima execução.');
       if(action==='save'||action==='disable') setNotice('Configuração salva.');
       setData(next);
@@ -193,10 +206,53 @@ export function JudicialAlertSettings(){
       setNotice(alertError(e));
     }finally{setBusy(false);}
   }
-  return <section className="rounded-xl border p-4 text-sm space-y-3">
+
+  const selectionLabel=selected.length===1?'1 selecionada':selected.length+' selecionadas';
+  const confirmationActions=data&&<>
+        {picking&&<p className="font-semibold">Somente a seleção • {selectionLabel} • {formatDay(draft.startDate)||'Informe a data'} às {pad(draft.hour)}:{pad(draft.minute)}</p>}
+        {picking&&blocked&&<div role="status" className="rounded-lg border border-amber-500 p-3 space-y-2">
+          <strong>Agendamento pendente</strong>
+          <p>{blocked}</p>
+          {data.scheduledSelection!==1&&<button type="button" className={button} onClick={()=>copy('Código.gs')}>Copiar Código.gs atualizado</button>}
+          <button type="button" className={button} onClick={()=>run('refresh')}>Revalidar seleção</button>
+        </div>}
+        {picking&&<button type="button" className={button+' bg-emerald-700 text-white'} disabled={!!blocked} onClick={()=>run('save')}>Confirmar seleção e agendar envio</button>}
+  </>;
+  const saveActions=data&&<>
+      {!picking&&<button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')}>Salvar alertas</button>}
+      {data.config?.enabled && <button type="button" className={button} onClick={()=>run('disable')}>Desativar agora</button>}
+  </>;
+  const hidden=(key:MailPage)=>workspace&&page!==key;
+  const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const query=normalized(search.trim());
+  const groups=preview?.groups.map(group=>group.filter(item=>!query||
+    normalized([item.number,item.client,item.property,item.row.purpose,formatDay(item.row.date)].join(' ')).includes(query)
+  )).filter(group=>group.length)??[];
+  const visible=groups.flat().map(item=>item.id);
+  const shownSelected=visible.filter(id=>selected.includes(id)).length;
+  const statusText=!saved?.enabled?'Desativado':saved.frequency==='once'&&scheduleTime(saved)<=Date.now()?'Horário atingido':
+    (saved.frequency==='once'?formatDay(saved.startDate):'Diariamente')+' às '+pad(saved.hour)+':'+pad(saved.minute);
+  return <section className={workspace?'ft-mail text-sm':'rounded-xl border p-4 text-sm space-y-3'} aria-label="Programação de e-mails">
+    {workspace?<header className="ft-mail-head">
+      <div><span className="ft-mail-kicker">ACORDOS JUDICIAIS</span><h2>Programação de e-mails</h2></div>
+      {data&&<button type="button" disabled={busy} className={button} onClick={()=>run('refresh')}><RefreshCw size={16}/> Atualizar</button>}
+      {data&&<dl>
+        <div><dt>Agenda salva</dt><dd>{statusText}</dd></div>
+        <div><dt>Gmail</dt><dd>{data.ready?data.state:'Verificar conexão'}</dd></div>
+        <div><dt>Cota disponível</dt><dd>{data.quota??'—'} destinatários</dd></div>
+        <div><dt>Última execução</dt><dd>{data.at?new Date(data.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'}):'Aguardando'}</dd></div>
+      </dl>}
+    </header>:<>
     <h2 className="font-bold text-lg">Automações • Pagamentos judiciais pelo Gmail</h2>
     <p>Alertas da empresa para primeiras parcelas sem processo de pagamento.</p>
-    {!data && <button type="button" className={button} disabled={busy} onClick={()=>run('read')}>Configurar alertas por e-mail</button>}
+    </>}
+    {workspace&&<nav aria-label="Seções da programação de e-mails" className="ft-mail-nav">
+      {mailPages.map(([key,label,Icon])=><button key={key} type="button" aria-current={page===key?'page':undefined}
+        disabled={!data&&key!=='connection'&&key!=='agenda'} onClick={()=>setPage(key)}><Icon size={16}/>{label}</button>)}
+    </nav>}
+    {!data&&!busy&&<button type="button" className={button} onClick={()=>run('read')}>{workspace?'Consultar alertas':'Configurar alertas por e-mail'}</button>}
+    {workspace&&(notice||busy)&&<p role="status" className="ft-mail-notice">{busy?'Consultando o servidor…':notice}</p>}
+    <div hidden={hidden('connection')}>
     <details className="rounded-lg border p-3 space-y-2">
       <summary className="font-semibold cursor-pointer">Conectar conta Google • instalação única</summary>
       <ol className="list-decimal pl-5 space-y-2">
@@ -212,9 +268,14 @@ export function JudicialAlertSettings(){
         <a className={button} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(manifest,null,2))} download="appsscript.json">Baixar manifesto</a>
       </div>
     </details>
+    </div>
+    <div hidden={hidden('tests')}>
+      {workspace&&data&&!data.registered&&<p>Salve os destinatários antes de testar o envio.</p>}
     {data?.registered&&<JudicialRealTest ready={data.ready&&data.realTest===1&&!busy} queued={data.pending}
-      onQueued={()=>{setData({...data,pending:true});setSelected([]);setNotice('');}}/>}
-    {data && <fieldset onChange={()=>setDirty(true)} disabled={busy} className="space-y-4">
+      onQueued={()=>{setData({...data,pending:true});if(!workspace)setSelected([]);setNotice('');}}/>}
+    </div>
+    {data&&<fieldset disabled={busy} onChange={()=>setDirty(true)} className={workspace?'ft-mail-body':'space-y-4'}>
+      <div hidden={hidden('connection')} className="space-y-3">
       <p className="font-semibold">{saved?.enabled?(saved.frequency==='once'&&scheduleTime(saved)<=Date.now()?'Horário da programação única atingido':'Envio ativo'):'Envio desativado'} • Horário de Araguaína</p>
       <div className="rounded-lg border p-3 space-y-2">
         <p><strong>Conta da automação</strong> {data.sender}</p>
@@ -225,6 +286,11 @@ export function JudicialAlertSettings(){
         {data.pending&&<p role="status">Na fila • Validade de 15 minutos.</p>}
         <button type="button" className={button} onClick={()=>run('refresh')}>Atualizar conexão e histórico</button>
       </div>
+      </div>
+      <div hidden={hidden('agenda')} className={workspace?'ft-mail-agenda':'space-y-4'}>
+      <section className={workspace?'ft-mail-time space-y-3':'space-y-3'}>
+        {workspace&&<h3>Quando enviar</h3>}
+        {workspace&&selected.length>0&&!picking&&<p role="status">Para agendar apenas as parcelas marcadas, ative o envio automático e escolha <strong>Uma única vez</strong>.</p>}
       <div className="flex flex-wrap items-center gap-4">
         <label><input type="checkbox" checked={draft.enabled} disabled={!data.ready||data.protocol!==2} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/> Ativar envio automático</label>
         <label>Frequência<select className={input} value={draft.frequency} onChange={e=>setDraft({...draft,frequency:e.target.value as Config['frequency']})}>
@@ -249,6 +315,17 @@ export function JudicialAlertSettings(){
       {draft.frequency==='once'&&!selected.length&&(!schedule||dirty)&&<p>Sem seleção, a agenda inclui vencimentos de hoje até 10 dias.</p>}
       {!picking&&draft.frequency==='once'&&data.protocol===2&&data.scheduledSelection!==1&&<p role="status">Para agendar parcelas, atualize Código.gs e execute instalarFlowtask.</p>}
       {data.protocol!==2&&<p role="status">Atualize o Código.gs e execute instalarFlowtask para habilitar a agenda por minuto e o envio imediato.</p>}
+        {workspace&&<>
+          {!data.ready&&<button type="button" className={button} onClick={()=>setPage('connection')}>Verificar conexão</button>}
+          <button type="button" className="ft-mail-route" onClick={()=>setPage('content')}>
+            <strong>Mensagem e destinatários →</strong><span>{draft.subject||'Sem assunto'}</span>
+            <span>Para · {draft.routes[10]?.to||'Definir destinatários'}</span>
+          </button>
+        {confirmationActions}
+        {saveActions}
+        <QueueConfirmation count={confirmed.length}/>
+        </>}
+      </section>
       <section className="space-y-3 rounded-xl border p-3" onChange={e=>e.stopPropagation()}>
         <h3 className="font-bold">Parcelas sem processo de pagamento</h3>
         {data.manualSelection!==1&&<p>Atualize o Apps Script e aguarde a próxima verificação para liberar a seleção manual.</p>}
@@ -258,20 +335,23 @@ export function JudicialAlertSettings(){
           <p>Enviar agora usa a próxima verificação. A consulta vale 5 minutos para confirmar a seleção.</p>
         </details>
         <button type="button" className={button} onClick={()=>run('preview')}>Atualizar lista</button>
-        <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
-        {picking&&<p className="font-semibold">Somente a seleção • {selected.length} parcela(s) • {formatDay(draft.startDate)||'Informe a data'} às {pad(draft.hour)}:{pad(draft.minute)}</p>}
-        {picking&&blocked&&<div role="status" className="rounded-lg border border-amber-500 p-3 space-y-2">
-          <strong>Agendamento pendente</strong>
-          <p>{blocked}</p>
-          {data.scheduledSelection!==1&&<button type="button" className={button} onClick={()=>copy('Código.gs')}>Copiar Código.gs atualizado</button>}
-          <button type="button" className={button} onClick={()=>run('refresh')}>Revalidar seleção</button>
+        {workspace&&preview&&<div className="ft-mail-search">
+          <label><Search size={16}/><input type="search" aria-label="Buscar parcelas" placeholder="Processo, cliente, imóvel ou data" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+          <button type="button" className={button} disabled={!visible.length||!preview.canSend||data.pending} onClick={()=>{
+            setSelected(shownSelected===visible.length?selected.filter(id=>!visible.includes(id)):[...new Set([...selected,...visible])]);
+          }}>{shownSelected&&shownSelected===visible.length?'Desmarcar visíveis':'Marcar visíveis'} ({visible.length})</button>
+          {selected.length>shownSelected&&<p>{selected.length-shownSelected} selecionada(s) fora da busca. <button type="button" className="underline" onClick={()=>setSearch('')}>Ver todas</button></p>}
+          {query&&!visible.length&&<p>Nenhuma parcela corresponde à busca.</p>}
         </div>}
-        {picking&&<button type="button" className={button+' bg-emerald-700 text-white'} disabled={!!blocked} onClick={()=>run('save')}>Confirmar seleção e agendar envio</button>}
+        <button type="button" className={button+' ml-2 bg-indigo-700 text-white'} disabled={!preview?.canSend||!chosen.length||data.manualSelection!==1||!data.ready||data.pending||data.protocol!==2||dirty} onClick={()=>run('manual')}>Enviar agora</button>
+        {!workspace&&<>
+        {confirmationActions}
         {(busy||notice)&&<p role="status">{busy?'Aguarde…':notice}</p>}
         <QueueConfirmation count={confirmed.length}/>
+        </>}
         {preview&&<>
-          <p className="font-semibold">{preview.groups.flat().length} parcela(s) apta(s)
-            {data.pending?' • Na fila':selected.length?' • '+selected.length+' selecionada(s) • '+chosen.length+' e-mail(s)':''}</p>
+          <p className="font-semibold">{preview.groups.flat().length} {preview.groups.flat().length===1?'parcela apta':'parcelas aptas'}
+            {data.pending?' • Na fila':selected.length?' • '+selectionLabel+' • '+chosen.length+(chosen.length===1?' e-mail':' e-mails'):''}</p>
           {!preview.canSend&&<p>Para enviar, use a conta vinculada e salve os destinatários.</p>}
           {preview.review.length>0&&<details className="rounded-lg border p-3">
             <summary className="cursor-pointer font-semibold">Somente consulta • {preview.review.length}</summary>
@@ -283,16 +363,19 @@ export function JudicialAlertSettings(){
             </div>
           </details>}
           {!preview.groups.length&&<p>Nenhuma parcela apta para envio agora.</p>}
-          {preview.groups.map((group,i)=><div key={group[0].group} className="rounded-lg border p-3 space-y-2 break-words">
-            <strong>Grupo {i+1} • {group.length} parcela(s)</strong>
+          {groups.map((group,i)=><div key={group[0].group} className="rounded-lg border p-3 space-y-2 break-words">
+            <strong>Grupo {i+1} • {group.length} {group.length===1?'parcela':'parcelas'}</strong>
             <p>Para {group[0].route.to.join(', ')||'—'} | CC {group[0].route.cc.join(', ')||'—'} | CCO {group[0].route.bcc.join(', ')||'—'}</p>
-            {group.map(({id,number,row,client,property})=><label key={id} className="grid gap-1 border-t pt-2 md:grid-cols-3">
+            {group.map(({id,number,row,client,property})=><label key={id} className="grid gap-1 border-t pt-2 md:grid-cols-3 ft-mail-row">
               <span><input type="checkbox" className={confirmed.includes(id)?"accent-emerald-700":"accent-indigo-700"} disabled={!preview.canSend||data.pending} checked={data.pending?confirmed.includes(id):selected.includes(id)} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(key=>key!==id))}/> <strong>{number} • {row.parcel}</strong> {scheduled.includes(id)&&<strong className="text-emerald-700">Agendada • </strong>} {confirmed.includes(id)&&<strong className="text-emerald-700">Na fila • </strong>} {client}<br/>{property}</span><span>{row.purpose} • {row.approved?'Aprovado':'A conferir'}</span>
               <span>{formatDay(row.date)} • {term(row.days)}</span>
             </label>)}
           </div>)}
         </>}
       </section>
+      </div>
+      <section hidden={hidden('content')} className="space-y-3">
+        {workspace&&<h3>Mensagem e destinatários</h3>}
       <label className="block">Assunto após o aviso de extrema importância<input className={input} maxLength={100} value={draft.subject} onChange={e=>setDraft({...draft,subject:e.target.value})}/></label>
       <label className="block">Orientações adicionais no corpo do e-mail<textarea className={input} maxLength={1500} value={draft.instructions} onChange={e=>setDraft({...draft,instructions:e.target.value})}/></label>
       <p>Para é obrigatório. Separe os endereços por vírgula.</p>
@@ -312,9 +395,11 @@ export function JudicialAlertSettings(){
             <button type="button" className={button} disabled={!data.ready||data.pending} onClick={()=>run('test',day)}>Enviar e-mail de teste</button></>}
         </div>;
       })}
-      {!picking&&<button type="button" className={button+' bg-indigo-700 text-white'} onClick={()=>run('save')}>Salvar alertas</button>}
-      {data.config?.enabled && <button type="button" className={button} onClick={()=>run('disable')}>Desativar agora</button>}
-      <details><summary>Histórico dos últimos 30 envios</summary>
+        {saveActions}
+        {workspace&&<button type="button" className={button} onClick={()=>setPage('agenda')}>{picking?'Revisar seleção e agendar':'Voltar à programação'}</button>}
+      </section>
+      <div hidden={hidden('history')}>
+      <details open={workspace||undefined}><summary>Histórico dos últimos 30 envios</summary>
         {data.history.length===0 && <p>Nenhuma tentativa registrada.</p>}
         {data.history.map((item,i)=><div className="border-b py-2 break-words" key={i}>
           <strong>{item.status}</strong> • {new Date(item.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})} • {item.reference}
@@ -323,7 +408,8 @@ export function JudicialAlertSettings(){
             : <>Para {item.route.to.join(', ')||'—'} | CC {item.route.cc.join(', ')||'—'} | CCO {item.route.bcc.join(', ')||'—'}</>}</p>
         </div>)}
       </details>
+      </div>
     </fieldset>}
-    {!data&&<p role="status">{busy?'Aguarde…':notice}</p>}
+    {!workspace&&!data&&<p role="status">{busy?'Aguarde…':notice}</p>}
   </section>;
 }
