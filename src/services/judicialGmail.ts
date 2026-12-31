@@ -92,6 +92,47 @@ export async function previewJudicial(){
 }
 export type JudicialPreview=Awaited<ReturnType<typeof previewJudicial>>;
 
+type Timing={startDate:string;hour:number;minute:number};
+export function scheduleTime(t:Timing){
+  return Date.parse(t.startDate+'T'+String(t.hour).padStart(2,'0')+':'+String(t.minute).padStart(2,'0')+':00-03:00');
+}
+
+export function scheduledPayload(input:unknown,keys:string[],id:string,now=Date.now()){
+  const plan=settings({...settings(input),frequency:'selected-once',schedule:{keys,id}});
+  if(!plan.enabled||!(scheduleTime(plan)>now))throw Error('Escolha uma data e hora futuras em Araguaína.');
+  const payload=JSON.stringify(plan);
+  if(payload.length>32000)throw Error('Reduza a seleção ou as orientações do agendamento.');
+  return payload;
+}
+
+export function watchSchedule(id:string,at:number,update:(verified:boolean)=>void){
+  let saved:DocumentData|undefined,pulse:DocumentData|undefined;
+  function check(){
+    const now=Date.now();
+    update(Boolean(saved?.enabled&&saved.sender&&pulse&&pulse.email===saved.sender&&
+      pulse.state==='Conectado'&&pulse.scheduledSelection===1&&pulse.protocol===2&&
+      pulse.quota>0&&now-pulse.at<1200000&&now<at));
+  }
+  const stops=[config,status].map(ref=>{
+    function receive(value?:DocumentData){
+      if(ref===status)pulse=value;
+      else{
+        saved=undefined;
+        try{
+          const current=JSON.parse(value?.payload);
+          if(current.frequency==='selected-once'&&current.schedule?.id===id&&scheduleTime(current)===at)saved=value;
+        }catch{ /* Sem confirmação do servidor. */ }
+      }
+      check();
+    }
+    return onSnapshot(ref,{includeMetadataChanges:true},s=>{
+      receive(s.metadata.fromCache||s.metadata.hasPendingWrites?undefined:s.data());
+    },()=>receive());
+  });
+  const timer=setInterval(check,1000);
+  return ()=>{clearInterval(timer);stops.forEach(stop=>stop());};
+}
+
 export async function gmailPanel(action:string,input:unknown,day:number,preview?:JudicialPreview){
   const user=auth.currentUser;
   if(!user?.email || !user.emailVerified) throw new Error('Entre com a conta Google verificada do administrador.');
@@ -99,6 +140,9 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
   if(action==='disable') await updateDoc(config,{enabled:false});
   if(action==='save'||action==='test'||action==='manual'){
     const value=settings(input);
+    const keys=preview?.groups.flat().map(item=>item.id)??[];
+    const picking=action==='save'&&value.enabled&&value.frequency==='once'&&keys.length>0;
+    const scheduleId=picking?crypto.randomUUID():'';
     let payload=JSON.stringify(value);
     await runTransaction(accessDb,async tx=>{
       const current=(await tx.get(config)).data();
@@ -107,6 +151,16 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
       if(current?.sender && current.sender!==sender) throw Error('Use a conta remetente já vinculada para alterar os alertas.');
       if((action==='manual'||value.enabled)&&pulse?.protocol!==2)throw Error('Atualize o Código.gs e execute instalarFlowtask antes de usar a nova agenda.');
       if((action==='manual'||action==='test'||value.enabled)&&!connected) throw Error('Conecte a conta no Apps Script e atualize o painel.');
+      if(action==='save'&&value.enabled&&value.frequency==='once'){
+        if(!(scheduleTime(value)>Date.now()))throw Error('Escolha uma data e hora futuras em Araguaína.');
+        if(picking){
+          if(pulse?.scheduledSelection!==1||pulse.state!=='Conectado'||!(pulse.quota>0))
+            throw Error('Confira a cota e atualize o Código.gs. Execute instalarFlowtask e atualize a conexão.');
+          if(!preview?.canSend||current?.payload!==preview.config||preview.today!==paymentCalendarDay()||Date.now()-preview.at>300000)
+            throw Error('Prévia vencida ou alterada. Atualize a lista e selecione novamente.');
+          payload=scheduledPayload(input,keys,scheduleId);
+        }
+      }
       if(action==='manual'){
         if(pulse?.manualSelection!==1)throw Error('Atualize o Apps Script e aguarde a próxima verificação antes do envio manual.');
         if(!preview?.canSend||!preview.groups.length||current?.payload!==preview.config||preview.today!==paymentCalendarDay()||Date.now()-preview.at>300000)
@@ -130,9 +184,11 @@ export async function gmailPanel(action:string,input:unknown,day:number,preview?
   ]);
   const cfg=saved.data(),pulse=health.data(),queued=queue.data();
   const ready=Boolean(cfg&&pulse&&pulse.email===cfg.sender&&pulse.state!=='Desconectado'&&Date.now()-pulse.at<1200000);
-  return {manualSelection:pulse?.manualSelection,realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
+  const stored=cfg?JSON.parse(cfg.payload):null;
+  if(stored?.frequency==='selected-once')stored.frequency='once';
+  return {scheduledSelection:pulse?.scheduledSelection,manualSelection:pulse?.manualSelection,realTest:pulse?.realTest,protocol:pulse?.protocol,sender:cfg?.sender||sender,ready,registered:!!cfg,quota:pulse?.quota,at:pulse?.at,state:pulse?.state,
     pending:!!queued&&Date.now()-queued.at.toMillis()<queueLifetime,
-    config:cfg?{...JSON.parse(cfg.payload),enabled:cfg.enabled}:null,
+    config:cfg?{...stored,enabled:cfg.enabled}:null,
     users:users.docs.map(d=>d.data().email).filter(Boolean),
     history:logs.docs.map(d=>({...d.data(),route:JSON.parse(d.data().route)}))};
 }
