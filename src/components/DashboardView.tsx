@@ -1,3 +1,4 @@
+import {LiveSla} from './LiveSla';
 import {SlaSpeedometer} from './SlaSpeedometer';
 import {dashboardSnapshot} from '../utils/dashboardSnapshot';
 import {dashboardSlaBucket,hasCorrectionRework,isStalled,openingBuckets,summarizeCompletionWork} from '../utils/dashboardMetrics';
@@ -705,7 +706,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
                       <div className="text-right">
                         <span className={`inline-block text-xs font-bold px-2.5 py-1 rounded-md border ${sla.badgeClass}`}>
-                          {sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining}
+                          <LiveSla task={t} stages={stages} overdue>{sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining}</LiveSla>
                         </span>
                         <div className="text-[10px] text-slate-400 mt-0.5">
                           Iniciado em: {new Date(t.currentStageStartedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
