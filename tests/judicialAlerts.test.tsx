@@ -118,3 +118,11 @@ assert.deepEqual(retainSelected(['a','b'],[]),[]);
 import {inTenMinutes} from '../src/components/JudicialAlertSettings';
 assert.deepEqual(inTenMinutes(Date.parse('2026-12-31T05:57:25-03:00')),{startDate:'2026-12-31',hour:6,minute:7});
 assert.deepEqual(inTenMinutes(Date.parse('2026-12-31T23:54:00-03:00')),{startDate:'2027-01-01',hour:0,minute:4});
+
+const mailWorkspace=renderToStaticMarkup(<JudicialAlertSettings workspace/>);
+assert.match(mailWorkspace,/aria-label="Programação de e-mails"/);
+assert.match(mailWorkspace,/aria-label="Seções da programação de e-mails"/);
+for(const name of ['Programação','Mensagem e destinatários','Testes','Histórico','Conexão'])
+  assert.ok(mailWorkspace.includes(name+'</button>'));
+assert.equal((mailWorkspace.match(/aria-current="page"/g)||[]).length,1);
+assert.doesNotMatch(renderToStaticMarkup(<JudicialAlertSettings/>),/Seções da programação de e-mails/);
