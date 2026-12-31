@@ -6,7 +6,7 @@ import {FilePenLine,FileText,Star,PanelLeftClose,PanelLeftOpen} from 'lucide-rea
 import {navigationGroupCount} from '../utils/navigationGroupCounts';
 import {stageDockLists} from '../utils/stageDockRouting';
 import {
-  Plus, Search,
+  Plus, Search, Menu, X,
   LayoutDashboard,
   CalendarDays,
   NotebookPen,
@@ -211,6 +211,15 @@ interface SidebarProps {
   onEditBrandImage?: () => void;
 }
 
+// Apenas telas de toque compactas. Uma janela estreita no PC mantém o dock original.
+const mobileDockQuery='(pointer: coarse) and (max-width: 960px)';
+function watchMobileDock(update:()=>void){
+  const media=window.matchMedia(mobileDockQuery);
+  media.addEventListener('change',update);
+  return ()=>media.removeEventListener('change',update);
+}
+const isMobileDock=()=>window.matchMedia(mobileDockQuery).matches;
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,canCreate=false,onOpenNewTask,onOpenSearch,minimizedProcesses=[],onRestoreProcess,onCloseMinimizedProcess,
   onSelectView,
@@ -238,6 +247,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return {...item,active:active===item.id,count,hasCount,action:()=>item.id==='calendar'&&onSelectWorkspaceItem?onSelectWorkspaceItem('calendar'):onSelectView(item.id)};
   });
   const button=(item:typeof items[number])=>{const Icon=item.icon;return <button key={item.id} type="button" title={item.label} aria-label={item.label+(item.hasCount?` · ${item.count} processos únicos`:'')} aria-current={item.active?'page':undefined} onClick={item.action} className={'ft-navigation-tab ft-nav-studio-link relative flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold'+(item.id==='correction'&&correctionAlert?' ft-correction-alert':'')}><Icon size={17} className="shrink-0"/><span className="ft-menu-label ft-nav-label flex-1 min-w-0">{item.label}</span>{item.hasCount&&<span className="ft-nav-count rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums shrink-0">{item.count}</span>}</button>;};
+  const mobile=React.useSyncExternalStore(watchMobileDock,isMobileDock,()=>false);
+  const menuRef=React.useRef<HTMLDialogElement>(null);
   const dockRef=React.useRef<HTMLElement>(null);
   React.useEffect(()=>{
     if(preferences.sidebar!=='dock')return;
@@ -248,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     // Recheck after the selected title finishes expanding.
     const timer=window.setTimeout(reveal,(preferences.dock??DEFAULT_DOCK).speed+20);
     return ()=>window.clearTimeout(timer);
-  },[preferences.sidebar,currentView,calendarTab,dashboardTab,preferences.dock?.speed]);
+  },[mobile,preferences.sidebar,currentView,calendarTab,dashboardTab,preferences.dock?.speed]);
   if(preferences.sidebar==='dock'){
     const dock=preferences.dock??DEFAULT_DOCK;
     const dockButton=(item:typeof items[number])=>{const Icon=item.icon;const {count,hasCount}=item;return <button key={item.id} type="button" className={'ft-dock-item'+(item.id==='correction'&&correctionAlert?' ft-correction-alert':'')} data-dock-id={item.id} aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
@@ -261,6 +272,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button type="button" className="ft-minimized-close" aria-label={'Fechar '+task.taskName} title="Fechar processo minimizado" onClick={()=>onCloseMinimizedProcess?.(task.id)}>×</button>
       </div>)}
     </div>;
+    if(mobile){
+      const current=items.find(item=>item.active);
+      const openMenu=()=>menuRef.current?.showModal();
+      return <footer className="ft-mobile-bar">
+        {minimizedSide(0)}
+        <nav aria-label="Navegação principal">
+          <button type="button" className={correctionAlert?'ft-correction-alert':undefined} aria-haspopup="dialog" onClick={openMenu}><Menu size={20}/>Menu</button>
+          <button type="button" className="ft-mobile-current" aria-haspopup="dialog" onClick={openMenu}>
+            {current?.label??'Todos os menus'}{current?.hasCount&&<b>{current.count}</b>}
+          </button>
+          {onOpenSearch&&<button type="button" aria-label="Pesquisar" onClick={onOpenSearch}><Search size={21}/></button>}
+        </nav>
+        {minimizedSide(1)}
+        <dialog ref={menuRef} aria-label="Todos os menus" onClick={event=>{
+          if(event.target===event.currentTarget)menuRef.current?.close();
+        }}>
+          <header><strong>Todos os menus</strong>
+            <button type="button" aria-label="Fechar menu" onClick={()=>menuRef.current?.close()}><X size={22}/></button>
+          </header>
+          <div className="ft-mobile-options">
+            {items.map(item=><button type="button" key={item.id} className={item.id==='correction'&&correctionAlert?'ft-correction-alert':undefined} aria-current={item.active?'page':undefined}
+              onClick={()=>{menuRef.current?.close();item.action();}}>
+              <item.icon size={20}/><span>{item.label}</span>{item.hasCount&&<b>{item.count}</b>}
+            </button>)}
+          </div>
+        </dialog>
+      </footer>;
+    }
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
       {minimizedSide(0)}
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
