@@ -1,7 +1,8 @@
+import {ScheduledJudicialEmails} from './ScheduledJudicialEmails';
 import {JudicialRealTest} from './JudicialRealTest';
 import {settings} from "../../functions/judicialMail.cjs";
 import {watchScheduleConnection,scheduleTime,watchSchedule,watchJudicialQueue,gmailPanel,previewJudicial,type JudicialPreview} from '../services/judicialGmail';
-import {CalendarClock,Mail,History,Plug,FlaskConical,RefreshCw,Search} from 'lucide-react';
+import {CalendarDays,CalendarClock,Mail,History,Plug,FlaskConical,RefreshCw,Search} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import manifest from '../../apps-script/appsscript.json';
 
@@ -10,7 +11,7 @@ type Route=Record<keyof typeof labels,string>;
 type Config={minute:number;frequency:"daily"|"once";startDate:string;enabled:boolean;hour:number;subject:string;instructions:string;routes:Record<number,Route>};
 type SavedRoute=Record<keyof Route,string[]>;
 type Log={at:number;day:number;route:SavedRoute;status:string;reference:string};
-type Data={scheduledSelection?:number;manualSelection?:number;realTest?:number;protocol?:number;sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{schedule?:{keys:string[];id:string};routes:Record<number,SavedRoute>}};
+type Data={viewer?:string;scheduledSelection?:number;manualSelection?:number;realTest?:number;protocol?:number;sender:string;registered:boolean;pending:boolean;quota?:number;at?:number;state?:string;ready:boolean;users:string[];history:Log[];config:null|Omit<Config,'routes'>&{schedule?:{keys:string[];id:string};routes:Record<number,SavedRoute>}};
 const defaults:Config={minute:0,frequency:"daily",startDate:"",enabled:false,hour:8,subject:'Pagamento Judicial Pendente',instructions:'',routes:{10:{to:'',cc:'',bcc:''}}};
 const formatDay=(d:string)=>d.split('-').reverse().join('/');
 const term=(n:number)=>n===0?'Vence hoje':n===1?'Falta 1 dia':n<0?'Vencido há '+(-n)+(n===-1?' dia':' dias'):'Faltam '+n+' dias';
@@ -74,7 +75,7 @@ export function retainSelected(ids:string[],groups:{id:string}[][]){
 
 const mailPages=[
   ['agenda','Programação',CalendarClock],['content','Mensagem e destinatários',Mail],
-  ['tests','Testes',FlaskConical],['history','Histórico',History],['connection','Conexão',Plug]
+  ['scheduled','Programados',CalendarDays],['tests','Testes',FlaskConical],['history','Histórico',History],['connection','Conexão',Plug]
 ] as const;
 type MailPage=typeof mailPages[number][0];
 
@@ -93,6 +94,24 @@ export function JudicialAlertSettings({workspace=false}:{workspace?:boolean}={})
   const [dirty,setDirty]=useState(false);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
+  const historyKey=data?.viewer?'flowtask:mail:history:'+data.viewer:'';
+  const [cutoff,setCutoff]=useState(0);
+  const [storageError,setStorageError]=useState(false);
+  useEffect(()=>{
+    try{setCutoff(historyKey?Number(localStorage.getItem(historyKey))||0:0);}
+    catch{setStorageError(true);}
+  },[historyKey]);
+  const logs=data?.history.filter(log=>log.at>cutoff)??[];
+  function clearHistory(restore=false){
+    if(!historyKey||(!restore&&!window.confirm('Limpar o histórico visível nesta conta e neste navegador? Os agendamentos e os registros que evitam reenvios serão mantidos.')))return;
+    const value=restore?0:Math.max(cutoff,...logs.map(log=>log.at));
+    try{
+      if(restore)localStorage.removeItem(historyKey);
+      else localStorage.setItem(historyKey,String(value));
+      setCutoff(value);
+      setStorageError(false);
+    }catch{setStorageError(true);}
+  }
   const saved=data?.config;
   const schedule=saved?.enabled?saved.schedule:undefined;
   const [verified,setVerified]=useState('');
@@ -274,6 +293,7 @@ export function JudicialAlertSettings({workspace=false}:{workspace?:boolean}={})
     {data?.registered&&<JudicialRealTest ready={data.ready&&data.realTest===1&&!busy} queued={data.pending}
       onQueued={()=>{setData({...data,pending:true});if(!workspace)setSelected([]);setNotice('');}}/>}
     </div>
+    {workspace&&data&&page==='scheduled'&&<ScheduledJudicialEmails source={data} dirty={dirty} history={()=>setPage('history')}/>}
     {data&&<fieldset disabled={busy} onChange={()=>setDirty(true)} className={workspace?'ft-mail-body':'space-y-4'}>
       <div hidden={hidden('connection')} className="space-y-3">
       <p className="font-semibold">{saved?.enabled?(saved.frequency==='once'&&scheduleTime(saved)<=Date.now()?'Horário da programação única atingido':'Envio ativo'):'Envio desativado'} • Horário de Araguaína</p>
@@ -400,8 +420,13 @@ export function JudicialAlertSettings({workspace=false}:{workspace?:boolean}={})
       </section>
       <div hidden={hidden('history')}>
       <details open={workspace||undefined}><summary>Histórico dos últimos 30 envios</summary>
-        {data.history.length===0 && <p>Nenhuma tentativa registrada.</p>}
-        {data.history.map((item,i)=><div className="border-b py-2 break-words" key={i}>
+        <div className="flex gap-2 flex-wrap py-2">
+          <button type="button" className={button} disabled={!historyKey||!logs.length} onClick={()=>clearHistory()}>Limpar histórico</button>
+          {cutoff>0&&<button type="button" className={button} onClick={()=>clearHistory(true)}>Restaurar histórico</button>}
+        </div>
+        {storageError&&<p role="alert">Não foi possível acessar o armazenamento deste navegador.</p>}
+        {!logs.length&&<p>{cutoff?'Histórico limpo neste navegador.':'Nenhuma tentativa registrada.'}</p>}
+        {logs.map((item,i)=><div className="border-b py-2 break-words" key={i}>
           <strong>{item.status}</strong> • {new Date(item.at).toLocaleString('pt-BR',{timeZone:'America/Araguaina'})} • {item.reference}
           <p>{item.reference==='Teste real cancelado'
             ? (item.route.to.length?'Destino previsto • '+item.route.to.join(', '):'Destinatário não registrado')
