@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {projectSchedule} from '../src/utils/judicialSchedule';
+import {futureWindows,projectSchedule} from '../src/utils/judicialSchedule';
 const route={to:['a','b'],cc:[],bcc:[]};
 const plan={frequency:'daily',hour:9,minute:5,startDate:'',routes:{10:route,7:{...route,to:['b','a']},1:{...route,cc:['c']}}};
 function item(id:string,date:string){
@@ -27,3 +27,16 @@ assert.equal(manual.batches[0].items.length,1);
 assert.equal((await project(selected,['scheduled-x'])).completed,true);
 assert.equal((await project(selected,['scheduled-x-'+await hash(JSON.stringify([route.to,[],[]]))])).batches.length,0);
 assert.equal((await project({...plan,startDate:'2031-01-12'})).batches.length,0);
+
+// A lista de previsões antecede a elegibilidade e não cria um envio.
+const windows=futureWindows([a,b],'2030-12-28',[]);
+assert.deepEqual(windows.map(w=>[w.item.id,w.start,w.waitDays,w.sendDate]),[
+  ['b','2030-12-29',1,undefined],['a','2031-01-01',4,undefined]
+]);
+assert.equal(futureWindows([b],'2030-12-29',[]).length,0);
+assert.equal(futureWindows([a],'2030-12-28',result.batches)[0].sendDate,'2031-01-01');
+const delayed=await project({...plan,startDate:'2031-01-03'});
+assert.equal(futureWindows([a],'2030-12-28',delayed.batches)[0].sendDate,'2031-01-03');
+assert.equal(futureWindows([a,b],'2026-12-31',manual.batches)[0].sendDate,undefined);
+assert.equal(futureWindows([a,b],'2026-12-31',manual.batches)[1].sendDate,'2027-01-01');
+assert.equal(futureWindows([item('leap','2028-03-10')],'2028-02-28',[])[0].start,'2028-02-29');
