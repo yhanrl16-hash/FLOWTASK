@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import {AppErrorBoundary} from './components/AppErrorBoundary';
 import './index.css';
+import './mobileDock.css';
 import './components/ProcessNotesLayout.css';
 import {startGlobalContrastGuard} from './utils/globalContrastGuard';
 
