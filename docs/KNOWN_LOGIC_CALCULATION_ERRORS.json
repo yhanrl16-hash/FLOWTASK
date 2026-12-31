@@ -11,6 +11,18 @@
   ],
   "entries": [
     {
+      "id": "LOGIC-067",
+      "domain": "alertas judiciais",
+      "status": "correcao_proposta",
+      "symptom": "Botão de agendamento bloqueado sem motivo próximo e perda da seleção na atualização.",
+      "rootCause": "O painel mantinha o estado antigo da conexão e limpava toda a seleção ao consultar.",
+      "expected": "Indicar o impedimento, acompanhar a conexão e revalidar as parcelas ao atualizar.",
+      "sources": ["src/components/JudicialAlertSettings.tsx","src/services/judicialGmail.ts"],
+      "tests": ["tests/judicialAlerts.test.tsx"],
+      "relatedPRs": [831],
+      "safety": "Nunca confirmar sem suporte da rotina ou incluir parcelas novas automaticamente."
+    },
+    {
       "id": "LOGIC-066",
       "domain": "alertas judiciais",
       "status": "correcao_proposta",
