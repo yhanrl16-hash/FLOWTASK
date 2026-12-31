@@ -1,3 +1,4 @@
+import {LiveSla} from './LiveSla';
 import {isArchiveStage,stageRecallBlocks} from '../utils/postApprovalRequirements';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {stageTransitionSuggestion,isApprovalDestination,finalStageCommentText} from '../utils/stageTransitionComment';
@@ -139,7 +140,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               </div>
               <div className="text-right">
                 <span className={`inline-block px-2.5 py-1 rounded text-xs font-bold border ${sla.badgeClass}`}>
-                  {currentHasSla ? (sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining) : 'Sem cobrança de SLA'}
+                  {currentHasSla ? <LiveSla task={task} stages={stages} overdue>{sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining}</LiveSla> : 'Sem cobrança de SLA'}
                 </span>
                 <div className="text-[10px] text-slate-400 mt-0.5">
                   Tempo útil: {sla.formattedElapsed}

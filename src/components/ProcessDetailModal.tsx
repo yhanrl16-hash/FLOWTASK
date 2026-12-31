@@ -1,3 +1,4 @@
+import {LiveSla} from './LiveSla';
 import {ProcessCategoryEmblem} from './ProcessCategoryEmblem';
 import {atFinancialProgramming} from '../utils/exportStagePolicy';
 import {exportCompletenessPendings,isExportCompletenessPending} from '../utils/exportCompletenessPendings';
@@ -1441,7 +1442,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     sla.remainingMs < 12 * 3600 * 1000 ? 'border border-amber-300 bg-amber-100 text-amber-900' :
                     'border border-indigo-200 bg-indigo-100 text-indigo-900'
                   }`} title={sla.isOverdue?'Tempo de atraso':'Tempo restante'}>
-                    {sla.formattedRemaining.replace(/^Atrasado: -/,'-')}
+                    <LiveSla task={task} stages={stages}>{sla.formattedRemaining.replace(/^Atrasado: -/,'-')}</LiveSla>
                   </span>}</dd>
               <dt>Início da etapa</dt><dd>{task.currentStageStartedAt?formatDateTime(task.currentStageStartedAt):'Não informado'}</dd>
               <dt>Tempo nesta etapa</dt><dd className="font-mono tabular-nums">{task.currentStageStartedAt&&Number.isFinite(new Date(task.currentStageStartedAt).getTime())?formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime())):'Não informado'}</dd>

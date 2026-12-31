@@ -4,14 +4,19 @@ export type ProcessBackupEntry={id:string;sha256:string;fileId:string;filename:s
 export type ProcessBackupManifest={format:'flowtask-process-backup-v1';complete:true;capturedAt:string;createdAt:string;generation:string;previousManifestId:string|null;count:number;entries:ProcessBackupEntry[];removedIds:string[]};
 export type PreparedBackupRecord={id:string;sha256:string;filename:string;json:string};
 
-export function captureConfirmedProcessDocuments(docs:readonly {id:string;data:()=>Record<string,unknown>}[],capturedAt=new Date().toISOString()):ConfirmedProcessBackup|null{
+export function captureConfirmedProcessDocuments(docs:readonly {id:string;data:()=>Record<string,unknown>}[],capturedAt=new Date().toISOString(),copies?:WeakMap<object,ConfirmedProcessDocument>):ConfirmedProcessBackup|null{
  const seen=new Set<string>();const documents:ConfirmedProcessDocument[]=[];
  for(const doc of docs){
   const data=doc.data(),task=data.task as {id?:unknown}|undefined;
   if(!doc.id||seen.has(doc.id)||!task||task.id!==doc.id)return null;
   seen.add(doc.id);
   // Copy server documents in full, preserving the task, nested history, and metadata.
-  documents.push({id:doc.id,document:JSON.parse(JSON.stringify(data))});
+  let copy=copies?.get(doc);
+  if(!copy){
+    copy={id:doc.id,document:JSON.parse(JSON.stringify(data))};
+    copies?.set(doc,copy);
+  }
+  documents.push(copy);
  }
  return {capturedAt,documents:documents.sort((a,b)=>a.id.localeCompare(b.id))};
 }

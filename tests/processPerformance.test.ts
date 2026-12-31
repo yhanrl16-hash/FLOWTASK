@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {processSignatures,processSnapshotIndex,reconcileProcesses} from '../src/utils/processSnapshotIndex';
+import {captureConfirmedProcessDocuments,type ConfirmedProcessDocument} from '../src/utils/driveProcessBackup';
+import {rowOffsets,windowBounds} from '../src/components/ProcessTableRows';
+import type {ProcessTask} from '../src/types';
+
+let reads=0,serialized=0;
+const index=processSnapshotIndex();
+const signature=processSignatures();
+const copies=new WeakMap<object,ConfirmedProcessDocument>();
+const makeTask=(id:string,stage='a')=>({id,currentStageId:stage} as ProcessTask);
+const source=(id:string,stage='a')=>({id,data:()=>{
+  reads++;
+  return {task:{id,currentStageId:stage,toJSON(){serialized++;return {id,currentStageId:stage};}},version:stage};
+}});
+const docs=Array.from({length:5000},(_,i)=>source(String(i)));
+const read=(changed:string[])=>index({docs,docChanges:()=>changed.map(id=>({doc:{id}}))});
+const before=read([]);
+const initial=captureConfirmedProcessDocuments(before,undefined,copies)!;
+const originals=before.map(row=>signature(row.data().task as ProcessTask));
+assert.equal(reads,5000);
+assert.equal(serialized,10000);
+assert.equal(read([]),before);
+reads=serialized=0;
+docs[333]=source('333','b');
+const changed=read(['333']);
+const backup=captureConfirmedProcessDocuments(changed,undefined,copies)!;
+const signatures=changed.map(row=>signature(row.data().task as ProcessTask));
+assert.equal(reads,1);
+assert.equal(serialized,2);
+assert.notEqual(originals[333],signatures[333]);
+assert.equal(before[1],changed[1]);
+assert.equal(initial.documents[0],backup.documents[0]);
+assert.equal(initial.documents.find(row=>row.id==='333')!.document.version,'a');
+assert.equal(backup.documents.find(row=>row.id==='333')!.document.version,'b');
+docs.splice(333,1);
+docs.unshift(source('new'));
+const moved=read(['333','new']);
+assert.deepEqual(moved.map(row=>row.id),docs.map(row=>row.id));
+assert.equal(reads,2);
+const local=makeTask('1','pending'),newTask=makeTask('new'),deleted=makeTask('removed');
+const merged=reconcileProcesses([makeTask('1')],new Map([['1',local],['new',newTask],['removed',deleted]]),new Set(['removed']),new Map([['1','base']]));
+assert.deepEqual(merged,[local,newTask]);
+const offsets=rowOffsets(docs,new Map([['new',160]]));
+assert.equal(offsets[1],160);
+assert.equal(windowBounds(offsets,0,600).start,0);
+assert.equal(windowBounds(offsets,offsets.at(-1)!-600,600).end,5000);
+for(let top=0;top<offsets.at(-1)!;top+=1013){
+  const {start,end}=windowBounds(offsets,top,600);
+  assert.ok(offsets[start]<=top&&offsets[end]>=Math.min(top+600,offsets.at(-1)!));
+  assert.ok(end-start<30);
+}
+console.log('5.000 registros sintéticos • 1 alteração • 1 leitura local e 2 serializações do registro atualizado.');

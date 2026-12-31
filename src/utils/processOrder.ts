@@ -25,6 +25,12 @@ export function orderProcesses(tasks:ProcessTask[],order:ProcessOrder,stages:Sta
    .map(({task})=>task);
  }
  const priority:Record<string,number>={urgente:0,alta:1,normal:2,baixa:3};
+ if(order==='priority'){
+   return result.map(task=>{
+     const level=task.category&&task.currentStageId?resolveProcessPriority(task,stages,now).level:task.priority;
+     return {task,rank:priority[level]??4};
+   }).sort((a,b)=>a.rank-b.rank).map(row=>row.task);
+ }
  const date=(value:string)=>{const n=Date.parse(value);return Number.isFinite(n)?n:null;};
  return result.sort((a,b)=>{
   if(order==='newest'||order==='oldest'){
@@ -32,11 +38,6 @@ export function orderProcesses(tasks:ProcessTask[],order:ProcessOrder,stages:Sta
    if(x===null||y===null)return x===y?0:x===null?1:-1;
    return order==='newest'?y-x:x-y;
   }
-  if(order==='priority'){
-    const aLevel=a.category&&a.currentStageId?resolveProcessPriority(a,stages,now).level:a.priority;
-    const bLevel=b.category&&b.currentStageId?resolveProcessPriority(b,stages,now).level:b.priority;
-    return (priority[aLevel]??4)-(priority[bLevel]??4);
-   }
   const number=order.startsWith('number');
   const x=(number?a.processNumber:a.taskName)||'',y=(number?b.processNumber:b.taskName)||'';
   if(!x||!y)return x===y?0:!x?1:-1;

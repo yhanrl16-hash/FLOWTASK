@@ -1,10 +1,11 @@
+import {deferredView} from './components/deferredView';
+import {processSignatures,reconcileProcesses} from './utils/processSnapshotIndex';
 import {saleModalityLabel} from './utils/saleModality';
 import type {SpreadsheetRowPlan} from './utils/allProcessesImport';
 import {importAllProcessesSpreadsheet} from './services/allProcessesImport';
 import './workspaceTabs.css';
 import {JudicialAlertSettings} from './components/JudicialAlertSettings';
 import {makeFlowTaxComposition,stableComposition,sameFlowTaxValues,type FlowTaxDraft,type FlowTaxComposition} from './utils/flowTaxComposition';
-import {CorrespondenceProtocolView} from './components/CorrespondenceProtocolView';
 import {manualClearanceNotices,reconcileManualClearanceNotices} from './utils/manualClearanceNotices';
 import {paymentCalendarDay as manualAlertCalendarDay} from './utils/paymentDataValidation';
 import {findDuplicateProcesses,formatDuplicateProcessMessage} from './utils/processDuplicateGuard';
@@ -37,7 +38,6 @@ import {restoreStandardTaskNames,standardizeExistingProcesses,populateMissingPro
 import {applyExportPendingValue} from './utils/exportPendingFields';
 import {exportCompletenessPendings} from './utils/exportCompletenessPendings';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
-import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
 import type {SimulationNewItem} from './utils/simulationValueSources';
 import {appendGeneratedCommentBatch,isGeneratedOfficialComment} from './utils/generatedCommentBatch';
@@ -53,7 +53,6 @@ import {getProcessesInNavigationGroup,getOverdueProcesses,type ProcessNavigation
 import {approvalLocalDateTimeToIso,hasApprovalForwardingDateTime,isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
-import {AccountManagementView} from './components/AccountManagementView';
 import {readArchiveReportSignatures} from './services/archiveReportIdentity';
 import {getExportFile,subscribeExportFile} from './utils/exportDownload';
 import type {ExportFile} from './utils/exportDownload';
@@ -98,8 +97,6 @@ import {pagePaletteScope,pagePaletteKey,readPagePalette,writePagePalette,normali
 import {StagePendingSettings} from './components/StagePendingSettings';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView,getSidebarItems,type WorkspaceItem } from './components/Sidebar';
-import { FlowKnowledgeView } from './components/FlowKnowledgeView';
-import { PaymentResponsibilitiesView } from './components/PaymentResponsibilitiesView';
 import { NavigationStudio } from './components/NavigationStudio';
 import {readNavigation,saveNavigation,normalizeNavigation,navigationKey,primaryNavigationId,type NavigationPrefs} from './utils/navigationStudio';
 import {correctionProcesses,correctionHistory,type CorrectionTab} from './utils/correctionNavigation';
@@ -136,12 +133,10 @@ import {savedPaymentContext} from './utils/stageRecordedContext';
 import type {PaymentStageDetails} from './utils/paymentStageHandoff';
 import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
-import { ReportsView } from './components/ReportsView';
 import {watchAuditEnabled,setAuditEnabled,watchAuditEvents,recordAuditEvent,watchArchivedProcesses} from './services/sharedAudit';
 import type {AuditEvent,ArchivedProcess} from './services/sharedAudit';
 import {watchSpreadsheetPolicies,saveSpreadsheetPolicies,canSheetRead,canSheetWrite} from './services/spreadsheetPolicies';
 import type {SheetPolicy,SheetMode,SheetPurpose} from './services/spreadsheetPolicies';
-import { AuditLogView } from './components/AuditLogView';
 import { SystemPreferencesView } from './components/SystemPreferencesView';
 import {ConfigurationParametersView,type ParameterSection} from './components/ConfigurationParametersView';
 import { AboutAppView } from './components/AboutAppView';
@@ -152,7 +147,6 @@ import {DriveProcessBackupPanel} from './components/DriveProcessBackupPanel';
 import {useDriveProcessBackup} from './hooks/useDriveProcessBackup';
 import type {ConfirmedProcessBackup} from './utils/driveProcessBackup';
 import { BlankReportTemplateSettings } from './components/BlankReportTemplateSettings';
-import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
 import { User as FirebaseUser } from 'firebase/auth';
@@ -164,6 +158,15 @@ import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/saf
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 import {addArchiveFinanceStage,isArchiveFinanceStage} from './utils/archiveStageCatalog';
 import {validateStageCatalogDraft} from './utils/flowDesignerCatalog';
+
+const SimulationView=deferredView(async()=>({default:(await import('./components/SimulationView')).SimulationView}));
+const AuditLogView=deferredView(async()=>({default:(await import('./components/AuditLogView')).AuditLogView}));
+const AccountManagementView=deferredView<NonNullable<Parameters<typeof import('./components/AccountManagementView').AccountManagementView>[0]>>(async()=>({default:(await import('./components/AccountManagementView')).AccountManagementView}));
+const ReportsView=deferredView(async()=>({default:(await import('./components/ReportsView')).ReportsView}));
+const CorrespondenceProtocolView=deferredView(async()=>({default:(await import('./components/CorrespondenceProtocolView')).CorrespondenceProtocolView}));
+const FlowKnowledgeView=deferredView(async()=>({default:(await import('./components/FlowKnowledgeView')).FlowKnowledgeView}));
+const PaymentResponsibilitiesView=deferredView(async()=>({default:(await import('./components/PaymentResponsibilitiesView')).PaymentResponsibilitiesView}));
+const CommentGeneratorView=deferredView(async()=>({default:(await import('./components/CommentGeneratorView')).CommentGeneratorView}));
 
 export function App() {
   const [savedLayoutColors,setSavedLayoutColors] = useState<LayoutColors>(loadLayoutColors);
@@ -570,12 +573,13 @@ export function App() {
       ()=>localStorage,'gestaofluxo_tasks_pre_firestore_backup',initialLocal.current,true
     );
     setLegacyBackupFailed(!legacyBackupReady.current);
+    const signature=processSignatures();
     const unsubscribe=watchSharedProcesses(remote=>{
-      remoteBaseline.current=new Map(remote.map(t=>[t.id,JSON.stringify(t)]));
+      remoteBaseline.current=new Map(remote.map(t=>[t.id,signature(t)]));
       // A remote deletion must never be interpreted as a new local process.
       for(const id of deletedIds.current)if(!remoteBaseline.current.has(id))deletedIds.current.delete(id);
       skipRemoteWrite.current=true;
-      setTasks(remote.map(task=>pendingProcessWrites.current.get(task.id)||task).concat([...pendingProcessWrites.current.values()].filter(task=>!remote.some(row=>row.id===task.id)&&!deletedIds.current.has(task.id))));
+      setTasks(reconcileProcesses(remote,pendingProcessWrites.current,deletedIds.current,remoteBaseline.current));
       setSharedReady(true);
       setSharedError('');
     },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);},setConfirmedBackupTasks,setConfirmedDriveBackupSource);
@@ -724,7 +728,25 @@ export function App() {
     setTasksCacheFailed(!writeLocalSnapshot(()=>localStorage,'gestaofluxo_tasks',snapshot));
   };
   useEffect(() => {
-    if(sharedReady)persistTasksCache(tasks);
+    if(!sharedReady)return;
+    // Combine bursts of writes to the auxiliary cache. Flush before leaving.
+    let timer:number|undefined;
+    const flush=()=>{
+      if(timer===undefined)return;
+      clearTimeout(timer);
+      timer=undefined;
+      if(sharedReady)persistTasksCache(tasks);
+    };
+    const hide=()=>{if(document.hidden)flush();};
+    timer=window.setTimeout(flush,180);
+    window.addEventListener('pagehide',flush);
+    document.addEventListener('visibilitychange',hide);
+    if(document.hidden)flush();
+    return ()=>{
+      clearTimeout(timer);
+      window.removeEventListener('pagehide',flush);
+      document.removeEventListener('visibilitychange',hide);
+    };
   }, [tasks,sharedReady,sharedConnectionRevision]);
 
   useEffect(() => {
@@ -761,10 +783,17 @@ export function App() {
   const displayedSeason = seasonalAppearance.hidden ? undefined : scheduledSeason;
   const workspaceWallpaper = useWallpaperSource(seasonalWallpaperUrl(displayedSeason, import.meta.env.BASE_URL) ?? globalLayoutColors.wallpaper);
   useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
+    let timer:number|undefined;
+    function syncMinute(){
+      clearTimeout(timer);
+      if(document.hidden)return;
+      const time=Date.now();
+      setNow(previous=>Math.floor(previous.getTime()/60000)===Math.floor(time/60000)?previous:new Date(time));
+      timer=window.setTimeout(syncMinute,60000-time%60000);
+    }
+    syncMinute();
+    document.addEventListener('visibilitychange',syncMinute);
+    return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',syncMinute);};
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');

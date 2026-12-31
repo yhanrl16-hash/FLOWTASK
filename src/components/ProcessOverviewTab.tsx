@@ -1,3 +1,4 @@
+import {LiveSla} from './LiveSla';
 import React from 'react';
 import {ArrowUpRight,CheckCircle,Clock,FileDown,AlertTriangle,UserRoundCheck} from 'lucide-react';
 import type {PendingItem,ProcessTask,Stage} from '../types';
@@ -122,7 +123,7 @@ export function ProcessOverviewTab({task,userId,stages,now,onNavigate,onExportFu
       <p className={'mt-1 break-words text-[10px] leading-tight '+(active?'font-bold text-sky-200':'text-slate-300')} title={stage.name}>{stage.name}</p>
      </li>;
     })}</ol>}
-    <div className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-slate-300"><span>Tempo na etapa: <strong>{isSlaActive?sla.formattedElapsed:'—'}</strong></span><span>Prazo restante: <strong>{isSlaActive?sla.formattedRemaining:'Não aplicável'}</strong></span></div>
+    <div className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-slate-300"><span>Tempo na etapa: <strong>{isSlaActive?sla.formattedElapsed:'—'}</strong></span><span>Prazo restante: <strong>{isSlaActive?<LiveSla task={task} stages={stages}>{sla.formattedRemaining}</LiveSla>:'Não aplicável'}</strong></span></div>
     {isSlaActive&&<div role="progressbar" aria-label="SLA da etapa" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,sla.progressPercent))} className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700"><div className={'h-full rounded-full '+(sla.isOverdue?'bg-rose-400':'bg-emerald-400')} style={{width:Math.max(0,Math.min(100,sla.progressPercent))+'%'}}/></div>}
    </section>),
    datas:(<section className={panel} aria-label="Datas importantes"><h3 className={heading}>Datas importantes</h3><dl className="space-y-1.5">{dateRows.map(([label,value])=><div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><dt className="text-slate-300">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}</dl></section>),
