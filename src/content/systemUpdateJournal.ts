@@ -2,6 +2,7 @@
  * Não equivale à confirmação de deploy ou de testes de todas as alterações. */
 export type SystemUpdate={id:string;pr:number;title:string;date:string;includedInBuild:boolean};
 export const RECOVERED_UPDATES:readonly SystemUpdate[]=[
+ {id:'pr:837',pr:837,title:'Previsão de e-mails antes da janela de dez dias',date:'2026-12-31',includedInBuild:false},
  {id:'pr:836',pr:836,title:'Menu completo no celular com a barra do computador preservada',date:'2026-12-31',includedInBuild:false},
  {id:'pr:835',pr:835,title:'E-mails programados e limpeza reversível do histórico',date:'2026-12-31',includedInBuild:false},
  {id:'pr:834',pr:834,title:'Desempenho da lista de processos, sincronização, relógio e abertura de telas',date:'2026-12-31',includedInBuild:false},
